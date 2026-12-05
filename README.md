@@ -38,6 +38,8 @@ Der Workflow `.github/workflows/stiko-watch.yml` prüft einmal im Monat die Seit
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE).
+ImpfPass steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE).
 
-Die Lizenztexte der enthaltenen Software von Dritten werden beim Build in `third-party-licenses.txt` erzeugt und mit der App ausgeliefert.
+Die Lizenztexte der enthaltenen Software von Dritten werden beim Build in `third-party-licenses.txt` erzeugt und mit der App ausgeliefert, nachzulesen unter https://impfpass.github.io/third-party-licenses.txt. Die Handy-App zeigt sie außerdem unter Einstellungen, Info, Verwendete Software, mit einer kurzen Erklärung jeder Lizenz.
+
+Die Regeln für die Empfehlungen sind selbst aus den STIKO-Empfehlungen abgeleitet. Diese erscheinen im Epidemiologischen Bulletin des Robert Koch-Instituts unter der Lizenz [Creative Commons Namensnennung 4.0 International](https://creativecommons.org/licenses/by/4.0/deed.de). Die verwendeten Ausgaben nennt die App auf der Info-Seite.

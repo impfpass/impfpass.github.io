@@ -65,3 +65,37 @@ it("zeigt das Regelwerk aus dem Kontext, nicht das eingebaute", async () => {
     screen.getByRole("link", { name: "Testquelle" }).getAttribute("href"),
   ).toBe("https://example.org/quelle");
 });
+
+it("nennt die Lizenz der STIKO-Empfehlungen", async () => {
+  await seed({});
+  await renderWithData(<InfoScreen />);
+  expect(
+    screen.getByText(
+      "Die STIKO-Empfehlungen erscheinen im Epidemiologischen Bulletin des Robert Koch-Instituts unter der Lizenz Creative Commons Namensnennung 4.0 International (CC BY 4.0).",
+    ),
+  ).toBeTruthy();
+  const link = screen.getByRole("link", { name: "Lizenz CC BY 4.0 ansehen" });
+  expect(link.getAttribute("href")).toBe(
+    "https://creativecommons.org/licenses/by/4.0/deed.de",
+  );
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+it("nennt die Lizenz von ImpfPass selbst und den Quellcode", async () => {
+  await seed({});
+  await renderWithData(<InfoScreen />);
+  expect(
+    screen.getByText(
+      "ImpfPass selbst ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
+    ),
+  ).toBeTruthy();
+  const link = screen.getByRole("link", {
+    name: "Quellcode auf GitHub ansehen",
+  });
+  expect(link.getAttribute("href")).toBe(
+    "https://github.com/impfpass/impfpass.github.io",
+  );
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});

@@ -38,9 +38,27 @@ export function InfoScreen() {
           ))}
         </ul>
         <p>{T.info.derived}</p>
+        <p>{T.info.rulesLicense}</p>
+        <a
+          href={T.info.rulesLicenseUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center self-start underline"
+        >
+          {T.info.rulesLicenseLink}
+        </a>
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">{T.licenseScreen.title}</h2>
+        <p>{T.licenseScreen.ownLicense}</p>
+        <a
+          href={T.licenseScreen.sourceCodeUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center self-start underline"
+        >
+          {T.licenseScreen.sourceCodeLink}
+        </a>
         <p>{T.licenseScreen.infoText}</p>
         {/* Innerhalb der App: In der App vom Home-Bildschirm gibt es keinen
             Zurück-Knopf, aus einer geöffneten Datei käme man nicht heraus. */}

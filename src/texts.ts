@@ -399,6 +399,10 @@ export const T = {
     sources: "Quellen",
     derived:
       "Die Regeln sind selbst aus den Empfehlungen der STIKO abgeleitet. Bei Fragen zu deiner Impfung entscheidet deine Ärztin oder dein Arzt.",
+    rulesLicense:
+      "Die STIKO-Empfehlungen erscheinen im Epidemiologischen Bulletin des Robert Koch-Instituts unter der Lizenz Creative Commons Namensnennung 4.0 International (CC BY 4.0).",
+    rulesLicenseLink: "Lizenz CC BY 4.0 ansehen",
+    rulesLicenseUrl: "https://creativecommons.org/licenses/by/4.0/deed.de",
   },
   // Fuß der PC-App
   licenses: {
@@ -408,6 +412,10 @@ export const T = {
   // Info-Seite und Lizenzseiten der Handy-App
   licenseScreen: {
     title: "Verwendete Software",
+    ownLicense:
+      "ImpfPass selbst ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
+    sourceCodeLink: "Quellcode auf GitHub ansehen",
+    sourceCodeUrl: "https://github.com/impfpass/impfpass.github.io",
     infoText:
       "ImpfPass nutzt freie Bibliotheken. Eine Übersicht zeigt, welche das sind und unter welchen Lizenzen sie stehen.",
     infoLink: "Software und Lizenzen ansehen",
