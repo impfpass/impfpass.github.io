@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LICENSES_TEXT_FILE } from "@/core/licenses";
 import type { DraftStore } from "@/core/storage/draftStore";
 import { openDraftStore } from "@/core/storage/draftStore";
 import { cn } from "@/lib/utils";
@@ -142,7 +143,7 @@ export function ImportApp({
         <p>
           {T.licenses.text}{" "}
           <a
-            href="/third-party-licenses.txt"
+            href={import.meta.env.BASE_URL + LICENSES_TEXT_FILE}
             target="_blank"
             rel="noopener"
             className="inline-flex min-h-11 items-center underline"

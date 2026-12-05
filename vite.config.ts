@@ -18,15 +18,16 @@ import { pwaOptions } from "./vite/pwa.ts";
 
 export default defineConfig(({ command, mode }) => {
   const edition = editionFromMode(mode);
+  const base = basePath(edition, command);
   return {
-    base: basePath(edition, command),
+    base,
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA(pwaOptions),
+      VitePWA(pwaOptions(edition, base)),
       cspPlugin(),
       bootFallbackPlugin(),
-      importPagePlugin(),
+      importPagePlugin(base),
       licensesPlugin(),
     ],
     define: { ...versionDefine(edition), ...editionDefine(edition) },
