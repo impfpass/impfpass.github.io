@@ -41,6 +41,9 @@ export const T = {
     saveFailed: "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
     // Adresse der Seite ohne https://, so wie sie in den Texten steht.
     siteHost: "impfpass.github.io",
+    // Startseite des Wikis, für Handy-App, PC-App und README dieselbe.
+    wikiLink: "Ausführliche Anleitung im Wiki",
+    wikiUrl: "https://github.com/impfpass/impfpass.github.io/wiki",
   },
   nav: {
     label: "Hauptnavigation",
@@ -52,6 +55,61 @@ export const T = {
   installHint: {
     text: "Tipp: Tippe auf Teilen und dann auf ‚Zum Home-Bildschirm‘. Dann startet ImpfPass wie eine App und deine Daten sind besser geschützt. Die App auf dem Home-Bildschirm hat einen eigenen Speicher: Speichere hier vorher eine Sicherung und stelle sie dort in den Einstellungen wieder her.",
     dismiss: "Hinweis ausblenden",
+  },
+  // Tour beim Start, in Handy-App und PC-App (src/components/Tour.tsx)
+  tour: {
+    progress: (n: number, total: number) => `${n} von ${total}`,
+    skip: "Überspringen",
+    back: "Zurück",
+    next: "Weiter",
+    done: "Los geht’s",
+    dontShow: "Beim Start nicht mehr zeigen",
+    open: "Tour ansehen",
+    // `pcAddress`: Adresse der PC-App der laufenden Fassung (importPageAddress)
+    phone: (pcAddress: string) => [
+      {
+        title: "Dein Impfpass auf dem Handy",
+        text: "ImpfPass zeigt deine Impfungen und sagt dir, welche Impfungen die STIKO für dich empfiehlt. Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
+      },
+      {
+        title: "Impfungen eintragen",
+        text: "Trag neue Impfungen mit Datum und Impfstoff ein. Unter Impfungen siehst du alle, sortiert nach Datum, Impfstoff oder Krankheit.",
+      },
+      {
+        title: "Die Übersicht",
+        text: "Die Übersicht ordnet die Empfehlungen: jetzt fällig, bald fällig, geschützt, später. Jede Empfehlung nennt ihre Quelle im Epidemiologischen Bulletin.",
+      },
+      {
+        title: "Alte Impfungen vom PC",
+        text: `Am PC unter ${pcAddress} liest ein Chatbot die Fotos deines Papier-Impfpasses. Per QR-Code kommen die Impfungen dann aufs Handy.`,
+      },
+      {
+        title: "Sicherung speichern",
+        text: "Deine Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, unter Einstellungen. Dann sind sie auch bei einem neuen Handy noch da.",
+      },
+    ],
+    pc: [
+      {
+        title: "Alte Impfungen übernehmen",
+        text: "Mit ImpfPass am PC überträgst du die Einträge aus deinem Papier-Impfpass aufs Handy. Alles bleibt in diesem Browser.",
+      },
+      {
+        title: "Fotos und Chatbot",
+        text: "Fotografiere die Seiten und gib sie mit der Anleitung einem Chatbot. Die Fotos landen dabei beim Anbieter des Chatbots.",
+      },
+      {
+        title: "Tabelle prüfen",
+        text: "Füge die Antwort des Chatbots ein. ImpfPass zeigt sie als Tabelle, du korrigierst unsichere Felder.",
+      },
+      {
+        title: "Aufs Handy übertragen",
+        text: "Öffne auf dem Handy ImpfPass und scanne die QR-Codes. Eine Datei oder Text gehen auch.",
+      },
+      {
+        title: "Entwurf löschen",
+        text: "Ist alles auf dem Handy, lösch den Entwurf auf diesem PC. Sonst bleibt er in diesem Browser gespeichert.",
+      },
+    ],
   },
   storageError: {
     title: "Speichern nicht möglich",

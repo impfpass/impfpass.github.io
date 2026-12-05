@@ -1,0 +1,123 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Camera, House, Plus } from "lucide-react";
+import type { ComponentProps } from "react";
+import { vi } from "vitest";
+import { Tour, type TourCard } from "./Tour";
+
+const CARDS: TourCard[] = [
+  { icon: House, title: "Eins", text: "Text der ersten Karte." },
+  { icon: Plus, title: "Zwei", text: "Text der zweiten Karte." },
+  { icon: Camera, title: "Drei", text: "Text der dritten Karte." },
+];
+
+function props(
+  overrides: Partial<ComponentProps<typeof Tour>> = {},
+): ComponentProps<typeof Tour> {
+  return {
+    open: true,
+    cards: CARDS,
+    dismissed: false,
+    onDismissedChange: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  };
+}
+
+it("zeigt die erste Karte als Dialog mit Fortschritt", () => {
+  render(<Tour {...props()} />);
+  expect(screen.getByRole("dialog", { name: "Eins" })).toBeTruthy();
+  expect(screen.getByText("1 von 3")).toBeTruthy();
+  expect(screen.getByText("Text der ersten Karte.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
+});
+
+it("„Weiter“ und „Zurück“ blättern, auf der letzten Karte heißt „Weiter“ „Los geht’s“", async () => {
+  const user = userEvent.setup();
+  render(<Tour {...props()} />);
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  expect(screen.getByRole("dialog", { name: "Drei" })).toBeTruthy();
+  expect(screen.getByText("3 von 3")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Los geht’s" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Weiter" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Zurück" }));
+  expect(screen.getByRole("dialog", { name: "Zwei" })).toBeTruthy();
+});
+
+it("schließt mit „Überspringen“", async () => {
+  const user = userEvent.setup();
+  const p = props();
+  render(<Tour {...p} />);
+  await user.click(screen.getByRole("button", { name: "Überspringen" }));
+  expect(p.onClose).toHaveBeenCalledTimes(1);
+});
+
+it("schließt mit „Los geht’s“", async () => {
+  const user = userEvent.setup();
+  const p = props();
+  render(<Tour {...p} />);
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  await user.click(screen.getByRole("button", { name: "Los geht’s" }));
+  expect(p.onClose).toHaveBeenCalledTimes(1);
+});
+
+it("schließt mit Escape", async () => {
+  const user = userEvent.setup();
+  const p = props();
+  render(<Tour {...p} />);
+  await user.keyboard("{Escape}");
+  expect(p.onClose).toHaveBeenCalledTimes(1);
+});
+
+it("das Kästchen meldet Änderungen und zeigt den übergebenen Zustand", async () => {
+  const user = userEvent.setup();
+  const p = props();
+  const { rerender } = render(<Tour {...p} />);
+  const box = () =>
+    screen.getByRole("checkbox", { name: "Beim Start nicht mehr zeigen" });
+  expect(box().getAttribute("aria-checked")).toBe("false");
+
+  await user.click(box());
+  expect(p.onDismissedChange).toHaveBeenCalledWith(true);
+
+  rerender(<Tour {...p} dismissed />);
+  expect(box().getAttribute("aria-checked")).toBe("true");
+});
+
+it("zeigt eine Fehlermeldung unter dem Kästchen", () => {
+  render(
+    <Tour
+      {...props({
+        error: "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+      })}
+    />,
+  );
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+  );
+});
+
+it("der Fokus steht beim Öffnen auf der Überschrift der Karte", async () => {
+  render(<Tour {...props()} />);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Eins" }),
+    ),
+  );
+});
+
+it("öffnet wieder bei der ersten Karte", async () => {
+  const user = userEvent.setup();
+  const p = props();
+  const { rerender } = render(<Tour {...p} />);
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  expect(screen.getByRole("dialog", { name: "Zwei" })).toBeTruthy();
+
+  rerender(<Tour {...p} open={false} />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  rerender(<Tour {...p} open />);
+  expect(screen.getByRole("dialog", { name: "Eins" })).toBeTruthy();
+});
