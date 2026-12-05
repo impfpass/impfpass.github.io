@@ -26,10 +26,51 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Baut beide Fassungen: die öffentliche nach dist/, die eigene nach
+      # dist/mein/. Veröffentlicht wird von main aber nur die eigene.
       - run: npm run build
+      # Ohne Release kommt auch die öffentliche Fassung aus main. Jeder andere
+      # Fehler bricht ab, statt unveröffentlichten Code an die Wurzel zu legen.
+      - name: Neueste Release finden
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if out=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>&1); then
+            echo "tag=$out" >> "$GITHUB_OUTPUT"
+          elif [ "$out" = "release not found" ]; then
+            echo "tag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "$out" >&2
+            exit 1
+          fi
+      # Erst nach dem eigenen Build, damit Tailwind dabei release/ nicht
+      # durchsucht.
+      - name: Öffentliche Fassung der Release holen
+        if: steps.release.outputs.tag != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          path: release
+      - name: Öffentliche Fassung der Release bauen
+        if: steps.release.outputs.tag != ''
+        working-directory: release
+        run: npm ci && npm run build:public
+      # Öffentlich an der Wurzel aus der neuesten Release (ohne Release aus
+      # main), die eigene Fassung unter /mein/ immer aus main.
+      - name: Seite zusammensetzen
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [ -n "$TAG" ]; then src=release/dist; else src=dist; fi
+          mkdir site
+          cp -r "$src"/. site/
+          rm -rf site/mein
+          cp -r dist/mein site/mein
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: test

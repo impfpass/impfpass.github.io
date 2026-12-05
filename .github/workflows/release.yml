@@ -1,0 +1,19 @@
+name: Release veröffentlichen
+
+# Eine veröffentlichte Release baut die Seite neu, damit ihre öffentliche
+# Fassung live geht. Der Lauf startet von main, weil die Umgebung
+# github-pages nur main erlaubt.
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --repo ${{ github.repository }} --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
