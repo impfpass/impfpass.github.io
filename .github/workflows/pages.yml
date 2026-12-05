@@ -36,13 +36,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+        # Fehlermeldungen getrennt auffangen, damit eine Warnung von gh nicht
+        # im Tag landet.
         run: |
-          if out=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>&1); then
-            echo "tag=$out" >> "$GITHUB_OUTPUT"
-          elif [ "$out" = "release not found" ]; then
+          err="$RUNNER_TEMP/gh-release.err"
+          if tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>"$err"); then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          elif [ "$(cat "$err")" = "release not found" ]; then
             echo "tag=" >> "$GITHUB_OUTPUT"
           else
-            echo "$out" >&2
+            cat "$err" >&2
             exit 1
           fi
       # Erst nach dem eigenen Build, damit Tailwind dabei release/ nicht

@@ -1,4 +1,3 @@
-import { importPageAddress } from "../importAddress";
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "wouter";
@@ -9,6 +8,7 @@ import { DEFAULT_ANSWERS, type PersonAnswers } from "@/core/model";
 import { AnswersFields } from "../answers/AnswersFields";
 import { RestoreButton } from "../backup/RestoreButton";
 import { useAppData } from "../data/AppData";
+import { importPageAddress } from "../importAddress";
 import { isStandalone, shouldShowInstallHint } from "../installHintRules";
 import { T } from "@/texts";
 import { focusFirstError } from "./focusFirstError";

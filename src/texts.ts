@@ -39,6 +39,8 @@ export const T = {
     cancel: "Abbrechen",
     close: "Schließen",
     saveFailed: "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    // Adresse der Seite ohne https://, so wie sie in den Texten steht.
+    siteHost: "impfpass.github.io",
   },
   nav: {
     label: "Hauptnavigation",

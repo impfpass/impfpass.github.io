@@ -22,6 +22,7 @@ export function dbNameFor(edition: Edition): string {
 export function dbName(): string {
   return dbNameFor(currentEdition());
 }
+
 export const DB_VERSION = 1;
 export const SETTINGS_KEY = "settings";
 

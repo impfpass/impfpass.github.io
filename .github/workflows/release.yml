@@ -14,6 +14,7 @@ jobs:
   pages:
     runs-on: ubuntu-latest
     steps:
-      - run: gh workflow run pages.yml --repo ${{ github.repository }} --ref main
+      - run: gh workflow run pages.yml --repo "$REPO" --ref main
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}

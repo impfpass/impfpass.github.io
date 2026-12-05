@@ -1,4 +1,3 @@
-import { importPageAddress } from "../importAddress";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -23,6 +22,7 @@ import {
 import type { TransferPayload } from "@/core/model";
 import { useAppData } from "../data/AppData";
 import { BackupHint } from "../entry/BackupHint";
+import { importPageAddress } from "../importAddress";
 import { T } from "@/texts";
 import { ImportPreview } from "./ImportPreview";
 import { Scanner } from "./Scanner";
