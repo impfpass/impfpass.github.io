@@ -27,7 +27,7 @@ async function fetchAll(): Promise<PageText[]> {
   for (const [i, page] of pages.entries()) {
     if (i > 0) await sleep(PAUSE_MS);
     const res = await fetchWithRetry(page.url, { headers: { "User-Agent": USER_AGENT } });
-    let text = "";
+    let text: string;
     if (res.status === 404 && page.missingIsEmpty) {
       text = "";
     } else if (res.status !== 200) {
