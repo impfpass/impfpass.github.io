@@ -74,7 +74,7 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - CI mit Node 22. Die Tests laufen vor jedem Deploy, bei Fehlern wird nicht veröffentlicht.
 - `overrides.glob` in `package.json`: workbox-build (über vite-plugin-pwa) verlangt glob 11, das veraltet ist und Sicherheitslücken hat. Der Override hebt es auf glob 14. Entfernen, sobald workbox-build selbst eine neuere Fassung verlangt; danach `npm run build` und prüfen, dass der Service Worker dieselben 26 Dateien vorab lädt.
 - Arbeitsweise TDD: erst der fehlschlagende Test, dann der Code.
-- Commit-Nachrichten im Stil `feat: …`, `fix: …`, `chore: …`, abgeschlossen mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Commit-Nachrichten im Stil `feat: …`, `fix: …`, `chore: …`, ohne `Co-Authored-By`-Zeile. Das hat der User am 2026-12-05 entschieden, weil GitHub Claude sonst als Contributor des Repos führt.
 
 ## Regeln aktualisieren
 
