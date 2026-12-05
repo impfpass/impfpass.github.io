@@ -29,46 +29,37 @@ jobs:
       # Baut beide Fassungen: die öffentliche nach dist/, die eigene nach
       # dist/mein/. Veröffentlicht wird von main aber nur die eigene.
       - run: npm run build
-      # Ohne Release kommt auch die öffentliche Fassung aus main. Jeder andere
-      # Fehler bricht ab, statt unveröffentlichten Code an die Wurzel zu legen.
+      # Ohne Release oder bei einem Fehler von gh bricht der Lauf ab, die Seite
+      # bleibt dann, wie sie ist. Unveröffentlichter Code kommt nie an die
+      # Wurzel.
       - name: Neueste Release finden
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        # Fehlermeldungen getrennt auffangen, damit eine Warnung von gh nicht
-        # im Tag landet.
+        # Nur stdout landet im Tag, Meldungen von gh gehen ins Protokoll.
         run: |
-          err="$RUNNER_TEMP/gh-release.err"
-          if tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>"$err"); then
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          elif [ "$(cat "$err")" = "release not found" ]; then
-            echo "tag=" >> "$GITHUB_OUTPUT"
-          else
-            cat "$err" >&2
+          if ! tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName) || [ -z "$tag" ]; then
+            echo "Keine Release ermittelt (Meldung von gh siehe oben), die Seite bleibt unverändert." >&2
             exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       # Erst nach dem eigenen Build, damit Tailwind dabei release/ nicht
       # durchsucht.
       - name: Öffentliche Fassung der Release holen
-        if: steps.release.outputs.tag != ''
         uses: actions/checkout@v7
         with:
           ref: ${{ steps.release.outputs.tag }}
           path: release
       - name: Öffentliche Fassung der Release bauen
-        if: steps.release.outputs.tag != ''
         working-directory: release
         run: npm ci && npm run build:public
-      # Öffentlich an der Wurzel aus der neuesten Release (ohne Release aus
-      # main), die eigene Fassung unter /mein/ immer aus main.
+      # Öffentlich an der Wurzel aus der neuesten Release, die eigene Fassung
+      # unter /mein/ aus main.
       - name: Seite zusammensetzen
-        env:
-          TAG: ${{ steps.release.outputs.tag }}
         run: |
-          if [ -n "$TAG" ]; then src=release/dist; else src=dist; fi
           mkdir site
-          cp -r "$src"/. site/
+          cp -r release/dist/. site/
           rm -rf site/mein
           cp -r dist/mein site/mein
       - uses: actions/upload-pages-artifact@v5
