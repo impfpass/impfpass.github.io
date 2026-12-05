@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { useAppData } from "./data/AppData";
 import { isStandalone, shouldShowInstallHint } from "./installHintRules";
@@ -23,11 +24,7 @@ export function InstallHint() {
     <aside className="flex items-start gap-2 rounded-lg border bg-muted p-4">
       <div className="flex flex-1 flex-col gap-2">
         <p>{T.installHint.text}</p>
-        {saveFailed && (
-          <p role="alert" className="text-destructive">
-            {T.common.saveFailed}
-          </p>
-        )}
+        {saveFailed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       </div>
       <Button
         type="button"

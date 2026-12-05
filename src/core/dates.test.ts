@@ -4,6 +4,7 @@ import {
   addYears,
   ageOn,
   formatDate,
+  formatLocalDay,
   isValidISODate,
   normalizeToPrecision,
   todayISO,
@@ -66,4 +67,10 @@ it("ageOn am Tag vor und am Geburtstag", () => {
   expect(ageOn("1967-03-01", "2027-03-01")).toBe(60);
   expect(ageOn("1968-02-29", "2027-02-27")).toBe(58);
   expect(ageOn("1968-02-29", "2027-02-28")).toBe(59);
+});
+
+it("formatLocalDay nennt den lokalen Tag eines Zeitstempels", () => {
+  expect(formatLocalDay("2026-11-27T10:00:00.000Z")).toBe("27.11.2026");
+  // Kurz vor Mitternacht UTC ist in Deutschland schon der nächste Tag.
+  expect(formatLocalDay("2026-11-27T23:30:00.000Z")).toBe("28.11.2026");
 });

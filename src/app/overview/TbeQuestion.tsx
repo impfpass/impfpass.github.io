@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -15,11 +16,7 @@ export function TbeQuestion() {
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">
       <p>{Q.question}</p>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() =>

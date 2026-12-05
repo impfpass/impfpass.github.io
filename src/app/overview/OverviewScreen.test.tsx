@@ -361,3 +361,18 @@ it("ohne gültige GTD-Adresse kein Hinweis auf die Übergabe", async () => {
   await renderWithData(<OverviewScreen />, "/", { today: TODAY });
   expect(screen.queryByText(/noch nicht im GTD/)).toBeNull();
 });
+
+it("die Fußzeile nennt das Regelwerk aus dem Kontext", async () => {
+  await seed({ persons: [testPerson({ birthDate: "1960-05-10" })] });
+  await renderWithData(<OverviewScreen />, "/", {
+    today: TODAY,
+    rulebook: {
+      ...RULEBOOK,
+      edition: "Testausgabe 2030",
+      version: "2030-01-02.1",
+    },
+  });
+  expect(
+    screen.getByText("STIKO-Stand: Testausgabe 2030, Regeln vom 02.01.2030"),
+  ).toBeTruthy();
+});

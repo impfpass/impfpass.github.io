@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { T } from "@/texts";
 import { useSaveBackup } from "../backup/useSaveBackup";
@@ -25,11 +26,7 @@ export function BackupHint() {
         {T.backupHint.question}
       </h2>
       <p>{T.backupHint.text}</p>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.backup.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.backup.saveFailed}</ErrorAlert>}
       <div className="flex flex-wrap gap-3">
         <Button type="button" onClick={() => void now()} disabled={busy}>
           {T.backupHint.now}

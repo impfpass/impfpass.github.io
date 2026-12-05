@@ -48,6 +48,11 @@ export function formatDate(date: ISODate, p: DatePrecision): string {
   return `${day}.${month}.${year}`;
 }
 
+/** Der lokale Tag eines Zeitstempels, etwa „27.11.2026“. */
+export function formatLocalDay(timestamp: string): string {
+  return formatDate(todayISO(new Date(timestamp)), "day");
+}
+
 const parts = (date: ISODate): [number, number, number] => {
   const [y, m, d] = date.split("-").map(Number);
   return [y, m, d];

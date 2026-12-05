@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { todayISO } from "@/core/dates";
 import { DEFAULT_ANSWERS, type PersonAnswers } from "@/core/model";
@@ -137,11 +138,7 @@ export function SetupScreen() {
           >
             {T.setup.startManual}
           </Button>
-          {failed && (
-            <p role="alert" className="text-destructive">
-              {T.common.saveFailed}
-            </p>
-          )}
+          {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
           <Button
             type="button"
             variant="outline"

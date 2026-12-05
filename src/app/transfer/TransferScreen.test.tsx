@@ -145,8 +145,13 @@ it("zeigt Überschrift, Anleitung und als ersten Weg das Scannen", async () => {
   expect(text.getAttribute("autocorrect")).toBe("off");
   expect(text.getAttribute("spellcheck")).toBe("false");
   // Derselbe Fokusring wie bei den Feldern der PC-App
-  expect(text.className).toContain(
-    "outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+  expect(text.className.split(" ")).toEqual(
+    expect.arrayContaining([
+      "outline-none",
+      "focus-visible:border-ring",
+      "focus-visible:ring-[3px]",
+      "focus-visible:ring-ring/50",
+    ]),
   );
   expect(screen.queryByTestId("transfer-file")).toBeNull();
 });
@@ -511,6 +516,10 @@ it("„Neu beginnen“ liest auch die folgenden Zeilen des eingefügten Texts", 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Dieser Code gehört zu einer anderen Übertragung.",
   );
+  // Der Teil vor der Zeile, die nicht passt, ist gesammelt.
+  expect(
+    screen.getByText("1 von 3 Teilen gelesen. Es fehlen noch Teil 2 und 3."),
+  ).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Neu beginnen" }));
 
   expect(

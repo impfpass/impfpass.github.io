@@ -30,8 +30,9 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - `src/core/gtd/`: Erinnerungen für die GTD-App aus der Auswertung (`reminders.ts`) und der Vergleich mit dem, was schon übergeben ist (`handover.ts`). Das Übergabeformat liegt in `src/core/formats/gtd.ts`.
 - `src/app/gtd/`: die Handy-Seite „Ins GTD übernehmen“ und der Hinweis auf noch nicht übergebene Erinnerungen.
 - `src/components/QrCode.tsx`, `src/lib/saveFile.ts` und `src/lib/copyText.ts`: gemeinsame Bausteine von Handy- und PC-App.
+- `src/components/ChoiceGroup.tsx` (Auswahl aus zwei bis vier Möglichkeiten als Tipp-Flächen) und `src/components/ErrorAlert.tsx` (Fehlermeldung als Alert): eigene Bausteine für beide Apps. Neue Auswahlgruppen und Fehlermeldungen nehmen diese statt `ToggleGroup` und `<p role="alert">` direkt.
 - `src/texts.ts`: alle sichtbaren Texte, für Oberfläche und Kern (etwa Fehlermeldungen der Sicherung). Der Kern importiert nichts aus `src/app/`, `src/import/`, `src/components/`, `react` und `react-dom`, das prüft `src/core/boundaries.test.ts`.
-- `src/components/ui/`: shadcn/ui-Bausteine (`npx shadcn@latest add <name>`). Nach dem Hinzufügen prüfen: Die CLI schreibt manchmal `import { cn } from "cn"` statt `"@/lib/utils"`, und die Standardhöhen (h-8, h-9) sind bei 18 px Grundschrift unter 44 px. Button und Input sind auf h-11 angepasst.
+- `src/components/ui/`: shadcn/ui-Bausteine (`npx shadcn@latest add <name>`). Nach dem Hinzufügen prüfen: Die CLI schreibt manchmal `import { cn } from "cn"` statt `"@/lib/utils"`, und die Standardhöhen (h-8, h-9) sind bei 18 px Grundschrift unter 44 px. Button und Input sind auf h-11 angepasst. `textarea.tsx` ist von Hand nach dem Muster von `input.tsx` geschrieben; mehrzeilige Felder nehmen `Textarea` statt `<textarea>`.
 - `src/lib/`: kleine Hilfen für die Oberfläche (`cn` aus dem Paket `cn`, das clsx und tailwind-merge ersetzt).
 - `src/test/`: Test-Setup (fake-indexeddb, cleanup).
 - `docs/`: Design, Pläne, Entwicklungsnotizen (`docs/dev-log/`).

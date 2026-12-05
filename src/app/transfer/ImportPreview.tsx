@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { diseaseLabel } from "@/core/catalog/diseases";
 import { formatDate } from "@/core/dates";
@@ -130,11 +131,7 @@ export function ImportPreview({
           );
         })}
       </ul>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-col gap-3">
         <Button
           type="button"

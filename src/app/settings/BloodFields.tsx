@@ -1,6 +1,6 @@
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   BLOOD_GROUPS,
   RHESUS_VALUES,
@@ -8,9 +8,13 @@ import {
   type Rhesus,
 } from "@/core/model";
 import { T } from "@/texts";
-import { CHOICE_ITEM_CLASS } from "../styles";
 
 const B = T.settings.blood;
+const GROUP_OPTIONS = BLOOD_GROUPS.map((g) => ({
+  value: g,
+  label: B.groups[g],
+}));
+const RHESUS_OPTIONS = RHESUS_VALUES.map((r) => ({ value: r, label: B[r] }));
 /** Rhesusformeln im Pass sind kurz, etwa „CcD.ee“. */
 const FORMULA_MAX = 20;
 
@@ -36,45 +40,27 @@ export function BloodFields(props: {
         <p id={`${groupId}-label`} className="font-medium">
           {B.group}
         </p>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={1}
-          value={props.group ?? ""}
+        <ChoiceGroup
+          clearable
           aria-labelledby={`${groupId}-label`}
           aria-describedby={clearId}
-          onValueChange={(v) =>
-            props.onGroup(v ? (v as BloodGroup) : undefined)
-          }
-          className="grid w-full grid-cols-4"
-        >
-          {BLOOD_GROUPS.map((g) => (
-            <ToggleGroupItem key={g} value={g} className={CHOICE_ITEM_CLASS}>
-              {B.groups[g]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          options={GROUP_OPTIONS}
+          value={props.group}
+          onChange={props.onGroup}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <p id={`${rhesusId}-label`} className="font-medium">
           {B.rhesus}
         </p>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={1}
-          value={props.rhesus ?? ""}
+        <ChoiceGroup
+          clearable
           aria-labelledby={`${rhesusId}-label`}
           aria-describedby={clearId}
-          onValueChange={(v) => props.onRhesus(v ? (v as Rhesus) : undefined)}
-          className="grid w-full grid-cols-2"
-        >
-          {RHESUS_VALUES.map((r) => (
-            <ToggleGroupItem key={r} value={r} className={CHOICE_ITEM_CLASS}>
-              {B[r]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          options={RHESUS_OPTIONS}
+          value={props.rhesus}
+          onChange={props.onRhesus}
+        />
       </div>
       <p id={clearId} className="text-muted-foreground">
         {B.clearHint}

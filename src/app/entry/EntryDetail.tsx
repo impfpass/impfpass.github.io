@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,11 +89,7 @@ export function EntryDetail({ id }: { id: string }) {
         <Field label={T.entry.note} value={v.note} />
         <Field label={T.entry.source.label} value={T.entry.source[v.source]} />
       </dl>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-col gap-3">
         <Button asChild>
           <Link href={`/impfungen/${v.id}/bearbeiten`}>{T.entry.edit}</Link>

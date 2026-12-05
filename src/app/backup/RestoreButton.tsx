@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { formatDate, todayISO } from "@/core/dates";
+import { formatLocalDay } from "@/core/dates";
 import {
   BackupError,
   MAX_BACKUP_BYTES,
@@ -61,9 +62,7 @@ export function RestoreButton() {
     }
   }
 
-  const created = pending
-    ? formatDate(todayISO(new Date(pending.createdAt)), "day")
-    : "";
+  const created = pending ? formatLocalDay(pending.createdAt) : "";
   const names = pending
     ? pending.persons.map((p) => p.name).filter(Boolean)
     : [];
@@ -86,11 +85,7 @@ export function RestoreButton() {
         onChange={onFile}
         data-testid="restore-input"
       />
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
       {done && <p role="status">{T.backup.restored}</p>}
       <AlertDialog
         open={pending !== null}

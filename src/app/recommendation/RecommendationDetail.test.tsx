@@ -65,18 +65,59 @@ it("zeigt Begründung, Fundstelle und Impfungen", async () => {
 
 it("zeigt „Gilt seit“ aus der Änderungsliste", async () => {
   await seedTd();
-  RULEBOOK.changes.push({
-    version: "x.1",
-    ids: ["td"],
-    validSince: "2026-01-15",
-    text: "Neu.",
+  await renderWithData(<RecommendationDetail id="td" />, "/empfehlungen/td", {
+    today: TODAY,
+    rulebook: {
+      ...RULEBOOK,
+      changes: [
+        { version: "x.1", ids: ["td"], validSince: "2026-01-15", text: "Neu." },
+      ],
+    },
   });
-  try {
-    await open("td");
-    expect(screen.getByText("Gilt seit 15.01.2026")).toBeTruthy();
-  } finally {
-    RULEBOOK.changes.pop();
-  }
+  expect(screen.getByText("Gilt seit 15.01.2026")).toBeTruthy();
+});
+
+describe("Angaben zur Regel aus dem Regelwerk im Kontext", () => {
+  const withZoster = (change: Partial<(typeof RULEBOOK.rules)[number]>) => ({
+    ...RULEBOOK,
+    rules: RULEBOOK.rules.map((r) =>
+      r.id === "zoster" ? { ...r, ...change } : r,
+    ),
+  });
+  const openZoster = (rulebook: typeof RULEBOOK) =>
+    renderWithData(
+      <RecommendationDetail id="zoster" />,
+      "/empfehlungen/zoster",
+      { today: TODAY, rulebook },
+    );
+
+  it("nennt die Zielgruppe der Regel", async () => {
+    await seed({
+      persons: [
+        testPerson({
+          birthDate: "1990-05-10",
+          answers: { ...DEFAULT_ANSWERS, chronicIllness: true },
+        }),
+      ],
+    });
+    await openZoster(withZoster({ discussTargetGroup: "Testgruppe" }));
+    expect(
+      screen.getByText(
+        "Die STIKO empfiehlt sie früher oder zusätzlich für: Testgruppe",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("lässt den Hinweis auf die frühere Empfehlung weg, wenn die Regel ihn nicht vorsieht", async () => {
+    await seed({ persons: [testPerson({ birthDate: "1990-05-10" })] });
+    await openZoster(withZoster({ discussEarlier: false }));
+    expect(screen.getByRole("heading", { name: "Gürtelrose" })).toBeTruthy();
+    expect(
+      screen.queryByText(
+        "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
+      ),
+    ).toBeNull();
+  });
 });
 
 it("„Möchte ich nicht“ blendet aus, „Wieder anzeigen“ holt zurück", async () => {

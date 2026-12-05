@@ -1,10 +1,9 @@
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { PersonAnswers } from "@/core/model";
 import { T } from "@/texts";
-import { CHOICE_ITEM_CLASS } from "../styles";
 
 type Job = PersonAnswers["job"];
 
@@ -57,28 +56,13 @@ export function AnswersFields(props: {
         <p id={`${fsmeId}-label`} className="font-medium">
           {T.answers.fsmeQuestion}
         </p>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={1}
-          value={value.fsme}
+        <ChoiceGroup
           aria-labelledby={`${fsmeId}-label`}
           aria-describedby={`${fsmeId}-help`}
-          onValueChange={(v) =>
-            v && onChange({ ...value, fsme: v as PersonAnswers["fsme"] })
-          }
-          className="grid w-full grid-cols-3"
-        >
-          {FSME_OPTIONS.map((o) => (
-            <ToggleGroupItem
-              key={o.value}
-              value={o.value}
-              className={CHOICE_ITEM_CLASS}
-            >
-              {o.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          options={FSME_OPTIONS}
+          value={value.fsme}
+          onChange={(fsme) => onChange({ ...value, fsme })}
+        />
         <p id={`${fsmeId}-help`} className="text-muted-foreground">
           {T.answers.fsmeHelp}
         </p>

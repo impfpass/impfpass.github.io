@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDate, todayISO } from "@/core/dates";
+import { formatLocalDay, todayISO } from "@/core/dates";
 import { gtdAddress, normalizeGtdAddress } from "@/core/formats/gtd";
 import type { Person, PersonAnswers } from "@/core/model";
 import { AnswersFields } from "../answers/AnswersFields";
@@ -112,11 +113,7 @@ function AnswersForm({ person }: { person: Person }) {
         value={answers}
         onChange={(next) => void change(next)}
       />
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );
 }
@@ -183,11 +180,7 @@ function RemindersSection() {
           {T.settings.seasonDayHelp}
         </p>
       </div>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );
 }
@@ -265,7 +258,7 @@ function BackupSection() {
   const { settings } = useAppData();
   const { save, busy, failed } = useSaveBackup();
   const last = settings.lastBackupAt
-    ? formatDate(todayISO(new Date(settings.lastBackupAt)), "day")
+    ? formatLocalDay(settings.lastBackupAt)
     : null;
 
   return (
@@ -275,11 +268,7 @@ function BackupSection() {
       <Button type="button" onClick={() => void save()} disabled={busy}>
         {T.backup.save}
       </Button>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.backup.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.backup.saveFailed}</ErrorAlert>}
       <RestoreButton />
     </div>
   );
@@ -287,6 +276,18 @@ function BackupSection() {
 
 const LINK_CLASS =
   "flex min-h-12 items-center justify-between rounded-md border px-4";
+
+/** Abschnitt der Einstellungen mit seiner Überschrift. */
+function Section(props: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={props.id} className="flex flex-col gap-4">
+      <h2 id={props.id} className="text-lg font-semibold">
+        {props.title}
+      </h2>
+      {props.children}
+    </section>
+  );
+}
 
 export function SettingsScreen() {
   const { status, person, restoreCount } = useAppData();
@@ -296,65 +297,29 @@ export function SettingsScreen() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">{T.settings.title}</h1>
-      <section
-        aria-labelledby="settings-profile"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-profile" className="text-lg font-semibold">
-          {T.settings.profile}
-        </h2>
+      <Section id="settings-profile" title={T.settings.profile}>
         {person && <ProfileForm key={formKey} person={person} />}
-      </section>
-      <section
-        aria-labelledby="settings-answers"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-answers" className="text-lg font-semibold">
-          {T.answers.title}
-        </h2>
+      </Section>
+      <Section id="settings-answers" title={T.answers.title}>
         {person && <AnswersForm key={formKey} person={person} />}
-      </section>
-      <section
-        aria-labelledby="settings-reminders"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-reminders" className="text-lg font-semibold">
-          {T.settings.reminders}
-        </h2>
+      </Section>
+      <Section id="settings-reminders" title={T.settings.reminders}>
         <RemindersSection />
-      </section>
-      <section
-        aria-labelledby="settings-gtd-title"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-gtd-title" className="text-lg font-semibold">
-          {T.settings.gtd}
-        </h2>
+      </Section>
+      <Section id="settings-gtd-title" title={T.settings.gtd}>
         {/* Erst nach dem Laden, sonst stünde die gespeicherte Adresse nicht im Feld. */}
         {status === "ready" && <GtdSection key={restoreCount} />}
-      </section>
-      <section
-        aria-labelledby="settings-transfer"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-transfer" className="text-lg font-semibold">
-          {T.settings.transfer}
-        </h2>
+      </Section>
+      <Section id="settings-transfer" title={T.settings.transfer}>
         <p>{T.settings.transferText}</p>
         <Link href="/uebernehmen" className={LINK_CLASS}>
           {T.settings.transfer}
           <ChevronRight aria-hidden="true" className="size-5" />
         </Link>
-      </section>
-      <section
-        aria-labelledby="settings-backup"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="settings-backup" className="text-lg font-semibold">
-          {T.settings.backup}
-        </h2>
+      </Section>
+      <Section id="settings-backup" title={T.settings.backup}>
         <BackupSection />
-      </section>
+      </Section>
       <Link href="/einstellungen/info" className={LINK_CLASS}>
         {T.info.title}
         <ChevronRight aria-hidden="true" className="size-5" />

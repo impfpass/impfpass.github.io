@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/core/dates";
 import { gtdAddress, gtdLink, gtdText } from "@/core/formats/gtd";
 import { buildPayload, type GtdChanges } from "@/core/gtd/handover";
@@ -141,12 +143,12 @@ export function GtdScreen() {
             <p role="alert">{G.copyFailed}</p>
             <label className="flex flex-col gap-2">
               <span>{G.textLabel}</span>
-              <textarea
+              <Textarea
                 ref={textRef}
                 readOnly
                 value={text}
                 rows={4}
-                className="rounded-md border bg-transparent p-3 font-mono text-sm break-all"
+                className="font-mono text-sm break-all"
               />
             </label>
             <Button
@@ -167,11 +169,7 @@ export function GtdScreen() {
       <h1 className="text-2xl font-semibold">{G.title}</h1>
       {body}
       {message && <p role="status">{message}</p>}
-      {saveFailed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {saveFailed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );
 }

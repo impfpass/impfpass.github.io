@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import type { Notice } from "@/core/model";
 import { T } from "@/texts";
@@ -34,11 +35,7 @@ export function NoticeBanner({ notices }: { notices: Notice[] }) {
           );
         })}
       </ul>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <Button
         className="self-start"
         onClick={() => {

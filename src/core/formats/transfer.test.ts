@@ -12,11 +12,13 @@ import {
   missingParts,
   newTransferId,
   QR_PART_CHARS,
+  readTransferLines,
   readTransferText,
   toTextLine,
   TransferError,
   transferFileName,
   type TransferCollector,
+  type TransferReading,
 } from "./transfer";
 
 const CREATED_AT = "2026-11-27T10:00:00.000Z";
@@ -69,6 +71,12 @@ function errorCode(fn: () => unknown): string {
     throw e;
   }
   throw new Error("kein Fehler geworfen");
+}
+
+/** Code, mit dem das Lesen gescheitert ist. */
+function failure(reading: TransferReading): string {
+  if ("failed" in reading) return reading.failed;
+  throw new Error("nicht gescheitert");
 }
 
 function collect(lines: readonly string[]): TransferCollector {
@@ -203,10 +211,13 @@ describe("encodeTransfer und readTransferText", () => {
     expect(readTransferText(text.join("\n"))).toEqual({ payload });
   });
 
-  it("meldet fehlende Teile, wenn nicht alle Zeilen im Text stehen", () => {
+  it("sammelt die Teile, wenn nicht alle Zeilen im Text stehen", () => {
     const lines = encodeTransfer(typical(50), 200);
-    const result = readTransferText([lines[0], lines[2]].join("\n"));
-    expect("missing" in result && result.missing).toEqual(
+    const collector = collect([lines[0], lines[2]]);
+    expect(readTransferText([lines[0], lines[2]].join("\n"))).toEqual({
+      collector,
+    });
+    expect(missingParts(collector)).toEqual(
       Array.from({ length: lines.length }, (_, i) => i + 1).filter(
         (n) => n !== 1 && n !== 3,
       ),
@@ -214,10 +225,8 @@ describe("encodeTransfer und readTransferText", () => {
   });
 
   it("ohne Teilzeile ist es keine Übertragung", () => {
-    expect(errorCode(() => readTransferText("Hallo\n\nWelt"))).toBe(
-      "notTransfer",
-    );
-    expect(errorCode(() => readTransferText(""))).toBe("notTransfer");
+    expect(failure(readTransferText("Hallo\n\nWelt"))).toBe("notTransfer");
+    expect(failure(readTransferText(""))).toBe("notTransfer");
   });
 
   it("Dateiname mit dem lokalen Datum", () => {
@@ -289,9 +298,189 @@ describe("mehrere Übertragungen in einem Text", () => {
   it("Teile zweier unvollständiger Übertragungen bleiben ein Fehler", () => {
     const one = encodeTransfer(typical(50, "FIRST1"), 200);
     const two = encodeTransfer(typical(50, "SECND2"), 200);
-    expect(errorCode(() => readTransferText([one[0], two[0]].join("\n")))).toBe(
+    expect(failure(readTransferText([one[0], two[0]].join("\n")))).toBe(
       "otherTransfer",
     );
+  });
+
+  it("gemeldet wird der Fehler der ersten Zeile, die nicht passt", () => {
+    const one = encodeTransfer(typical(50, "FIRST1"), 200);
+    const two = encodeTransfer(typical(50, "SECND2"), 200);
+    const cut = "IP:1:1/1:ABCDEF:QED8W";
+    expect(readTransferText([one[0], two[0], cut].join("\n"))).toEqual({
+      failed: "otherTransfer",
+      collector: collect([one[0]]),
+      restartLines: [two[0], cut],
+    });
+    expect(readTransferText([one[0], cut, two[0]].join("\n"))).toEqual({
+      failed: "corrupt",
+      collector: collect([one[0]]),
+      startOver: true,
+    });
+  });
+
+  it("neben einer lesbaren zählt eine vollständige, aber nicht lesbare Übertragung nur mit", () => {
+    const [unreadable] = packParts({
+      i: "TEST01",
+      c: newer.createdAt,
+      e: [["2016-12-05", "neuvax-2030"]],
+    });
+    const readable = encodeTransfer(older);
+    for (const text of [
+      [unreadable, ...readable],
+      [...readable, unreadable],
+    ]) {
+      expect(readTransferText(text.join("\n"))).toEqual({
+        payload: older,
+        skipped: 1,
+      });
+    }
+  });
+});
+
+describe("Lesen zu schon gesammelten Teilen", () => {
+  const p = typical(50);
+  const lines = encodeTransfer(p, 200);
+  const other = encodeTransfer(typical(50, "OTHER1"), 200);
+  const cut = "IP:1:1/1:ABCDEF:QED8W";
+
+  it("Zeile für Zeile wächst der Sammler, mit dem letzten Teil ist die Übertragung da", () => {
+    expect(lines.length).toBeGreaterThanOrEqual(4);
+    expect(readTransferLines([lines[0]], null)).toEqual({
+      collector: collect([lines[0]]),
+    });
+    expect(readTransferLines(lines.slice(1), collect([lines[0]]))).toEqual({
+      payload: p,
+    });
+  });
+
+  it("ohne Zeilen bleibt der Sammler, wie er ist", () => {
+    const collected = collect([lines[0]]);
+    expect(readTransferLines([], collected)).toEqual({ collector: collected });
+    expect(readTransferLines([], null)).toEqual({ collector: null });
+  });
+
+  it("Zeilen nach der vollständigen Übertragung bleiben ungelesen", () => {
+    expect(readTransferLines([...lines, cut, other[0]], null)).toEqual({
+      payload: p,
+    });
+  });
+
+  it("ein Teil einer anderen Übertragung: neu beginnen ab dieser Zeile, die Teile davor bleiben", () => {
+    const reading = readTransferLines(
+      [lines[1], other[0], other[1]],
+      collect([lines[0]]),
+    );
+    expect(reading).toEqual({
+      failed: "otherTransfer",
+      collector: collect([lines[0], lines[1]]),
+      restartLines: [other[0], other[1]],
+    });
+    expect(reading).not.toHaveProperty("startOver");
+  });
+
+  it("eine beschädigte Zeile neben gesammelten Teilen: weiter geht es nur von vorn", () => {
+    const collected = collect([lines[0]]);
+    const reading = readTransferLines([cut, lines[1]], collected);
+    expect(reading).toEqual({
+      failed: "corrupt",
+      collector: collected,
+      startOver: true,
+    });
+    expect(reading).not.toHaveProperty("restartLines");
+  });
+
+  it("ohne gesammelte Teile gibt es nach einem Fehler nichts zu verwerfen", () => {
+    const reading = readTransferLines([cut, lines[0]], null);
+    expect(reading).toEqual({ failed: "corrupt", collector: null });
+    expect(reading).not.toHaveProperty("startOver");
+    expect(reading).not.toHaveProperty("restartLines");
+  });
+
+  it("Teile aus demselben Aufruf zählen als gesammelt", () => {
+    expect(readTransferLines([lines[0], other[0]], null)).toEqual({
+      failed: "otherTransfer",
+      collector: collect([lines[0]]),
+      restartLines: [other[0]],
+    });
+  });
+
+  it("lässt sich die vollständige Übertragung nicht lesen, sind ihre Teile weg", () => {
+    const [line] = packParts({
+      i: "TEST01",
+      c: CREATED_AT,
+      e: [["2016-12-05", "neuvax-2030"]],
+    });
+    const reading = readTransferLines([line], null);
+    expect(reading).toEqual({ failed: "tooNew", collector: null });
+    expect(reading).not.toHaveProperty("startOver");
+  });
+
+  it("auch die schon gesammelten Teile einer nicht lesbaren Übertragung sind weg", () => {
+    const parts = packParts({
+      i: "TEST01",
+      c: CREATED_AT,
+      e: typicalEntries(300).map((e) => [e.date, "neuvax-2030"]),
+    });
+    expect(parts.length).toBeGreaterThan(1);
+    const reading = readTransferLines(parts.slice(1), collect([parts[0]]));
+    expect(reading).toEqual({ failed: "tooNew", collector: null });
+    expect(reading).not.toHaveProperty("startOver");
+    expect(reading).not.toHaveProperty("restartLines");
+  });
+
+  it("Text ergänzt die gesammelten Teile", () => {
+    const collected = collect([lines[0]]);
+    expect(readTransferText(lines.slice(1).join("\n"), collected)).toEqual({
+      payload: p,
+    });
+    expect(readTransferText(["Hallo", lines[1]].join("\n"), collected)).toEqual(
+      { collector: collect([lines[0], lines[1]]) },
+    );
+  });
+
+  it("eine vollständige Übertragung im Text gilt, auch neben gesammelten Teilen einer anderen", () => {
+    expect(readTransferText(lines.join("\n"), collect([other[0]]))).toEqual({
+      payload: p,
+    });
+  });
+
+  it("Text ohne Teilzeile: mit gesammelten Teilen geht es nur von vorn weiter", () => {
+    const collected = collect([lines[0]]);
+    expect(readTransferText("Hallo\nWelt", collected)).toEqual({
+      failed: "notTransfer",
+      collector: collected,
+      startOver: true,
+    });
+    const reading = readTransferText("Hallo\nWelt");
+    expect(reading).toEqual({ failed: "notTransfer", collector: null });
+    expect(reading).not.toHaveProperty("startOver");
+  });
+
+  it("fremde Zeilen im Text gehören nicht zu den Zeilen für den Neuanfang", () => {
+    const collected = collect([lines[0]]);
+    const text = ["Hallo", other[0], "Gruß", other[1]].join("\n");
+    expect(readTransferText(text, collected)).toEqual({
+      failed: "otherTransfer",
+      collector: collected,
+      restartLines: [other[0], other[1]],
+    });
+  });
+
+  it("eine Zeile aus einer neueren App gilt nicht als vollständige Übertragung, auch neben einer lesbaren", () => {
+    const [newer] = packParts(
+      { i: "NEWAPP", c: CREATED_AT, e: [] },
+      { version: 2, id: "NEWAPP" },
+    );
+    const [line] = encodeTransfer(typical(2), Infinity);
+    expect(readTransferText([newer, line].join("\n"))).toEqual({
+      failed: "tooNew",
+      collector: null,
+    });
+    // Steht die lesbare zuerst, ist sie fertig, bevor die andere Zeile drankommt.
+    expect(readTransferText([line, newer].join("\n"))).toEqual({
+      payload: typical(2),
+    });
   });
 });
 
@@ -510,9 +699,7 @@ Gruß`);
 
   it("eine abgeschnittene Zeile im Text wird nicht als fremde Zeile übergangen", () => {
     expect(
-      errorCode(() =>
-        readTransferText("Hallo\nIP:1:1/1:ABCDEF:QED8W\nViele Grüße"),
-      ),
+      failure(readTransferText("Hallo\nIP:1:1/1:ABCDEF:QED8W\nViele Grüße")),
     ).toBe("corrupt");
   });
 
@@ -528,20 +715,22 @@ Gruß`);
   });
 
   it("eine abgeschnittene Zeile ohne weitere Teile ist beschädigt, nicht keine Übertragung", () => {
-    expect(
-      errorCode(() => readTransferText("IP:1:1/1:ABCDEF:QED8W\nGruß")),
-    ).toBe("corrupt");
+    expect(failure(readTransferText("IP:1:1/1:ABCDEF:QED8W\nGruß"))).toBe(
+      "corrupt",
+    );
   });
 
   it("eine abgeschnittene Zeile neben unvollständigen Teilen ist beschädigt", () => {
     const lines = encodeTransfer(typical(50), 200);
     expect(lines.length).toBeGreaterThan(2);
     const cut = "IP:1:1/1:ABCDEF:QED8W";
-    expect(errorCode(() => readTransferText([lines[0], cut].join("\n")))).toBe(
+    expect(failure(readTransferText([lines[0], cut].join("\n")))).toBe(
       "corrupt",
     );
-    // Ohne beschädigte Zeile bleibt es bei den fehlenden Teilen.
-    expect("missing" in readTransferText(lines[0])).toBe(true);
+    // Ohne beschädigte Zeile bleibt es bei den gesammelten Teilen.
+    expect(readTransferText(lines[0])).toEqual({
+      collector: collect([lines[0]]),
+    });
   });
 
   it("Version 2 stammt aus einer neueren App", () => {
@@ -582,7 +771,7 @@ describe("Inhalt der Übertragung", () => {
 
   it("unbekannter Impfstoff oder unbekannte Krankheit stammt aus einer neueren App", () => {
     expect(
-      errorCode(() =>
+      failure(
         read({
           i: "TEST01",
           c: CREATED_AT,
@@ -591,7 +780,7 @@ describe("Inhalt der Übertragung", () => {
       ),
     ).toBe("tooNew");
     expect(
-      errorCode(() =>
+      failure(
         read({
           i: "TEST01",
           c: CREATED_AT,
@@ -623,10 +812,9 @@ describe("Inhalt der Übertragung", () => {
       [1, 2, 3],
       "Hallo",
     ]) {
-      expect(
-        errorCode(() => read(wire)),
-        JSON.stringify(wire).slice(0, 80),
-      ).toBe("corrupt");
+      expect(failure(read(wire)), JSON.stringify(wire).slice(0, 80)).toBe(
+        "corrupt",
+      );
     }
   });
 
@@ -658,9 +846,7 @@ describe("Inhalt der Übertragung", () => {
 
   it("ID im Inhalt muss zur ID der Zeilen passen", () => {
     expect(
-      errorCode(() =>
-        read({ i: "OTHER1", c: CREATED_AT, e: [] }, { id: "TEST01" }),
-      ),
+      failure(read({ i: "OTHER1", c: CREATED_AT, e: [] }, { id: "TEST01" })),
     ).toBe("corrupt");
   });
 
@@ -675,7 +861,7 @@ describe("Inhalt der Übertragung", () => {
     expect(read(wire(MAX_TRANSFER_BYTES - overhead))).toEqual({
       payload: { id: "TEST01", createdAt: CREATED_AT, entries: [] },
     });
-    expect(errorCode(() => read(wire(MAX_TRANSFER_BYTES - overhead + 1)))).toBe(
+    expect(failure(read(wire(MAX_TRANSFER_BYTES - overhead + 1)))).toBe(
       "corrupt",
     );
   });

@@ -365,60 +365,154 @@ export function joinWrappedLines(lines: readonly string[]): string[] {
 }
 
 /**
- * Liest eingefügten Text oder eine Datei mit einer oder mehreren Teilzeilen.
- * Leerzeilen und fremde Zeilen, etwa aus einer E-Mail, werden übersprungen,
- * umgebrochene Teilzeilen verbunden. Beschädigte Zeilen werden ebenfalls
- * übersprungen und gemerkt: Sie zählen nur, wenn keine Übertragung vollständig
- * wird.
- *
- * Stehen mehrere Übertragungen im Text, etwa nach zweimaligem Senden, gilt die
- * neueste vollständige; bei gleichem Zeitpunkt die spätere im Text. `skipped`
- * zählt dann die übrigen, vollständig oder nicht. Ist keine vollständig, bleibt
- * es beim Fehler „andere Übertragung“.
+ * Was das Lesen ergeben hat: die fertige Übertragung, den Stand der
+ * gesammelten Teile oder einen Fehler. Nach einem Fehler stehen in `collector`
+ * die bis dahin gesammelten Teile. Er ist `null`, wenn es keine gab oder die
+ * vollständige Übertragung sich nicht lesen ließ.
  */
-export function readTransferText(
-  text: string,
-):
-  | { payload: TransferPayload; skipped?: number }
-  | { collector: TransferCollector; missing: number[] } {
+export type TransferReading =
+  | {
+      payload: TransferPayload;
+      /** Weitere Übertragungen im selben Text, vollständig oder nicht. */
+      skipped?: number;
+    }
+  | { collector: TransferCollector | null }
+  | {
+      failed: TransferErrorCode;
+      collector: TransferCollector | null;
+      /**
+       * Die Zeilen ab der, die nicht zu den gesammelten Teilen passt, aber
+       * allein taugt: Mit ihnen kann eine neue Übertragung beginnen.
+       */
+      restartLines?: readonly string[];
+      /** Die Zeile taugt auch allein nicht. Weiter geht es nur ohne die gesammelten Teile. */
+      startOver?: true;
+    };
+
+function codeOf(e: unknown): TransferErrorCode {
+  return e instanceof TransferError ? e.code : "corrupt";
+}
+
+/** Kann eine neue Übertragung mit dieser Zeile beginnen? */
+function canStartWith(line: string): boolean {
+  try {
+    parsePart(line);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Zeilen ohne Teil einer Übertragung, etwa Gruß und Unterschrift einer E-Mail. */
+function isForeignLine(line: string): boolean {
+  try {
+    parsePart(line);
+    return false;
+  } catch (e) {
+    return codeOf(e) === "notTransfer";
+  }
+}
+
+/**
+ * Nimmt Teilzeilen zu den gesammelten Teilen auf, eine gescannte oder mehrere
+ * aus einem Text. Mit dem letzten fehlenden Teil ist die Übertragung fertig;
+ * Zeilen danach bleiben ungelesen. Scheitert eine Zeile, bleiben die Teile
+ * davor gesammelt. Lässt sich die vollständige Übertragung nicht lesen, sind
+ * ihre Teile verworfen.
+ */
+export function readTransferLines(
+  lines: readonly string[],
+  collected: TransferCollector | null,
+): TransferReading {
+  let collector = collected;
+  for (const [i, line] of lines.entries()) {
+    let next: TransferCollector;
+    try {
+      next = addPart(collector, line).collector;
+    } catch (e) {
+      const failed = codeOf(e);
+      // Ohne gesammelte Teile gibt es nichts zu verwerfen.
+      if (collector === null) return { failed, collector };
+      return canStartWith(line)
+        ? { failed, collector, restartLines: lines.slice(i) }
+        : { failed, collector, startOver: true };
+    }
+    if (missingParts(next).length > 0) {
+      collector = next;
+      continue;
+    }
+    try {
+      return { payload: decodeCollected(next) };
+    } catch (e) {
+      return { failed: codeOf(e), collector: null };
+    }
+  }
+  return { collector };
+}
+
+/**
+ * Die neueste vollständige Übertragung in den Zeilen, ohne Rücksicht auf
+ * schon gesammelte Teile. Fremde und beschädigte Zeilen stören dabei nicht.
+ * Bei gleichem Zeitpunkt gilt die spätere im Text. `null`, wenn keine
+ * vollständig und lesbar ist oder eine Zeile aus einer neueren App stammt.
+ */
+function newestComplete(
+  lines: readonly string[],
+): { payload: TransferPayload; skipped?: number } | null {
   const collectors = new Map<string, TransferCollector>();
-  let damaged = false;
-  for (const line of joinWrappedLines(text.split(/\r\n|\r|\n/))) {
+  for (const line of lines) {
     try {
       const { id } = parsePart(line);
       collectors.set(id, addPart(collectors.get(id) ?? null, line).collector);
     } catch (e) {
-      if (e instanceof TransferError && e.code === "notTransfer") continue;
-      if (e instanceof TransferError && e.code === "corrupt") {
-        damaged = true;
-        continue;
-      }
-      throw e;
+      const code = codeOf(e);
+      if (code !== "notTransfer" && code !== "corrupt") return null;
     }
-  }
-  const all = [...collectors.values()];
-  const complete = all.filter((c) => missingParts(c).length === 0);
-  if (complete.length === 0) {
-    if (all.length === 0) {
-      throw new TransferError(damaged ? "corrupt" : "notTransfer");
-    }
-    if (damaged) throw new TransferError("corrupt");
-    if (all.length > 1) throw new TransferError("otherTransfer");
-    return { collector: all[0], missing: missingParts(all[0]) };
   }
   let newest: TransferPayload | null = null;
-  let failure: unknown = null;
-  for (const c of complete) {
+  for (const c of collectors.values()) {
+    if (missingParts(c).length > 0) continue;
     try {
       const payload = decodeCollected(c);
       if (!newest || payload.createdAt >= newest.createdAt) newest = payload;
-    } catch (e) {
-      failure ??= e;
+    } catch {
+      // Nicht lesbar: Den Fehler meldet das Lesen Zeile für Zeile.
     }
   }
-  if (!newest) throw failure;
-  const skipped = all.length - 1;
+  if (!newest) return null;
+  const skipped = collectors.size - 1;
   return skipped > 0 ? { payload: newest, skipped } : { payload: newest };
+}
+
+/**
+ * Liest eingefügten Text oder eine Datei mit einer oder mehreren Teilzeilen.
+ * Leerzeilen und fremde Zeilen, etwa aus einer E-Mail, werden übersprungen,
+ * umgebrochene Teilzeilen verbunden.
+ *
+ * Steht eine vollständige Übertragung im Text, gilt sie, auch neben schon
+ * gesammelten Teilen: Datei und Text vom PC sind ein einziger Teil 1/1, und
+ * gescannte Teile derselben Übertragung sind anders geteilt. Stehen mehrere
+ * im Text, etwa nach zweimaligem Senden, gilt die neueste; `skipped` zählt
+ * dann die übrigen. Beschädigte Zeilen stören in diesem Fall nicht.
+ *
+ * Sonst kommen die Zeilen der Reihe nach zu den gesammelten Teilen, wie in
+ * `readTransferLines`.
+ */
+export function readTransferText(
+  text: string,
+  collected: TransferCollector | null = null,
+): TransferReading {
+  const lines = joinWrappedLines(text.split(/\r\n|\r|\n/));
+  const whole = newestComplete(lines);
+  if (whole) return whole;
+  const parts = lines.filter((line) => !isForeignLine(line));
+  if (parts.length === 0) {
+    // Wie nach einem fremden Code bleiben gesammelte Teile, bis man von vorn beginnt.
+    return collected === null
+      ? { failed: "notTransfer", collector: null }
+      : { failed: "notTransfer", collector: collected, startOver: true };
+  }
+  return readTransferLines(parts, collected);
 }
 
 /** Dateiname mit dem lokalen Datum, etwa `impfpass-uebertragung-2026-11-27.txt`. */

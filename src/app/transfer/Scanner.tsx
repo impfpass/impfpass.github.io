@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { T } from "@/texts";
 import { fitWithin, isRepeat, scanFrame } from "./scanFrame";
@@ -158,9 +159,7 @@ export function Scanner({
       />
       {error ? (
         <div className="flex flex-col gap-3">
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
+          <ErrorAlert>{error}</ErrorAlert>
           <div className="flex flex-wrap gap-3">
             <Button
               type="button"

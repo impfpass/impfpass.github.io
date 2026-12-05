@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { DISEASES } from "@/core/catalog/diseases";
 import { formatDate } from "@/core/dates";
 import { needsTbeQuestion } from "@/core/rules/questions";
-import { RULEBOOK } from "@/core/rules/rulebook";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { GtdBanner } from "../gtd/GtdBanner";
@@ -19,8 +18,14 @@ import { TbeQuestion } from "./TbeQuestion";
 const LIGHTS: Light[] = ["red", "yellow", "green", "grey"];
 
 export function OverviewScreen() {
-  const { person, vaccinations, decisions, recommendations, ruleState } =
-    useAppData();
+  const {
+    person,
+    vaccinations,
+    decisions,
+    recommendations,
+    ruleState,
+    rulebook,
+  } = useAppData();
   const groups = groupForOverview(recommendations, vaccinations);
   const notices = ruleState?.notices ?? [];
   const under18 = recommendations.length === 0;
@@ -147,8 +152,8 @@ export function OverviewScreen() {
       <footer className="flex flex-col gap-1 text-muted-foreground">
         <p>
           {T.overview.footerEdition(
-            RULEBOOK.edition,
-            formatDate(RULEBOOK.version.slice(0, 10), "day"),
+            rulebook.edition,
+            formatDate(rulebook.version.slice(0, 10), "day"),
           )}
         </p>
         <p>{T.overview.footerAdvice}</p>

@@ -1,13 +1,14 @@
 import { useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
-import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 
 /** Begründung einer „Mit dem Arzt besprechen“-Empfehlung, auch im Detail. */
 export function DiscussReason({ rec }: { rec: Recommendation }) {
-  const rule = RULEBOOK.rules.find((r) => r.id === rec.id);
+  const { rulebook } = useAppData();
+  const rule = rulebook.rules.find((r) => r.id === rec.id);
   const normalAge = rec.reason.kind === "discuss" ? rec.reason.normalAge : null;
   const serology =
     rec.reason.kind === "discuss" && rec.reason.topic === "serology";
@@ -39,11 +40,7 @@ export function DiscussCard({ rec }: { rec: Recommendation }) {
     <li className="flex flex-col gap-2 rounded-lg border p-4">
       <p className="font-medium">{T.rec.names[rec.id] ?? rec.id}</p>
       <DiscussReason rec={rec} />
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => decide("doctor_recommends")}>
           {D.doctorRecommends}

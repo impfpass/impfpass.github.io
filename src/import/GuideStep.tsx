@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ChatbotAnswerError, parseChatbotAnswer } from "@/core/import/chatbot";
 import {
   emptyDraft,
@@ -22,9 +24,6 @@ import {
 import { T } from "@/texts";
 import { copyText } from "@/lib/copyText";
 import { DeleteDraftButton } from "./DeleteDraftButton";
-
-const TEXTAREA_CLASS =
-  "w-full rounded-md border border-input bg-transparent p-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 /** Schritt 1: Anleitung für den Chatbot, Antwort einfügen (Spec 8.1). */
 export function GuideStep({
@@ -104,13 +103,12 @@ export function GuideStep({
 
       <div className="space-y-2">
         <Label htmlFor={`${ids}-prompt`}>{g.promptLabel}</Label>
-        <textarea
+        <Textarea
           id={`${ids}-prompt`}
           ref={promptRef}
           readOnly
           rows={8}
           value={T.pc.prompt}
-          className={TEXTAREA_CLASS}
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={copy}>
@@ -144,24 +142,15 @@ export function GuideStep({
 
       <div className="space-y-2">
         <Label htmlFor={`${ids}-answer`}>{g.answerLabel}</Label>
-        <textarea
+        <Textarea
           id={`${ids}-answer`}
           rows={8}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${ids}-answer-error` : undefined}
-          className={TEXTAREA_CLASS}
         />
-        {error && (
-          <p
-            id={`${ids}-answer-error`}
-            role="alert"
-            className="text-destructive"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorAlert id={`${ids}-answer-error`}>{error}</ErrorAlert>}
         <div className="flex flex-wrap gap-3">
           <Button type="button" onClick={read}>
             {g.read}

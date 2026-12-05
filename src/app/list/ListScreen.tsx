@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import type { ListSort, Vaccination } from "@/core/model";
 import { useAppData } from "../data/AppData";
@@ -100,11 +101,7 @@ export function ListScreen() {
         <p role="status" className="text-muted-foreground">
           {directionText(sort)}. {T.list.sort.flipHint}
         </p>
-        {saveFailed && (
-          <p role="alert" className="text-destructive">
-            {T.common.saveFailed}
-          </p>
-        )}
+        {saveFailed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       </div>
       {content}
     </div>

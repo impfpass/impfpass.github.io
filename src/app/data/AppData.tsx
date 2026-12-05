@@ -55,6 +55,8 @@ export interface AppData {
   ruleState: RuleState | null;
   settings: Settings;
   today: ISODate;
+  /** Das Regelwerk hinter den Empfehlungen, für Stand, Quellen und Angaben zur Regel. */
+  rulebook: Rulebook;
   /**
    * Erinnerungen für die GTD-App und was davon noch nicht übergeben ist
    * (Plan 4). Ohne Person leer. `changes` bleibt dasselbe Objekt, solange
@@ -493,6 +495,7 @@ export function AppDataProvider(props: {
       ruleState: state.ruleState,
       settings,
       today,
+      rulebook,
       gtd,
       restoreCount: state.restoreCount,
       actions: {
@@ -519,6 +522,7 @@ export function AppDataProvider(props: {
       state.ruleState,
       settings,
       today,
+      rulebook,
       gtd,
       state.restoreCount,
       createPerson,

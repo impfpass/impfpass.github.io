@@ -48,3 +48,20 @@ it("Datenschutz nennt die Übergabe ans GTD als Weg aus dem Gerät", async () =>
     ),
   ).toBeTruthy();
 });
+
+it("zeigt das Regelwerk aus dem Kontext, nicht das eingebaute", async () => {
+  await seed({});
+  await renderWithData(<InfoScreen />, "/", {
+    rulebook: {
+      ...RULEBOOK,
+      edition: "Testausgabe 2030",
+      version: "2030-01-02.1",
+      sources: [{ label: "Testquelle", url: "https://example.org/quelle" }],
+    },
+  });
+  expect(screen.getByText("STIKO-Stand: Testausgabe 2030")).toBeTruthy();
+  expect(screen.getByText("Regelwerk-Version: 2030-01-02.1")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Testquelle" }).getAttribute("href"),
+  ).toBe("https://example.org/quelle");
+});

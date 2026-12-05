@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { QrCode } from "@/components/QrCode";
 import { todayISO } from "@/core/dates";
 import {
@@ -110,9 +112,7 @@ export function TransferStep({ draft, onBack, onCleared }: TransferStepProps) {
   if ("problem" in transfer) {
     return (
       <div className="mt-4 space-y-4">
-        <p role="alert" className="text-destructive">
-          {transfer.problem}
-        </p>
+        <ErrorAlert>{transfer.problem}</ErrorAlert>
         <Button type="button" variant="outline" onClick={onBack}>
           {T.pc.table.back}
         </Button>
@@ -171,11 +171,7 @@ export function TransferStep({ draft, onBack, onCleared }: TransferStepProps) {
         <Button type="button" variant="outline" onClick={save}>
           {t.saveFile}
         </Button>
-        {saveFailed && (
-          <p role="alert" className="text-destructive">
-            {t.saveFailed}
-          </p>
-        )}
+        {saveFailed && <ErrorAlert>{t.saveFailed}</ErrorAlert>}
         <p>{t.fileHelp}</p>
       </section>
 
@@ -194,13 +190,13 @@ export function TransferStep({ draft, onBack, onCleared }: TransferStepProps) {
               ? T.pc.guide.copied
               : T.pc.guide.copyFailed}
         </p>
-        <textarea
+        <Textarea
           ref={textRef}
           readOnly
           rows={3}
           aria-label={t.textLabel}
           value={textLine}
-          className="w-full rounded-md border p-2 font-mono break-all"
+          className="font-mono break-all"
         />
         <p>{t.textHelp}</p>
       </section>

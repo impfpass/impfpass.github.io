@@ -1,9 +1,10 @@
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
-import { RULEBOOK } from "@/core/rules/rulebook";
 import { T } from "@/texts";
+import { useAppData } from "../data/AppData";
 
 export function InfoScreen() {
+  const { rulebook } = useAppData();
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -19,11 +20,11 @@ export function InfoScreen() {
       <p>{T.info.backup}</p>
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">{T.info.rules}</h2>
-        <p>{T.info.edition(RULEBOOK.edition)}</p>
-        <p>{T.info.rulebook(RULEBOOK.version)}</p>
+        <p>{T.info.edition(rulebook.edition)}</p>
+        <p>{T.info.rulebook(rulebook.version)}</p>
         <h3 className="font-semibold">{T.info.sources}</h3>
         <ul className="flex flex-col gap-1">
-          {RULEBOOK.sources.map((s) => (
+          {rulebook.sources.map((s) => (
             <li key={s.url}>
               <a
                 href={s.url}

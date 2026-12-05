@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "wouter";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { formatDate, todayISO } from "@/core/dates";
+import { Textarea } from "@/components/ui/textarea";
+import { formatLocalDay, todayISO } from "@/core/dates";
 import {
-  addPart,
-  decodeCollected,
-  joinWrappedLines,
   MAX_TRANSFER_BYTES,
   missingParts,
+  readTransferLines,
   readTransferText,
-  TransferError,
   type TransferCollector,
+  type TransferReading,
 } from "@/core/formats/transfer";
 import {
   planImport,
@@ -25,7 +25,6 @@ import { BackupHint } from "../entry/BackupHint";
 import { T } from "@/texts";
 import { ImportPreview } from "./ImportPreview";
 import { Scanner } from "./Scanner";
-import { CHOICE_ITEM_CLASS } from "../styles";
 
 type View =
   | { kind: "collect" }
@@ -60,60 +59,19 @@ interface Problem {
   startOver?: boolean;
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof TransferError ? e.message : T.transfer.errors.corrupt;
-}
-
-/** Kann eine neue Übertragung mit dieser Zeile beginnen? */
-function canStartWith(line: string): boolean {
-  try {
-    addPart(null, line);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Zeilen ohne Teil einer Übertragung, etwa Gruß und Unterschrift einer E-Mail. */
-function isForeignLine(line: string): boolean {
-  try {
-    addPart(null, line);
-    return false;
-  } catch (e) {
-    return e instanceof TransferError && e.code === "notTransfer";
-  }
-}
-
 /** Ist der Fokus verloren, etwa weil der fokussierte Knopf verschwunden ist? */
 function focusLost(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body;
 }
 
-/**
- * Die neueste vollständige Übertragung im Text, wie Datei und Text vom PC,
- * mit der Zahl der übrigen. Sonst `null`; Fehler meldet dann das Sammeln
- * Zeile für Zeile.
- */
-function wholeTransfer(
-  content: string,
-): { payload: TransferPayload; skipped?: number } | null {
-  try {
-    const result = readTransferText(content);
-    return "payload" in result ? result : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Zeitpunkt einer Übertragung, etwa „27.11.2026, 12:00 Uhr“. */
 function createdAtText(iso: string): string {
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString("de-DE", {
+  const time = new Date(iso).toLocaleTimeString("de-DE", {
     hour: "2-digit",
     minute: "2-digit",
   });
-  return `${formatDate(todayISO(d), "day")}, ${time} Uhr`;
+  return `${formatLocalDay(iso)}, ${time} Uhr`;
 }
 
 /**
@@ -127,8 +85,8 @@ export function TransferScreen() {
   const [collector, setCollectorState] = useState<TransferCollector | null>(
     null,
   );
-  // Eingefügter Text und der Scanner liefern mehrere Teile, bevor React neu
-  // rendert. Der Ref hält immer den neuesten Stand.
+  // Der Scanner liefert mitunter mehrere Teile, bevor React neu rendert. Der
+  // Ref hält immer den neuesten Stand.
   const latest = useRef<TransferCollector | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [text, setText] = useState("");
@@ -181,85 +139,46 @@ export function TransferScreen() {
   }
 
   /**
-   * Nimmt Teilzeilen auf, aus dem Scanner, einer Datei oder eingefügtem Text.
-   * Ist die Übertragung vollständig, erscheint die Vorschau. `false`, wenn
-   * eine Zeile scheitert.
+   * Zeigt, was das Lesen ergeben hat: die Vorschau, den Fortschritt oder das
+   * Problem mit seinem Ausweg. `pasted` ist der Inhalt des Textfelds, wenn
+   * die Zeilen daher stammen. `false`, wenn das Lesen gescheitert ist.
    */
-  function addLines(lines: readonly string[], pasted?: string): boolean {
-    for (const [i, line] of lines.entries()) {
-      let next: TransferCollector;
-      try {
-        next = addPart(latest.current, line).collector;
-      } catch (e) {
-        // Mit gesammelten Teilen gibt es immer einen Ausweg: „Neu beginnen“ ab
-        // dieser Zeile, wenn sie allein taugt, sonst „Von vorn beginnen“.
-        const way =
-          latest.current === null
-            ? {}
-            : canStartWith(line)
-              ? { restartWith: { lines: lines.slice(i), pasted } }
-              : { startOver: true };
-        setProblem({ message: messageOf(e), ...way });
-        return false;
-      }
-      if (missingParts(next).length > 0) {
-        setCollector(next);
-        continue;
-      }
+  function show(reading: TransferReading, pasted?: string): boolean {
+    if ("payload" in reading) {
       setCollector(null);
-      try {
-        showPreview(decodeCollected(next));
-      } catch (e) {
-        setProblem({ message: messageOf(e) });
-        return false;
-      }
-      // Zeilen nach einer vollständigen Übertragung bleiben ungelesen.
-      break;
+      setProblem(null);
+      showPreview(
+        reading.payload,
+        reading.skipped
+          ? T.transfer.preview.newestOf(
+              createdAtText(reading.payload.createdAt),
+            )
+          : null,
+      );
+      return true;
+    }
+    setCollector(reading.collector);
+    if ("failed" in reading) {
+      setProblem({
+        message: T.transfer.errors[reading.failed],
+        restartWith: reading.restartLines && {
+          lines: reading.restartLines,
+          pasted,
+        },
+        startOver: reading.startOver,
+      });
+      return false;
     }
     setProblem(null);
     return true;
   }
 
-  /**
-   * Datei und eingefügter Text: eine oder mehrere Teilzeilen. `pasted` ist
-   * der Inhalt des Textfelds, wenn der Text daher stammt.
-   */
-  function readText(content: string, pasted?: string): boolean {
-    // Datei und Text vom PC sind ein einziger Teil 1/1. Gescannte Teile
-    // derselben Übertragung sind anders geteilt und passen nicht dazu.
-    const whole = wholeTransfer(content);
-    if (whole) {
-      setCollector(null);
-      setProblem(null);
-      showPreview(
-        whole.payload,
-        whole.skipped
-          ? T.transfer.preview.newestOf(createdAtText(whole.payload.createdAt))
-          : null,
-      );
-      return true;
-    }
-    const lines = joinWrappedLines(content.split(/\r\n|\r|\n/)).filter(
-      (line) => !isForeignLine(line),
-    );
-    if (lines.length === 0) {
-      // Wie nach einem fremden Code bleiben gesammelte Teile, bis man von vorn beginnt.
-      setProblem({
-        message: T.transfer.errors.notTransfer,
-        startOver: latest.current !== null,
-      });
-      return false;
-    }
-    return addLines(lines, pasted);
-  }
-
   /** Eine neue Übertragung mit den Zeilen ab der ersten unpassenden. */
   function restart({ lines, pasted }: Rest) {
     pressed.current = true;
-    setCollector(null);
     // Gelesener Text verschwindet aus dem Feld wie nach „Einlesen“, sofern
     // es inzwischen nicht geändert wurde.
-    if (addLines(lines, pasted) && pasted !== undefined) {
+    if (show(readTransferLines(lines, null), pasted) && pasted !== undefined) {
       setText((t) => (t === pasted ? "" : t));
     }
   }
@@ -288,7 +207,7 @@ export function TransferScreen() {
       setProblem({ message: T.transfer.errors.notTransfer });
       return;
     }
-    readText(content);
+    show(readTransferText(content, latest.current));
   }
 
   async function importEntries(chosen: ImportItem[]) {
@@ -379,9 +298,7 @@ export function TransferScreen() {
       </p>
       {problem && (
         <div ref={problemRef} className="flex flex-col gap-3">
-          <p role="alert" className="text-destructive">
-            {problem.message}
-          </p>
+          <ErrorAlert>{problem.message}</ErrorAlert>
           {restartWith !== undefined && (
             <Button
               type="button"
@@ -398,29 +315,17 @@ export function TransferScreen() {
           )}
         </div>
       )}
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        spacing={1}
+      <ChoiceGroup
         aria-label={T.transfer.waysLabel}
+        options={WAYS}
         value={way}
-        // Ein Klick auf den gewählten Weg wählt ihn nicht ab.
-        onValueChange={(v) => v && setWay(v as Way)}
-        className="grid w-full grid-cols-3"
-      >
-        {WAYS.map((w) => (
-          <ToggleGroupItem
-            key={w.value}
-            value={w.value}
-            className={CHOICE_ITEM_CLASS}
-          >
-            {w.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        onChange={setWay}
+      />
       {way === "scan" && (
         <Scanner
-          onCode={(line) => void addLines([line])}
+          onCode={(line) => {
+            show(readTransferLines([line], latest.current));
+          }}
           onFallback={(w) => setWay(w)}
         />
       )}
@@ -446,10 +351,10 @@ export function TransferScreen() {
       {way === "text" && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="transfer-text">{T.transfer.pasteText}</Label>
-          <textarea
+          <Textarea
             id="transfer-text"
             rows={4}
-            className="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="font-mono"
             // Base45 ist kein Text: nichts korrigieren oder großschreiben
             autoCorrect="off"
             autoCapitalize="off"
@@ -461,7 +366,9 @@ export function TransferScreen() {
             type="button"
             disabled={text.trim() === ""}
             onClick={() => {
-              if (readText(text, text)) setText("");
+              if (show(readTransferText(text, latest.current), text)) {
+                setText("");
+              }
             }}
           >
             {T.transfer.read}

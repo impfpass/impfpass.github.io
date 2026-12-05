@@ -9,6 +9,7 @@ import {
   type RuleState,
 } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
+import { RULEBOOK } from "@/core/rules/rulebook";
 import { nextRuleState } from "@/core/rules/ruleState";
 import type {
   RecommendationId,
@@ -605,5 +606,19 @@ describe("GTD-Übergabe", () => {
       act(() => data().actions.markHandedOver(before)),
     ).rejects.toThrow();
     expect(data().gtd.changes).toEqual(before);
+  });
+});
+
+describe("Regelwerk", () => {
+  it("reicht das Regelwerk aus den Props weiter", async () => {
+    const data = renderProvider({ rulebook: V1 });
+    await waitFor(() => expect(data().status).toBe("ready"));
+    expect(data().rulebook).toBe(V1);
+  });
+
+  it("ohne Angabe gilt das eingebaute Regelwerk", async () => {
+    const data = renderProvider({});
+    await waitFor(() => expect(data().status).toBe("ready"));
+    expect(data().rulebook).toBe(RULEBOOK);
   });
 });

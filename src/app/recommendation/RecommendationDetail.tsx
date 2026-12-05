@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDate, todayISO } from "@/core/dates";
+import { formatDate, formatLocalDay } from "@/core/dates";
 import type { Decision } from "@/core/model";
-import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -192,9 +192,7 @@ function DoctorAnswer({
       </div>
       {decision && (
         <p className="text-muted-foreground">
-          {T.rec.detail.answeredOn(
-            formatDate(todayISO(new Date(decision.at)), "day"),
-          )}
+          {T.rec.detail.answeredOn(formatLocalDay(decision.at))}
         </p>
       )}
     </section>
@@ -202,8 +200,14 @@ function DoctorAnswer({
 }
 
 export function RecommendationDetail({ id }: { id: string }) {
-  const { person, vaccinations, decisions, recommendations, actions } =
-    useAppData();
+  const {
+    person,
+    vaccinations,
+    decisions,
+    recommendations,
+    rulebook,
+    actions,
+  } = useAppData();
   const [failed, setFailed] = useState(false);
   const [askReason, setAskReason] = useState(false);
   const rec = recommendations.find((r) => r.id === id);
@@ -218,9 +222,9 @@ export function RecommendationDetail({ id }: { id: string }) {
   }
 
   const D = T.rec.detail;
-  const rule = RULEBOOK.rules.find((r) => r.id === id);
+  const rule = rulebook.rules.find((r) => r.id === id);
   const decision = decisions.find((d) => d.recommendationId === id);
-  const change = RULEBOOK.changes
+  const change = rulebook.changes
     .filter((c) => c.ids.includes(id))
     .sort((a, b) => b.validSince.localeCompare(a.validSince))[0];
   const related = sortByDate(
@@ -374,11 +378,7 @@ export function RecommendationDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );
 }

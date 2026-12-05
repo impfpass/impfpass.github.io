@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "wouter";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
+import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DISEASE_IDS,
   DISEASES,
@@ -21,7 +23,6 @@ import { useAppData } from "../data/AppData";
 import { T } from "@/texts";
 import { GtdBanner } from "../gtd/GtdBanner";
 import { BackupHint } from "./BackupHint";
-import { CHOICE_ITEM_CLASS } from "../styles";
 
 const PRECISIONS: { value: DatePrecision; label: string }[] = [
   { value: "day", label: T.entry.precision.day },
@@ -226,24 +227,11 @@ export function EntryForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-medium">{T.entry.precision.label}</legend>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={1}
+        <ChoiceGroup
+          options={PRECISIONS}
           value={precision}
-          onValueChange={(v) => v && changePrecision(v as DatePrecision)}
-          className="grid w-full grid-cols-3"
-        >
-          {PRECISIONS.map((p) => (
-            <ToggleGroupItem
-              key={p.value}
-              value={p.value}
-              className={CHOICE_ITEM_CLASS}
-            >
-              {p.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          onChange={changePrecision}
+        />
         <div className="flex flex-col gap-2">
           {precision === "day" && (
             <>
@@ -411,20 +399,15 @@ export function EntryForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="entry-note">{T.entry.note}</Label>
-        <textarea
+        <Textarea
           id="entry-note"
           rows={3}
-          className="rounded-md border border-input bg-transparent px-3 py-2 text-base"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
 
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {T.common.saveFailed}
-        </p>
-      )}
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-col gap-3">
         <Button type="submit" size="lg" disabled={busy}>
           {T.entry.save}
