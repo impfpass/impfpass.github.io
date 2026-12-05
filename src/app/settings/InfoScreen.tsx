@@ -54,6 +54,14 @@ export function InfoScreen() {
         <h2 className="text-xl font-semibold">{T.licenseScreen.title}</h2>
         <p>{T.licenseScreen.ownLicense}</p>
         <a
+          href={T.licenseScreen.ownLicenseUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center self-start underline"
+        >
+          {T.licenseScreen.ownLicenseLink}
+        </a>
+        <a
           href={T.licenseScreen.sourceCodeUrl}
           target="_blank"
           rel="noreferrer"

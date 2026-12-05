@@ -409,7 +409,10 @@ export const T = {
   licenseScreen: {
     title: "Verwendete Software",
     ownLicense:
-      "ImpfPass selbst ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
+      "ImpfPass © 2026 Dr. Christian Teitzel ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
+    ownLicenseLink: "Lizenz ansehen",
+    ownLicenseUrl:
+      "https://github.com/impfpass/impfpass.github.io/blob/main/LICENSE",
     sourceCodeLink: "Quellcode auf GitHub ansehen",
     sourceCodeUrl: "https://github.com/impfpass/impfpass.github.io",
     infoText:

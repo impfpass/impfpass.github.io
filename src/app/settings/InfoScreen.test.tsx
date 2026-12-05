@@ -82,14 +82,20 @@ it("nennt die Lizenz der STIKO-Empfehlungen", async () => {
   expect(link.getAttribute("rel")).toBe("noreferrer");
 });
 
-it("nennt die Lizenz von ImpfPass selbst und den Quellcode", async () => {
+it("nennt den Urheber, die Lizenz von ImpfPass selbst und den Quellcode", async () => {
   await seed({});
   await renderWithData(<InfoScreen />);
   expect(
     screen.getByText(
-      "ImpfPass selbst ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
+      "ImpfPass © 2026 Dr. Christian Teitzel ist freie Software unter der MIT-Lizenz. Der Quellcode ist öffentlich.",
     ),
   ).toBeTruthy();
+  const license = screen.getByRole("link", { name: "Lizenz ansehen" });
+  expect(license.getAttribute("href")).toBe(
+    "https://github.com/impfpass/impfpass.github.io/blob/main/LICENSE",
+  );
+  expect(license.getAttribute("target")).toBe("_blank");
+  expect(license.getAttribute("rel")).toBe("noreferrer");
   const link = screen.getByRole("link", {
     name: "Quellcode auf GitHub ansehen",
   });
