@@ -35,7 +35,10 @@ export function importManifest(base: string): Record<string, unknown> {
   };
 }
 
-const MANIFEST_LINK = /\s*<link rel="manifest" href="[^"]*"\s*\/?>/g;
+// Jedes <link> mit rel="manifest", egal in welcher Reihenfolge die Attribute
+// stehen, mit welchen Anführungszeichen und mit welchen weiteren Attributen.
+const MANIFEST_LINK =
+  /\s*<link\b[^>]*\srel\s*=\s*(["']?)manifest\1(?=[\s/>])[^>]*>/gi;
 
 /**
  * Ersetzt in der Seite der PC-App alle Manifest-Links durch genau einen auf

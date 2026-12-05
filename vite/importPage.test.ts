@@ -57,6 +57,24 @@ describe("importPageHtml", () => {
       ]);
     }
   });
+
+  it("erkennt Manifest-Links unabhängig von Reihenfolge, Anführungszeichen und weiteren Attributen", () => {
+    const html = `<head>
+<link rel="icon" href="/favicon.svg">
+<link href="/manifest.webmanifest" rel="manifest">
+<link rel='manifest' href='/manifest.webmanifest' crossorigin="use-credentials" />
+<LINK REL="manifest" HREF="/manifest.webmanifest">
+<link rel=manifest href=/manifest.webmanifest>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>`;
+    const out = importPageHtml(html, "/");
+    expect(out.match(/rel=["']?manifest/gi)).toHaveLength(1);
+    expect(manifestLinks(out)).toEqual(["/import/manifest.webmanifest"]);
+    expect(out).toContain('<link rel="icon" href="/favicon.svg">');
+    expect(out).toContain(
+      '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+    );
+  });
 });
 
 describe("importPagePlugin", () => {
