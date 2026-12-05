@@ -46,10 +46,12 @@ export function pwaOptions(
       cleanupOutdatedCaches: edition === "personal",
       // Die PC-App liegt unter <Basis>import/ und hat eine eigene Seite. Die
       // öffentliche Fassung lässt außerdem die eigene unter /mein/ in Ruhe.
+      // Auch ohne Schrägstrich am Ende: Workbox prüft Pfad und Suche, und
+      // GitHub Pages leitet /mein erst übers Netz auf /mein/ um.
       navigateFallbackDenylist:
         edition === "personal"
-          ? [/^\/mein\/import\//]
-          : [/^\/import\//, /^\/mein\//],
+          ? [/^\/mein\/import(?:[/?]|$)/]
+          : [/^\/import(?:[/?]|$)/, /^\/mein(?:[/?]|$)/],
       // Neue Version sofort aktivieren und die offenen Seiten übernehmen. Mit
       // injectRegister "script" setzt das Plugin das nicht selbst. Beide Seiten
       // (Handy-App und PC-App unter /import/) laden ihren Code beim Start. Zur

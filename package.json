@@ -12,7 +12,7 @@
     "build": "npm run build:public && npm run build:personal",
     "build:public": "vite build --mode public",
     "build:personal": "vite build --mode personal",
-    "preview": "vite preview",
+    "preview": "vite preview --mode public",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b",
     "test": "vitest run",

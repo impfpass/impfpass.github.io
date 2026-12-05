@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
   basePath,
@@ -56,4 +57,14 @@ it("nur im öffentlichen Build zeigt @/app/gtd/feature auf den Stummel", () => {
   expect(editionAliases("personal", src)).toEqual([
     { find: "@", replacement: src },
   ]);
+});
+
+it("npm run preview zeigt beide Fassungen unter ihren Adressen", () => {
+  // Ohne --mode public liefe die Vorschau als eigene Fassung: dist/mein an der
+  // Wurzel, deren HTML aber auf /mein/assets/ zeigt. Mit der öffentlichen
+  // Fassung liegt dist/ an der Wurzel und dist/mein/ unter /mein/.
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  expect(scripts.preview).toBe("vite preview --mode public");
 });

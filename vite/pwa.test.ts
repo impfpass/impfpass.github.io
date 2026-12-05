@@ -68,17 +68,25 @@ it("der Service Worker an der Wurzel bedient weder /import/ noch /mein/", () => 
     "/mein/",
     "/mein/index.html",
     "/mein/import/",
+    // Ohne Schrägstrich am Ende leitet GitHub Pages erst auf /mein/ um; das
+    // geht nur übers Netz. Workbox prüft Pfad und Suche.
+    "/import",
+    "/mein",
+    "/mein?x=1",
   ]) {
     expect(denied(pub)(path)).toBe(true);
   }
   expect(denied(pub)("/")).toBe(false);
   expect(denied(pub)("/impfungen")).toBe(false);
+  expect(denied(pub)("/meinung")).toBe(false);
 });
 
 it("der Service Worker der eigenen Fassung lässt nur ihre PC-App aus", () => {
   expect(denied(own)("/mein/import/")).toBe(true);
   expect(denied(own)("/mein/import/index.html")).toBe(true);
+  expect(denied(own)("/mein/import")).toBe(true);
   expect(denied(own)("/mein/")).toBe(false);
+  expect(denied(own)("/mein/importe")).toBe(false);
 });
 
 it("die öffentliche Fassung löscht den Precache der eigenen nicht", () => {
