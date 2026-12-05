@@ -390,6 +390,28 @@ describe("Lesen zu schon gesammelten Teilen", () => {
     expect(reading).not.toHaveProperty("restartLines");
   });
 
+  it("„Neu beginnen“ und „Von vorn beginnen“ schließen sich aus", () => {
+    type Failure = Extract<TransferReading, { failed: unknown }>;
+    assertType<Failure>({ failed: "corrupt", collector: null });
+    assertType<Failure>({
+      failed: "otherTransfer",
+      collector: null,
+      restartLines: [],
+    });
+    assertType<Failure>({
+      failed: "corrupt",
+      collector: null,
+      startOver: true,
+    });
+    // @ts-expect-error Beides zugleich lässt der Typ nicht zu.
+    assertType<Failure>({
+      failed: "otherTransfer",
+      collector: null,
+      restartLines: [],
+      startOver: true,
+    });
+  });
+
   it("ohne gesammelte Teile gibt es nach einem Fehler nichts zu verwerfen", () => {
     const reading = readTransferLines([cut, lines[0]], null);
     expect(reading).toEqual({ failed: "corrupt", collector: null });

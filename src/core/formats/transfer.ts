@@ -377,17 +377,27 @@ export type TransferReading =
       skipped?: number;
     }
   | { collector: TransferCollector | null }
+  | TransferFailure;
+
+/** Ein Fehler mit höchstens einem Ausweg: neu beginnen oder von vorn. */
+type TransferFailure = {
+  failed: TransferErrorCode;
+  collector: TransferCollector | null;
+} & (
   | {
-      failed: TransferErrorCode;
-      collector: TransferCollector | null;
       /**
        * Die Zeilen ab der, die nicht zu den gesammelten Teilen passt, aber
        * allein taugt: Mit ihnen kann eine neue Übertragung beginnen.
        */
       restartLines?: readonly string[];
+      startOver?: never;
+    }
+  | {
       /** Die Zeile taugt auch allein nicht. Weiter geht es nur ohne die gesammelten Teile. */
-      startOver?: true;
-    };
+      startOver: true;
+      restartLines?: never;
+    }
+);
 
 function codeOf(e: unknown): TransferErrorCode {
   return e instanceof TransferError ? e.code : "corrupt";
