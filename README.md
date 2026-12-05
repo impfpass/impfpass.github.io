@@ -4,7 +4,7 @@
 
 ImpfPass ist ein Impfpass für das Handy. Die Web-App zeigt die eigenen Impfungen sortiert nach Datum, Impfstoff oder Krankheit und nimmt neue Einträge auf. Alle Daten bleiben im Browser auf dem Gerät, es gibt keinen Server und keine Anfragen an Dritte.
 
-Eine Übersicht ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene nach „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Die Regeln sind aus den veröffentlichten STIKO-Empfehlungen abgeleitet, jede nennt ihre Fundstelle. Anstehende Impfungen lassen sich als Erinnerungen an eine eigene Aufgaben-App übergeben, per Link oder als kopierter Text. Eine Sicherung als Datei nimmt alle Angaben mit, auch freiwillige wie die Blutgruppe.
+Eine Übersicht ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene nach „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Die Regeln sind aus den veröffentlichten STIKO-Empfehlungen abgeleitet, jede nennt ihre Fundstelle. Eine Sicherung als Datei nimmt alle Angaben mit, auch freiwillige wie die Blutgruppe.
 
 ImpfPass ersetzt keine ärztliche Beratung.
 
@@ -20,21 +20,29 @@ Voraussetzung ist Node.js 22 oder neuer.
 
 ```sh
 npm install
-npm run dev        # Entwicklungsserver
-npm run lint       # ESLint, Warnungen gelten als Fehler
-npm run typecheck  # TypeScript
-npm test           # Vitest
-npm run build      # Build nach dist/
-npm run preview    # Build lokal ansehen
+npm run dev             # Entwicklungsserver
+npm run lint            # ESLint, Warnungen gelten als Fehler
+npm run typecheck       # TypeScript
+npm test                # Vitest
+npm run build           # beide Fassungen bauen, nach dist/ und dist/mein/
+npm run build:public    # nur die öffentliche Fassung, nach dist/
+npm run build:personal  # nur die Fassung unter /mein/, nach dist/mein/
+npm run preview         # Build lokal ansehen
 ```
+
+## Releases
+
+Die App unter https://impfpass.github.io/ ändert sich nur durch eine Release. Jede Release hat eine Versionsnummer und Notizen auf Deutsch und Englisch, nachzulesen unter [Releases](https://github.com/impfpass/impfpass.github.io/releases). Neue Funktionen erhöhen die zweite Stelle der Version, reine Fehlerbehebungen die dritte. Geänderte STIKO-Empfehlungen gehen sofort als eigene Release hinaus. Welche Version läuft, steht in der App unter Einstellungen, Info.
+
+Unter https://impfpass.github.io/mein/ liegt eine zweite Fassung, mit der der Autor testet. Sie enthält auch noch nicht veröffentlichte Änderungen und speichert ihre Daten getrennt von der Fassung an der Wurzel.
 
 ## Veröffentlichen
 
-Jeder Push auf `main` startet den Workflow `.github/workflows/pages.yml`. Er prüft Lint, Typen, Tests und Build und veröffentlicht nur, wenn alles grün ist.
+Jeder Push auf `main` startet den Workflow `.github/workflows/pages.yml`. Er prüft Lint, Typen, Tests und den Build beider Fassungen und veröffentlicht nur, wenn alles grün ist. Die Fassung an der Wurzel baut er aus der neuesten Release, die unter `/mein/` aus `main`. Eine veröffentlichte Release startet über `.github/workflows/release.yml` denselben Workflow.
 
 ## STIKO-Regeln aktuell halten
 
-Der Workflow `.github/workflows/stiko-watch.yml` prüft einmal im Monat die Seiten des Robert Koch-Instituts zu den STIKO-Empfehlungen und zum Epidemiologischen Bulletin. Ändert sich dort etwas, legt er ein Issue an. Die Regeln selbst werden dann von Hand angepasst und getestet.
+Der Workflow `.github/workflows/stiko-watch.yml` prüft einmal im Monat die Seiten des Robert Koch-Instituts zu den STIKO-Empfehlungen und zum Epidemiologischen Bulletin. Ändert sich dort etwas, legt er ein Issue an. Die Regeln selbst werden dann von Hand angepasst, getestet und als Release veröffentlicht.
 
 ## Lizenz
 

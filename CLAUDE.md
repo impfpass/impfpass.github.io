@@ -2,23 +2,28 @@
 
 Impfpass als Web-App für das Handy. Man trägt Impfungen ein, sieht sie nach Datum, Impfstoff oder Krankheit sortiert und sichert sie als Datei. Eine Übersicht zeigt, was nach den STIKO-Empfehlungen ansteht. Ältere Einträge kommen über eine PC-App aus dem Papierpass, Erinnerungen gehen an die GTD-App des Betreuers. Alles läuft im Browser, es gibt keinen Server.
 
+Das Repo baut zwei Fassungen: die öffentliche ohne GTD unter `/`, die sich nur durch eine Release ändert, und die eigene des Users mit GTD unter `/mein/`, gebaut aus jedem Push (siehe „Veröffentlichen“ und „Release machen“).
+
 - Design (verbindlich): `docs/superpowers/specs/2026-11-26-impfpass-design.md`
 - Umsetzungspläne: `docs/superpowers/plans/`. Alle sind umgesetzt und live: Plan 1 bis 4 und die Zusatzpläne (Blutgruppe, weitere Impfungen, Lizenzen in der App, Lizenzen kurz erklärt). Plan 5, die Übernahmeseite der GTD-Übergabe, liegt im Repo `C:\Dev\GettingThingsDone` und ist ebenfalls live.
+- Zwei Fassungen und Releases: `docs/superpowers/specs/2026-12-05-releases-ohne-gtd-design.md`, Plan `docs/superpowers/plans/2026-12-05-releases-ohne-gtd.md`.
 - Recherchen zu den STIKO-Regeln liegen in `docs/stiko/`, Testberichte und Wartungsnotizen in `docs/dev-log/`.
 
 ## Befehle
 
 ```sh
-npm run dev           # Entwicklungsserver
-npm run lint          # ESLint 10 mit --max-warnings=0
-npm run typecheck     # tsc -b
-npm test              # vitest run (jsdom, Zeitzone Europe/Berlin)
-npm run build         # Build nach dist/
-npm run preview       # Build lokal ansehen
-npm run format        # Prettier
-npm run icons         # App-Symbole aus public/icon.svg erzeugen (pwa-assets.config.ts)
-npm run stiko:check   # STIKO-Wächter von Hand, braucht Netz, etwa 2 Minuten
-npm run stiko:accept  # neuen Stand der RKI-Seiten übernehmen (siehe „Regeln aktualisieren“)
+npm run dev             # Entwicklungsserver
+npm run lint            # ESLint 10 mit --max-warnings=0
+npm run typecheck       # tsc -b
+npm test                # vitest run (jsdom, Zeitzone Europe/Berlin)
+npm run build           # beide Fassungen: öffentliche nach dist/, eigene nach dist/mein/
+npm run build:public    # nur die öffentliche Fassung (--mode public)
+npm run build:personal  # nur die eigene Fassung (--mode personal)
+npm run preview         # Build lokal ansehen
+npm run format          # Prettier
+npm run icons           # App-Symbole aus public/icon.svg erzeugen (pwa-assets.config.ts)
+npm run stiko:check     # STIKO-Wächter von Hand, braucht Netz, etwa 2 Minuten
+npm run stiko:accept    # neuen Stand der RKI-Seiten übernehmen (siehe „Regeln aktualisieren“)
 ```
 
 Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
@@ -27,11 +32,12 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 
 - `src/core/`: reine, getestete Funktionen ohne Oberfläche (Datenmodell, Datumshilfen, Impfstoffliste, Speicher, Sicherungsformat). Kein React hier.
 - `src/app/`: die Oberfläche. Sie liest und schreibt nur über den Kern.
-- `src/import/`: die PC-App, eine zweite Seite (`import/index.html`, erreichbar unter `/import/`, eigenes Manifest in `public/import/`). Sie importiert nichts aus `src/app/`, die Handy-App nichts aus `src/import/`, das prüft `src/core/boundaries.test.ts`.
+- `src/import/`: die PC-App, eine zweite Seite (`import/index.html`, erreichbar unter `/import/`, in der eigenen Fassung unter `/mein/import/`). Ihr Manifest erzeugt `vite/importPage.ts` beim Build, in `public/import/` liegt keins mehr. Sie importiert nichts aus `src/app/`, die Handy-App nichts aus `src/import/`, das prüft `src/core/boundaries.test.ts`.
 - `src/core/import/`: die Logik des PC-Imports ohne Oberfläche: Chatbot-Antwort lesen, Impfdaten aus dem Pass, Entwurf und Prüfungen, Dublettenregel, Zusammenführen. Das Übertragungsformat und die QR-Aufteilung liegen in `src/core/formats/` (`transfer.ts` und Nachbardateien).
 - `src/app/transfer/`: die Handy-Seite „Impfungen übernehmen“ (Codes scannen, Datei oder Text einfügen, Vorschau, Übernahme).
 - `src/core/gtd/`: Erinnerungen für die GTD-App aus der Auswertung (`reminders.ts`) und der Vergleich mit dem, was schon übergeben ist (`handover.ts`). Das Übergabeformat liegt in `src/core/formats/gtd.ts`.
-- `src/app/gtd/`: die Handy-Seite „Ins GTD übernehmen“ und der Hinweis auf noch nicht übergebene Erinnerungen.
+- `src/app/gtd/`: die Handy-Seite „Ins GTD übernehmen“, der Hinweis auf noch nicht übergebene Erinnerungen und der Abschnitt der Einstellungen. Alles außerhalb von `src/app/gtd/` bindet GTD nur über den Bezeichner `@/app/gtd/feature` ein (`feature.ts`, Typen in `featureTypes.ts`), auch `AppData.tsx`. Im öffentlichen Build ersetzt ein Alias genau diesen Bezeichner durch den Stummel `feature.public.ts`; ein relativer Import wie `../gtd/feature` würde den Alias umgehen. Das prüft `src/core/boundaries.test.ts`, und `vite/editionCheck.ts` bricht den öffentlichen Build ab, sobald darin „GTD“ steht.
+- `src/edition.ts`: welche Fassung läuft (`currentEdition()`, liest `import.meta.env.VITE_EDITION`, ohne Angabe `"personal"`). `vite/edition.ts`: Fassung aus dem Vite-Modus, Basis, Ausgabeverzeichnis und der Alias auf den Stummel.
 - `src/core/rules/`: das Regelwerk der STIKO-Empfehlungen (`rulebook.ts`), je Empfehlung eine Datei in `recommendations/` mit Fundstelle, die Auswertung in `evaluate.ts`.
 - `src/app/data/AppData.tsx`: der gemeinsame Zustand der Handy-App (Personen, Impfungen, Einstellungen, Auswertung). Nur hier wird `RULEBOOK` importiert, die Seiten bekommen das Regelwerk über den Kontext.
 - `src/components/QrCode.tsx`, `src/lib/saveFile.ts` und `src/lib/copyText.ts`: gemeinsame Bausteine von Handy- und PC-App.
@@ -46,29 +52,43 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 ## Veröffentlichen
 
 - Repo `impfpass/impfpass.github.io` (Organisation `impfpass`), Adresse `https://impfpass.github.io/`.
-- Jeder Push auf `main` startet `.github/workflows/pages.yml` (Node 22): `npm ci`, Lint, Typprüfung, Tests, Build. Nur wenn alles grün ist, veröffentlicht der Job `deploy` auf GitHub Pages. Manuell startbar über „Run workflow“ (`workflow_dispatch`).
+- Zwei Fassungen aus einem Code, gewählt über den Vite-Modus: `npm run build:public` (öffentlich ohne GTD, Basis `/`, Ausgabe `dist/`) und `npm run build:personal` (eigene Fassung mit GTD, Basis `/mein/`, Ausgabe `dist/mein/`, Manifest-Name „ImpfPass (eigene Fassung)“). `npm run build` baut beide, die öffentliche zuerst, weil sie `dist/` leert. Ohne Modus, also im Dev-Server und in Vitest, gilt die eigene Fassung. Tests der öffentlichen Fassung ersetzen `@/app/gtd/feature` per `vi.mock` durch den Stummel (`src/app/publicEdition.test.tsx`).
+- Jeder Push auf `main` startet `.github/workflows/pages.yml` (Node 22): `npm ci`, Lint, Typprüfung, Tests, `npm run build`. Danach sucht er die neueste Release, checkt ihren Tag nach `release/` aus und baut dort mit eigenem `npm ci` die öffentliche Fassung. In `site/` kommt an die Wurzel die öffentliche Fassung der Release, unter `mein/` die eigene aus `main`. Gibt es noch keine Release, kommt auch die öffentliche aus `main`; jeder andere Fehler beim Suchen der Release bricht den Lauf ab. Nur wenn alles grün ist, veröffentlicht der Job `deploy` auf GitHub Pages. Manuell startbar über „Run workflow“ (`workflow_dispatch`).
+- Der Workflow kommt immer von `main`, baut die öffentliche Fassung aber aus einem älteren Tag. `npm run build:public` mit Ausgabe `dist/` deshalb nur mit Rücksicht auf ältere Tags ändern.
+- `.github/workflows/release.yml`: Eine veröffentlichte Release startet `pages.yml` per `workflow_dispatch` auf `main` (braucht `actions: write`). Die Umgebung `github-pages` erlaubt nur `main`, ihre Einstellungen werden nicht geändert.
 - In den Repo-Einstellungen steht Pages auf „GitHub Actions“ (`build_type=workflow`).
 - Verlauf ansehen: `gh run list`, `gh run watch`.
-- Die Adresse nie ändern: Der Browser-Speicher hängt an der Domain, unter einer neuen Adresse öffnet jede installierte App leer.
+- Die Adressen nie ändern, weder `/` noch `/mein/`: Der Browser-Speicher hängt an der Domain, unter einer neuen Adresse öffnet jede installierte App leer.
+
+## Release machen
+
+Der User startet eine Release mit „Release machen“. Regel: `main` bleibt releasefähig. Halbfertiges kommt nicht auf `main`, sonst kann keine Release, auch keine dringende Regeländerung, hinaus, bevor es fertig ist.
+
+1. Version bestimmen: neue Funktionen und geänderte Regeln erhöhen die zweite Stelle, reine Fehlerbehebungen die dritte. `npm version X.Y.Z --no-git-tag-version` (ändert `package.json` und `package-lock.json`), Gate, Commit `chore: release X.Y.Z`.
+2. Notizen aus den `feat:`- und `fix:`-Commits seit der letzten Release schreiben (`git log vA.B.C..HEAD --oneline`), in Alltagssprache. Erst ein Abschnitt „Deutsch“, darunter „English“ mit demselben Inhalt. Was nur GTD betrifft, fehlt, denn die öffentliche Fassung hat kein GTD. Die Notizen kommen in eine Datei außerhalb des Repos, ein `CHANGELOG.md` gibt es nicht.
+3. Dem User beide Fassungen der Notizen zeigen. Erst nach seiner Freigabe weiter.
+4. `git push`, dann `git tag vX.Y.Z`, `git push origin vX.Y.Z` und `gh release create vX.Y.Z --verify-tag --title "ImpfPass X.Y.Z" --notes-file <datei>`.
+5. Die Release startet über `release.yml` einen Lauf von `pages.yml` auf `main`. Ihn mit `gh run list --workflow pages.yml` und `gh run watch` abwarten. Danach prüfen, dass die Info-Seite unter `/` „Version X.Y.Z“ zeigt und die unter `/mein/` „Version X.Y.Z, Stand <Commit>“.
 
 ## Regeln
 
 - Zur Laufzeit keine Anfragen an Dritte, keine externen Schriften, keine Analyse-Dienste. Alle Bibliotheken werden mitgeliefert.
 - Alle Daten bleiben im Browser (IndexedDB). Sie verlassen das Gerät nur, wenn der Anwender es ausdrücklich auslöst.
 - Oberfläche nur Deutsch. Jeder sichtbare Text steht in `src/texts.ts`.
-- Handy-App an der Wurzel von `https://impfpass.github.io/`, Repo `impfpass/impfpass.github.io`, Lizenz MIT. Die Adresse darf sich nach der ersten echten Nutzung nicht mehr ändern, weil der Browser-Speicher an der Domain hängt.
+- Handy-App an der Wurzel von `https://impfpass.github.io/`, die eigene Fassung unter `/mein/`, Repo `impfpass/impfpass.github.io`, Lizenz MIT. Beide Adressen dürfen sich nicht mehr ändern, weil der Browser-Speicher an der Domain hängt.
 - Voreinstellungen: Vorlauf 6 Monate, Saison-Tag `09-01`.
 - Tailwind durchsucht `docs/` und die md-Dateien im Hauptordner nicht nach Klassennamen (`@source not` in `src/index.css`). Sonst landen Klassen, die nur in der Doku erwähnt sind, im ausgelieferten CSS.
 - Gut lesbar auch für Ältere: Grundschrift 18 px (`html { font-size: 112.5% }`), Bedienflächen mindestens 44 × 44 px, helles und dunkles Design nach Systemeinstellung.
 - zod läuft mit `jitless: true` (in `src/core/formats/schemas.ts`), sonst meldet die CSP einen eval-Verstoß.
 - Mindestens iOS 16.4 (Build-Ziel von Vite 8, Radix nutzt `toSorted`). `vite/bootFallback.ts` setzt eine Startmeldung in `#root`, die React ersetzt; bleibt sie stehen, erscheint nach 10 s der Hinweis auf den zu alten Browser.
-- Service Worker mit `skipWaiting` und `clientsClaim` (`vite/pwa.ts`), damit neue Versionen ohne Schließen aller Fenster ankommen.
+- Service Worker mit `skipWaiting` und `clientsClaim` (`vite/pwa.ts`), damit neue Versionen ohne Schließen aller Fenster ankommen. Der Service Worker an der Wurzel lässt `/import/` und `/mein/` ans Netz (`navigateFallbackDenylist`) und läuft mit `cleanupOutdatedCaches: false`: Workbox löscht sonst alle Precache-Caches, deren Name den eigenen Bereich enthält, und `https://impfpass.github.io/` steckt auch im Namen des Caches unter `/mein/`.
 - Keine nativen Dialoge (`confirm`, `alert`, `prompt`). Bestätigungen laufen über shadcn `AlertDialog`.
 - Katalog-IDs nie umbenennen oder neu vergeben (Impfstoffe in `src/core/catalog/products.ts`, Krankheiten in `src/core/catalog/diseases.ts`). Sie stehen in gespeicherten Impfungen, in Sicherungen und in Übertragungen vom PC. Ein Impfstoff, der nicht mehr im Handel ist, bekommt `historic: true`; ein neuer Name kommt als Alias dazu. Dasselbe gilt für die Empfehlungs-IDs (`RecommendationId`): Sie stehen in Entscheidungen, Regel-Ständen und Sicherungen.
 - Übertragungsformat (`src/core/formats/transfer.ts`): Teilzeilen `IP:<Version>:<n>/<gesamt>:<Id>:<Base45>:<CRC>`. Die Bedeutung von Version 1 ändert sich nie. Neue oder geänderte Felder brauchen Version 2; die Handy-App antwortet auf unbekannte Versionen mit „tooNew“.
 - GTD-Übergabeformat (`src/core/formats/gtd.ts`): Die Bedeutung von Version 1 ändert sich nie. Die Bildung der `ref` in `src/core/gtd/reminders.ts` bleibt, wie sie ist, sonst entstehen im GTD doppelte Aktionen. Geänderte Texte sind erlaubt, sie führen nur zu einem erneuten `upsert`. Erinnerungen berechnet und übergibt nur die Handy-App.
 - `T.pc.prompt` (die Anweisung an den Chatbot) und `parseChatbotAnswer` werden immer zusammen geändert. Der Test in `src/core/import/chatbot.test.ts` prüft, dass das JSON-Beispiel im Prompt gelesen werden kann.
-- Der Entwurf der PC-App liegt in einer eigenen IndexedDB-Datenbank `impfpass-import`. Die PC-App berührt die Datenbank `impfpass` der Handy-App nicht.
+- IndexedDB-Datenbanken: öffentliche Fassung `impfpass` (Handy-App) und `impfpass-import` (Entwurf der PC-App), eigene Fassung `impfpass-personal` und `impfpass-import-personal` (`dbNameFor` in `src/core/storage/db.ts`, `draftDbNameFor` in `src/core/storage/draftStore.ts`). Die Namen der öffentlichen Fassung nie ändern, sonst öffnet die App für alle bisherigen Nutzer leer. Die PC-App berührt die Datenbank der Handy-App nicht.
+- Texte der GTD-Übergabe stehen im eigenen Export `TG` in `src/texts.ts`, nicht in `T`. Nur `src/app/gtd/` und `src/core/gtd/` lesen `TG`, das prüft `src/core/boundaries.test.ts`. So fehlen sie im öffentlichen Bundle. Ein neuer Text mit „GTD“ in `T` lässt den öffentlichen Build scheitern.
 - Kalenderdaten sind Strings `YYYY-MM-DD`. Mit `Date` wird nur in `todayISO` gerechnet, denn `new Date().toISOString()` liefert UTC und damit nachts in Deutschland den Vortag.
 - Bezeichner im Code englisch, Texte der Oberfläche deutsch.
 - CI mit Node 22. Die Tests laufen vor jedem Deploy, bei Fehlern wird nicht veröffentlicht.
@@ -85,6 +105,6 @@ Der Workflow `.github/workflows/stiko-watch.yml` prüft monatlich vier RKI-Seite
 3. Regel und `source` anpassen. Empfehlungs-IDs nie umbenennen; eine weggefallene Empfehlung wird aus `RULEBOOK.rules` entfernt, ihr Name bleibt in `T.rec.names`.
 4. In `src/core/rules/rulebook.ts` `version` hochzählen (Datum des Updates und laufende Nummer, etwa `2027-02-03.1`) und einen Eintrag in `changes` anlegen (`ids`, `validSince` = Veröffentlichung im Epid. Bull., `text` für den Hinweis, ein Satz, der nach „Neu:“, „Geändert:“ oder „Entfällt:“ steht). Bei einer neuen Gesamtausgabe der STIKO-Empfehlungen außerdem einen neuen Quellen-Helfer wie `src/core/rules/recommendations/eb4.ts` anlegen, die Seitenzahlen aller Regeln an der neuen Ausgabe prüfen und auf den neuen Helfer umstellen, `edition` und `sources` im Regelwerk anpassen.
 5. `npm run stiko:accept`, damit der Wächter den neuen Stand kennt (braucht Netz, dauert wegen der 30 s Pause je Abruf etwa 2 Minuten, im Januar etwas länger).
-6. Lint, Typprüfung, Tests, Build; Commit `feat(rules): …`; Push startet den Deploy; das Issue mit Verweis auf den Commit schließen.
+6. Lint, Typprüfung, Tests, Build; Commit `feat(rules): …`; danach „Release machen“ mit einem Sprung an der zweiten Stelle der Version. Die Notizen nennen auf Deutsch und Englisch, welche Empfehlung sich ändert und ab wann sie gilt. Erst mit der Release sehen andere die neuen Regeln (Entscheidung des Users: sofort releasen). Das Issue mit Verweis auf die Release schließen.
 
-Ändert sich nur das Layout der RKI-Seite oder etwas ohne Bezug zu den Regeln: nur Schritt 5 und 6.
+Ändert sich nur das Layout der RKI-Seite oder etwas ohne Bezug zu den Regeln: nur Schritt 5, dann Gate, Commit `chore: …` und Push. Eine Release braucht es dafür nicht, der Stand des Wächters gehört nicht zur App.
