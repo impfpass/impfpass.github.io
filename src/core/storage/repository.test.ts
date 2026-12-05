@@ -99,7 +99,7 @@ it("speichert Einstellungen", async () => {
 });
 
 it("liest gespeicherte Sortierung älterer Versionen als A bis Z", async () => {
-  // Bis Commit fef589e hieß die Sortierung "product" bzw. "disease".
+  // Bis Commit 7c5fd42 hieß die Sortierung "product" bzw. "disease".
   await repo.saveSettings({
     leadMonths: 6,
     seasonDay: "09-01",

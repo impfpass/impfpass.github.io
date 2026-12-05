@@ -20,7 +20,7 @@
 - Basis der eigenen Fassung: `/mein/`. Ausgabe: öffentlich `dist/`, eigen `dist/mein/`.
 - Datenbanken: öffentlich `impfpass` und `impfpass-import` (unverändert), eigen `impfpass-personal` und `impfpass-import-personal`.
 - Manifest der eigenen Fassung: `name: "ImpfPass (eigene Fassung)"`, `short_name: "ImpfPass"`.
-- Versionszeile: öffentlich „Version 1.0.0“, eigen „Version 1.0.0, Stand 633d5e4“ (Commit, 7 Zeichen).
+- Versionszeile: öffentlich „Version 1.0.0“, eigen „Version 1.0.0, Stand 957c2e3“ (Commit, 7 Zeichen).
 - Datenschutz-Satz ohne GTD, wörtlich: „Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.“
 - Die Umgebung `github-pages` erlaubt nur `main`. Ihre Einstellungen werden nicht geändert.
 - Release-Notizen auf Deutsch und Englisch in einer Release, „Deutsch“ zuerst, Titel „ImpfPass X.Y.Z“, vom User vor dem Veröffentlichen freigegeben.
@@ -216,7 +216,7 @@ it("die eigene Fassung hat eigene Datenbanken", () => {
   expect(draftDbNameFor("personal")).toBe("impfpass-import-personal");
 });
 it("Versionszeile mit und ohne Commit", () => {
-  expect(versionLine("1.0.0", "633d5e4")).toBe("Version 1.0.0, Stand 633d5e4");
+  expect(versionLine("1.0.0", "957c2e3")).toBe("Version 1.0.0, Stand 957c2e3");
   expect(versionLine("1.0.0", "")).toBe("Version 1.0.0");
 });
 it("die Adresse der PC-App folgt der Basis", () => {

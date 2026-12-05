@@ -2,13 +2,13 @@
 
 Datum: 27.11.2026
 Gerät: iPhone, App vom Home-Bildschirm
-Adresse: https://impfpass.github.io/ (zuerst Stand c7ac550, dann 3a2eba7)
+Adresse: https://impfpass.github.io/ (zuerst Stand 8344dca, dann 7d42882)
 
 | Schritt                                                   | Ergebnis                                                   |
 | --------------------------------------------------------- | ---------------------------------------------------------- |
-| 1. Angaben in den Einstellungen ändern                    | zuerst nicht gespeichert, behoben in 3a2eba7 (siehe 1)     |
+| 1. Angaben in den Einstellungen ändern                    | zuerst nicht gespeichert, behoben in 7d42882 (siehe 1)     |
 | 2. Farben der Übersicht im hellen und dunklen Design      | klappt, Design-Wechsel erst nach Neustart (siehe 2)        |
-| 3. Karte „Mit dem Arzt besprechen“                        | Karten erscheinen ab 3a2eba7; Antwort nicht eigens geprüft |
+| 3. Karte „Mit dem Arzt besprechen“                        | Karten erscheinen ab 7d42882; Antwort nicht eigens geprüft |
 | 4. „Möchte ich nicht“ und „Wieder anzeigen“               | klappt                                                     |
 | 5. Häkchen bei „Beruf und Tierkontakt“ auf Höhe des Texts | klappt                                                     |
 
@@ -20,7 +20,7 @@ Angaben wurden erst mit dem Knopf „Angaben speichern“ gesichert. Wer die
 Seite vorher verließ, verlor die Änderung ohne Hinweis. Vorlauf und
 Saison-Tag auf derselben Seite speichern dagegen sofort.
 
-Behoben in Commit 3a2eba7: Die Angaben speichern jetzt bei jeder Änderung,
+Behoben in Commit 7d42882: Die Angaben speichern jetzt bei jeder Änderung,
 der Knopf ist weg. Scheitert das Speichern, erscheint ein Hinweis und das
 Feld springt zurück. Danach erschienen auf dem iPhone die Karten.
 
@@ -37,11 +37,11 @@ Zustand in der App.
 
 Bei grünen Einträgen (geschützt) waren „Möchte ich nicht“ und „Nicht nötig“
 in der Detailansicht überflüssig, weil gerade nichts ansteht. Dasselbe galt
-für graue Einträge (später). Seit Commit 68dece3 stehen die Knöpfe nur noch
+für graue Einträge (später). Seit Commit 0c5c7e5 stehen die Knöpfe nur noch
 bei roten und gelben Einträgen und bei den Karten „Mit dem Arzt besprechen“.
 
 Die Fundstelle bei RSV las sich als „Tab. 2, RSV, S, S. 18“. Seit Commit
-ff95f21 schreiben die Fundstellen die STIKO-Kategorie aus, etwa
+86e9b3e schreiben die Fundstellen die STIKO-Kategorie aus, etwa
 „Kategorie S“.
 
-Beides auf dem iPhone geprüft (Stand ff95f21): klappt.
+Beides auf dem iPhone geprüft (Stand 86e9b3e): klappt.

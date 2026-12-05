@@ -105,7 +105,7 @@ const LIST_SORTS: readonly string[] = [
 
 /**
  * Macht aus einem gespeicherten Wert eine gültige Sortierung. Bis Commit
- * fef589e hieß es "product" bzw. "disease" (immer A bis Z); unbekannte Werte
+ * 7c5fd42 hieß es "product" bzw. "disease" (immer A bis Z); unbekannte Werte
  * ergeben die Voreinstellung.
  */
 export function normalizeListSort(value: unknown): ListSort {

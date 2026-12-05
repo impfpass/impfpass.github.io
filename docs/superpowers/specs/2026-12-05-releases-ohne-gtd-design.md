@@ -41,7 +41,7 @@ Der User möchte deshalb eine Release ohne GTD für andere. Er selbst will GTD w
 ## Wege
 
 1. **Eine Fassung, GTD hinter einem versteckten Schalter** (fünfmal auf die Versionsnummer tippen). Vom User abgelehnt.
-2. **Den Stand vor GTD (0f8456b vom 28.11.) einfrieren und daraus releasen.** Verworfen: Unter einer Adresse bekommen alle dieselbe App, auch der User. Jede spätere Verbesserung müsste in eine zweite Linie übertragen werden, und die Lizenzhinweise von heute fehlen dort.
+2. **Den Stand vor GTD (dd11c03 vom 28.11.) einfrieren und daraus releasen.** Verworfen: Unter einer Adresse bekommen alle dieselbe App, auch der User. Jede spätere Verbesserung müsste in eine zweite Linie übertragen werden, und die Lizenzhinweise von heute fehlen dort.
 3. **GTD aus dem öffentlichen Repo nehmen, eigene Fassung im privaten Repo.** Verworfen: Der Code darf öffentlich bleiben. Pages aus einem privaten Repo bräuchte einen bezahlten Plan, die Historie müsste neu geschrieben werden.
 4. **Eine Fassung, GTD erscheint nur bei gespeicherter Adresse.** Ohne Umzug und mit wenig Aufwand. Der GTD-Code würde aber an alle ausgeliefert, und eine Release wäre nur eine Markierung ohne Teststufe.
 5. **Zwei Fassungen aus einem Repo.** Öffentlich ohne GTD unter `/`, nur bei einer Release. Eigen mit GTD unter `/mein/`, bei jedem Push. **Vom User gewählt** („Weg 1 klingt besser“), mit eigener PC-App unter `/mein/import/` („Ja, eigene PC-App“).
@@ -82,7 +82,7 @@ Die öffentliche Fassung behält die bisherigen Namen. Wer ImpfPass heute nutzt,
 
 - Die Version kommt weiter aus `package.json`. Die erste Release ist **1.0.0**. Neue Funktionen erhöhen die zweite Stelle, reine Fehlerbehebungen die dritte.
 - Die öffentliche Fassung zeigt auf der Info-Seite „Version 1.0.0“.
-- Die eigene Fassung zeigt zusätzlich den Commit, etwa „Version 1.0.0, Stand 633d5e4“. So sieht der User, welcher Stand auf seinem iPhone läuft.
+- Die eigene Fassung zeigt zusätzlich den Commit, etwa „Version 1.0.0, Stand 957c2e3“. So sieht der User, welcher Stand auf seinem iPhone läuft.
 
 ### Workflow `.github/workflows/pages.yml`
 

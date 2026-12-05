@@ -23,7 +23,7 @@
 - Fehler und Hinweise in der Tabelle *(Festlegung Claude)*: Fehler sperren die Übertragung (Datum fehlt, unlesbar, in der Zukunft oder vor dem Geburtsdatum, keine Krankheit). Hinweise sperren nicht (Impfstoff unscharf erkannt, mehrdeutig oder nicht in der Liste, vom Chatbot unsicher gelesen, möglicherweise doppelt). Ein Häkchen „Hinweise geprüft“ blendet die Hinweise einer Zeile aus. Sind beim Übertragen noch Hinweise offen, fragt ein Dialog nach.
 - QR-Codes am PC *(Festlegung Claude)*: einer nach dem anderen, groß, mit „Vorheriger Code“ und „Nächster Code“. Das Handy nimmt sie in beliebiger Reihenfolge.
 - Lizenztexte der mitgelieferten Bibliotheken liegen dem Build bisher nicht bei. Das betrifft React und alle übrigen Pakete genauso wie `jsqr` und ist eine eigene kleine Aufgabe nach diesem Plan.
-- Wunsch des Nutzers (27.11.2026): Felder für Arzt oder Praxis werden nicht autokorrigiert. In der Handy-App ist das mit Commit 59eb8ff erledigt, für die PC-App und die Charge steht es unten in den Global Constraints.
+- Wunsch des Nutzers (27.11.2026): Felder für Arzt oder Praxis werden nicht autokorrigiert. In der Handy-App ist das mit Commit 06a1422 erledigt, für die PC-App und die Charge steht es unten in den Global Constraints.
 
 ## Global Constraints
 

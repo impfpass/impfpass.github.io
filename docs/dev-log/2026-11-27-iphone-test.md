@@ -2,7 +2,7 @@
 
 Datum: 27.11.2026
 Gerät: iPhone mit iOS 27.2.1, Safari
-Adresse: https://impfpass.github.io/ (Stand Commit 515bdb1)
+Adresse: https://impfpass.github.io/ (Stand Commit 3545131)
 
 | Schritt                                                                   | Ergebnis                                      |
 | ------------------------------------------------------------------------- | --------------------------------------------- |
@@ -22,7 +22,7 @@ der internen Krankheitsliste (Tetanus, Diphtherie, Keuchhusten, Polio …) und
 nicht alphabetisch. Der Plan hatte diese Reihenfolge so vorgesehen, für die
 Liste ist sie aber nicht nachvollziehbar.
 
-Behoben in Commit fef589e: `groupByDisease` sortiert die Gruppen jetzt
+Behoben in Commit 7c5fd42: `groupByDisease` sortiert die Gruppen jetzt
 alphabetisch nach dem deutschen Namen, wie es `groupByProduct` bei den
 Impfstoffen schon tat. Der Test „Kombi-Impfstoff steht unter jeder seiner
 Krankheiten, alphabetisch“ war vor der Änderung rot.

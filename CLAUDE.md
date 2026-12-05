@@ -94,7 +94,7 @@ Der User startet eine Release mit „Release machen“. Regel: `main` bleibt rel
 - CI mit Node 22. Die Tests laufen vor jedem Deploy, bei Fehlern wird nicht veröffentlicht.
 - `overrides.glob` in `package.json`: workbox-build (über vite-plugin-pwa) verlangt glob 11, das veraltet ist und Sicherheitslücken hat. Der Override hebt es auf glob 14. Entfernen, sobald workbox-build selbst eine neuere Fassung verlangt; danach `npm run build` und prüfen, dass der Service Worker dieselben 26 Dateien vorab lädt.
 - Arbeitsweise TDD: erst der fehlschlagende Test, dann der Code.
-- Commit-Nachrichten im Stil `feat: …`, `fix: …`, `chore: …`, ohne `Co-Authored-By`-Zeile. Das hat der User am 2026-12-05 entschieden, weil GitHub Claude sonst als Contributor des Repos führt.
+- Commit-Nachrichten im Stil `feat: …`, `fix: …`, `chore: …`, ohne `Co-Authored-By`-Zeile. Das hat der User am 2026-12-05 entschieden, weil GitHub Claude sonst als Contributor des Repos führt. Am selben Tag wurde die Historie neu geschrieben: Die alten Co-Autor-Zeilen sind entfernt, und Autor aller Commits ist `github@teitzel.de`. Die Adresse steht in der `.git/config` des Repos, die globale Git-Einstellung des Rechners nennt eine andere.
 
 ## Regeln aktualisieren
 
