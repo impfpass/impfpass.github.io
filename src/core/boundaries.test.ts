@@ -111,15 +111,27 @@ it("nur die Handy-App übergibt ans GTD: src/import nutzt weder src/core/gtd noc
 // "@/app/gtd/feature" durch einen Stummel. Wer GTD anders einbindet, zieht
 // es in die öffentliche Fassung.
 const FEATURE = "@/app/gtd/feature";
+// Gemeinsame Bausteine und der Einstieg der Handy-App.
+const otherSources = import.meta.glob<string>(
+  [
+    "../components/**/*.{ts,tsx}",
+    "../lib/**/*.{ts,tsx}",
+    "../main.tsx",
+    "!../**/*.test.{ts,tsx}",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
 /** Pfad relativ zu src/core/, Kern-Dateien ohne "./" und "../core/". */
 const norm = (p: string) => posix.normalize(p).replace(/^\.\.\/core\//, "");
 const insideGtd = (file: string) =>
   startsWithDir(norm(file), "../app/gtd") ||
   startsWithDir(norm(file), "gtd") ||
   norm(file) === "formats/gtd.ts";
-// Reine Typ-Importe und -Exporte verschwinden beim Bauen.
+// Reine Typ-Importe und -Exporte verschwinden beim Bauen. Genau eine
+// Anweisung: `import type X|{…}|* as X from` und `export type {…}|* from`,
+// keine Typ-Deklaration wie `export type X = …`.
 const TYPE_ONLY =
-  /(?:^|\n)\s*(?:import|export)\s+type\s[\s\S]*?\bfrom\s+["'][^"']+["'];?/g;
+  /(?:^|\n)\s*(?:import\s+type\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)|export\s+type\s+(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?))\s+from\s+["'][^"']+["'];?/g;
 
 /** Dateien außerhalb der Grenze, die GTD nicht über FEATURE einbinden. */
 function gtdOffenders(sources: Record<string, string>) {
@@ -132,7 +144,10 @@ function gtdOffenders(sources: Record<string, string>) {
       return [...valueCode.matchAll(SPECIFIER)].some(([, spec]) => {
         const target = norm(targets(file, `from "${spec}"`)[0]);
         if (startsWithDir(target, "../app/gtd")) return spec !== FEATURE;
-        return startsWithDir(target, "gtd") || target === "formats/gtd";
+        return (
+          startsWithDir(target, "gtd") ||
+          target.replace(/\.ts$/, "") === "formats/gtd"
+        );
       });
     })
     .map(([file]) => file);
@@ -149,12 +164,21 @@ it("außerhalb der GTD-Grenze bindet die Handy-App GTD nur über @/app/gtd/featu
       "../app/d.tsx": 'import { gtdAddress } from "@/core/formats/gtd";',
       "../app/e.tsx": 'import { T, TG } from "@/texts";',
       "./storage/f.ts": 'import { pendingChanges } from "../gtd/handover";',
+      // Eine Typ-Deklaration davor verdeckt den Wert-Import nicht.
+      "../app/g.tsx":
+        'export type Foo = string;\nimport { remindersFor } from "@/core/gtd/reminders";',
+      "../app/h.tsx":
+        'export type Foo = string;\nexport { TG } from "@/texts";',
+      "../components/i.tsx":
+        'import { gtdText } from "../core/formats/gtd.ts";',
       "../app/ok1.tsx": 'import { gtdFeature } from "@/app/gtd/feature";',
       "../app/ok2.tsx":
         'import type {\n  GtdChanges,\n} from "@/core/gtd/handover";\nimport { T } from "@/texts";',
       "../app/gtd/ok3.tsx": 'import { TG } from "@/texts";',
       "./gtd/ok4.ts": 'import { TG } from "@/texts";',
       "./formats/gtd.ts": 'import { deflateSync } from "fflate";',
+      "../app/ok5.tsx":
+        'export type { GtdChanges } from "@/core/gtd/handover";\nimport type * as H from "@/core/gtd/handover";',
     }),
   ).toEqual([
     "../app/a.tsx",
@@ -163,6 +187,22 @@ it("außerhalb der GTD-Grenze bindet die Handy-App GTD nur über @/app/gtd/featu
     "../app/d.tsx",
     "../app/e.tsx",
     "./storage/f.ts",
+    "../app/g.tsx",
+    "../app/h.tsx",
+    "../components/i.tsx",
   ]);
-  expect(gtdOffenders({ ...appSources, ...coreSources })).toEqual([]);
+  // Alles außer src/texts.ts, wo TG steht. Die PC-App darf ohnehin nichts
+  // aus src/app importieren (Test oben), hier zählt, dass sie weder den Kern
+  // der Übergabe noch TG nutzt.
+  expect(Object.keys(otherSources)).toEqual(
+    expect.arrayContaining(["../main.tsx", "../components/QrCode.tsx"]),
+  );
+  expect(
+    gtdOffenders({
+      ...appSources,
+      ...coreSources,
+      ...importSources,
+      ...otherSources,
+    }),
+  ).toEqual([]);
 });
