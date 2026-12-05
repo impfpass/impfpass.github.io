@@ -1,21 +1,24 @@
 # ImpfPass
 
-Impfpass als Web-App für das Handy. Man trägt Impfungen ein, sieht sie nach Datum, Impfstoff oder Krankheit sortiert und sichert sie als Datei. Später kommen STIKO-Empfehlungen, ein Import vom PC und Erinnerungen über die GTD-App des Betreuers dazu. Alles läuft im Browser, es gibt keinen Server.
+Impfpass als Web-App für das Handy. Man trägt Impfungen ein, sieht sie nach Datum, Impfstoff oder Krankheit sortiert und sichert sie als Datei. Eine Übersicht zeigt, was nach den STIKO-Empfehlungen ansteht. Ältere Einträge kommen über eine PC-App aus dem Papierpass, Erinnerungen gehen an die GTD-App des Betreuers. Alles läuft im Browser, es gibt keinen Server.
 
 - Design (verbindlich): `docs/superpowers/specs/2026-11-26-impfpass-design.md`
-- Umsetzungspläne: `docs/superpowers/plans/`, Plan 1 bis 3 sind umgesetzt, aktuell ist Plan 4 `docs/superpowers/plans/2026-11-28-impfpass-04-gtd-uebergabe.md` (GTD-Übergabe). Plan 5, die Übernahmeseite, gehört ins Repo `C:\Dev\GettingThingsDone`. Recherchen zu den STIKO-Regeln liegen in `docs/stiko/`
+- Umsetzungspläne: `docs/superpowers/plans/`. Alle sind umgesetzt und live: Plan 1 bis 4 und die Zusatzpläne (Blutgruppe, weitere Impfungen, Lizenzen in der App, Lizenzen kurz erklärt). Plan 5, die Übernahmeseite der GTD-Übergabe, liegt im Repo `C:\Dev\GettingThingsDone` und ist ebenfalls live.
+- Recherchen zu den STIKO-Regeln liegen in `docs/stiko/`, Testberichte und Wartungsnotizen in `docs/dev-log/`.
 
 ## Befehle
 
 ```sh
-npm run dev        # Entwicklungsserver
-npm run lint       # ESLint mit --max-warnings=0
-npm run typecheck  # tsc -b
-npm test           # vitest run (jsdom, Zeitzone Europe/Berlin)
-npm run build      # Build nach dist/
-npm run preview    # Build lokal ansehen
-npm run format     # Prettier
-npm run icons      # App-Symbole aus public/icon.svg erzeugen (pwa-assets.config.ts)
+npm run dev           # Entwicklungsserver
+npm run lint          # ESLint 10 mit --max-warnings=0
+npm run typecheck     # tsc -b
+npm test              # vitest run (jsdom, Zeitzone Europe/Berlin)
+npm run build         # Build nach dist/
+npm run preview       # Build lokal ansehen
+npm run format        # Prettier
+npm run icons         # App-Symbole aus public/icon.svg erzeugen (pwa-assets.config.ts)
+npm run stiko:check   # STIKO-Wächter von Hand, braucht Netz, etwa 2 Minuten
+npm run stiko:accept  # neuen Stand der RKI-Seiten übernehmen (siehe „Regeln aktualisieren“)
 ```
 
 Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
@@ -29,12 +32,15 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - `src/app/transfer/`: die Handy-Seite „Impfungen übernehmen“ (Codes scannen, Datei oder Text einfügen, Vorschau, Übernahme).
 - `src/core/gtd/`: Erinnerungen für die GTD-App aus der Auswertung (`reminders.ts`) und der Vergleich mit dem, was schon übergeben ist (`handover.ts`). Das Übergabeformat liegt in `src/core/formats/gtd.ts`.
 - `src/app/gtd/`: die Handy-Seite „Ins GTD übernehmen“ und der Hinweis auf noch nicht übergebene Erinnerungen.
+- `src/core/rules/`: das Regelwerk der STIKO-Empfehlungen (`rulebook.ts`), je Empfehlung eine Datei in `recommendations/` mit Fundstelle, die Auswertung in `evaluate.ts`.
+- `src/app/data/AppData.tsx`: der gemeinsame Zustand der Handy-App (Personen, Impfungen, Einstellungen, Auswertung). Nur hier wird `RULEBOOK` importiert, die Seiten bekommen das Regelwerk über den Kontext.
 - `src/components/QrCode.tsx`, `src/lib/saveFile.ts` und `src/lib/copyText.ts`: gemeinsame Bausteine von Handy- und PC-App.
 - `src/components/ChoiceGroup.tsx` (Auswahl aus zwei bis vier Möglichkeiten als Tipp-Flächen) und `src/components/ErrorAlert.tsx` (Fehlermeldung als Alert): eigene Bausteine für beide Apps. Neue Auswahlgruppen und Fehlermeldungen nehmen diese statt `ToggleGroup` und `<p role="alert">` direkt.
 - `src/texts.ts`: alle sichtbaren Texte, für Oberfläche und Kern (etwa Fehlermeldungen der Sicherung). Der Kern importiert nichts aus `src/app/`, `src/import/`, `src/components/`, `react` und `react-dom`, das prüft `src/core/boundaries.test.ts`.
 - `src/components/ui/`: shadcn/ui-Bausteine (`npx shadcn@latest add <name>`). Nach dem Hinzufügen prüfen: Die CLI schreibt manchmal `import { cn } from "cn"` statt `"@/lib/utils"`, und die Standardhöhen (h-8, h-9) sind bei 18 px Grundschrift unter 44 px. Button und Input sind auf h-11 angepasst. `textarea.tsx` ist von Hand nach dem Muster von `input.tsx` geschrieben; mehrzeilige Felder nehmen `Textarea` statt `<textarea>`.
 - `src/lib/`: kleine Hilfen für die Oberfläche (`cn` aus dem Paket `cn`, das clsx und tailwind-merge ersetzt).
 - `src/test/`: Test-Setup (fake-indexeddb, cleanup).
+- `scripts/stiko-watch/`: der STIKO-Wächter (siehe „Regeln aktualisieren“). Läuft mit `node --experimental-strip-types`, ist nicht mit Prettier formatiert.
 - `docs/`: Design, Pläne, Entwicklungsnotizen (`docs/dev-log/`).
 
 ## Veröffentlichen
@@ -65,12 +71,13 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - Kalenderdaten sind Strings `YYYY-MM-DD`. Mit `Date` wird nur in `todayISO` gerechnet, denn `new Date().toISOString()` liefert UTC und damit nachts in Deutschland den Vortag.
 - Bezeichner im Code englisch, Texte der Oberfläche deutsch.
 - CI mit Node 22. Die Tests laufen vor jedem Deploy, bei Fehlern wird nicht veröffentlicht.
+- `overrides.glob` in `package.json`: workbox-build (über vite-plugin-pwa) verlangt glob 11, das veraltet ist und Sicherheitslücken hat. Der Override hebt es auf glob 14. Entfernen, sobald workbox-build selbst eine neuere Fassung verlangt; danach `npm run build` und prüfen, dass der Service Worker dieselben 26 Dateien vorab lädt.
 - Arbeitsweise TDD: erst der fehlschlagende Test, dann der Code.
 - Commit-Nachrichten im Stil `feat: …`, `fix: …`, `chore: …`, abgeschlossen mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Regeln aktualisieren
 
-Der Workflow `.github/workflows/stiko-watch.yml` prüft monatlich vier RKI-Seiten (Empfehlungen, Begründungen, Mitteilungen, Jahresarchiv des Epidemiologischen Bulletins) gegen `scripts/stiko-watch/state.json` und legt bei einer Änderung ein Issue „STIKO-Seiten geändert (…)“ an. Im Januar prüft er zusätzlich das Archiv des Vorjahres, damit Beiträge aus dem Dezember nicht entgehen. Er committet nichts. Hat GitHub den Workflow nach 60 Tagen ohne Aktivität im Repo abgeschaltet, unter Actions, „STIKO-Wächter“, wieder einschalten. Ablauf:
+Der Workflow `.github/workflows/stiko-watch.yml` prüft monatlich vier RKI-Seiten (Empfehlungen, Begründungen, Mitteilungen, Jahresarchiv des Epidemiologischen Bulletins) gegen `scripts/stiko-watch/state.json` und legt bei einer Änderung ein Issue „STIKO-Seiten geändert (…)“ an. Im Januar prüft er zusätzlich das Archiv des Vorjahres, damit Beiträge aus dem Dezember nicht entgehen. Er committet nichts. Bricht ein Abruf ab oder antwortet die Seite mit einem Status ab 500, versucht er es nach 30 s ein zweites Mal; scheitert auch das, nennt das Protokoll des Laufs die Ursache (etwa Namensauflösung oder Zeitüberschreitung), und der Lauf endet rot. Hat GitHub den Workflow nach 60 Tagen ohne Aktivität im Repo abgeschaltet, unter Actions, „STIKO-Wächter“, wieder einschalten. Ablauf:
 
 1. Das Issue lesen und die genannten Stellen im Epidemiologischen Bulletin nachlesen.
 2. Fällt eine Regel weg, ändert sie sich oder kommt eine dazu: erst die Tests in `src/core/rules/recommendations/*.test.ts` für den neuen Stand schreiben, mit Fundstelle im Testnamen, und rot sehen.
