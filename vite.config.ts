@@ -6,6 +6,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { versionDefine } from "./vite/appVersion.ts";
 import { bootFallbackPlugin } from "./vite/bootFallback.ts";
 import { cspPlugin } from "./vite/csp.ts";
+import { editionCheckPlugin } from "./vite/editionCheck.ts";
 import {
   basePath,
   editionAliases,
@@ -30,6 +31,7 @@ export default defineConfig(({ command, mode }) => {
       bootFallbackPlugin(),
       importPagePlugin(base),
       licensesPlugin(),
+      editionCheckPlugin(edition),
     ],
     define: { ...versionDefine(edition), ...editionDefine(edition) },
     build: {
