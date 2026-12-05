@@ -3,34 +3,46 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { appVersionDefine } from "./vite/appVersion.ts";
+import { versionDefine } from "./vite/appVersion.ts";
 import { bootFallbackPlugin } from "./vite/bootFallback.ts";
 import { cspPlugin } from "./vite/csp.ts";
+import {
+  basePath,
+  editionDefine,
+  editionFromMode,
+  outDir,
+} from "./vite/edition.ts";
 import { importPagePlugin } from "./vite/importPage.ts";
 import { licensesPlugin } from "./vite/licenses.ts";
 import { pwaOptions } from "./vite/pwa.ts";
 
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    VitePWA(pwaOptions),
-    cspPlugin(),
-    bootFallbackPlugin(),
-    importPagePlugin(),
-    licensesPlugin(),
-  ],
-  define: appVersionDefine(),
-  build: {
-    // Zwei Seiten: Handy-App und PC-App unter /import/
-    rolldownOptions: {
-      input: {
-        main: path.resolve(import.meta.dirname, "index.html"),
-        import: path.resolve(import.meta.dirname, "import/index.html"),
+export default defineConfig(({ command, mode }) => {
+  const edition = editionFromMode(mode);
+  return {
+    base: basePath(edition, command),
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA(pwaOptions),
+      cspPlugin(),
+      bootFallbackPlugin(),
+      importPagePlugin(),
+      licensesPlugin(),
+    ],
+    define: { ...versionDefine(edition), ...editionDefine(edition) },
+    build: {
+      outDir: outDir(edition),
+      emptyOutDir: true,
+      // Zwei Seiten: Handy-App und PC-App unter /import/
+      rolldownOptions: {
+        input: {
+          main: path.resolve(import.meta.dirname, "index.html"),
+          import: path.resolve(import.meta.dirname, "import/index.html"),
+        },
       },
     },
-  },
-  resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "src") },
-  },
+    resolve: {
+      alias: { "@": path.resolve(import.meta.dirname, "src") },
+    },
+  };
 });
