@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   combinedHash,
+  describeError,
   extractMainText,
+  fetchWithRetry,
   findChanges,
   hashText,
   issueBody,
@@ -117,5 +119,94 @@ describe("Meldung", () => {
     expect(body.match(/^\+ /gm)).toHaveLength(40);
     expect(body).toContain("- alt");
     expect(body).toContain("Ablauf: siehe Abschnitt „Regeln aktualisieren“ in `CLAUDE.md`.");
+  });
+});
+
+describe("describeError", () => {
+  it("nennt die Ursachen mit, samt Fehlercode", () => {
+    const timeout = Object.assign(new Error("Connect Timeout Error"), { code: "UND_ERR_CONNECT_TIMEOUT" });
+    const failed = new TypeError("fetch failed", { cause: timeout });
+    const err = new Error("https://www.rki.de/a nicht erreichbar", { cause: failed });
+    expect(describeError(err)).toBe(
+      "https://www.rki.de/a nicht erreichbar; Ursache: fetch failed; Ursache: Connect Timeout Error [UND_ERR_CONNECT_TIMEOUT]",
+    );
+  });
+  it("wiederholt einen Code nicht, der schon in der Meldung steht", () => {
+    const dns = Object.assign(new Error("getaddrinfo ENOTFOUND www.rki.de"), { code: "ENOTFOUND" });
+    expect(describeError(dns)).toBe("getaddrinfo ENOTFOUND www.rki.de");
+  });
+  it("ein AggregateError ohne Meldung nennt Namen, Code und den ersten Einzelfehler", () => {
+    const first = Object.assign(new Error("connect ETIMEDOUT 192.0.2.1:443"), { code: "ETIMEDOUT" });
+    const second = new Error("connect ETIMEDOUT [2001:db8::1]:443");
+    const all = Object.assign(new AggregateError([first, second], ""), { code: "ETIMEDOUT" });
+    expect(describeError(all)).toBe("AggregateError [ETIMEDOUT]; Ursache: connect ETIMEDOUT 192.0.2.1:443");
+  });
+  it("andere Werte werden zu Text", () => {
+    expect(describeError("kaputt")).toBe("kaputt");
+    expect(describeError(new Error("außen", { cause: 42 }))).toBe("außen; Ursache: 42");
+  });
+});
+
+describe("fetchWithRetry", () => {
+  const url = "https://www.rki.de/a";
+  const init = { headers: { "User-Agent": "Test" } };
+  const offline = () =>
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND www.rki.de"), { code: "ENOTFOUND" }),
+    });
+  /** Ein `fetch`, das der Reihe nach diese Antworten gibt oder Fehler wirft. */
+  function setup(...results: (Response | Error)[]) {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    for (const r of results) {
+      if (r instanceof Error) fetch.mockRejectedValueOnce(r);
+      else fetch.mockResolvedValueOnce(r);
+    }
+    const sleep = vi.fn<(ms: number) => Promise<void>>().mockResolvedValue(undefined);
+    const log = vi.fn<(message: string) => void>();
+    return { fetch, sleep, log };
+  }
+
+  it("nach einem Netzwerkfehler wird der Abruf nach 30 Sekunden einmal wiederholt", async () => {
+    const deps = setup(offline(), new Response("ok"));
+    const res = await fetchWithRetry(url, init, deps);
+    expect(await res.text()).toBe("ok");
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(deps.fetch).toHaveBeenNthCalledWith(2, url, init);
+    expect(deps.sleep).toHaveBeenCalledExactlyOnceWith(30_000);
+  });
+  it("das Protokoll nennt den ersten Fehlschlag mit Ursache", async () => {
+    const deps = setup(offline(), new Response("ok"));
+    await fetchWithRetry(url, init, deps);
+    expect(deps.log).toHaveBeenCalledExactlyOnceWith(
+      "https://www.rki.de/a: fetch failed; Ursache: getaddrinfo ENOTFOUND www.rki.de. Zweiter Versuch in 30 Sekunden.",
+    );
+  });
+  it("nach einer Störung des Servers (Status 5xx) ebenso", async () => {
+    const deps = setup(new Response("", { status: 503 }), new Response("ok"));
+    expect((await fetchWithRetry(url, init, deps)).status).toBe(200);
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(deps.log).toHaveBeenCalledExactlyOnceWith(
+      "https://www.rki.de/a: Status 503. Zweiter Versuch in 30 Sekunden.",
+    );
+  });
+  it("Erfolg und „nicht gefunden“ werden nicht wiederholt", async () => {
+    for (const status of [200, 404]) {
+      const deps = setup(new Response(null, { status }));
+      expect((await fetchWithRetry(url, init, deps)).status).toBe(status);
+      expect(deps.fetch).toHaveBeenCalledTimes(1);
+      expect(deps.sleep).not.toHaveBeenCalled();
+      expect(deps.log).not.toHaveBeenCalled();
+    }
+  });
+  it("bleibt der Server gestört, kommt die zweite Antwort zurück", async () => {
+    const deps = setup(new Response("", { status: 503 }), new Response("", { status: 502 }));
+    expect((await fetchWithRetry(url, init, deps)).status).toBe(502);
+  });
+  it("scheitert auch der zweite Versuch, nennt der Fehler Adresse und Ursache", async () => {
+    const deps = setup(offline(), offline());
+    const err = await fetchWithRetry(url, init, deps).catch((e: unknown) => e);
+    expect(describeError(err)).toBe(
+      "https://www.rki.de/a nicht erreichbar, auch beim zweiten Versuch; Ursache: fetch failed; Ursache: getaddrinfo ENOTFOUND www.rki.de",
+    );
   });
 });

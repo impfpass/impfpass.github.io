@@ -1,7 +1,9 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import {
   combinedHash,
+  describeError,
   extractMainText,
+  fetchWithRetry,
   findChanges,
   hashText,
   issueBody,
@@ -24,7 +26,7 @@ async function fetchAll(): Promise<PageText[]> {
   const pages = watchedPages(now.getFullYear(), now.getMonth() + 1);
   for (const [i, page] of pages.entries()) {
     if (i > 0) await sleep(PAUSE_MS);
-    const res = await fetch(page.url, { headers: { "User-Agent": USER_AGENT } });
+    const res = await fetchWithRetry(page.url, { headers: { "User-Agent": USER_AGENT } });
     let text = "";
     if (res.status === 404 && page.missingIsEmpty) {
       text = "";
@@ -77,6 +79,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(describeError(err));
   process.exit(1);
 });

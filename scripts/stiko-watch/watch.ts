@@ -154,3 +154,67 @@ export function issueBody(changes: PageChange[]): string {
   });
   return `${parts.join("\n\n")}\n\nAblauf: siehe Abschnitt „Regeln aktualisieren“ in \`CLAUDE.md\`.\n`;
 }
+
+/** Eine Stufe der Fehlerkette: Meldung, sonst Name, dazu der Code, wenn er nicht schon in der Meldung steht. */
+function describeOne(err: Error): string {
+  const text = err.message || err.name;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === "string" && !text.includes(code) ? `${text} [${code}]` : text;
+}
+
+/**
+ * Fehlermeldung mit allen Ursachen, etwa „fetch failed; Ursache: getaddrinfo
+ * ENOTFOUND www.rki.de“. `fetch` meldet nur „fetch failed“, der Grund steht in
+ * `cause`. Von einem AggregateError zählt der erste Einzelfehler als Ursache.
+ */
+export function describeError(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  while (current !== undefined && parts.length < 5) {
+    if (!(current instanceof Error)) {
+      parts.push(String(current));
+      break;
+    }
+    parts.push(describeOne(current));
+    current = current.cause ?? (current instanceof AggregateError ? current.errors[0] : undefined);
+  }
+  return parts.join("; Ursache: ");
+}
+
+const RETRY_PAUSE_MS = 30_000;
+
+export interface FetchDeps {
+  fetch: typeof globalThis.fetch;
+  sleep: (ms: number) => Promise<void>;
+  log: (message: string) => void;
+}
+
+const defaultDeps: FetchDeps = {
+  fetch: (input, init) => globalThis.fetch(input, init),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  log: (message) => console.warn(message),
+};
+
+/**
+ * Ruft `url` ab. Nach einem Netzwerkfehler oder einer Störung des Servers
+ * (Status 5xx) folgt nach 30 Sekunden ein zweiter Versuch; dessen Antwort
+ * gilt. Scheitert auch er am Netz, nennt der Fehler Adresse und Ursache.
+ */
+export async function fetchWithRetry(url: string, init: RequestInit, deps: FetchDeps = defaultDeps): Promise<Response> {
+  let problem: string;
+  try {
+    const res = await deps.fetch(url, init);
+    if (res.status < 500) return res;
+    await res.body?.cancel();
+    problem = `Status ${res.status}`;
+  } catch (err) {
+    problem = describeError(err);
+  }
+  deps.log(`${url}: ${problem}. Zweiter Versuch in ${RETRY_PAUSE_MS / 1000} Sekunden.`);
+  await deps.sleep(RETRY_PAUSE_MS);
+  try {
+    return await deps.fetch(url, init);
+  } catch (cause) {
+    throw new Error(`${url} nicht erreichbar, auch beim zweiten Versuch`, { cause });
+  }
+}
