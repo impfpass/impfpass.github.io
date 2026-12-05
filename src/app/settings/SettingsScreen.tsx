@@ -1,15 +1,15 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { formatLocalDay, todayISO } from "@/core/dates";
-import { gtdAddress, normalizeGtdAddress } from "@/core/formats/gtd";
 import type { Person, PersonAnswers } from "@/core/model";
+import { gtdFeature } from "@/app/gtd/feature";
 import { AnswersFields } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
+import { LINK_CLASS, Section } from "./Section";
 import { Label } from "@/components/ui/label";
 import { RestoreButton } from "../backup/RestoreButton";
 import { useSaveBackup } from "../backup/useSaveBackup";
@@ -185,75 +185,6 @@ function RemindersSection() {
   );
 }
 
-function GtdSection() {
-  const { settings, actions } = useAppData();
-  const [address, setAddress] = useState(settings.gtdUrl ?? "");
-  const [invalid, setInvalid] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    const normalized = normalizeGtdAddress(address);
-    if (normalized === "invalid") {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    // Ohne Adresse fehlt das Feld ganz, statt leer zu sein.
-    const next = { ...settings };
-    if (normalized === null) delete next.gtdUrl;
-    else next.gtdUrl = normalized;
-    try {
-      await actions.saveSettings(next);
-      setAddress(normalized ?? "");
-      setMessage(T.settings.saved);
-    } catch {
-      setMessage(T.common.saveFailed);
-    }
-  }
-
-  return (
-    <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="settings-gtd">{T.settings.gtdAddress}</Label>
-        <Input
-          id="settings-gtd"
-          type="url"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={
-            invalid ? "settings-gtd-error" : "settings-gtd-help"
-          }
-        />
-        {invalid && (
-          <p id="settings-gtd-error" className="text-destructive">
-            {T.settings.gtdInvalid}
-          </p>
-        )}
-        <p id="settings-gtd-help" className="text-muted-foreground">
-          {T.settings.gtdHelp}
-        </p>
-      </div>
-      <Button type="submit" variant="outline">
-        {T.settings.gtdSave}
-      </Button>
-      {message && <p role="status">{message}</p>}
-      {gtdAddress(settings) && (
-        <Link href="/gtd" className={LINK_CLASS}>
-          {T.settings.gtdOpen}
-          <ChevronRight aria-hidden="true" className="size-5" />
-        </Link>
-      )}
-    </form>
-  );
-}
-
 function BackupSection() {
   const { settings } = useAppData();
   const { save, busy, failed } = useSaveBackup();
@@ -274,26 +205,12 @@ function BackupSection() {
   );
 }
 
-const LINK_CLASS =
-  "flex min-h-12 items-center justify-between rounded-md border px-4";
-
-/** Abschnitt der Einstellungen mit seiner Überschrift. */
-function Section(props: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={props.id} className="flex flex-col gap-4">
-      <h2 id={props.id} className="text-lg font-semibold">
-        {props.title}
-      </h2>
-      {props.children}
-    </section>
-  );
-}
-
 export function SettingsScreen() {
   const { status, person, restoreCount } = useAppData();
   // Neu aufbauen, wenn nach einer Wiederherstellung andere Angaben da sind,
   // auch bei derselben Person. Eigenes Speichern baut nichts neu auf.
   const formKey = person ? `${person.id}-${restoreCount}` : "";
+  const GtdSettings = gtdFeature.SettingsSection;
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">{T.settings.title}</h1>
@@ -306,10 +223,9 @@ export function SettingsScreen() {
       <Section id="settings-reminders" title={T.settings.reminders}>
         <RemindersSection />
       </Section>
-      <Section id="settings-gtd-title" title={T.settings.gtd}>
-        {/* Erst nach dem Laden, sonst stünde die gespeicherte Adresse nicht im Feld. */}
-        {status === "ready" && <GtdSection key={restoreCount} />}
-      </Section>
+      {GtdSettings && (
+        <GtdSettings ready={status === "ready"} resetKey={restoreCount} />
+      )}
       <Section id="settings-transfer" title={T.settings.transfer}>
         <p>{T.settings.transferText}</p>
         <Link href="/uebernehmen" className={LINK_CLASS}>

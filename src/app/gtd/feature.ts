@@ -1,0 +1,22 @@
+import { applyHandover, pendingChanges } from "@/core/gtd/handover";
+import { remindersFor } from "@/core/gtd/reminders";
+import { TG } from "@/texts";
+import type { GtdFeature } from "./featureTypes";
+import { GtdBanner } from "./GtdBanner";
+import { GtdScreen } from "./GtdScreen";
+import { GtdSettingsSection } from "./GtdSettingsSection";
+
+/**
+ * Eigene Fassung: die echte Übergabe an die GTD-App. Alles außerhalb von
+ * src/app/gtd bindet sie nur über "@/app/gtd/feature" ein, im öffentlichen
+ * Build zeigt dieser Bezeichner auf `feature.public.ts`.
+ */
+export const gtdFeature: GtdFeature = {
+  Banner: GtdBanner,
+  Screen: GtdScreen,
+  SettingsSection: GtdSettingsSection,
+  privacyText: TG.privacy,
+  remindersFor,
+  pendingChanges,
+  applyHandover,
+};

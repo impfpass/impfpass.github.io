@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
+import { gtdFeature } from "@/app/gtd/feature";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { versionLine } from "./version";
@@ -17,7 +18,7 @@ export function InfoScreen() {
       </Link>
       <h1 className="text-2xl font-semibold">{T.info.title}</h1>
       <p>{T.info.notMedicalAdvice}</p>
-      <p>{T.info.privacy}</p>
+      <p>{gtdFeature.privacyText}</p>
       <p>{T.info.backup}</p>
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">{T.info.rules}</h2>

@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { gtdAddress } from "@/core/formats/gtd";
-import { T } from "@/texts";
+import { TG } from "@/texts";
 import { useAppData } from "../data/AppData";
 
 /**
@@ -14,9 +14,9 @@ export function GtdBanner() {
   if (!gtdAddress(settings) || n === 0) return null;
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">
-      <p>{T.gtd.pending(n)}</p>
+      <p>{TG.gtd.pending(n)}</p>
       <Button asChild className="self-start">
-        <Link href="/gtd">{T.gtd.open}</Link>
+        <Link href="/gtd">{TG.gtd.open}</Link>
       </Button>
     </section>
   );

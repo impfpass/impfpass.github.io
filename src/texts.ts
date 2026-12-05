@@ -360,14 +360,6 @@ export const T = {
     },
     seasonDayHelp:
       "Ab diesem Tag werden die jährlichen Impfungen im Herbst gelb, etwa gegen Grippe.",
-    gtd: "GTD-Übergabe",
-    gtdAddress: "Adresse der Übernahmeseite",
-    gtdHelp:
-      "Die Adresse der Seite in deiner GTD-App, die Erinnerungen von ImpfPass übernimmt. Ohne Adresse ist die Übergabe ausgeschaltet.",
-    gtdInvalid:
-      "Bitte gib eine vollständige Adresse ein, die mit https:// beginnt.",
-    gtdSave: "Adresse speichern",
-    gtdOpen: "Ins GTD übernehmen",
     transfer: "Impfungen übernehmen",
     transferText: "Alte Impfungen vom PC holen, per QR-Code, Datei oder Text.",
     backup: "Datensicherung",
@@ -390,7 +382,7 @@ export const T = {
     notMedicalAdvice:
       "ImpfPass ersetzt keine ärztliche Beratung. Sprich vor einer Impfung mit deiner Ärztin oder deinem Arzt.",
     privacy:
-      "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder bei der Übergabe ans GTD.",
+      "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.",
     backup: "Die Sicherung enthält deine Impfdaten. Bewahre sie sicher auf.",
     version: (v: string) => `Version ${v}`,
     versionWithCommit: (v: string, commit: string) =>
@@ -693,6 +685,25 @@ So füllst du die Felder:
         "Die Übertragung stammt aus einer neueren Version von ImpfPass. Schließe ImpfPass ganz, öffne es wieder und warte einen Moment. Kommt die Meldung dann noch einmal, schließe und öffne es ein zweites Mal.",
       corrupt: "Die Übertragung ist beschädigt. Erzeuge sie am PC neu.",
     },
+  },
+} as const;
+
+/**
+ * Texte der Übergabe an die GTD-App. Ein eigener Export, damit sie im
+ * öffentlichen Build fehlen: Nur Module hinter der GTD-Grenze
+ * (src/app/gtd, src/core/gtd) lesen TG.
+ */
+export const TG = {
+  privacy:
+    "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder bei der Übergabe ans GTD.",
+  settings: {
+    title: "GTD-Übergabe",
+    address: "Adresse der Übernahmeseite",
+    help: "Die Adresse der Seite in deiner GTD-App, die Erinnerungen von ImpfPass übernimmt. Ohne Adresse ist die Übergabe ausgeschaltet.",
+    invalid:
+      "Bitte gib eine vollständige Adresse ein, die mit https:// beginnt.",
+    save: "Adresse speichern",
+    open: "Ins GTD übernehmen",
   },
   // Erinnerungen für die GTD-App (Spec 9). Die Texte der Aktionen landen im GTD.
   gtd: {

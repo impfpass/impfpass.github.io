@@ -1,4 +1,4 @@
-import { T } from "@/texts";
+import { T, TG } from "@/texts";
 import { addDays, addMonths, formatDate } from "../dates";
 import { sha256Hex } from "../formats/sha256";
 import type { ISODate } from "../model";
@@ -61,7 +61,7 @@ function single(
   source: SourceRef,
   leadMonths: number,
 ): GtdReminder | null {
-  const I = T.gtd.items;
+  const I = TG.gtd.items;
   const dose = r.dose?.number ?? null;
   const detail =
     dose !== null ? I.dose(dose) : r.reason.kind === "booster" ? I.booster : "";
@@ -100,7 +100,7 @@ function seasons(
   source: SourceRef,
   seasonDay: string,
 ): GtdReminder[] {
-  const I = T.gtd.items;
+  const I = TG.gtd.items;
   const due = r.dueDate;
   if (!due) return [];
   const first = firstSeason(due, seasonDay);
@@ -125,7 +125,7 @@ function seasons(
 
 /** Sammelaktion; die ref hängt an der Menge der Fragen (Plan 4, Entscheidung 6). */
 function questions(personId: string, open: Recommendation[]): GtdReminder {
-  const Q = T.gtd.questions;
+  const Q = TG.gtd.questions;
   const ids = open.map((r) => r.id as string).sort();
   const asked = [...open]
     .sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), "de"))

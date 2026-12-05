@@ -106,3 +106,63 @@ it("nur die Handy-App übergibt ans GTD: src/import nutzt weder src/core/gtd noc
   ).toEqual(["../import/x.tsx", "../import/y.tsx"]);
   expect(offenders(importSources, gtd)).toEqual([]);
 });
+
+// GTD-Grenze: Im öffentlichen Build ersetzt ein Alias genau den Bezeichner
+// "@/app/gtd/feature" durch einen Stummel. Wer GTD anders einbindet, zieht
+// es in die öffentliche Fassung.
+const FEATURE = "@/app/gtd/feature";
+/** Pfad relativ zu src/core/, Kern-Dateien ohne "./" und "../core/". */
+const norm = (p: string) => posix.normalize(p).replace(/^\.\.\/core\//, "");
+const insideGtd = (file: string) =>
+  startsWithDir(norm(file), "../app/gtd") ||
+  startsWithDir(norm(file), "gtd") ||
+  norm(file) === "formats/gtd.ts";
+// Reine Typ-Importe und -Exporte verschwinden beim Bauen.
+const TYPE_ONLY =
+  /(?:^|\n)\s*(?:import|export)\s+type\s[\s\S]*?\bfrom\s+["'][^"']+["'];?/g;
+
+/** Dateien außerhalb der Grenze, die GTD nicht über FEATURE einbinden. */
+function gtdOffenders(sources: Record<string, string>) {
+  return Object.entries(sources)
+    .filter(([file]) => !insideGtd(file))
+    .filter(([file, code]) => {
+      const valueCode = code.replace(TYPE_ONLY, "\n");
+      // Die Texte der Übergabe stehen in TG und gehören hinter die Grenze.
+      if (/\bTG\b/.test(valueCode)) return true;
+      return [...valueCode.matchAll(SPECIFIER)].some(([, spec]) => {
+        const target = norm(targets(file, `from "${spec}"`)[0]);
+        if (startsWithDir(target, "../app/gtd")) return spec !== FEATURE;
+        return startsWithDir(target, "gtd") || target === "formats/gtd";
+      });
+    })
+    .map(([file]) => file);
+}
+
+it("außerhalb der GTD-Grenze bindet die Handy-App GTD nur über @/app/gtd/feature ein", () => {
+  // Gegenprobe: Diese Importe würden gefunden, Typ-Importe und Dateien
+  // innerhalb der Grenze nicht.
+  expect(
+    gtdOffenders({
+      "../app/a.tsx": 'import { GtdBanner } from "./gtd/GtdBanner";',
+      "../app/b.tsx": 'import { gtdFeature } from "./gtd/feature";',
+      "../app/c.tsx": 'import { remindersFor } from "@/core/gtd/reminders";',
+      "../app/d.tsx": 'import { gtdAddress } from "@/core/formats/gtd";',
+      "../app/e.tsx": 'import { T, TG } from "@/texts";',
+      "./storage/f.ts": 'import { pendingChanges } from "../gtd/handover";',
+      "../app/ok1.tsx": 'import { gtdFeature } from "@/app/gtd/feature";',
+      "../app/ok2.tsx":
+        'import type {\n  GtdChanges,\n} from "@/core/gtd/handover";\nimport { T } from "@/texts";',
+      "../app/gtd/ok3.tsx": 'import { TG } from "@/texts";',
+      "./gtd/ok4.ts": 'import { TG } from "@/texts";',
+      "./formats/gtd.ts": 'import { deflateSync } from "fflate";',
+    }),
+  ).toEqual([
+    "../app/a.tsx",
+    "../app/b.tsx",
+    "../app/c.tsx",
+    "../app/d.tsx",
+    "../app/e.tsx",
+    "./storage/f.ts",
+  ]);
+  expect(gtdOffenders({ ...appSources, ...coreSources })).toEqual([]);
+});

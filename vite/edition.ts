@@ -27,3 +27,28 @@ export function outDir(edition: Edition): string {
 export function editionDefine(edition: Edition): Record<string, string> {
   return { "import.meta.env.VITE_EDITION": JSON.stringify(edition) };
 }
+
+export interface EditionAlias {
+  find: string | RegExp;
+  replacement: string;
+}
+
+/**
+ * Aliase für `resolve.alias`. Im öffentlichen Build ersetzt der erste genau
+ * den Bezeichner "@/app/gtd/feature" durch den Stummel, sodass kein Code der
+ * GTD-Übergabe ins Bundle kommt. Er muss vor dem allgemeinen @-Alias stehen.
+ */
+export function editionAliases(
+  edition: Edition,
+  srcDir: string,
+): EditionAlias[] {
+  const at: EditionAlias = { find: "@", replacement: srcDir };
+  if (edition !== "public") return [at];
+  return [
+    {
+      find: /^@\/app\/gtd\/feature$/,
+      replacement: `${srcDir}/app/gtd/feature.public.ts`,
+    },
+    at,
+  ];
+}

@@ -11,12 +11,9 @@ import {
 } from "react";
 import { todayISO } from "@/core/dates";
 import type { BackupFile } from "@/core/formats/backup";
-import {
-  applyHandover,
-  pendingChanges,
-  type GtdChanges,
-} from "@/core/gtd/handover";
-import { remindersFor, type GtdReminder } from "@/core/gtd/reminders";
+import type { GtdChanges } from "@/core/gtd/handover";
+import type { GtdReminder } from "@/core/gtd/reminders";
+import { gtdFeature } from "@/app/gtd/feature";
 import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
@@ -268,7 +265,7 @@ export function AppDataProvider(props: {
   const reminders = useMemo(
     () =>
       person
-        ? remindersFor({
+        ? gtdFeature.remindersFor({
             personId: person.id,
             recommendations,
             leadMonths,
@@ -282,7 +279,7 @@ export function AppDataProvider(props: {
     () => ({
       reminders,
       changes: person
-        ? pendingChanges(reminders, gtdState, person.id)
+        ? gtdFeature.pendingChanges(reminders, gtdState, person.id)
         : { upserts: [], cancels: [] },
     }),
     [person, reminders, gtdState],
@@ -473,7 +470,7 @@ export function AppDataProvider(props: {
 
   const markHandedOver = useCallback(
     async (changes: GtdChanges) => {
-      const next = applyHandover(
+      const next = gtdFeature.applyHandover(
         gtdState,
         requirePerson().id,
         changes,

@@ -8,6 +8,7 @@ import { bootFallbackPlugin } from "./vite/bootFallback.ts";
 import { cspPlugin } from "./vite/csp.ts";
 import {
   basePath,
+  editionAliases,
   editionDefine,
   editionFromMode,
   outDir,
@@ -43,7 +44,7 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     resolve: {
-      alias: { "@": path.resolve(import.meta.dirname, "src") },
+      alias: editionAliases(edition, path.resolve(import.meta.dirname, "src")),
     },
   };
 });

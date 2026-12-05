@@ -1,0 +1,73 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
+import { DEFAULT_SETTINGS } from "@/core/model";
+import { seed, testPerson } from "@/test/helpers";
+import { App } from "./App";
+import { gtdFeature } from "./gtd/feature";
+
+// Wie im öffentlichen Build: Statt der echten Übergabe läuft der Stummel.
+vi.mock(
+  "@/app/gtd/feature",
+  async () => await import("@/app/gtd/feature.public"),
+);
+
+const PRIVACY =
+  "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.";
+
+async function seedWithAddress() {
+  // Etwa aus einer Sicherung der eigenen Fassung: Die Adresse steht drin.
+  await seed({
+    persons: [testPerson()],
+    settings: { ...DEFAULT_SETTINGS, gtdUrl: "https://gtd.example/impfpass" },
+  });
+}
+
+async function show(hash: string, heading: string) {
+  window.location.hash = hash;
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: heading });
+}
+
+it("die öffentliche Fassung zeigt nirgends GTD, auch mit gespeicherter Adresse", async () => {
+  await seedWithAddress();
+  const pages: [string, string][] = [
+    ["#/", "Übersicht"],
+    ["#/einstellungen", "Einstellungen"],
+    ["#/einstellungen/info", "Info"],
+    ["#/impfungen/neu", "Neue Impfung"],
+  ];
+  for (const [hash, heading] of pages) {
+    await show(hash, heading);
+    expect(document.body.textContent).not.toMatch(/\bGTD\b/);
+    cleanup();
+  }
+});
+
+it("#/gtd zeigt in der öffentlichen Fassung die Übersicht", async () => {
+  await seedWithAddress();
+  await show("#/gtd", "Übersicht");
+  expect(document.body.textContent).not.toMatch(/\bGTD\b/);
+});
+
+it("die Info-Seite nennt den Datenschutz-Satz ohne GTD", async () => {
+  await seedWithAddress();
+  await show("#/einstellungen/info", "Info");
+  expect(screen.getByText(PRIVACY)).toBeTruthy();
+});
+
+it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
+  expect(gtdFeature.Screen).toBeNull();
+  expect(gtdFeature.SettingsSection).toBeNull();
+  expect(gtdFeature.pendingChanges([], null, "p1")).toEqual({
+    upserts: [],
+    cancels: [],
+  });
+  expect(() =>
+    gtdFeature.applyHandover(
+      null,
+      "p1",
+      { upserts: [], cancels: [] },
+      "2026-12-05T10:00:00.000Z",
+    ),
+  ).toThrow("handover unavailable");
+});

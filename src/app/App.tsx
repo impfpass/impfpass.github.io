@@ -5,7 +5,7 @@ import type { Repository } from "@/core/storage/repository";
 import { AppDataProvider, useAppData } from "./data/AppData";
 import { EntryDetail } from "./entry/EntryDetail";
 import { EntryForm } from "./entry/EntryForm";
-import { GtdScreen } from "./gtd/GtdScreen";
+import { gtdFeature } from "@/app/gtd/feature";
 import { ListScreen } from "./list/ListScreen";
 import { OverviewScreen } from "./overview/OverviewScreen";
 import { RecommendationDetail } from "./recommendation/RecommendationDetail";
@@ -53,6 +53,8 @@ function EditEntry({ id }: { id: string }) {
 function Screens() {
   const { status, person } = useAppData();
   const [reselectNew, setReselectNew] = useState(0);
+  // Nur die eigene Fassung hat die Seite; sonst führt #/gtd zur Übersicht.
+  const GtdScreen = gtdFeature.Screen;
 
   if (status === "loading") {
     return (
@@ -107,9 +109,11 @@ function Screens() {
         <Route path="/uebernehmen">
           <TransferScreen />
         </Route>
-        <Route path="/gtd">
-          <GtdScreen />
-        </Route>
+        {GtdScreen && (
+          <Route path="/gtd">
+            <GtdScreen />
+          </Route>
+        )}
         <Route>
           <OverviewScreen />
         </Route>

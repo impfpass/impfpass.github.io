@@ -7,7 +7,7 @@ import { formatDate } from "@/core/dates";
 import { gtdAddress, gtdLink, gtdText } from "@/core/formats/gtd";
 import { buildPayload, type GtdChanges } from "@/core/gtd/handover";
 import { copyText } from "@/lib/copyText";
-import { T } from "@/texts";
+import { T, TG } from "@/texts";
 import { useAppData } from "../data/AppData";
 
 /**
@@ -17,7 +17,7 @@ import { useAppData } from "../data/AppData";
  */
 export function GtdScreen() {
   const { settings, gtd, today, actions } = useAppData();
-  const G = T.gtd.screen;
+  const G = TG.gtd.screen;
   const { changes, reminders } = gtd;
   const [message, setMessage] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);

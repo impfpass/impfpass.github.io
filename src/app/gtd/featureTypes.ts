@@ -1,0 +1,22 @@
+import type { ComponentType } from "react";
+import type { applyHandover, pendingChanges } from "@/core/gtd/handover";
+import type { remindersFor } from "@/core/gtd/reminders";
+
+/**
+ * Alles, was die Handy-App von der GTD-Übergabe braucht. Die eigene Fassung
+ * bekommt die echten Teile aus `feature.ts`, die öffentliche über einen
+ * Alias den Stummel aus `feature.public.ts`. Hier stehen nur Typen.
+ */
+export interface GtdFeature {
+  /** Hinweis auf offene Erinnerungen in Übersicht und Formular. */
+  Banner: ComponentType;
+  /** Seite unter #/gtd; ohne sie gibt es die Route nicht. */
+  Screen: ComponentType | null;
+  /** Abschnitt der Einstellungen samt Überschrift. */
+  SettingsSection: ComponentType<{ ready: boolean; resetKey: number }> | null;
+  /** Datenschutz-Satz der Info-Seite. */
+  privacyText: string;
+  remindersFor: typeof remindersFor;
+  pendingChanges: typeof pendingChanges;
+  applyHandover: typeof applyHandover;
+}

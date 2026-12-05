@@ -21,7 +21,7 @@ import type { DatePrecision, Vaccination } from "@/core/model";
 import { validateEntry, type EntryErrors } from "@/core/validation";
 import { useAppData } from "../data/AppData";
 import { T } from "@/texts";
-import { GtdBanner } from "../gtd/GtdBanner";
+import { gtdFeature } from "@/app/gtd/feature";
 import { BackupHint } from "./BackupHint";
 
 const PRECISIONS: { value: DatePrecision; label: string }[] = [
@@ -203,7 +203,7 @@ export function EntryForm({
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p role="status">{T.entry.saved}</p>
         <BackupHint />
-        <GtdBanner />
+        <gtdFeature.Banner />
         <div className="flex flex-col gap-3">
           <Button asChild variant="outline">
             <Link href={`/impfungen/${saved.id}`}>{T.entry.toEntry}</Link>

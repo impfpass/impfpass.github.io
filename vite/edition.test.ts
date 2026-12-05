@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   basePath,
+  editionAliases,
   editionDefine,
   editionFromMode,
   outDir,
@@ -34,4 +35,25 @@ it("die Fassung steht im Code als import.meta.env.VITE_EDITION", () => {
   expect(editionDefine("personal")).toEqual({
     "import.meta.env.VITE_EDITION": '"personal"',
   });
+});
+
+it("nur im öffentlichen Build zeigt @/app/gtd/feature auf den Stummel", () => {
+  const src = "/repo/src";
+  const [stub, at] = editionAliases("public", src);
+  expect(stub.replacement).toBe("/repo/src/app/gtd/feature.public.ts");
+  expect(stub.find).toBeInstanceOf(RegExp);
+  const find = stub.find as RegExp;
+  expect(find.test("@/app/gtd/feature")).toBe(true);
+  for (const other of [
+    "@/app/gtd/featureTypes",
+    "@/app/gtd/feature.public",
+    "./gtd/feature",
+    "x@/app/gtd/feature",
+  ])
+    expect(find.test(other)).toBe(false);
+  // Der Stummel steht vor dem allgemeinen @-Alias, sonst griffe der zuerst.
+  expect(at).toEqual({ find: "@", replacement: src });
+  expect(editionAliases("personal", src)).toEqual([
+    { find: "@", replacement: src },
+  ]);
 });
