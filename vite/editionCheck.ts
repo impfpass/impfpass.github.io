@@ -1,20 +1,31 @@
 import type { Plugin } from "vite";
 import type { Edition } from "./edition.ts";
 
-/** Sichtbares „GTD“: groß und als eigenes Wort, nicht `gtdUrl` oder `GtdBanner`. */
-const GTD = /\bGTD\b/;
+/** Was nur die eigene Fassung braucht und im öffentlichen Bundle fehlen soll. */
+const PERSONAL_ONLY = [
+  // Sichtbares „GTD“: groß und als eigenes Wort, nicht `gtdUrl` oder
+  // `GtdBanner`.
+  /\bGTD\b/,
+  // Namen der Datenbanken der eigenen Fassung.
+  /impfpass(?:-import)?-personal/,
+  // Versionszeile mit Commit, „Version 1.0.0, Stand 957c2e3“.
+  /, Stand /,
+];
 /** Dateien, die Text der App tragen können. */
 const CHECKED_ASSET = /\.(html|js|webmanifest)$/;
 
-/** Dateinamen, deren Inhalt GTD nennt. */
-export function findGtdMentions(
+/** Dateinamen, deren Inhalt etwas nur aus der eigenen Fassung enthält. */
+export function findPersonalMentions(
   files: { fileName: string; content: string }[],
 ): string[] {
-  return files.filter((f) => GTD.test(f.content)).map((f) => f.fileName);
+  return files
+    .filter((f) => PERSONAL_ONLY.some((pattern) => pattern.test(f.content)))
+    .map((f) => f.fileName);
 }
 
 /**
- * Bricht den öffentlichen Build ab, sobald GTD darin vorkommt. Läuft als
+ * Bricht den öffentlichen Build ab, sobald darin GTD, ein Datenbankname oder
+ * die Versionszeile der eigenen Fassung vorkommt. Läuft als
  * letzter generateBundle-Hook, damit auch HTML und Manifest schon da sind.
  * Die eigene Fassung prüft es nicht.
  */
@@ -34,9 +45,11 @@ export function editionCheckPlugin(edition: Edition): Plugin {
             : new TextDecoder().decode(out.source);
         return [{ fileName: out.fileName, content }];
       });
-      const found = findGtdMentions(files);
+      const found = findPersonalMentions(files);
       if (found.length > 0) {
-        this.error(`Die öffentliche Fassung nennt GTD in: ${found.join(", ")}`);
+        this.error(
+          `Die öffentliche Fassung enthält Teile der eigenen Fassung in: ${found.join(", ")}`,
+        );
       }
     },
   };

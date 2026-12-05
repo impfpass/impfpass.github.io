@@ -1,19 +1,13 @@
 import { openDB, type IDBPDatabase } from "idb";
-import { currentEdition, type Edition } from "@/edition";
 import { draftSchema } from "../formats/schemas";
 import type { Draft } from "../model";
 import { StorageUnavailableError } from "./repository";
 
-/** Datenbank des Entwurfs der PC-App je Fassung, wie `dbNameFor` in db.ts. */
-export function draftDbNameFor(edition: Edition): string {
-  return edition === "personal"
-    ? "impfpass-import-personal"
-    : "impfpass-import";
-}
-
-/** Entwurfs-Datenbank der laufenden Fassung. */
+/** Entwurfs-Datenbank der PC-App in der laufenden Fassung, wie `dbName` in db.ts. */
 export function draftDbName(): string {
-  return draftDbNameFor(currentEdition());
+  return import.meta.env.VITE_EDITION === "public"
+    ? "impfpass-import"
+    : "impfpass-import-personal";
 }
 export const DRAFT_DB_VERSION = 1;
 const STORE = "draft";

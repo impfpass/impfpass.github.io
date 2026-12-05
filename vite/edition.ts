@@ -1,7 +1,7 @@
 /**
  * Fassungen des Builds (Spec docs/superpowers/specs/2026-12-05-releases-ohne-gtd-design.md).
- * Der Typ steht hier noch einmal, weil src/edition.ts `import.meta.env`
- * nutzt und die Node-Typprüfung von vite/ das nicht kennt.
+ * Die App selbst liest die Fassung aus `import.meta.env.VITE_EDITION`, das
+ * `editionDefine` fest einsetzt.
  */
 export type Edition = "public" | "personal";
 

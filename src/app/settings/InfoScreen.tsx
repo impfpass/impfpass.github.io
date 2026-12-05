@@ -79,12 +79,7 @@ export function InfoScreen() {
           {T.licenseScreen.infoLink}
         </Link>
       </section>
-      <p className="text-muted-foreground">
-        {versionLine(
-          import.meta.env.VITE_APP_VERSION,
-          import.meta.env.VITE_APP_COMMIT,
-        )}
-      </p>
+      <p className="text-muted-foreground">{versionLine()}</p>
     </div>
   );
 }

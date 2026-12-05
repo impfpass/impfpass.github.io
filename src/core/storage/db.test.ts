@@ -1,5 +1,5 @@
 import { openDB, unwrap } from "idb";
-import { DB_VERSION, dbName, dbNameFor, openDatabase } from "./db";
+import { DB_VERSION, dbName, openDatabase } from "./db";
 
 const timeout = (ms: number) =>
   new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), ms));
@@ -44,11 +44,17 @@ describe("Datenbank je Fassung", () => {
   });
 
   it("die öffentliche Fassung behält die bisherige Datenbank", () => {
-    expect(dbNameFor("public")).toBe("impfpass");
+    vi.stubEnv("VITE_EDITION", "public");
+    expect(dbName()).toBe("impfpass");
   });
 
-  it("die eigene Fassung hat eine eigene Datenbank", () => {
-    expect(dbNameFor("personal")).toBe("impfpass-personal");
+  it("ohne Angabe gilt die eigene Fassung mit eigener Datenbank, wie bei npm run dev", () => {
+    expect(dbName()).toBe("impfpass-personal");
+  });
+
+  it("ein anderer Wert wählt die eigene Fassung", () => {
+    vi.stubEnv("VITE_EDITION", "irgendwas");
+    expect(dbName()).toBe("impfpass-personal");
   });
 
   it("die öffentliche Fassung öffnet die Datenbank impfpass", async () => {

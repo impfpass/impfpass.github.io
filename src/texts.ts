@@ -387,8 +387,6 @@ export const T = {
       "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.",
     backup: "Die Sicherung enthält deine Impfdaten. Bewahre sie sicher auf.",
     version: (v: string) => `Version ${v}`,
-    versionWithCommit: (v: string, commit: string) =>
-      `Version ${v}, Stand ${commit}`,
     rules: "Empfehlungen",
     edition: (e: string) => `STIKO-Stand: ${e}`,
     rulebook: (v: string) => `Regelwerk-Version: ${v}`,
@@ -692,6 +690,16 @@ So füllst du die Felder:
     },
   },
 } as const;
+
+/**
+ * Texte, die nur die eigene Fassung zeigt. Ein eigener Export wie TG: Liest
+ * ihn nur ein Zweig, den der öffentliche Build als tot erkennt, fehlen sie
+ * dort ganz.
+ */
+export const TP = {
+  versionWithCommit: (v: string, commit: string) =>
+    `Version ${v}, Stand ${commit}`,
+};
 
 /**
  * Texte der Übergabe an die GTD-App. Ein eigener Export, damit sie im

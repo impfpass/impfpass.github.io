@@ -1,7 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { openDB } from "idb";
 import { emptyDraft } from "../import/draft";
-import { draftDbName, draftDbNameFor, openDraftStore } from "./draftStore";
+import { draftDbName, openDraftStore } from "./draftStore";
 import { StorageUnavailableError } from "./repository";
 
 const draft = () => ({
@@ -59,11 +59,17 @@ describe("Entwurf je Fassung", () => {
   });
 
   it("die öffentliche Fassung behält die bisherige Datenbank", () => {
-    expect(draftDbNameFor("public")).toBe("impfpass-import");
+    vi.stubEnv("VITE_EDITION", "public");
+    expect(draftDbName()).toBe("impfpass-import");
   });
 
-  it("die eigene Fassung hat eine eigene Datenbank", () => {
-    expect(draftDbNameFor("personal")).toBe("impfpass-import-personal");
+  it("ohne Angabe gilt die eigene Fassung mit eigener Datenbank", () => {
+    expect(draftDbName()).toBe("impfpass-import-personal");
+  });
+
+  it("ein anderer Wert wählt die eigene Fassung", () => {
+    vi.stubEnv("VITE_EDITION", "irgendwas");
+    expect(draftDbName()).toBe("impfpass-import-personal");
   });
 
   it("die öffentliche Fassung öffnet die Datenbank impfpass-import", async () => {

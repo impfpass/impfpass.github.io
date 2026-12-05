@@ -1,5 +1,4 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import { currentEdition, type Edition } from "@/edition";
 import type {
   Decision,
   GtdState,
@@ -10,17 +9,19 @@ import type {
 } from "../model";
 
 /**
- * Name der Datenbank je Fassung. Die öffentliche behält den bisherigen
+ * Datenbank der laufenden Fassung. Die öffentliche behält den bisherigen
  * Namen, damit vorhandene Daten bleiben. Die eigene unter /mein/ liegt auf
  * demselben Ursprung und bekommt deshalb eine eigene Datenbank.
+ *
+ * Die Bedingung steht direkt am Wert, den Vite fest einsetzt, ohne Umweg über
+ * eine Hilfsfunktion. Nur so lässt der öffentliche Build den Namen der
+ * eigenen Fassung weg (`vite/editionCheck.ts`). Ohne Angabe, wie bei
+ * `npm run dev`, gilt die eigene Fassung.
  */
-export function dbNameFor(edition: Edition): string {
-  return edition === "personal" ? "impfpass-personal" : "impfpass";
-}
-
-/** Datenbank der laufenden Fassung. */
 export function dbName(): string {
-  return dbNameFor(currentEdition());
+  return import.meta.env.VITE_EDITION === "public"
+    ? "impfpass"
+    : "impfpass-personal";
 }
 
 export const DB_VERSION = 1;

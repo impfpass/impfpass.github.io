@@ -1,21 +1,38 @@
 import { expect, it, vi } from "vitest";
-import { editionCheckPlugin, findGtdMentions } from "./editionCheck.ts";
+import { editionCheckPlugin, findPersonalMentions } from "./editionCheck.ts";
 
 it("meldet sichtbares GTD", () => {
   expect(
-    findGtdMentions([{ fileName: "a.js", content: 'x="Ins GTD übernehmen"' }]),
+    findPersonalMentions([
+      { fileName: "a.js", content: 'x="Ins GTD übernehmen"' },
+    ]),
   ).toEqual(["a.js"]);
   expect(
-    findGtdMentions([{ fileName: "b.js", content: '"IMPFPASS-GTD:1:"' }]),
+    findPersonalMentions([{ fileName: "b.js", content: '"IMPFPASS-GTD:1:"' }]),
   ).toEqual(["b.js"]);
 });
 
 it("lässt Bezeichner aus dem Datenschema durch", () => {
   expect(
-    findGtdMentions([
+    findPersonalMentions([
       { fileName: "c.js", content: "s.gtdUrl;db.gtdStates;GtdBanner" },
     ]),
   ).toEqual([]);
+});
+
+it("meldet Datenbanknamen und die Versionszeile der eigenen Fassung", () => {
+  expect(
+    findPersonalMentions([
+      { fileName: "d.js", content: 'n="impfpass-personal"' },
+      { fileName: "e.js", content: 'n="impfpass-import-personal"' },
+      { fileName: "f.js", content: "(e,t)=>`Version ${e}, Stand ${t}`" },
+      // Namen und Texte der öffentlichen Fassung bleiben erlaubt.
+      {
+        fileName: "g.js",
+        content: 'a="impfpass";b="impfpass-import";c=e=>`STIKO-Stand: ${e}`',
+      },
+    ]),
+  ).toEqual(["d.js", "e.js", "f.js"]);
 });
 
 it("die eigene Fassung wird nicht geprüft", () => {
@@ -64,6 +81,6 @@ it("die öffentliche Fassung prüft zuletzt Chunks, HTML, JS und Manifest", () =
     "licenses.txt": { type: "asset", fileName: "licenses.txt", source: "GTD" },
   };
   expect(() => runCheck(dirty)).toThrow(
-    /GTD.*assets\/main\.js, index\.html, manifest\.webmanifest$/s,
+    /eigenen Fassung.*assets\/main\.js, index\.html, manifest\.webmanifest$/s,
   );
 });
