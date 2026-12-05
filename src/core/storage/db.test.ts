@@ -1,5 +1,5 @@
 import { openDB, unwrap } from "idb";
-import { DB_NAME, DB_VERSION, openDatabase } from "./db";
+import { DB_VERSION, dbName, dbNameFor, openDatabase } from "./db";
 
 const timeout = (ms: number) =>
   new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), ms));
@@ -8,7 +8,7 @@ it("gibt die Verbindung frei, wenn eine neuere Version die Datenbank öffnen wil
   const onVersionChange = vi.fn();
   await openDatabase({ onVersionChange });
 
-  const newer = openDB(DB_NAME, DB_VERSION + 1);
+  const newer = openDB(dbName(), DB_VERSION + 1);
   const result = await Promise.race([newer, timeout(1000)]);
 
   expect(result).not.toBe("timeout");
@@ -36,4 +36,34 @@ it("meldet, wenn der Browser die Verbindung abbricht", async () => {
   unwrap(db).dispatchEvent(close as unknown as Event);
 
   expect(onTerminated).toHaveBeenCalledTimes(1);
+});
+
+describe("Datenbank je Fassung", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("die öffentliche Fassung behält die bisherige Datenbank", () => {
+    expect(dbNameFor("public")).toBe("impfpass");
+  });
+
+  it("die eigene Fassung hat eine eigene Datenbank", () => {
+    expect(dbNameFor("personal")).toBe("impfpass-personal");
+  });
+
+  it("die öffentliche Fassung öffnet die Datenbank impfpass", async () => {
+    // Wer ImpfPass schon nutzt, findet seine Daten nach dem Umbau wieder.
+    vi.stubEnv("VITE_EDITION", "public");
+    const db = await openDatabase();
+    db.close();
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    expect(names).toEqual(["impfpass"]);
+  });
+
+  it("die eigene Fassung öffnet die Datenbank impfpass-personal", async () => {
+    const db = await openDatabase();
+    db.close();
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    expect(names).toEqual(["impfpass-personal"]);
+  });
 });

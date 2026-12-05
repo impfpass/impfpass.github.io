@@ -66,8 +66,8 @@ export const T = {
     submit: "Weiter",
     startTitle: "Wie möchtest du anfangen?",
     startImport: "Alte Impfungen vom PC übernehmen",
-    startImportHelp:
-      "Am PC kann ein Chatbot die Fotos deines Impfpasses lesen, und du prüfst alles in einer großen Tabelle. Öffne dazu am PC impfpass.github.io/import/. Danach überträgst du die Impfungen mit QR-Codes hierher.",
+    startImportHelp: (address: string) =>
+      `Am PC kann ein Chatbot die Fotos deines Impfpasses lesen, und du prüfst alles in einer großen Tabelle. Öffne dazu am PC ${address}. Danach überträgst du die Impfungen mit QR-Codes hierher.`,
     startManual: "Einträge selbst eingeben",
     restoreHint: "Du hast schon eine Sicherung von ImpfPass?",
     errors: {
@@ -393,6 +393,8 @@ export const T = {
       "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder bei der Übergabe ans GTD.",
     backup: "Die Sicherung enthält deine Impfdaten. Bewahre sie sicher auf.",
     version: (v: string) => `Version ${v}`,
+    versionWithCommit: (v: string, commit: string) =>
+      `Version ${v}, Stand ${commit}`,
     rules: "Empfehlungen",
     edition: (e: string) => `STIKO-Stand: ${e}`,
     rulebook: (v: string) => `Regelwerk-Version: ${v}`,
@@ -638,8 +640,8 @@ So füllst du die Felder:
   },
   transfer: {
     title: "Impfungen übernehmen",
-    intro:
-      "Öffne am PC impfpass.github.io/import/, prüf dort deine Impfungen und übertrag sie dann hierher.",
+    intro: (address: string) =>
+      `Öffne am PC ${address}, prüf dort deine Impfungen und übertrag sie dann hierher.`,
     waysLabel: "So übernimmst du die Impfungen",
     scanCodes: "QR-Code scannen",
     openFile: "Datei öffnen",

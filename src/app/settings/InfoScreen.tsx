@@ -2,6 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { versionLine } from "./version";
 
 export function InfoScreen() {
   const { rulebook } = useAppData();
@@ -70,7 +71,10 @@ export function InfoScreen() {
         </Link>
       </section>
       <p className="text-muted-foreground">
-        {T.info.version(import.meta.env.VITE_APP_VERSION)}
+        {versionLine(
+          import.meta.env.VITE_APP_VERSION,
+          import.meta.env.VITE_APP_COMMIT,
+        )}
       </p>
     </div>
   );

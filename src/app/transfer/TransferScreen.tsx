@@ -1,3 +1,4 @@
+import { importPageAddress } from "../importAddress";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -284,7 +285,7 @@ export function TransferScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         {heading}
-        <p>{T.transfer.intro}</p>
+        <p>{T.transfer.intro(importPageAddress(import.meta.env.BASE_URL))}</p>
       </div>
       {/* Der Bereich steht immer im DOM, damit Screenreader den Fortschritt vorlesen. */}
       <p role="status" className={collector ? "font-semibold" : "sr-only"}>

@@ -1,9 +1,20 @@
 import { openDB, type IDBPDatabase } from "idb";
+import { currentEdition, type Edition } from "@/edition";
 import { draftSchema } from "../formats/schemas";
 import type { Draft } from "../model";
 import { StorageUnavailableError } from "./repository";
 
-export const DRAFT_DB_NAME = "impfpass-import";
+/** Datenbank des Entwurfs der PC-App je Fassung, wie `dbNameFor` in db.ts. */
+export function draftDbNameFor(edition: Edition): string {
+  return edition === "personal"
+    ? "impfpass-import-personal"
+    : "impfpass-import";
+}
+
+/** Entwurfs-Datenbank der laufenden Fassung. */
+export function draftDbName(): string {
+  return draftDbNameFor(currentEdition());
+}
 export const DRAFT_DB_VERSION = 1;
 const STORE = "draft";
 const KEY = "current";
@@ -24,7 +35,7 @@ export async function openDraftStore(): Promise<DraftStore> {
   }
   let db: IDBPDatabase | undefined;
   try {
-    db = await openDB(DRAFT_DB_NAME, DRAFT_DB_VERSION, {
+    db = await openDB(draftDbName(), DRAFT_DB_VERSION, {
       blocking() {
         db?.close();
       },

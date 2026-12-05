@@ -1,3 +1,4 @@
+import { importPageAddress } from "../importAddress";
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "wouter";
@@ -126,7 +127,11 @@ export function SetupScreen() {
             >
               {T.setup.startImport}
             </Button>
-            <p id="setup-start-import-help">{T.setup.startImportHelp}</p>
+            <p id="setup-start-import-help">
+              {T.setup.startImportHelp(
+                importPageAddress(import.meta.env.BASE_URL),
+              )}
+            </p>
           </div>
           <Button
             type="button"

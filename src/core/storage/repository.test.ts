@@ -10,7 +10,7 @@ import type {
   Vaccination,
 } from "../model";
 import { DEFAULT_ANSWERS } from "../model";
-import { DB_NAME, DB_VERSION } from "./db";
+import { DB_VERSION, dbName } from "./db";
 import {
   openRepository,
   requestPersistence,
@@ -251,7 +251,7 @@ it("Regel-Stand: Hin- und Rückweg", async () => {
 });
 
 it("unlesbarer Regel-Stand ergibt null", async () => {
-  const raw = await openDB(DB_NAME, DB_VERSION);
+  const raw = await openDB(dbName(), DB_VERSION);
   await raw.put("ruleStates", { personId: "p1", foo: 1 });
   raw.close();
   expect(await repo.getRuleState("p1")).toBeNull();
@@ -275,7 +275,7 @@ it("speichert und liest den GTD-Stand je Person", async () => {
 });
 
 it("Review Focus 5: unlesbarer GTD-Stand ergibt null", async () => {
-  const raw = await openDB(DB_NAME, DB_VERSION);
+  const raw = await openDB(dbName(), DB_VERSION);
   await raw.put("gtdStates", { personId: "p1", handedOver: "kaputt" });
   raw.close();
   expect(await repo.getGtdState("p1")).toBeNull();

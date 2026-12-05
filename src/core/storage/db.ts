@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { currentEdition, type Edition } from "@/edition";
 import type {
   Decision,
   GtdState,
@@ -8,7 +9,19 @@ import type {
   Vaccination,
 } from "../model";
 
-export const DB_NAME = "impfpass";
+/**
+ * Name der Datenbank je Fassung. Die öffentliche behält den bisherigen
+ * Namen, damit vorhandene Daten bleiben. Die eigene unter /mein/ liegt auf
+ * demselben Ursprung und bekommt deshalb eine eigene Datenbank.
+ */
+export function dbNameFor(edition: Edition): string {
+  return edition === "personal" ? "impfpass-personal" : "impfpass";
+}
+
+/** Datenbank der laufenden Fassung. */
+export function dbName(): string {
+  return dbNameFor(currentEdition());
+}
 export const DB_VERSION = 1;
 export const SETTINGS_KEY = "settings";
 
@@ -54,7 +67,7 @@ export interface DatabaseEvents {
 export async function openDatabase(
   events: DatabaseEvents = {},
 ): Promise<ImpfPassDatabase> {
-  const db = await openDB<ImpfPassDB>(DB_NAME, DB_VERSION, {
+  const db = await openDB<ImpfPassDB>(dbName(), DB_VERSION, {
     blocking() {
       // Ohne Schließen bliebe die neuere Version hängen, bis jeder Tab mit
       // dieser Version zu ist.

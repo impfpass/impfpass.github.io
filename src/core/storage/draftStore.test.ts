@@ -1,7 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { openDB } from "idb";
 import { emptyDraft } from "../import/draft";
-import { openDraftStore } from "./draftStore";
+import { draftDbName, draftDbNameFor, openDraftStore } from "./draftStore";
 import { StorageUnavailableError } from "./repository";
 
 const draft = () => ({
@@ -34,7 +34,7 @@ it("clear leert den Speicher", async () => {
 
 it("gibt für einen ungültigen Eintrag null zurück", async () => {
   const store = await openDraftStore();
-  const db = await openDB("impfpass-import", 1);
+  const db = await openDB(draftDbName(), 1);
   await db.put("draft", { version: 1, rows: "kaputt" }, "current");
   db.close();
   expect(await store.load()).toBeNull();
@@ -51,4 +51,25 @@ it("wirft StorageUnavailableError ohne IndexedDB", async () => {
   } finally {
     globalThis.indexedDB = saved ?? new IDBFactory();
   }
+});
+
+describe("Entwurf je Fassung", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("die öffentliche Fassung behält die bisherige Datenbank", () => {
+    expect(draftDbNameFor("public")).toBe("impfpass-import");
+  });
+
+  it("die eigene Fassung hat eine eigene Datenbank", () => {
+    expect(draftDbNameFor("personal")).toBe("impfpass-import-personal");
+  });
+
+  it("die öffentliche Fassung öffnet die Datenbank impfpass-import", async () => {
+    vi.stubEnv("VITE_EDITION", "public");
+    await (await openDraftStore()).save(draft());
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    expect(names).toEqual(["impfpass-import"]);
+  });
 });

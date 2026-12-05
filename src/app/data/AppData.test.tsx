@@ -17,7 +17,7 @@ import type {
   RuleResult,
   Rulebook,
 } from "@/core/rules/types";
-import { DB_NAME, DB_VERSION } from "@/core/storage/db";
+import { DB_VERSION, dbName } from "@/core/storage/db";
 import { openRepository, type DatabaseEvents } from "@/core/storage/repository";
 import {
   renderWithData,
@@ -48,7 +48,7 @@ it("lädt neu, wenn eine neuere Version die Datenbank öffnen will", async () =>
   const data = renderProvider({ reload });
   await waitFor(() => expect(data().status).toBe("ready"));
 
-  const newer = await openDB(DB_NAME, DB_VERSION + 1);
+  const newer = await openDB(dbName(), DB_VERSION + 1);
   newer.close();
 
   expect(reload).toHaveBeenCalledTimes(1);
