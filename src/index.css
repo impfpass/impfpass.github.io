@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Doku nicht nach Klassennamen durchsuchen, sonst landen dort erwähnte Klassen im CSS. */
+@source not "../docs";
+@source not "../*.md";
+
 /* Helles und dunkles Design folgen der Systemeinstellung. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 

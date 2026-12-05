@@ -58,6 +58,7 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - Oberfläche nur Deutsch. Jeder sichtbare Text steht in `src/texts.ts`.
 - Handy-App an der Wurzel von `https://impfpass.github.io/`, Repo `impfpass/impfpass.github.io`, Lizenz MIT. Die Adresse darf sich nach der ersten echten Nutzung nicht mehr ändern, weil der Browser-Speicher an der Domain hängt.
 - Voreinstellungen: Vorlauf 6 Monate, Saison-Tag `09-01`.
+- Tailwind durchsucht `docs/` und die md-Dateien im Hauptordner nicht nach Klassennamen (`@source not` in `src/index.css`). Sonst landen Klassen, die nur in der Doku erwähnt sind, im ausgelieferten CSS.
 - Gut lesbar auch für Ältere: Grundschrift 18 px (`html { font-size: 112.5% }`), Bedienflächen mindestens 44 × 44 px, helles und dunkles Design nach Systemeinstellung.
 - zod läuft mit `jitless: true` (in `src/core/formats/schemas.ts`), sonst meldet die CSP einen eval-Verstoß.
 - Mindestens iOS 16.4 (Build-Ziel von Vite 8, Radix nutzt `toSorted`). `vite/bootFallback.ts` setzt eine Startmeldung in `#root`, die React ersetzt; bleibt sie stehen, erscheint nach 10 s der Hinweis auf den zu alten Browser.
