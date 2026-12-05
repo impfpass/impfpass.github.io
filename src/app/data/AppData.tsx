@@ -444,6 +444,14 @@ export function AppDataProvider(props: {
       if (device.installHintDismissed !== undefined) {
         settings.installHintDismissed = device.installHintDismissed;
       }
+      // Die Tour-Einstellung kommt aus der Sicherung. Sicherungen vor 1.1.0
+      // kennen sie nicht, dann bleibt die des Geräts.
+      if (
+        settings.tourDismissed === undefined &&
+        device.tourDismissed !== undefined
+      ) {
+        settings.tourDismissed = device.tourDismissed;
+      }
       await r.replaceAll({
         persons: b.persons,
         vaccinations: b.vaccinations,

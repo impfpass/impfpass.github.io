@@ -188,3 +188,11 @@ it("unbekannte Blutgruppe oder unbekannter Rhesusfaktor ist beschädigt", () => 
   rhesus.persons[0].rhesus = "neutral";
   expect(() => parseBackup(JSON.stringify(rhesus))).toThrow("beschädigt");
 });
+
+it("eine Sicherung behält die Tour-Einstellung", () => {
+  const b = createBackup(
+    { ...data, settings: { ...DEFAULT_SETTINGS, tourDismissed: true } },
+    now,
+  );
+  expect(parseBackup(serializeBackup(b)).settings.tourDismissed).toBe(true);
+});

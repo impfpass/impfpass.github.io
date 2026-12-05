@@ -125,6 +125,11 @@ export interface Settings {
   gtdUrl?: string;
   lastBackupAt?: string;
   installHintDismissed?: boolean;
+  /**
+   * Tour beim Start abgeschaltet. Kommt mit in die Sicherung, anders als
+   * installHintDismissed.
+   */
+  tourDismissed?: boolean;
 }
 
 export const DEFAULT_ANSWERS: PersonAnswers = {

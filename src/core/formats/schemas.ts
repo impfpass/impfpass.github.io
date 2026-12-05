@@ -86,6 +86,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   gtdUrl: z.string().optional(),
   lastBackupAt: timestampSchema.optional(),
   installHintDismissed: z.boolean().optional(),
+  tourDismissed: z.boolean().optional(),
 });
 
 export const ruleStateSchema: z.ZodType<RuleState> = z.object({

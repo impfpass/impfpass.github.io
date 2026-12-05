@@ -2,11 +2,16 @@ import type { ComponentProps } from "react";
 import { act, render, waitFor } from "@testing-library/react";
 import { openDB } from "idb";
 import { addYears } from "@/core/dates";
-import { createBackup } from "@/core/formats/backup";
+import {
+  createBackup,
+  parseBackup,
+  serializeBackup,
+} from "@/core/formats/backup";
 import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
   type RuleState,
+  type Settings,
 } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
@@ -620,5 +625,51 @@ describe("Regelwerk", () => {
     const data = renderProvider({});
     await waitFor(() => expect(data().status).toBe("ready"));
     expect(data().rulebook).toBe(RULEBOOK);
+  });
+});
+
+describe("Tour-Einstellung beim Wiederherstellen", () => {
+  /** Sicherung über den Weg der Datei, so wie sie beim Wiederherstellen ankommt. */
+  function fileWith(settings: Settings) {
+    return parseBackup(
+      serializeBackup(
+        createBackup(
+          { persons: [testPerson()], vaccinations: [], decisions: [], settings },
+          new Date("2026-12-06T10:00:00Z"),
+        ),
+      ),
+    );
+  }
+
+  it("übernimmt die Tour-Einstellung aus der Sicherung", async () => {
+    await seed({ settings: { ...DEFAULT_SETTINGS, tourDismissed: false } });
+    const { data } = await renderWithData(null);
+    await act(() =>
+      data().actions.restore(
+        fileWith({ ...DEFAULT_SETTINGS, tourDismissed: true }),
+      ),
+    );
+    expect(data().settings.tourDismissed).toBe(true);
+    expect((await (await openRepository()).getSettings()).tourDismissed).toBe(
+      true,
+    );
+  });
+
+  it("auch „zeigen“ aus der Sicherung gilt", async () => {
+    await seed({ settings: { ...DEFAULT_SETTINGS, tourDismissed: true } });
+    const { data } = await renderWithData(null);
+    await act(() =>
+      data().actions.restore(
+        fileWith({ ...DEFAULT_SETTINGS, tourDismissed: false }),
+      ),
+    );
+    expect(data().settings.tourDismissed).toBe(false);
+  });
+
+  it("fehlt das Feld in der Sicherung, bleibt der Wert des Geräts", async () => {
+    await seed({ settings: { ...DEFAULT_SETTINGS, tourDismissed: true } });
+    const { data } = await renderWithData(null);
+    await act(() => data().actions.restore(fileWith(DEFAULT_SETTINGS)));
+    expect(data().settings.tourDismissed).toBe(true);
   });
 });
