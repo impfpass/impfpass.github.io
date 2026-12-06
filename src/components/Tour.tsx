@@ -37,6 +37,9 @@ interface TourProps {
  */
 export function Tour(props: TourProps) {
   const title = useRef<HTMLHeadingElement>(null);
+  // Was vor dem Öffnen den Fokus hatte, etwa „Tour ansehen“. Radix gibt den
+  // Fokus nur an einen DialogTrigger zurück, und den gibt es hier nicht.
+  const before = useRef<HTMLElement | null>(null);
   return (
     <Dialog
       open={props.open}
@@ -50,7 +53,15 @@ export function Tour(props: TourProps) {
         onOpenAutoFocus={(e) => {
           // Die Karte zuerst vorlesen, nicht den Knopf „Überspringen“.
           e.preventDefault();
+          before.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
           title.current?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          before.current?.focus();
         }}
       >
         {/* Eigene Komponente: Ihr Zustand beginnt bei jedem Öffnen neu. */}

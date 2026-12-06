@@ -24,7 +24,7 @@ async function seedWithAddress() {
 
 async function show(hash: string, heading: string) {
   window.location.hash = hash;
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await screen.findByRole("heading", { level: 1, name: heading });
 }
 

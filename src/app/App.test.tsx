@@ -20,13 +20,13 @@ async function setupUntilStart(user: ReturnType<typeof userEvent.setup>) {
 }
 
 it("zeigt den App-Namen", async () => {
-  render(<App />);
+  render(<App tourOnStart={false} />);
   expect(await screen.findByText("ImpfPass")).toBeTruthy();
 });
 
 it("ohne Person erscheint die Ersteinrichtung, „Einträge selbst eingeben“ legt die Person an und öffnet das Formular", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await setupUntilStart(user);
   // Angelegt wird erst mit der Wahl in Schritt 3.
   expect(await (await openRepository()).getPersons()).toEqual([]);
@@ -45,7 +45,7 @@ it("ohne Person erscheint die Ersteinrichtung, „Einträge selbst eingeben“ l
 
 it("„Alte Impfungen vom PC übernehmen“ legt die Person an und öffnet „Impfungen übernehmen“", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await setupUntilStart(user);
   expect(
     screen.getByText(
@@ -67,7 +67,7 @@ it("„Alte Impfungen vom PC übernehmen“ legt die Person an und öffnet „Im
 
 it("„Zurück“ im dritten Schritt führt zu den Angaben und behält sie", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Name"), "Christa");
   await user.type(screen.getByLabelText("Geburtsdatum"), "1967-03-01");
   await user.click(screen.getByRole("button", { name: "Weiter" }));
@@ -93,7 +93,7 @@ it("„Zurück“ im dritten Schritt führt zu den Angaben und behält sie", asy
 
 it("Ersteinrichtung speichert die Angaben aus dem zweiten Schritt", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Name"), "Christa");
   await user.type(screen.getByLabelText("Geburtsdatum"), "1967-03-01");
   await user.click(screen.getByRole("button", { name: "Weiter" }));
@@ -118,7 +118,7 @@ it("Ersteinrichtung speichert die Angaben aus dem zweiten Schritt", async () => 
 
 it("„Zurück“ im zweiten Schritt behält Name und Geburtsdatum", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Name"), "Christa");
   await user.type(screen.getByLabelText("Geburtsdatum"), "1967-03-01");
   await user.click(screen.getByRole("button", { name: "Weiter" }));
@@ -133,7 +133,7 @@ it("„Zurück“ im zweiten Schritt behält Name und Geburtsdatum", async () =>
 
 it("die Ersteinrichtung bietet das Wiederherstellen einer Sicherung an", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   const backup = createBackup(
     {
       persons: [testPerson({ name: "Hans" })],
@@ -164,7 +164,7 @@ it("„Neue Impfung“ nach dem Speichern öffnet ein leeres Formular", async ()
   await seed({});
   window.history.replaceState(null, "", "/#/impfungen/neu");
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Impfstoff"), "Boostrix Polio");
   await user.click(screen.getByRole("button", { name: "Speichern" }));
   await screen.findByText("Die Impfung ist gespeichert.");
@@ -181,7 +181,7 @@ it("„Neue Impfung“ während der Eingabe lässt die Eingabe stehen", async ()
   await seed({});
   window.history.replaceState(null, "", "/#/impfungen/neu");
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Impfstoff"), "Boos");
 
   await user.click(screen.getByRole("link", { name: "Neue Impfung" }));
@@ -193,7 +193,7 @@ it("„Neue Impfung“ während der Eingabe lässt die Eingabe stehen", async ()
 
 it("die angelegte Person bleibt nach einem Neustart erhalten", async () => {
   const user = userEvent.setup();
-  const { unmount } = render(<App />);
+  const { unmount } = render(<App tourOnStart={false} />);
   await setupUntilStart(user);
   await user.click(
     screen.getByRole("button", { name: "Einträge selbst eingeben" }),
@@ -203,7 +203,7 @@ it("die angelegte Person bleibt nach einem Neustart erhalten", async () => {
 
   // Die installierte App startet auf der Startseite.
   window.history.replaceState(null, "", "/");
-  render(<App />);
+  render(<App tourOnStart={false} />);
   expect(
     await screen.findByRole("heading", { name: "Übersicht" }),
   ).toBeTruthy();
@@ -212,7 +212,7 @@ it("die angelegte Person bleibt nach einem Neustart erhalten", async () => {
 
 it("Geburtsdatum in der Zukunft wird abgelehnt", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.type(await screen.findByLabelText("Name"), "Christa");
   await user.type(screen.getByLabelText("Geburtsdatum"), "2999-01-01");
   await user.click(screen.getByRole("button", { name: "Weiter" }));
@@ -224,7 +224,7 @@ it("Geburtsdatum in der Zukunft wird abgelehnt", async () => {
 
 it("bei Fehlern in der Ersteinrichtung springt der Fokus ins erste Feld", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   const name = await screen.findByLabelText("Name");
   await user.click(screen.getByRole("button", { name: "Weiter" }));
   expect(document.activeElement).toBe(name);
@@ -236,14 +236,19 @@ it("bei Fehlern in der Ersteinrichtung springt der Fokus ins erste Feld", async 
 
 it("Name und Geburtsdatum sind Pflicht", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await user.click(await screen.findByRole("button", { name: "Weiter" }));
   expect(await screen.findByText("Bitte gib einen Namen ein.")).toBeTruthy();
   expect(screen.getByText("Bitte gib das Geburtsdatum ein.")).toBeTruthy();
 });
 
 it("ohne Speicher erscheint eine verständliche Meldung", async () => {
-  render(<App open={() => Promise.reject(new StorageUnavailableError())} />);
+  render(
+    <App
+      tourOnStart={false}
+      open={() => Promise.reject(new StorageUnavailableError())}
+    />,
+  );
   expect(
     await screen.findByText(/kann auf diesem Gerät keine Daten speichern/),
   ).toBeTruthy();
@@ -251,7 +256,7 @@ it("ohne Speicher erscheint eine verständliche Meldung", async () => {
 
 it("untere Navigation führt zu den Bereichen", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await setupUntilStart(user);
   await user.click(
     screen.getByRole("button", { name: "Einträge selbst eingeben" }),
@@ -272,7 +277,7 @@ it("untere Navigation führt zu den Bereichen", async () => {
 
 it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Formular", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await setupUntilStart(user);
   await user.click(
     screen.getByRole("button", { name: "Einträge selbst eingeben" }),
@@ -296,7 +301,7 @@ const IPHONE_UA =
 
 it("auf dem iPhone im Browser empfiehlt die Ersteinrichtung zuerst den Home-Bildschirm", async () => {
   const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE_UA);
-  render(<App />);
+  render(<App tourOnStart={false} />);
   expect(await screen.findByText(/zuerst zum Home-Bildschirm/)).toBeTruthy();
   expect(
     screen.getByText(/erscheint in der App auf dem Home-Bildschirm nicht/),
@@ -305,7 +310,7 @@ it("auf dem iPhone im Browser empfiehlt die Ersteinrichtung zuerst den Home-Bild
 });
 
 it("am PC zeigt die Ersteinrichtung keinen iPhone-Hinweis", async () => {
-  render(<App />);
+  render(<App tourOnStart={false} />);
   await screen.findByLabelText("Name");
   expect(screen.queryByText(/zuerst zum Home-Bildschirm/)).toBeNull();
 });
@@ -330,7 +335,7 @@ it("die Lizenzseiten behalten die untere Navigation und führen zurück", async 
   await seed({});
   window.location.hash = "#/einstellungen/info/lizenzen";
   const user = userEvent.setup();
-  render(<App />);
+  render(<App tourOnStart={false} />);
   expect(await screen.findByText("React")).toBeTruthy();
   expect(screen.getByRole("navigation")).toBeTruthy();
   await user.click(

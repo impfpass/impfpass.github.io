@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
 import { gtdFeature } from "@/app/gtd/feature";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { PhoneTour } from "../tour/PhoneTour";
 import { versionLine } from "./version";
 
 export function InfoScreen() {
   const { rulebook } = useAppData();
+  const [tourOpen, setTourOpen] = useState(false);
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -17,6 +20,24 @@ export function InfoScreen() {
         {T.settings.title}
       </Link>
       <h1 className="text-2xl font-semibold">{T.info.title}</h1>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setTourOpen(true)}
+          className="inline-flex min-h-11 items-center self-start underline"
+        >
+          {T.tour.open}
+        </button>
+        <a
+          href={T.common.wikiUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center self-start underline"
+        >
+          {T.common.wikiLink}
+        </a>
+      </div>
+      <PhoneTour open={tourOpen} onClose={() => setTourOpen(false)} />
       <p>{T.info.notMedicalAdvice}</p>
       <p>{gtdFeature.privacyText}</p>
       <p>{T.info.backup}</p>

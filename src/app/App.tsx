@@ -17,6 +17,7 @@ import { SettingsScreen } from "./settings/SettingsScreen";
 import { SetupScreen } from "./setup/SetupScreen";
 import { Shell } from "./Shell";
 import { StorageError } from "./StorageError";
+import { StartTour } from "./tour/PhoneTour";
 import { TransferScreen } from "./transfer/TransferScreen";
 import { T } from "@/texts";
 
@@ -50,7 +51,11 @@ function EditEntry({ id }: { id: string }) {
   return <EntryForm key={id} existing={existing} />;
 }
 
-function Screens() {
+/**
+ * `tourOnStart`: Tour beim Start zeigen, solange sie nicht abgeschaltet ist.
+ * Tests, die nicht die Tour prüfen, schalten sie damit ab.
+ */
+function Screens({ tourOnStart }: { tourOnStart: boolean }) {
   const { status, person } = useAppData();
   const [reselectNew, setReselectNew] = useState(0);
   // Nur die eigene Fassung hat die Seite; sonst führt #/gtd zur Übersicht.
@@ -64,69 +69,88 @@ function Screens() {
     );
   }
   if (status === "unavailable") return <StorageError />;
-  if (!person) return <SetupScreen />;
+  const tour = <StartTour enabled={tourOnStart} />;
+  if (!person) {
+    return (
+      <>
+        <SetupScreen />
+        {tour}
+      </>
+    );
+  }
 
   return (
-    <Shell
-      onReselect={(href) => {
-        if (href === "/impfungen/neu") setReselectNew((n) => n + 1);
-      }}
-    >
-      <Switch>
-        <Route path="/">
-          <OverviewScreen />
-        </Route>
-        <Route path="/impfungen">
-          <ListScreen />
-        </Route>
-        <Route path="/impfungen/neu">
-          <NewEntry reselect={reselectNew} />
-        </Route>
-        <Route path="/impfungen/:id/bearbeiten">
-          {(params) => <EditEntry id={params.id} />}
-        </Route>
-        <Route path="/impfungen/:id">
-          {(params) => <EntryDetail key={params.id} id={params.id} />}
-        </Route>
-        <Route path="/empfehlungen/:id">
-          {(params) => <RecommendationDetail key={params.id} id={params.id} />}
-        </Route>
-        <Route path="/einstellungen">
-          <SettingsScreen />
-        </Route>
-        <Route path="/einstellungen/info">
-          <InfoScreen />
-        </Route>
-        <Route path="/einstellungen/info/lizenzen">
-          <LicensesScreen />
-        </Route>
-        <Route path="/einstellungen/info/lizenzen/texte">
-          <LicenseTextsScreen />
-        </Route>
-        <Route path="/einstellungen/info/lizenzen/erklaert">
-          <LicenseExplanationsScreen />
-        </Route>
-        <Route path="/uebernehmen">
-          <TransferScreen />
-        </Route>
-        {GtdScreen && (
-          <Route path="/gtd">
-            <GtdScreen />
+    <>
+      <Shell
+        onReselect={(href) => {
+          if (href === "/impfungen/neu") setReselectNew((n) => n + 1);
+        }}
+      >
+        <Switch>
+          <Route path="/">
+            <OverviewScreen />
           </Route>
-        )}
-        <Route>
-          <OverviewScreen />
-        </Route>
-      </Switch>
-    </Shell>
+          <Route path="/impfungen">
+            <ListScreen />
+          </Route>
+          <Route path="/impfungen/neu">
+            <NewEntry reselect={reselectNew} />
+          </Route>
+          <Route path="/impfungen/:id/bearbeiten">
+            {(params) => <EditEntry id={params.id} />}
+          </Route>
+          <Route path="/impfungen/:id">
+            {(params) => <EntryDetail key={params.id} id={params.id} />}
+          </Route>
+          <Route path="/empfehlungen/:id">
+            {(params) => (
+              <RecommendationDetail key={params.id} id={params.id} />
+            )}
+          </Route>
+          <Route path="/einstellungen">
+            <SettingsScreen />
+          </Route>
+          <Route path="/einstellungen/info">
+            <InfoScreen />
+          </Route>
+          <Route path="/einstellungen/info/lizenzen">
+            <LicensesScreen />
+          </Route>
+          <Route path="/einstellungen/info/lizenzen/texte">
+            <LicenseTextsScreen />
+          </Route>
+          <Route path="/einstellungen/info/lizenzen/erklaert">
+            <LicenseExplanationsScreen />
+          </Route>
+          <Route path="/uebernehmen">
+            <TransferScreen />
+          </Route>
+          {GtdScreen && (
+            <Route path="/gtd">
+              <GtdScreen />
+            </Route>
+          )}
+          <Route>
+            <OverviewScreen />
+          </Route>
+        </Switch>
+      </Shell>
+      {tour}
+    </>
   );
 }
 
-export function App({ open }: { open?: () => Promise<Repository> }) {
+export function App({
+  open,
+  tourOnStart = true,
+}: {
+  open?: () => Promise<Repository>;
+  tourOnStart?: boolean;
+}) {
   return (
     <AppDataProvider open={open}>
       <Router hook={useHashLocation}>
-        <Screens />
+        <Screens tourOnStart={tourOnStart} />
       </Router>
     </AppDataProvider>
   );

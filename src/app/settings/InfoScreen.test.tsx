@@ -1,5 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { DEFAULT_SETTINGS } from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
+import { openRepository } from "@/core/storage/repository";
 import { renderWithData, seed } from "@/test/helpers";
 import { InfoScreen } from "./InfoScreen";
 
@@ -101,6 +104,63 @@ it("nennt den Urheber, die Lizenz von ImpfPass selbst und den Quellcode", async 
   });
   expect(link.getAttribute("href")).toBe(
     "https://github.com/impfpass/impfpass.github.io",
+  );
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+it("„Tour ansehen“ öffnet die Tour bei Karte 1 mit dem gespeicherten Zustand", async () => {
+  await seed({ settings: { ...DEFAULT_SETTINGS, tourDismissed: true } });
+  const user = userEvent.setup();
+  await renderWithData(<InfoScreen />);
+  const open = screen.getByRole("button", { name: "Tour ansehen" });
+
+  await user.click(open);
+  expect(
+    screen.getByRole("dialog", { name: "Dein Impfpass auf dem Handy" }),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("checkbox", { name: "Beim Start nicht mehr zeigen" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(open);
+
+  await user.click(open);
+  expect(
+    screen.getByRole("dialog", { name: "Dein Impfpass auf dem Handy" }),
+  ).toBeTruthy();
+});
+
+it("abwählen schaltet die Tour beim Start wieder ein", async () => {
+  await seed({ settings: { ...DEFAULT_SETTINGS, tourDismissed: true } });
+  const user = userEvent.setup();
+  await renderWithData(<InfoScreen />);
+  await user.click(screen.getByRole("button", { name: "Tour ansehen" }));
+
+  await user.click(
+    screen.getByRole("checkbox", { name: "Beim Start nicht mehr zeigen" }),
+  );
+
+  await waitFor(async () =>
+    expect((await (await openRepository()).getSettings()).tourDismissed).toBe(
+      false,
+    ),
+  );
+});
+
+it("verweist auf die ausführliche Anleitung im Wiki", async () => {
+  await seed({});
+  await renderWithData(<InfoScreen />);
+  const link = screen.getByRole("link", {
+    name: "Ausführliche Anleitung im Wiki",
+  });
+  expect(link.getAttribute("href")).toBe(
+    "https://github.com/impfpass/impfpass.github.io/wiki",
   );
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")).toBe("noreferrer");
