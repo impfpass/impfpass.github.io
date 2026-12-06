@@ -121,3 +121,13 @@ it("öffnet wieder bei der ersten Karte", async () => {
   rerender(<Tour {...p} open />);
   expect(screen.getByRole("dialog", { name: "Eins" })).toBeTruthy();
 });
+
+it("die Karte passt in den Bildschirm und rollt, wenn sie zu hoch wird", () => {
+  // Quer gehaltenes Handy oder große Schrift: Ohne Höchsthöhe ragen
+  // „Überspringen“ und das Kästchen aus dem Bild. jsdom misst kein Layout,
+  // deshalb prüft der Test die Klassen.
+  render(<Tour {...props()} />);
+  const dialog = screen.getByRole("dialog", { name: "Eins" });
+  expect(dialog.className).toContain("max-h-[calc(100dvh-2rem)]");
+  expect(dialog.className).toContain("overflow-y-auto");
+});

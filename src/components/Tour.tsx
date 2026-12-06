@@ -49,7 +49,9 @@ export function Tour(props: TourProps) {
     >
       <DialogContent
         showCloseButton={false}
-        className="sm:max-w-md"
+        // Quer gehaltenes Handy oder große Schrift: Die Karte bleibt im Bild
+        // und rollt, statt „Überspringen“ und das Kästchen abzuschneiden.
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
         onOpenAutoFocus={(e) => {
           // Die Karte zuerst vorlesen, nicht den Knopf „Überspringen“.
           e.preventDefault();
