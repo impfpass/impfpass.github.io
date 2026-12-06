@@ -19,11 +19,15 @@ it("neue Nutzer sehen die Tour vor der Einrichtung, danach geht die Einrichtung"
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("dialog", { name: FIRST });
+  // Hinter der offenen Tour ist die Einrichtung für Screenreader verborgen
+  // (aria-hidden). Das darf nach dem Schließen nicht zurückbleiben.
+  await screen.findByLabelText("Name");
+  expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Überspringen" }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const name = await screen.findByLabelText("Name");
+  const name = screen.getByRole("textbox", { name: "Name" });
   await user.type(name, "Christa");
   expect((name as HTMLInputElement).value).toBe("Christa");
 });

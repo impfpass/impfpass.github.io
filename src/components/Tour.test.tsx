@@ -131,3 +131,36 @@ it("die Karte passt in den Bildschirm und rollt, wenn sie zu hoch wird", () => {
   expect(dialog.className).toContain("max-h-[calc(100dvh-2rem)]");
   expect(dialog.className).toContain("overflow-y-auto");
 });
+
+it("nach „Zurück“ auf die erste Karte steht der Fokus auf „Weiter“", async () => {
+  // Auf Karte 1 gibt es kein „Zurück“. Ohne Abhilfe fiele der Fokus aus dem
+  // verschwundenen Knopf auf den Dialog, und Tab begänne wieder oben.
+  const user = userEvent.setup();
+  render(<Tour {...props()} />);
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+  await user.click(screen.getByRole("button", { name: "Zurück" }));
+
+  expect(screen.getByText("1 von 3")).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Weiter" }),
+  );
+});
+
+it("Überschrift und Text der Karte stehen in einem Bereich, den Screenreader ansagen", async () => {
+  // Der Fokus bleibt nach „Weiter“ auf dem Knopf, damit man weiterblättern
+  // kann. Die neue Karte sagt der Screenreader über aria-live an.
+  const user = userEvent.setup();
+  render(<Tour {...props()} />);
+  await user.click(screen.getByRole("button", { name: "Weiter" }));
+
+  const live = screen
+    .getByText("Text der zweiten Karte.")
+    .closest('[aria-live="polite"]');
+  expect(live).not.toBeNull();
+  expect(live?.contains(screen.getByRole("heading", { name: "Zwei" }))).toBe(
+    true,
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Weiter" }),
+  );
+});

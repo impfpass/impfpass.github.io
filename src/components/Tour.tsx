@@ -83,6 +83,7 @@ function TourCards({
 }: TourProps & { titleRef: React.RefObject<HTMLHeadingElement | null> }) {
   const [index, setIndex] = useState(0);
   const checkboxId = useId();
+  const nextButton = useRef<HTMLButtonElement>(null);
   const card = cards[index];
   const last = index === cards.length - 1;
   const Icon = card.icon;
@@ -98,16 +99,24 @@ function TourCards({
         </Button>
       </div>
       <Icon aria-hidden="true" className="size-12 text-primary" />
-      <DialogTitle
-        ref={titleRef}
-        tabIndex={-1}
-        className="text-xl leading-snug outline-none"
+      {/* Nach „Weiter“ oder „Zurück“ bleibt der Fokus auf dem Knopf; die neue
+          Karte sagt der Screenreader über diesen Bereich an. */}
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        className="flex flex-col gap-4"
       >
-        {card.title}
-      </DialogTitle>
-      <DialogDescription className="text-foreground">
-        {card.text}
-      </DialogDescription>
+        <DialogTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-xl leading-snug outline-none"
+        >
+          {card.title}
+        </DialogTitle>
+        <DialogDescription className="text-foreground">
+          {card.text}
+        </DialogDescription>
+      </div>
       <div aria-hidden="true" className="flex justify-center gap-2">
         {cards.map((c, i) => (
           <span
@@ -124,7 +133,12 @@ function TourCards({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setIndex(index - 1)}
+            onClick={() => {
+              // Auf Karte 1 verschwindet „Zurück“ samt Fokus. Der Fokus geht
+              // vorher auf „Weiter“, sonst fiele er auf den Dialog.
+              if (index === 1) nextButton.current?.focus();
+              setIndex(index - 1);
+            }}
           >
             {T.tour.back}
           </Button>
@@ -133,6 +147,7 @@ function TourCards({
           <span />
         )}
         <Button
+          ref={nextButton}
           type="button"
           onClick={() => (last ? onClose() : setIndex(index + 1))}
         >
