@@ -1,6 +1,14 @@
 # Zweck
 
-ImpfPass ist ein Impfpass für das Handy. Du trägst deine Impfungen ein oder übernimmst sie aus dem Papier-Impfpass, und die App sagt dir, welche Impfungen die Ständige Impfkommission (STIKO) für dich empfiehlt und wann sie fällig sind.
+ImpfPass ist ein Impfpass für das Handy. Deine Impfungen trägst du von Hand ein oder übernimmst sie aus Fotos deines Papier-Impfpasses. Das geht auch bei vielen Einträgen schnell: Ein Chatbot liest die Fotos, du prüfst das Ergebnis am PC, und per QR-Code kommen alle Impfungen auf einmal aufs Handy.
+
+Was die App dem Papier-Impfpass voraushat:
+
+- Du siehst auf einen Blick, gegen welche Krankheiten du geschützt bist.
+- Alle Impfungen lassen sich nach Datum, Impfstoff oder Krankheit sortieren.
+- Die App sagt dir, wann die nächste Auffrischung fällig ist.
+- Sie zeigt, welche Impfungen die Ständige Impfkommission (STIKO) für dich empfiehlt, jede mit ihrer Fundstelle.
+- Ändert die STIKO ihre Empfehlungen, kommen die neuen Regeln mit dem nächsten Update von selbst in die App.
 
 ## Für wen
 

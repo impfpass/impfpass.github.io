@@ -1,6 +1,14 @@
 # Purpose
 
-ImpfPass is a vaccination record for your phone. You enter your vaccinations or import them from your paper vaccination card ("Impfpass"), and the app tells you which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you and when they are due.
+ImpfPass is a vaccination record for your phone. You enter your vaccinations by hand or import them from photos of your paper vaccination card ("Impfpass"). Even with many entries this is quick: a chatbot reads the photos, you check the result on a PC, and QR codes move all vaccinations to your phone in one go.
+
+What the app offers over the paper card:
+
+- You see at a glance which diseases you are protected against.
+- All vaccinations can be sorted by date, vaccine or disease.
+- The app tells you when the next booster is due.
+- It shows which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you, each with its source.
+- When STIKO changes its recommendations, the new rules reach the app by themselves with the next update.
 
 ## Who it is for
 
