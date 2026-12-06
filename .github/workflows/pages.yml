@@ -100,6 +100,9 @@ jobs:
           ref: ${{ needs.test.outputs.tag }}
           path: release
           sparse-checkout: docs/wiki
+          # Aus release/ wird nur gelesen, das Token mit Schreibrecht bleibt
+          # draußen.
+          persist-credentials: false
       - name: Gibt es Wiki-Texte?
         id: texts
         run: |
@@ -133,4 +136,5 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "Wiki aus $TAG"
-          git push origin HEAD:master
+          # In den Zweig, den checkout geholt hat (beim Wiki master).
+          git push origin HEAD

@@ -102,6 +102,23 @@ wichtige Punkte.
 Ob relative Links und Bilder im Wiki richtig aufgelöst werden, zeigt erst der
 erste Lauf. Schritt 5 von „Release machen“ prüft das jetzt ausdrücklich.
 
+Auf Wunsch des Users sind auch die kleineren Punkte erledigt, jeder mit
+eigenem Test:
+
+- Blättert man mit „Zurück“ auf die erste Karte, geht der Fokus auf
+  „Weiter“. Vorher verschwand er mit dem Knopf „Zurück“.
+- Überschrift und Text der Karte stehen in einem Bereich mit
+  `aria-live="polite"`. Ein Screenreader sagt die neue Karte an, der Fokus
+  bleibt auf dem Knopf, und man kann weiterblättern.
+- Der Test zur Einrichtung nach der Tour prüft jetzt auch, dass kein
+  `aria-hidden` zurückbleibt.
+- Im Job `wiki` behält der Checkout des Tags kein Token
+  (`persist-credentials: false`), und der Push geht in den Zweig, den
+  checkout geholt hat, statt fest nach `master`.
+- Das README verweist schon vor 1.1.0 aufs Wiki. Der Platzhalter dort sagt,
+  dass die Anleitung entsteht, und verweist aufs README; die Release folgt
+  direkt auf den Push. Geändert ist hier nichts.
+
 ## Offen
 
 - Der erste echte Wiki-Push kommt mit der Release 1.1.0. Erst dieser Lauf

@@ -25,3 +25,16 @@ it("der Job wiki nimmt das Secret WIKI_TOKEN, wenn es eins gibt", () => {
     "token: ${{ secrets.WIKI_TOKEN || github.token }}",
   );
 });
+
+it("der Tag-Checkout im Job wiki hinterlegt kein Token", () => {
+  // Der Job hat Schreibrecht; aus release/ wird nur gelesen.
+  expect(step("Wiki-Texte der Release holen")).toContain(
+    "persist-credentials: false",
+  );
+});
+
+it("der Job wiki schiebt in den Zweig, den checkout geholt hat", () => {
+  const update = step("Wiki aktualisieren");
+  expect(update).toMatch(/git push origin HEAD$/m);
+  expect(update).not.toContain("HEAD:master");
+});
