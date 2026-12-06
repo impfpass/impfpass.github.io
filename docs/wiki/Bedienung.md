@@ -24,9 +24,13 @@ Unter „Neue Impfung“ trägst du eine Impfung ein. Beim Datum wählst du, wie
 
 Unter „Impfungen“ stehen alle Einträge. Die Sortierung nach Datum, Impfstoff oder Krankheit wählst du oben, nochmals tippen dreht die Reihenfolge um. Ein Eintrag lässt sich öffnen, bearbeiten und löschen.
 
+<img src="images/handy-impfungen.png" alt="Liste der Impfungen, sortiert nach Datum, mit Testdaten" width="300">
+
 ### Übersicht und Empfehlungen
 
 Die Übersicht ordnet die Empfehlungen der STIKO in vier Gruppen: „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Jede Zeile nennt die Krankheit und den Stand, etwa „fällig ab …“ oder „geschützt bis …“. Wann eine Impfung von „Geschützt“ nach „Bald fällig“ wechselt, stellst du in den Einstellungen unter „Vorlauf“ ein.
+
+<img src="images/handy-uebersicht.png" alt="Übersicht mit den Gruppen „Jetzt fällig“ und „Bald fällig“, mit Testdaten" width="300">
 
 Tippst du eine Empfehlung an, siehst du, warum sie gilt, die Fundstelle im Epidemiologischen Bulletin und die passenden eingetragenen Impfungen. Unter „Deine Entscheidung“ kannst du eine Empfehlung mit „Möchte ich nicht“ oder „Nicht nötig“ ausblenden, etwa nach einer durchgemachten Erkrankung. Mit „Wieder anzeigen“ holst du sie zurück. Manche Empfehlungen hängen von der Einschätzung deiner Ärztin oder deines Arztes ab; deren Antwort trägst du dort ebenfalls ein.
 
@@ -47,6 +51,8 @@ Deine Daten liegen nur auf diesem Gerät. Unter Einstellungen, Datensicherung, s
 
 Die Tour findest du jederzeit unter Einstellungen, Info, „Tour ansehen“. Wählst du dort „Beim Start nicht mehr zeigen“ ab, erscheint sie beim nächsten Start wieder.
 
+<img src="images/handy-tour.png" alt="Erste Karte der Tour mit „Überspringen“, „Weiter“ und dem Kästchen „Beim Start nicht mehr zeigen“" width="300">
+
 ## PC-App
 
 Die PC-App hilft dir, viele ältere Impfungen auf einmal zu übernehmen. Sie hat drei Schritte.
@@ -61,9 +67,13 @@ Die Fotos zeigen Gesundheitsdaten. Lädst du sie bei einem Chatbot hoch, landen 
 
 Die Tabelle zeigt jede gelesene Impfung in einer Zeile. Felder, die der Chatbot nicht sicher lesen konnte, und Fehler wie ein unlesbares Datum sind markiert. Erkennt ImpfPass einen Impfstoff nicht, wählst du die Krankheiten aus.
 
+<img src="images/pc-tabelle.png" alt="Tabelle der PC-App mit eingelesenen Impfungen und einem Hinweis, mit Testdaten" width="720">
+
 ### 3. Übertragen
 
 Öffne auf dem Handy ImpfPass und tippe in den Einstellungen auf „Impfungen übernehmen“. Scanne dort die QR-Codes vom PC-Bildschirm, die Reihenfolge ist egal. Statt der Codes gehen auch eine Datei („Datei speichern“ am PC, „Datei öffnen“ am Handy) oder ein Text („Text kopieren“ am PC, „Text einfügen“ am Handy). Schickst du Datei oder Text per E-Mail, Messenger oder über eine Cloud, gehen die Daten dabei über deren Anbieter. Das Handy zeigt vor dem Übernehmen, welche Impfungen es gefunden hat und welche schon eingetragen sind.
+
+<img src="images/pc-uebertragen.png" alt="Schritt Übertragen mit QR-Code, Datei und Text, mit Testdaten" width="600">
 
 ### Entwurf löschen
 

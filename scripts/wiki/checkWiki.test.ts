@@ -51,6 +51,17 @@ it("meldet Links ins Leere, auch auf Bilder", () => {
   ]);
 });
 
+it("prüft auch Bilder, die als HTML eingebunden sind", () => {
+  const pages = wiki();
+  pages.set(
+    "Bedienung",
+    '<img src="images/da.png" alt="da" width="320">\n<img alt="weg" src="images/weg.png">',
+  );
+  expect(findWikiProblems(pages, new Set(["images/da.png"]))).toEqual([
+    "Link ins Leere in Bedienung: images/weg.png",
+  ]);
+});
+
 it("meldet GTD und die eigene Fassung", () => {
   const pages = wiki();
   pages.set("Zweck", "Übergabe ans GTD");

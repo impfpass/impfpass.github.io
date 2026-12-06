@@ -15,6 +15,8 @@ export const WIKI_PAIRS: readonly (readonly [de: string, en: string])[] = [
 const SPECIAL_PAGES = new Set(["Home", "_Sidebar", "_Footer"]);
 
 const LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+/** Bilder als HTML, damit sie im Wiki eine feste Breite bekommen. */
+const IMG = /<img\b[^>]*\ssrc="([^"]+)"/g;
 
 /**
  * Befunde zum Wiki, leer, wenn alles passt. `pages`: Seitenname ohne `.md`
@@ -38,7 +40,8 @@ export function findWikiProblems(
   }
 
   for (const [name, content] of pages) {
-    for (const [, target] of content.matchAll(LINK)) {
+    const targets = [...content.matchAll(LINK), ...content.matchAll(IMG)];
+    for (const [, target] of targets) {
       // Nur Ziele im Wiki selbst: keine Adressen mit Schema, keine Anker.
       if (/^[a-z][a-z0-9+.-]*:/i.test(target) || /^[#/]/.test(target)) {
         continue;

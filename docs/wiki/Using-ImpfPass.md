@@ -26,9 +26,13 @@ Under "Neue Impfung" (new vaccination) you add a vaccination. For the date you c
 
 "Impfungen" (vaccinations) lists all entries. Choose the order at the top: by date, vaccine or disease; tapping again reverses it. You can open, edit and delete each entry.
 
+<img src="images/handy-impfungen.png" alt="List of vaccinations sorted by date, with test data" width="300">
+
 ### Overview and recommendations
 
 The "Übersicht" (overview) sorts the STIKO recommendations into four groups: "Jetzt fällig" (due now), "Bald fällig" (due soon), "Geschützt" (protected) and "Später" (later). Each line names the disease and its state, such as "fällig ab …" (due from …) or "geschützt bis …" (protected until …). When a vaccination moves from protected to due soon is set in the settings under "Vorlauf" (lead time).
+
+<img src="images/handy-uebersicht.png" alt="Overview with the groups due now and due soon, with test data" width="300">
 
 Tap a recommendation to see why it applies, its source in the Epidemiologisches Bulletin and the matching vaccinations you entered. Under "Deine Entscheidung" (your decision) you can hide a recommendation with "Möchte ich nicht" (I don't want it) or "Nicht nötig" (not needed), for example after having had the disease. "Wieder anzeigen" (show again) brings it back. Some recommendations depend on your doctor's assessment; you enter their answer there as well.
 
@@ -49,6 +53,8 @@ Your data lives only on this device. Under settings, "Datensicherung", "Sicherun
 
 The tour is always available under settings, "Info", "Tour ansehen". If you untick "Beim Start nicht mehr zeigen" there, it appears again on the next start.
 
+<img src="images/handy-tour.png" alt="First tour card with skip, next and the checkbox to stop showing it on start" width="300">
+
 ## PC app
 
 The PC app helps you import many older vaccinations at once. It has three steps.
@@ -63,9 +69,13 @@ The photos show health data. If you upload them to a chatbot, they go to the cha
 
 The table shows each vaccination that was read in one row. Fields the chatbot could not read reliably, and errors such as an unreadable date, are marked. If ImpfPass does not recognise a vaccine, you choose the diseases.
 
+<img src="images/pc-tabelle.png" alt="Table in the PC app with vaccinations read in and one hint, with test data" width="720">
+
 ### 3. "Übertragen" (transfer)
 
 Open ImpfPass on your phone and tap "Impfungen übernehmen" in the settings. Scan the QR codes on the PC screen there, in any order. Instead of the codes you can also use a file ("Datei speichern" on the PC, "Datei öffnen" on the phone) or text ("Text kopieren" on the PC, "Text einfügen" on the phone). If you send the file or text by email, messenger or a cloud service, the data passes through that provider. Before importing, the phone shows which vaccinations it found and which are already entered.
+
+<img src="images/pc-uebertragen.png" alt="Transfer step with QR code, file and text, with test data" width="600">
 
 ### Deleting the draft
 
