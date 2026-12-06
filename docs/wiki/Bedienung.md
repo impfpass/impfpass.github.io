@@ -1,0 +1,72 @@
+# Bedienung
+
+ImpfPass besteht aus zwei Apps: der Handy-App unter https://impfpass.github.io/ und der PC-App unter https://impfpass.github.io/import/, mit der du ältere Impfungen aus dem Papier-Impfpass übernimmst. Beide zeigen beim Start eine kurze Tour, bis du „Beim Start nicht mehr zeigen“ ankreuzt.
+
+## Handy-App
+
+### Installieren
+
+ImpfPass ist eine Web-App. Du kannst sie im Browser nutzen oder auf den Home-Bildschirm legen, dann startet sie wie eine App.
+
+Auf dem iPhone öffnest du die Adresse in Safari, tippst auf Teilen und dann auf „Zum Home-Bildschirm“. Mach das am besten vor der Einrichtung und starte ImpfPass danach vom Home-Bildschirm: Die App dort hat einen eigenen Speicher, was du vorher in Safari eingetragen hast, erscheint in ihr nicht. Hast du schon Daten in Safari, speichere dort eine Sicherung und stelle sie in der App unter Einstellungen wieder her.
+
+In anderen Browsern findest du die Installation meist im Menü des Browsers.
+
+### Einrichtung
+
+Beim ersten Start fragt ImpfPass nach Name und Geburtsdatum. Danach folgen die „Angaben für Empfehlungen“: ob du eine chronische Erkrankung hast, ob du dich in FSME-Risikogebieten im Freien aufhältst und ob dein Beruf oder Kontakt zu Tieren eine Rolle spielt. Diese Angaben bestimmen, welche Empfehlungen für dich gelten, und lassen sich später in den Einstellungen ändern.
+
+Zum Schluss wählst du, wie du anfangen möchtest: „Einträge selbst eingeben“ oder „Alte Impfungen vom PC übernehmen“. Hast du schon eine Sicherung von ImpfPass, kannst du sie hier gleich wiederherstellen.
+
+### Impfungen eintragen
+
+Unter „Neue Impfung“ trägst du eine Impfung ein. Beim Datum wählst du, wie genau es bekannt ist: Tag, nur Monat oder nur Jahr. Den Impfstoff tippst du so ein, wie er im Impfpass steht, zum Beispiel Boostrix Polio; ImpfPass schlägt passende Namen vor und weiß, wovor der Impfstoff schützt. Findest du keinen passenden Impfstoff, wählst du die Krankheiten aus, gegen die geimpft wurde. Charge, Arzt oder Praxis und eine Notiz sind freiwillig.
+
+Unter „Impfungen“ stehen alle Einträge. Die Sortierung nach Datum, Impfstoff oder Krankheit wählst du oben, nochmals tippen dreht die Reihenfolge um. Ein Eintrag lässt sich öffnen, bearbeiten und löschen.
+
+### Übersicht und Empfehlungen
+
+Die Übersicht ordnet die Empfehlungen der STIKO in vier Gruppen: „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Jede Zeile nennt die Krankheit und den Stand, etwa „fällig ab …“ oder „geschützt bis …“. Wann eine Impfung von „Geschützt“ nach „Bald fällig“ wechselt, stellst du in den Einstellungen unter „Vorlauf“ ein.
+
+Tippst du eine Empfehlung an, siehst du, warum sie gilt, die Fundstelle im Epidemiologischen Bulletin und die passenden eingetragenen Impfungen. Unter „Deine Entscheidung“ kannst du eine Empfehlung mit „Möchte ich nicht“ oder „Nicht nötig“ ausblenden, etwa nach einer durchgemachten Erkrankung. Mit „Wieder anzeigen“ holst du sie zurück. Manche Empfehlungen hängen von der Einschätzung deiner Ärztin oder deines Arztes ab; deren Antwort trägst du dort ebenfalls ein.
+
+### Einstellungen
+
+- Profil: Name, Geburtsdatum und freiwillig die Blutgruppe
+- Angaben für Empfehlungen: dieselben Fragen wie bei der Einrichtung
+- Erinnerungen: „Vorlauf“ (wie viele Monate vor der Fälligkeit eine Impfung gelb wird) und „Saison-Tag“ (ab wann jährliche Impfungen wie die gegen Grippe gelb werden)
+- Impfungen übernehmen: Impfungen von der PC-App holen
+- Datensicherung: Sicherung speichern und wiederherstellen
+- Info: Hinweise, Stand der STIKO-Regeln, Quellen, Lizenzen, Version, „Tour ansehen“ und der Link zu diesem Wiki
+
+### Sicherung
+
+Deine Daten liegen nur auf diesem Gerät. Unter Einstellungen, Datensicherung, speicherst du mit „Sicherung speichern“ eine Datei mit allen Angaben. Leg sie an einen sicheren Ort, etwa in iCloud Drive oder auf einen anderen Rechner, denn sie enthält deine Impfdaten. Mit „Sicherung wiederherstellen“ holst du sie zurück, zum Beispiel auf einem neuen Handy. Dabei werden die Daten auf dem Gerät durch die Sicherung ersetzt; ImpfPass fragt vorher nach.
+
+### Tour wieder ansehen
+
+Die Tour findest du jederzeit unter Einstellungen, Info, „Tour ansehen“. Wählst du dort „Beim Start nicht mehr zeigen“ ab, erscheint sie beim nächsten Start wieder.
+
+## PC-App
+
+Die PC-App hilft dir, viele ältere Impfungen auf einmal zu übernehmen. Sie hat drei Schritte.
+
+### 1. Anleitung
+
+Fotografiere die Seiten deines Impfpasses und bring die Fotos auf den PC. Kopiere mit „Anleitung kopieren“ die Anleitung für den Chatbot und gib sie zusammen mit den Fotos einem Chatbot, etwa Claude oder ChatGPT. Füge die Antwort des Chatbots ein und tippe auf „Einlesen“. Ohne Chatbot geht es mit „Ohne Chatbot weiter“, dann trägst du alles in der Tabelle selbst ein.
+
+Die Fotos zeigen Gesundheitsdaten. Lädst du sie bei einem Chatbot hoch, landen sie beim Anbieter des Chatbots, nicht bei ImpfPass. Schalte dort die Verwendung deiner Daten für das Training ab, wo das geht.
+
+### 2. Tabelle prüfen
+
+Die Tabelle zeigt jede gelesene Impfung in einer Zeile. Felder, die der Chatbot nicht sicher lesen konnte, und Fehler wie ein unlesbares Datum sind markiert. Erkennt ImpfPass einen Impfstoff nicht, wählst du die Krankheiten aus.
+
+### 3. Übertragen
+
+Öffne auf dem Handy ImpfPass und tippe in den Einstellungen auf „Impfungen übernehmen“. Scanne dort die QR-Codes vom PC-Bildschirm, die Reihenfolge ist egal. Statt der Codes gehen auch eine Datei („Datei speichern“ am PC, „Datei öffnen“ am Handy) oder ein Text („Text kopieren“ am PC, „Text einfügen“ am Handy). Schickst du Datei oder Text per E-Mail, Messenger oder über eine Cloud, gehen die Daten dabei über deren Anbieter. Das Handy zeigt vor dem Übernehmen, welche Impfungen es gefunden hat und welche schon eingetragen sind.
+
+### Entwurf löschen
+
+Bis du ihn löschst, bleibt der Entwurf im Browser des PCs gespeichert. Ist alles auf dem Handy, lösch ihn mit „Entwurf löschen“.
+
+Weiter: [So funktioniert ImpfPass](So-funktioniert-ImpfPass) · [Zweck](Zweck) · [Startseite](Home)

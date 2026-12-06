@@ -1,0 +1,74 @@
+# Using ImpfPass
+
+ImpfPass consists of two apps: the phone app at https://impfpass.github.io/ and the PC app at https://impfpass.github.io/import/, which you use to import older vaccinations from your paper vaccination card. Both show a short tour on start until you tick "Beim Start nicht mehr zeigen" (don't show on start).
+
+The apps are in German. Below, names of buttons and pages are given in German in quotes, followed by a translation.
+
+## Phone app
+
+### Installing
+
+ImpfPass is a web app. You can use it in the browser or add it to your home screen, where it starts like an app.
+
+On an iPhone, open the address in Safari, tap Share and then "Zum Home-Bildschirm" (Add to Home Screen). Do this before setting up and then start ImpfPass from the home screen: the app there has its own storage, and anything you entered in Safari before does not show up in it. If you already have data in Safari, save a backup there and restore it in the app under settings.
+
+Other browsers usually offer installation in their menu.
+
+### Setup
+
+On first start, ImpfPass asks for your name and date of birth. Then come the "Angaben für Empfehlungen" (details for recommendations): whether you have a chronic illness, whether you spend time outdoors in TBE risk areas, and whether your job or contact with animals matters. These answers decide which recommendations apply to you, and you can change them later in the settings.
+
+Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here.
+
+### Entering vaccinations
+
+Under "Neue Impfung" (new vaccination) you add a vaccination. For the date you choose how precisely it is known: day, month only or year only. Type the vaccine as it appears in your record, for example Boostrix Polio; ImpfPass suggests matching names and knows what the vaccine protects against. If no vaccine fits, choose the diseases it was against. Batch, doctor or practice and a note are optional.
+
+"Impfungen" (vaccinations) lists all entries. Choose the order at the top: by date, vaccine or disease; tapping again reverses it. You can open, edit and delete each entry.
+
+### Overview and recommendations
+
+The "Übersicht" (overview) sorts the STIKO recommendations into four groups: "Jetzt fällig" (due now), "Bald fällig" (due soon), "Geschützt" (protected) and "Später" (later). Each line names the disease and its state, such as "fällig ab …" (due from …) or "geschützt bis …" (protected until …). When a vaccination moves from protected to due soon is set in the settings under "Vorlauf" (lead time).
+
+Tap a recommendation to see why it applies, its source in the Epidemiologisches Bulletin and the matching vaccinations you entered. Under "Deine Entscheidung" (your decision) you can hide a recommendation with "Möchte ich nicht" (I don't want it) or "Nicht nötig" (not needed), for example after having had the disease. "Wieder anzeigen" (show again) brings it back. Some recommendations depend on your doctor's assessment; you enter their answer there as well.
+
+### Settings
+
+- "Profil": name, date of birth and, optionally, blood group
+- "Angaben für Empfehlungen": the same questions as during setup
+- "Erinnerungen" (reminders): "Vorlauf" (how many months before the due date a vaccination turns yellow) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
+- "Impfungen übernehmen": receive vaccinations from the PC app
+- "Datensicherung": save and restore a backup
+- "Info": notes, state of the STIKO rules, sources, licences, version, "Tour ansehen" (view tour) and the link to this wiki
+
+### Backup
+
+Your data lives only on this device. Under settings, "Datensicherung", "Sicherung speichern" (save backup) saves a file with everything. Keep it somewhere safe, for example in iCloud Drive or on another computer, because it contains your vaccination data. "Sicherung wiederherstellen" (restore backup) brings it back, for example on a new phone. This replaces the data on the device with the backup; ImpfPass asks first.
+
+### Viewing the tour again
+
+The tour is always available under settings, "Info", "Tour ansehen". If you untick "Beim Start nicht mehr zeigen" there, it appears again on the next start.
+
+## PC app
+
+The PC app helps you import many older vaccinations at once. It has three steps.
+
+### 1. "Anleitung" (instructions)
+
+Photograph the pages of your vaccination card and get the photos onto the PC. Use "Anleitung kopieren" (copy instructions) to copy the instructions for the chatbot and give them to a chatbot together with the photos, for example Claude or ChatGPT. Paste the chatbot's answer and tap "Einlesen" (read in). Without a chatbot, use "Ohne Chatbot weiter" (continue without chatbot) and enter everything in the table yourself.
+
+The photos show health data. If you upload them to a chatbot, they go to the chatbot's provider, not to ImpfPass. Turn off the use of your data for training there wherever possible.
+
+### 2. "Tabelle prüfen" (check the table)
+
+The table shows each vaccination that was read in one row. Fields the chatbot could not read reliably, and errors such as an unreadable date, are marked. If ImpfPass does not recognise a vaccine, you choose the diseases.
+
+### 3. "Übertragen" (transfer)
+
+Open ImpfPass on your phone and tap "Impfungen übernehmen" in the settings. Scan the QR codes on the PC screen there, in any order. Instead of the codes you can also use a file ("Datei speichern" on the PC, "Datei öffnen" on the phone) or text ("Text kopieren" on the PC, "Text einfügen" on the phone). If you send the file or text by email, messenger or a cloud service, the data passes through that provider. Before importing, the phone shows which vaccinations it found and which are already entered.
+
+### Deleting the draft
+
+The draft stays in the PC's browser until you delete it. Once everything is on your phone, delete it with "Entwurf löschen" (delete draft).
+
+Next: [How ImpfPass works](How-ImpfPass-works) · [Purpose](Purpose) · [Home](Home)

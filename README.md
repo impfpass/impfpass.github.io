@@ -14,6 +14,12 @@ Adresse: https://impfpass.github.io/
 
 Für den PC gibt es eine zweite App unter https://impfpass.github.io/import/. Mit ihr lassen sich ältere Impfungen aus dem Papier-Impfpass übernehmen: Ein Chatbot liest die Seiten, das Ergebnis steht in einer Tabelle, die man prüft und korrigiert. Die Impfungen gehen dann per QR-Code, als Datei oder als Text aufs Handy. Auch die PC-App speichert alles nur im Browser.
 
+Eine ausführliche Anleitung auf Deutsch und Englisch steht im [Wiki](https://github.com/impfpass/impfpass.github.io/wiki).
+
+## English
+
+ImpfPass is a vaccination record for your phone. The web app lists your vaccinations, takes new entries and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults by what is due. All data stays in the browser on your device; there is no server. A second app for the PC at https://impfpass.github.io/import/ imports older vaccinations from a paper vaccination card with the help of a chatbot. The apps are in German; the [wiki](https://github.com/impfpass/impfpass.github.io/wiki) explains them in English. ImpfPass does not replace medical advice.
+
 ## Entwicklung
 
 Voraussetzung ist Node.js 22 oder neuer.
