@@ -18,7 +18,7 @@ const statusWith = (text: string) =>
   screen.getAllByRole("status").find((el) => el.textContent === text)!;
 
 it("zeigt Kopf, Schrittleiste und Fuß", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   expect(
     screen.getByRole("heading", { level: 1, name: "ImpfPass am PC" }),
   ).toBeTruthy();
@@ -34,7 +34,7 @@ it("zeigt Kopf, Schrittleiste und Fuß", async () => {
 });
 
 it("der Fuß verweist auf die Lizenztexte der verwendeten Software", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   const link = await screen.findByRole("link", { name: "Lizenztexte ansehen" });
   expect(link.getAttribute("href")).toBe("/third-party-licenses.txt");
   expect(link.getAttribute("target")).toBe("_blank");
@@ -43,7 +43,7 @@ it("der Fuß verweist auf die Lizenztexte der verwendeten Software", async () =>
 });
 
 it("beginnt ohne Zeilen bei Schritt 1", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByText("1 Anleitung");
   expect(current().textContent).toBe("1 Anleitung");
   expect(
@@ -55,13 +55,13 @@ it("beginnt ohne Zeilen bei Schritt 1", async () => {
 it("beginnt mit gespeicherten Zeilen bei Schritt 2", async () => {
   const store = await openDraftStore();
   await store.save({ ...emptyDraft(new Date()), rows: [newRow("r1")] });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByRole("heading", { level: 2, name: "Tabelle prüfen" });
   expect(current().textContent).toBe("2 Tabelle prüfen");
 });
 
 it("wechselt per Klick zwischen Schritt 1 und 2, Schritt 3 ist nicht anklickbar", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByText("1 Anleitung");
   await userEvent.click(
     screen.getByRole("button", { name: "2 Tabelle prüfen" }),
@@ -78,7 +78,12 @@ it("wechselt per Klick zwischen Schritt 1 und 2, Schritt 3 ist nicht anklickbar"
 });
 
 it("warnt, wenn nicht gespeichert werden kann, und arbeitet weiter", async () => {
-  render(<ImportApp openStore={() => Promise.reject(new Error("nein"))} />);
+  render(
+    <ImportApp
+      tourOnStart={false}
+      openStore={() => Promise.reject(new Error("nein"))}
+    />,
+  );
   // Der Bereich für die Warnung ist schon da, bevor der Fehler auftritt.
   const before = screen.getAllByRole("status");
   expect(before.every((el) => el.textContent === "")).toBe(true);
@@ -90,7 +95,7 @@ it("warnt, wenn nicht gespeichert werden kann, und arbeitet weiter", async () =>
 });
 
 it("liest eine Antwort ein, zeigt Schritt 2 mit Meldung, die beim Wechsel verschwindet", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByText("1 Anleitung");
   const before = screen.getAllByRole("status");
   await userEvent.click(screen.getByLabelText(T.pc.guide.answerLabel));
@@ -112,7 +117,7 @@ it("liest eine Antwort ein, zeigt Schritt 2 mit Meldung, die beim Wechsel versch
 });
 
 it("geht ohne Chatbot ohne Meldung zu Schritt 2", async () => {
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByText("1 Anleitung");
   await userEvent.click(
     screen.getByRole("button", { name: "Ohne Chatbot weiter" }),
@@ -124,7 +129,7 @@ it("geht ohne Chatbot ohne Meldung zu Schritt 2", async () => {
 it("bleibt bei Schritt 2, wenn die letzte Zeile gelöscht wird", async () => {
   const store = await openDraftStore();
   await store.save({ ...emptyDraft(new Date()), rows: [newRow("r1")] });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Löschen, Zeile 1" }),
   );
@@ -140,7 +145,7 @@ it("„Weiter zum Übertragen“ führt zu Schritt 3", async () => {
     ...emptyDraft(new Date()),
     rows: [withLabel({ ...newRow("r1"), date: "05.12.2016" }, "Repevax")],
   });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Weiter zum Übertragen" }),
   );
@@ -156,7 +161,7 @@ it("Entwurf löschen leert den Speicher und zeigt Schritt 1 mit Meldung", async 
     ...emptyDraft(new Date()),
     rows: [withLabel({ ...newRow("r1"), date: "05.12.2016" }, "Repevax")],
   });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Weiter zum Übertragen" }),
   );
@@ -177,7 +182,7 @@ it("Entwurf löschen in Schritt 2 leert den Speicher und zeigt Schritt 1 mit Mel
     birthDate: "15.03.1967",
     rows: [newRow("r1"), newRow("r2")],
   });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Entwurf löschen" }),
   );
@@ -194,7 +199,7 @@ it("Entwurf löschen in Schritt 2 leert den Speicher und zeigt Schritt 1 mit Mel
 it("Entwurf löschen in Schritt 1 leert den Speicher und meldet es", async () => {
   const store = await openDraftStore();
   await store.save({ ...emptyDraft(new Date()), rows: [newRow("r1")] });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "1 Anleitung" }),
   );
@@ -216,7 +221,7 @@ it("Zurück zur Tabelle führt von Schritt 3 zu Schritt 2", async () => {
     ...emptyDraft(new Date()),
     rows: [withLabel({ ...newRow("r1"), date: "05.12.2016" }, "Repevax")],
   });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Weiter zum Übertragen" }),
   );
@@ -232,7 +237,7 @@ it("„Trotzdem übertragen“ führt über die Rückfrage zu Schritt 3", async 
     ...emptyDraft(new Date()),
     rows: [withLabel({ ...newRow("r1"), date: "05.12.2016" }, "Bostrix Polio")],
   });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Weiter zum Übertragen" }),
   );
@@ -252,7 +257,7 @@ it("„Trotzdem übertragen“ führt über die Rückfrage zu Schritt 3", async 
 it("gibt nur der Tabelle die breite Seite", async () => {
   const store = await openDraftStore();
   await store.save({ ...emptyDraft(new Date()), rows: [newRow("r1")] });
-  render(<ImportApp />);
+  render(<ImportApp tourOnStart={false} />);
   await screen.findByRole("heading", { level: 2, name: "Tabelle prüfen" });
   const page = screen.getByRole("main").parentElement!;
   expect(page.className).toContain("max-w-[112rem]");

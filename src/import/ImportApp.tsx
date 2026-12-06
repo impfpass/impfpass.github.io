@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { T } from "@/texts";
 import { DraftTable } from "./DraftTable";
 import { GuideStep } from "./GuideStep";
+import { PcTour } from "./PcTour";
+import { readTourDismissed } from "./tourSetting";
 import { TransferStep } from "./TransferStep";
 import { useDraft } from "./useDraft";
 
@@ -17,13 +19,22 @@ const STEPS: { step: Step; label: string; heading: string }[] = [
   { step: 3, label: `3 ${T.pc.steps.transfer}`, heading: T.pc.steps.transfer },
 ];
 
-/** Wurzel der PC-App unter /import/. */
+/**
+ * Wurzel der PC-App unter /import/. `tourOnStart`: Tour beim Start zeigen,
+ * solange sie nicht abgeschaltet ist; Tests, die nicht die Tour prüfen,
+ * schalten sie damit ab.
+ */
 export function ImportApp({
   openStore = openDraftStore,
+  tourOnStart = true,
 }: {
   openStore?: () => Promise<DraftStore>;
+  tourOnStart?: boolean;
 }) {
   const { status, draft, persistent, update, clear } = useDraft(openStore);
+  const [tourOpen, setTourOpen] = useState(
+    () => tourOnStart && !readTourDismissed(),
+  );
   // null: noch nicht festgelegt, solange der Entwurf lädt.
   const [chosen, setChosen] = useState<Step | null>(null);
   // Der Startschritt folgt einmal dem geladenen Entwurf und bleibt dann, auch
@@ -151,7 +162,25 @@ export function ImportApp({
             {T.licenses.link}
           </a>
         </p>
+        <p className="flex flex-wrap gap-x-6">
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="inline-flex min-h-11 items-center underline"
+          >
+            {T.tour.open}
+          </button>
+          <a
+            href={T.common.wikiUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center underline"
+          >
+            {T.common.wikiLink}
+          </a>
+        </p>
       </footer>
+      <PcTour open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }
