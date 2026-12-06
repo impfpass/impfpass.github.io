@@ -7,6 +7,7 @@ Das Repo baut zwei Fassungen: die öffentliche ohne GTD unter `/`, die sich nur 
 - Design (verbindlich): `docs/superpowers/specs/2026-11-26-impfpass-design.md`
 - Umsetzungspläne: `docs/superpowers/plans/`. Alle sind umgesetzt und live: Plan 1 bis 4 und die Zusatzpläne (Blutgruppe, weitere Impfungen, Lizenzen in der App, Lizenzen kurz erklärt). Plan 5, die Übernahmeseite der GTD-Übergabe, liegt im Repo `C:\Dev\GettingThingsDone` und ist ebenfalls live.
 - Zwei Fassungen und Releases: `docs/superpowers/specs/2026-12-05-releases-ohne-gtd-design.md`, Plan `docs/superpowers/plans/2026-12-05-releases-ohne-gtd.md`.
+- First Tour und Wiki: `docs/superpowers/specs/2026-12-06-first-tour-und-wiki-design.md`, Plan `docs/superpowers/plans/2026-12-06-first-tour-und-wiki.md`.
 - Recherchen zu den STIKO-Regeln liegen in `docs/stiko/`, Testberichte und Wartungsnotizen in `docs/dev-log/`.
 
 ## Befehle
@@ -42,12 +43,14 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - `src/app/data/AppData.tsx`: der gemeinsame Zustand der Handy-App (Personen, Impfungen, Einstellungen, Auswertung). Nur hier wird `RULEBOOK` importiert, die Seiten bekommen das Regelwerk über den Kontext.
 - `src/components/QrCode.tsx`, `src/lib/saveFile.ts` und `src/lib/copyText.ts`: gemeinsame Bausteine von Handy- und PC-App.
 - `src/components/ChoiceGroup.tsx` (Auswahl aus zwei bis vier Möglichkeiten als Tipp-Flächen) und `src/components/ErrorAlert.tsx` (Fehlermeldung als Alert): eigene Bausteine für beide Apps. Neue Auswahlgruppen und Fehlermeldungen nehmen diese statt `ToggleGroup` und `<p role="alert">` direkt.
+- `src/components/Tour.tsx`: die Tour aus Karten für beide Apps. Die Handy-App bindet sie über `src/app/tour/PhoneTour.tsx` ein (`StartTour` einmal pro Laden der Seite, `PhoneTour` auch unter Einstellungen, Info), die PC-App über `src/import/PcTour.tsx` mit dem Speicher in `src/import/tourSetting.ts`.
 - `src/texts.ts`: alle sichtbaren Texte, für Oberfläche und Kern (etwa Fehlermeldungen der Sicherung). Der Kern importiert nichts aus `src/app/`, `src/import/`, `src/components/`, `react` und `react-dom`, das prüft `src/core/boundaries.test.ts`.
 - `src/components/ui/`: shadcn/ui-Bausteine (`npx shadcn@latest add <name>`). Nach dem Hinzufügen prüfen: Die CLI schreibt manchmal `import { cn } from "cn"` statt `"@/lib/utils"`, und die Standardhöhen (h-8, h-9) sind bei 18 px Grundschrift unter 44 px. Button und Input sind auf h-11 angepasst. `textarea.tsx` ist von Hand nach dem Muster von `input.tsx` geschrieben; mehrzeilige Felder nehmen `Textarea` statt `<textarea>`.
 - `src/lib/`: kleine Hilfen für die Oberfläche (`cn` aus dem Paket `cn`, das clsx und tailwind-merge ersetzt).
 - `src/test/`: Test-Setup (fake-indexeddb, cleanup).
 - `scripts/stiko-watch/`: der STIKO-Wächter (siehe „Regeln aktualisieren“). Läuft mit `node --experimental-strip-types`, ist nicht mit Prettier formatiert.
-- `docs/`: Design, Pläne, Entwicklungsnotizen (`docs/dev-log/`).
+- `scripts/wiki/`: Prüfung der Wiki-Quelle, läuft als Test im Gate (jede deutsche Seite hat ihr englisches Gegenstück in `WIKI_PAIRS`, Links und Bilder zeigen auf vorhandene Dateien, kein GTD, kein `/mein/`).
+- `docs/`: Design, Pläne, Entwicklungsnotizen (`docs/dev-log/`) und die Quelle des Wikis (`docs/wiki/`, siehe „Veröffentlichen“). Das Wiki auf GitHub nicht von Hand bearbeiten, der nächste Lauf überschreibt es. Bilder dort nur mit Testdaten.
 
 ## Veröffentlichen
 
@@ -56,6 +59,7 @@ Vor jedem Commit müssen Lint, Typprüfung, Tests und Build grün sein.
 - Jeder Push auf `main` startet `.github/workflows/pages.yml` (Node 22): `npm ci`, Lint, Typprüfung, Tests, `npm run build`. Danach sucht er die neueste Release, checkt ihren Tag nach `release/` aus und baut dort mit eigenem `npm ci` die öffentliche Fassung. In `site/` kommt an die Wurzel die öffentliche Fassung der Release, unter `mein/` die eigene aus `main`. Findet er keine Release oder meldet `gh` einen Fehler, bricht der Lauf ab, und die Seite bleibt, wie sie ist. Nur wenn alles grün ist, veröffentlicht der Job `deploy` auf GitHub Pages. Manuell startbar über „Run workflow“ (`workflow_dispatch`).
 - Der Workflow kommt immer von `main`, baut die öffentliche Fassung aber aus einem älteren Tag. `npm run build:public` mit Ausgabe `dist/` deshalb nur mit Rücksicht auf ältere Tags ändern. Baut der Tag der neuesten Release nicht mehr (etwa weil eine Abhängigkeit aus npm verschwunden ist), scheitert jeder Lauf, und auch `/mein/` bekommt keinen neuen Stand. Dann den Build auf `main` reparieren und eine neue Release machen.
 - `.github/workflows/release.yml`: Eine veröffentlichte Release startet `pages.yml` per `workflow_dispatch` auf `main` (braucht `actions: write`). Die Umgebung `github-pages` erlaubt nur `main`, ihre Einstellungen werden nicht geändert.
+- Job `wiki` in `pages.yml`: läuft nach `deploy`, holt `docs/wiki/` aus dem Tag der neuesten Release und ersetzt damit den Inhalt des Wikis (`impfpass.github.io.wiki.git`, Zweig `master`). Commit als `github-actions[bot]` nur bei Änderungen; das Recht `contents: write` hat nur dieser Job. Fehlt `docs/wiki/` im Tag, überspringt er. Lehnt GitHub das Token ab, legt der User einen Zugangsschlüssel mit Schreibrecht als Secret an (Claude legt keinen an) und startet den Lauf neu. Korrekturen am Wiki gehen mit der nächsten Release hinaus, bei Eile mit einer Patch-Release.
 - In den Repo-Einstellungen steht Pages auf „GitHub Actions“ (`build_type=workflow`).
 - Verlauf ansehen: `gh run list`, `gh run watch`.
 - Die Adressen nie ändern, weder `/` noch `/mein/`: Der Browser-Speicher hängt an der Domain, unter einer neuen Adresse öffnet jede installierte App leer.
@@ -66,9 +70,9 @@ Der User startet eine Release mit „Release machen“. Regel: `main` bleibt rel
 
 1. Version bestimmen: neue Funktionen und geänderte Regeln erhöhen die zweite Stelle, reine Fehlerbehebungen die dritte. `npm version X.Y.Z --no-git-tag-version` (ändert `package.json` und `package-lock.json`), Gate, Commit `chore: release X.Y.Z`.
 2. Notizen aus den `feat:`- und `fix:`-Commits seit der letzten Release schreiben (`git log vA.B.C..HEAD --oneline`), in Alltagssprache. Erst ein Abschnitt „Deutsch“, darunter „English“ mit demselben Inhalt. Was nur GTD betrifft, fehlt, denn die öffentliche Fassung hat kein GTD. Die Notizen kommen in eine Datei außerhalb des Repos, ein `CHANGELOG.md` gibt es nicht.
-3. Dem User beide Fassungen der Notizen zeigen. Erst nach seiner Freigabe weiter.
+3. Dem User beide Fassungen der Notizen zeigen. Haben sich Texte der Tour oder des Wikis geändert, ihm auch diese vorlegen. Erst nach seiner Freigabe weiter.
 4. `git push`, dann `git tag vX.Y.Z`, `git push origin vX.Y.Z` und `gh release create vX.Y.Z --verify-tag --title "ImpfPass X.Y.Z" --notes-file <datei>`.
-5. Die Release startet über `release.yml` einen Lauf von `pages.yml` auf `main`. Ihn mit `gh run list --workflow pages.yml` und `gh run watch` abwarten. Danach prüfen, dass die Info-Seite unter `/` „Version X.Y.Z“ zeigt und die unter `/mein/` „Version X.Y.Z, Stand <Commit>“.
+5. Die Release startet über `release.yml` einen Lauf von `pages.yml` auf `main`. Ihn mit `gh run list --workflow pages.yml` und `gh run watch` abwarten. Danach prüfen, dass die Info-Seite unter `/` „Version X.Y.Z“ zeigt und die unter `/mein/` „Version X.Y.Z, Stand <Commit>“. Außerdem prüfen, dass der Job `wiki` grün ist und das Wiki unter `https://github.com/impfpass/impfpass.github.io/wiki` den neuen Stand zeigt.
 
 ## Regeln
 
@@ -82,6 +86,7 @@ Der User startet eine Release mit „Release machen“. Regel: `main` bleibt rel
 - zod läuft mit `jitless: true` (in `src/core/formats/schemas.ts`), sonst meldet die CSP einen eval-Verstoß.
 - Mindestens iOS 16.4 (Build-Ziel von Vite 8, Radix nutzt `toSorted`). `vite/bootFallback.ts` setzt eine Startmeldung in `#root`, die React ersetzt; bleibt sie stehen, erscheint nach 10 s der Hinweis auf den zu alten Browser.
 - Service Worker mit `skipWaiting` und `clientsClaim` (`vite/pwa.ts`), damit neue Versionen ohne Schließen aller Fenster ankommen. Der Service Worker an der Wurzel lässt `/import/` und `/mein/` ans Netz (`navigateFallbackDenylist`) und läuft mit `cleanupOutdatedCaches: false`: Workbox löscht sonst alle Precache-Caches, deren Name den eigenen Bereich enthält, und `https://impfpass.github.io/` steckt auch im Namen des Caches unter `/mein/`.
+- Tour: `Settings.tourDismissed` kommt mit in die Sicherung und beim Wiederherstellen aus ihr; fehlt das Feld (Sicherungen vor 1.1.0), bleibt der Wert des Geräts. `installHintDismissed` bleibt dagegen immer beim Gerät. Die PC-App merkt sich das Abschalten in `localStorage` unter `impfpass-import-tour-dismissed`. Tests von `App` und `ImportApp` rendern mit `tourOnStart={false}`, außer sie prüfen die Tour.
 - Keine nativen Dialoge (`confirm`, `alert`, `prompt`). Bestätigungen laufen über shadcn `AlertDialog`.
 - Katalog-IDs nie umbenennen oder neu vergeben (Impfstoffe in `src/core/catalog/products.ts`, Krankheiten in `src/core/catalog/diseases.ts`). Sie stehen in gespeicherten Impfungen, in Sicherungen und in Übertragungen vom PC. Ein Impfstoff, der nicht mehr im Handel ist, bekommt `historic: true`; ein neuer Name kommt als Alias dazu. Dasselbe gilt für die Empfehlungs-IDs (`RecommendationId`): Sie stehen in Entscheidungen, Regel-Ständen und Sicherungen.
 - Übertragungsformat (`src/core/formats/transfer.ts`): Teilzeilen `IP:<Version>:<n>/<gesamt>:<Id>:<Base45>:<CRC>`. Die Bedeutung von Version 1 ändert sich nie. Neue oder geänderte Felder brauchen Version 2; die Handy-App antwortet auf unbekannte Versionen mit „tooNew“.

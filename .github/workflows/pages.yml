@@ -16,6 +16,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Der Tag der neuesten Release, für den Job wiki
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -78,3 +81,53 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Schiebt die Wiki-Texte der neuesten Release ins Wiki, erst nach dem Deploy.
+  # Seite und Wiki kommen so aus demselben Tag. Fehlt docs/wiki im Tag (bis
+  # 1.1.0), bleibt das Wiki, wie es ist. Ein Fehler hier lässt die schon
+  # veröffentlichte Seite unberührt.
+  wiki:
+    needs: [test, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.test.outputs.tag }}
+    steps:
+      - name: Wiki-Texte der Release holen
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.test.outputs.tag }}
+          path: release
+          sparse-checkout: docs/wiki
+      - name: Gibt es Wiki-Texte?
+        id: texts
+        run: |
+          if [ -d release/docs/wiki ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Der Tag $TAG hat noch kein docs/wiki, das Wiki bleibt unverändert."
+          fi
+      - name: Wiki holen
+        if: steps.texts.outputs.present == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+      # Ersetzt den ganzen Inhalt des Wikis; Seiten, die nur dort stehen,
+      # gehen verloren. Committet nur, wenn sich etwas geändert hat.
+      - name: Wiki aktualisieren
+        if: steps.texts.outputs.present == 'true'
+        working-directory: wiki
+        run: |
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r ../release/docs/wiki/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Das Wiki hat schon den Stand von $TAG."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Wiki aus $TAG"
+          git push origin HEAD:master
