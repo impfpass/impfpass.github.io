@@ -83,12 +83,31 @@ auf Deutsch und Englisch.
   Übertragungstext, „Text einfügen“. Das prüft nebenbei den echten Weg und
   erspart eine von Hand gebaute Sicherung.
 
+## Nach der Prüfung
+
+Ein frischer Prüfer hat den ganzen Zweig gelesen: nichts Kritisches, zwei
+wichtige Punkte.
+
+- Bei quer gehaltenem Handy oder starker Vergrößerung war die Karte höher als
+  der Bildschirm, „Überspringen“ und das Kästchen lagen außerhalb, und
+  rollen ließ sich nichts. Die Karte hat jetzt eine Höchsthöhe und rollt
+  (Test „die Karte passt in den Bildschirm und rollt, wenn sie zu hoch
+  wird“). Im Browser nachgemessen bei 667×330 und 250×440: Die Karte bleibt
+  im Bild, „Überspringen“ ist sichtbar, der Rest kommt durch Rollen.
+- Der Ausweg mit einem eigenen Zugangsschlüssel hätte nicht gewirkt, weil der
+  Job kein Secret las. „Wiki holen“ nimmt jetzt `secrets.WIKI_TOKEN`, wenn es
+  das gibt, sonst das Token des Workflows (Test in
+  `scripts/wiki/workflow.test.ts`).
+
+Ob relative Links und Bilder im Wiki richtig aufgelöst werden, zeigt erst der
+erste Lauf. Schritt 5 von „Release machen“ prüft das jetzt ausdrücklich.
+
 ## Offen
 
 - Der erste echte Wiki-Push kommt mit der Release 1.1.0. Erst dieser Lauf
   zeigt, ob die Organisation `impfpass` dem Job das Schreiben ins Wiki
-  erlaubt. Wenn nicht, legt der User einen Zugangsschlüssel als Secret an und
-  startet den Lauf neu.
+  erlaubt. Wenn nicht, legt der User einen Zugangsschlüssel als Secret
+  `WIKI_TOKEN` an und startet den Lauf neu.
 - Die Seitenleiste „Contributors“ des Repos ansehen: Nach dem Umschreiben der
   Historie am 5.12. sollte Claude dort nicht mehr stehen.
 - Die Release 1.1.0 selbst, nach der Freigabe der Tour- und Wiki-Texte durch

@@ -114,6 +114,9 @@ jobs:
         with:
           repository: ${{ github.repository }}.wiki
           path: wiki
+          # Das Secret WIKI_TOKEN gibt es nur, wenn GitHub das Token des
+          # Workflows abgelehnt hat (siehe CLAUDE.md, „Veröffentlichen“).
+          token: ${{ secrets.WIKI_TOKEN || github.token }}
       # Ersetzt den ganzen Inhalt des Wikis; Seiten, die nur dort stehen,
       # gehen verloren. Committet nur, wenn sich etwas geändert hat.
       - name: Wiki aktualisieren
