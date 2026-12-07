@@ -779,6 +779,9 @@ export const TP = {
 export const TG = {
   privacy:
     "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder bei der Übergabe ans GTD.",
+  /** Zusatz beim Löschen eines Profils. */
+  profileDeleteNote:
+    "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
   settings: {
     title: "GTD-Übergabe",
     address: "Adresse der Übernahmeseite",
@@ -796,8 +799,8 @@ export const TG = {
         : `${n} Erinnerungen noch nicht im GTD`,
     open: "Ins GTD übernehmen",
     items: {
-      title: (name: string, detail: string) =>
-        `Impfung gegen ${name}${detail}: Termin beim Arzt ausmachen`,
+      title: (person: string, name: string, detail: string) =>
+        `${person}: Impfung gegen ${name}${detail}, Termin beim Arzt ausmachen`,
       dose: (n: number) => `, ${n}. Dosis`,
       booster: ", Auffrischung",
       season: (label: string) => `, Saison ${label}`,
@@ -818,7 +821,8 @@ export const TG = {
       ],
     },
     questions: {
-      title: "Beim nächsten Arztbesuch nach Impfungen fragen",
+      title: (person: string) =>
+        `${person}: Beim nächsten Arztbesuch nach Impfungen fragen`,
       description:
         "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für dich gilt, entscheidet deine Ärztin oder dein Arzt.",
       earlier: (name: string) => `${name} schon jetzt?`,

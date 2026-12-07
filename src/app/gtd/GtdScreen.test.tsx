@@ -120,7 +120,7 @@ it("Review Focus 4: scheitert das Speichern, sagt die App es und alles bleibt of
   await seed({ settings: withAddress });
   const open = async (events?: DatabaseEvents) => ({
     ...(await openRepository(events)),
-    saveGtdState: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
+    updateGtdStates: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
   });
   let latest: AppData | null = null;
   function Probe() {

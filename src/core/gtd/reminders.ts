@@ -18,6 +18,8 @@ import type {
  */
 export interface GtdReminder {
   ref: string;
+  /** Zu wem die Erinnerung gehört; geht nicht in den Hash ein. */
+  personId: string;
   day: ISODate | null;
   title: string;
   description: string;
@@ -57,6 +59,7 @@ function ageOf(r: Recommendation): number | null {
 
 function single(
   personId: string,
+  personName: string,
   r: Recommendation,
   source: SourceRef,
   leadMonths: number,
@@ -87,8 +90,9 @@ function single(
   }
   return {
     ref: refOf(personId, [r.id, dose, r.dueDate]),
+    personId,
     day,
-    title: I.title(nameOf(r.id), detail),
+    title: I.title(personName, nameOf(r.id), detail),
     description: start + I.source(source.edition),
     checklist: [...I.checklist],
   };
@@ -96,6 +100,7 @@ function single(
 
 function seasons(
   personId: string,
+  personName: string,
   r: Recommendation,
   source: SourceRef,
   seasonDay: string,
@@ -112,8 +117,9 @@ function seasons(
     const early = addDays(due, -EARLY_DAYS);
     return {
       ref: refOf(personId, [r.id, null, label]),
+      personId,
       day: late && early > start ? early : start,
-      title: I.title(nameOf(r.id), I.season(label)),
+      title: I.title(personName, nameOf(r.id), I.season(label)),
       description:
         I.seasonYearly(label) +
         (late ? I.seasonEarliest(date(due)) : "") +
@@ -124,7 +130,11 @@ function seasons(
 }
 
 /** Sammelaktion; die ref hängt an der Menge der Fragen (Plan 4, Entscheidung 6). */
-function questions(personId: string, open: Recommendation[]): GtdReminder {
+function questions(
+  personId: string,
+  personName: string,
+  open: Recommendation[],
+): GtdReminder {
   const Q = TG.gtd.questions;
   const ids = open.map((r) => r.id as string).sort();
   const asked = [...open]
@@ -137,22 +147,34 @@ function questions(personId: string, open: Recommendation[]): GtdReminder {
     });
   return {
     ref: refOf(personId, ["doctor-questions", ids.join(",")]),
+    personId,
     day: null,
-    title: Q.title,
+    title: Q.title(personName),
     description: Q.description,
     checklist: [...asked, Q.answer],
   };
 }
 
-/** Alle bekannten Erinnerungen einer Person, sofort zuerst, dann nach Tag. */
+/**
+ * Alle bekannten Erinnerungen einer Person, sofort zuerst, dann nach Tag.
+ * Der Name steht nur im Titel, die ref hängt nicht an ihm.
+ */
 export function remindersFor(input: {
   personId: string;
+  personName: string;
   recommendations: Recommendation[];
   leadMonths: number;
   seasonDay: string;
   rulebook: Rulebook;
 }): GtdReminder[] {
-  const { personId, recommendations, leadMonths, seasonDay, rulebook } = input;
+  const {
+    personId,
+    personName,
+    recommendations,
+    leadMonths,
+    seasonDay,
+    rulebook,
+  } = input;
   const result: GtdReminder[] = [];
   for (const r of recommendations) {
     const byAge =
@@ -165,14 +187,14 @@ export function remindersFor(input: {
       ? (rulebook.rules.find((rule) => rule.id === r.id)?.source ?? r.source)
       : r.source;
     if (r.timing === "season")
-      result.push(...seasons(personId, r, source, seasonDay));
+      result.push(...seasons(personId, personName, r, source, seasonDay));
     else {
-      const one = single(personId, r, source, leadMonths);
+      const one = single(personId, personName, r, source, leadMonths);
       if (one) result.push(one);
     }
   }
   const open = recommendations.filter((r) => r.status === "discuss");
-  if (open.length > 0) result.push(questions(personId, open));
+  if (open.length > 0) result.push(questions(personId, personName, open));
   return result.sort((a, b) => {
     if (a.day !== b.day) {
       if (a.day === null) return -1;

@@ -267,6 +267,7 @@ export function AppDataProvider(props: {
       person
         ? gtdFeature.remindersFor({
             personId: person.id,
+            personName: person.name,
             recommendations,
             leadMonths,
             seasonDay,
@@ -279,7 +280,7 @@ export function AppDataProvider(props: {
     () => ({
       reminders,
       changes: person
-        ? gtdFeature.pendingChanges(reminders, gtdState, person.id)
+        ? gtdFeature.pendingChangesAll(reminders, gtdState ? [gtdState] : [])
         : { upserts: [], cancels: [] },
     }),
     [person, reminders, gtdState],
@@ -478,13 +479,15 @@ export function AppDataProvider(props: {
 
   const markHandedOver = useCallback(
     async (changes: GtdChanges) => {
-      const next = gtdFeature.applyHandover(
-        gtdState,
-        requirePerson().id,
+      // Vorläufig für eine Person; Task 5 der Familienprofile stellt auf alle um.
+      const personId = requirePerson().id;
+      const { put, remove } = gtdFeature.applyHandoverAll(
+        gtdState ? [gtdState] : [],
         changes,
         new Date().toISOString(),
       );
-      await requireRepo().saveGtdState(next);
+      await requireRepo().updateGtdStates(put, remove);
+      const next = put.find((s) => s.personId === personId) ?? null;
       setState((s) => ({ ...s, gtdState: next }));
     },
     [requireRepo, requirePerson, gtdState],

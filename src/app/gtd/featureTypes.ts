@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { applyHandover, pendingChanges } from "@/core/gtd/handover";
+import type { applyHandoverAll, pendingChangesAll } from "@/core/gtd/handover";
 import type { remindersFor } from "@/core/gtd/reminders";
 
 /**
@@ -17,6 +17,8 @@ export interface GtdFeature {
   /** Datenschutz-Satz der Info-Seite. */
   privacyText: string;
   remindersFor: typeof remindersFor;
-  pendingChanges: typeof pendingChanges;
-  applyHandover: typeof applyHandover;
+  pendingChangesAll: typeof pendingChangesAll;
+  applyHandoverAll: typeof applyHandoverAll;
+  /** Zusatz im Dialog „Profil löschen“; null ohne Übergabe. */
+  profileDeleteNote: string | null;
 }

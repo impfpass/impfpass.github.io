@@ -12,8 +12,9 @@ export const gtdFeature: GtdFeature = {
   SettingsSection: null,
   privacyText: T.info.privacy,
   remindersFor: () => [],
-  pendingChanges: () => ({ upserts: [], cancels: [] }),
-  applyHandover: () => {
+  pendingChangesAll: () => ({ upserts: [], cancels: [] }),
+  applyHandoverAll: () => {
     throw new Error("handover unavailable");
   },
+  profileDeleteNote: null,
 };

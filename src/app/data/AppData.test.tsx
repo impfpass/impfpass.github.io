@@ -603,7 +603,7 @@ describe("GTD-Übergabe", () => {
     await seed({});
     const open = async (events?: DatabaseEvents) => ({
       ...(await openRepository(events)),
-      saveGtdState: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
+      updateGtdStates: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
     });
     const data = renderProvider({ open, today: GTD_TODAY });
     await waitFor(() => expect(data().status).toBe("ready"));

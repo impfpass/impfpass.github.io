@@ -58,14 +58,14 @@ it("die Info-Seite nennt den Datenschutz-Satz ohne GTD", async () => {
 it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
   expect(gtdFeature.Screen).toBeNull();
   expect(gtdFeature.SettingsSection).toBeNull();
-  expect(gtdFeature.pendingChanges([], null, "p1")).toEqual({
+  expect(gtdFeature.profileDeleteNote).toBeNull();
+  expect(gtdFeature.pendingChangesAll([], [])).toEqual({
     upserts: [],
     cancels: [],
   });
   expect(() =>
-    gtdFeature.applyHandover(
-      null,
-      "p1",
+    gtdFeature.applyHandoverAll(
+      [],
       { upserts: [], cancels: [] },
       "2026-12-05T10:00:00.000Z",
     ),

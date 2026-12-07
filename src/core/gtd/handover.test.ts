@@ -1,25 +1,46 @@
 import { describe, expect, it } from "vitest";
+import type { GtdState } from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
 import {
-  applyHandover,
+  applyHandoverAll,
   buildPayload,
   contentHash,
-  pendingChanges,
+  pendingChangesAll,
+  type GtdChanges,
 } from "./handover";
 import { remindersFor } from "./reminders";
 
 const AT = "2026-11-28T12:00:00.000Z";
 
-function reminders(recs: Recommendation[], leadMonths = 6) {
+function reminders(
+  recs: Recommendation[],
+  leadMonths = 6,
+  personId = "p1",
+  personName = "Anna",
+) {
   return remindersFor({
-    personId: "p1",
+    personId,
+    personName,
     recommendations: recs,
     leadMonths,
     seasonDay: "09-01",
     rulebook: RULEBOOK,
   });
+}
+
+/** Die Stände nach einer Übergabe, so wie AppData sie speichert. */
+function handOver(
+  states: GtdState[],
+  changes: GtdChanges,
+  at = AT,
+): GtdState[] {
+  const { put, remove } = applyHandoverAll(states, changes, at);
+  const byPerson = new Map(states.map((s) => [s.personId, s]));
+  for (const id of remove) byPerson.delete(id);
+  for (const s of put) byPerson.set(s.personId, s);
+  return [...byPerson.values()];
 }
 
 const booster = (dueDate: string) =>
@@ -31,14 +52,14 @@ const booster = (dueDate: string) =>
   });
 const zoster = rec({ id: "zoster", status: "soon", dueDate: "2027-06-01" });
 
-describe("pendingChanges", () => {
+describe("pendingChangesAll", () => {
   it("ohne Stand ist alles neu, nach der Übergabe nichts mehr", () => {
     const current = reminders([booster("2030-05-04"), zoster]);
-    const changes = pendingChanges(current, null, "p1");
+    const changes = pendingChangesAll(current, []);
     expect(changes.upserts).toEqual(current);
     expect(changes.cancels).toEqual([]);
-    const state = applyHandover(null, "p1", changes, AT);
-    expect(pendingChanges(current, state, "p1")).toEqual({
+    const states = handOver([], changes);
+    expect(pendingChangesAll(current, states)).toEqual({
       upserts: [],
       cancels: [],
     });
@@ -46,14 +67,9 @@ describe("pendingChanges", () => {
 
   it("anderer Vorlauf: dieselbe ref, geänderter Inhalt", () => {
     const before = reminders([booster("2030-05-04"), zoster]);
-    const state = applyHandover(
-      null,
-      "p1",
-      pendingChanges(before, null, "p1"),
-      AT,
-    );
+    const states = handOver([], pendingChangesAll(before, []));
     const after = reminders([booster("2030-05-04"), zoster], 3);
-    const changes = pendingChanges(after, state, "p1");
+    const changes = pendingChangesAll(after, states);
     expect(changes.upserts).toHaveLength(2);
     expect(changes.upserts.map((r) => r.ref).sort()).toEqual(
       before.map((r) => r.ref).sort(),
@@ -63,14 +79,9 @@ describe("pendingChanges", () => {
 
   it("Spec 13: geändertes Datum gibt eine neue ref und zieht die alte zurück", () => {
     const before = reminders([booster("2030-05-04")]);
-    const state = applyHandover(
-      null,
-      "p1",
-      pendingChanges(before, null, "p1"),
-      AT,
-    );
+    const states = handOver([], pendingChangesAll(before, []));
     const after = reminders([booster("2036-05-04")]);
-    const changes = pendingChanges(after, state, "p1");
+    const changes = pendingChangesAll(after, states);
     expect(changes.upserts).toEqual(after);
     expect(after[0].ref).not.toBe(before[0].ref);
     expect(changes.cancels).toEqual([before[0].ref]);
@@ -82,51 +93,56 @@ describe("pendingChanges", () => {
     const recs = [rec({ id: "zoster", status: "soon", dueDate: "2027-06-01" })];
     const handedOver = reminders(recs);
     expect(handedOver[0].day).toBe("2026-12-01");
-    const state = applyHandover(
-      null,
-      "p1",
-      pendingChanges(handedOver, null, "p1"),
-      AT,
-    );
+    const states = handOver([], pendingChangesAll(handedOver, []));
     const weeksLater = reminders([
       rec({ id: "zoster", status: "due", dueDate: "2027-06-01" }),
     ]);
-    expect(pendingChanges(weeksLater, state, "p1")).toEqual({
+    expect(pendingChangesAll(weeksLater, states)).toEqual({
       upserts: [],
       cancels: [],
     });
   });
 
-  it("der Stand einer anderen Person zählt wie kein Stand", () => {
-    const current = reminders([zoster]);
-    const other = applyHandover(
-      null,
-      "p2",
-      pendingChanges(current, null, "p1"),
-      AT,
-    );
-    expect(pendingChanges(current, other, "p1").upserts).toEqual(current);
-    expect(pendingChanges(current, other, "p1").cancels).toEqual([]);
+  it("pendingChangesAll vergleicht über alle Personen", () => {
+    const anna = reminders([zoster]);
+    const ben = reminders([booster("2030-05-04")], 6, "p2", "Ben");
+    const states = handOver([], pendingChangesAll(anna, []));
+    expect(pendingChangesAll([...anna, ...ben], states)).toEqual({
+      upserts: ben,
+      cancels: [],
+    });
+  });
+
+  it("Stände einer Person ohne Erinnerungen ergeben Rückzüge", () => {
+    // Ein gelöschtes Profil: Sein Stand ist noch da, Erinnerungen hat es keine.
+    const anna = reminders([zoster]);
+    const ben = reminders([booster("2030-05-04"), zoster], 6, "p2", "Ben");
+    const states = handOver([], pendingChangesAll([...anna, ...ben], []));
+    expect(pendingChangesAll(anna, states)).toEqual({
+      upserts: [],
+      cancels: ben.map((r) => r.ref).sort(),
+    });
+  });
+
+  it("ein geänderter Titel ergibt ein upsert mit derselben ref", () => {
+    const before = reminders([zoster]);
+    const states = handOver([], pendingChangesAll(before, []));
+    const renamed = reminders([zoster], 6, "p1", "Anna B.");
+    const changes = pendingChangesAll(renamed, states);
+    expect(changes.upserts).toEqual(renamed);
+    expect(changes.upserts[0].ref).toBe(before[0].ref);
+    expect(changes.upserts[0].title).toMatch(/^Anna B\.: /);
+    expect(changes.cancels).toEqual([]);
   });
 });
 
-describe("applyHandover", () => {
+describe("applyHandoverAll", () => {
   it("übernimmt upserts, entfernt cancels und lässt den Rest stehen", () => {
     const first = reminders([booster("2030-05-04"), zoster]);
-    const state = applyHandover(
-      null,
-      "p1",
-      pendingChanges(first, null, "p1"),
-      AT,
-    );
+    const states = handOver([], pendingChangesAll(first, []));
     const later = "2027-01-05T08:00:00.000Z";
     const second = reminders([booster("2036-05-04"), zoster]);
-    const next = applyHandover(
-      state,
-      "p1",
-      pendingChanges(second, state, "p1"),
-      later,
-    );
+    const [next] = handOver(states, pendingChangesAll(second, states), later);
     expect(next.personId).toBe("p1");
     const zosterRef = second.find((r) => r.title.includes("Gürtelrose"))!.ref;
     const tdRef = second.find((r) => r.title.includes("Tetanus"))!.ref;
@@ -142,6 +158,64 @@ describe("applyHandover", () => {
     );
     expect(next.handedOver).toHaveLength(2);
   });
+
+  it("applyHandoverAll schreibt upserts in den Stand ihrer Person und legt fehlende an", () => {
+    const annaZoster = reminders([zoster]);
+    const states = handOver([], pendingChangesAll(annaZoster, []));
+    const annaTd = reminders([booster("2030-05-04")]);
+    const ben = reminders([zoster], 6, "p2", "Ben");
+    const later = "2027-01-05T08:00:00.000Z";
+    const { put, remove } = applyHandoverAll(
+      states,
+      { upserts: [...annaTd, ...ben], cancels: [] },
+      later,
+    );
+    expect(remove).toEqual([]);
+    const byPerson = new Map(put.map((s) => [s.personId, s]));
+    expect([...byPerson.keys()].sort()).toEqual(["p1", "p2"]);
+    expect(byPerson.get("p1")!.handedOver.map((h) => h.ref).sort()).toEqual(
+      [annaZoster[0].ref, annaTd[0].ref].sort(),
+    );
+    expect(byPerson.get("p2")!.handedOver).toEqual([
+      { ref: ben[0].ref, contentHash: contentHash(ben[0]), at: later },
+    ]);
+  });
+
+  it("applyHandoverAll entfernt Rückzüge und meldet leere Stände in remove", () => {
+    const anna = reminders([zoster]);
+    const ben = reminders([booster("2030-05-04")], 6, "p2", "Ben");
+    const annaTd = reminders([booster("2030-05-04")]);
+    const states = handOver(
+      [],
+      pendingChangesAll([...anna, ...annaTd, ...ben], []),
+    );
+    const { put, remove } = applyHandoverAll(
+      states,
+      { upserts: [], cancels: [ben[0].ref, annaTd[0].ref] },
+      AT,
+    );
+    expect(remove).toEqual(["p2"]);
+    expect(put).toEqual([
+      {
+        personId: "p1",
+        handedOver: [{ ref: anna[0].ref, contentHash: contentHash(anna[0]), at: AT }],
+      },
+    ]);
+  });
+
+  it("unveränderte Stände stehen nicht in put", () => {
+    const anna = reminders([zoster]);
+    const ben = reminders([booster("2030-05-04")], 6, "p2", "Ben");
+    const states = handOver([], pendingChangesAll([...anna, ...ben], []));
+    const annaTd = reminders([booster("2030-05-04")]);
+    const { put, remove } = applyHandoverAll(
+      states,
+      { upserts: annaTd, cancels: [] },
+      AT,
+    );
+    expect(put.map((s) => s.personId)).toEqual(["p1"]);
+    expect(remove).toEqual([]);
+  });
 });
 
 describe("contentHash", () => {
@@ -152,6 +226,11 @@ describe("contentHash", () => {
     expect(contentHash({ ...r, title: "x" })).not.toBe(contentHash(r));
     expect(contentHash({ ...r, description: "x" })).not.toBe(contentHash(r));
     expect(contentHash({ ...r, checklist: [] })).not.toBe(contentHash(r));
+  });
+
+  it("die personId geht nicht in den Hash ein", () => {
+    const [r] = reminders([zoster]);
+    expect(contentHash({ ...r, personId: "p9" })).toBe(contentHash(r));
   });
 });
 

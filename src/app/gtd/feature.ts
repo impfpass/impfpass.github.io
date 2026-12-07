@@ -1,4 +1,4 @@
-import { applyHandover, pendingChanges } from "@/core/gtd/handover";
+import { applyHandoverAll, pendingChangesAll } from "@/core/gtd/handover";
 import { remindersFor } from "@/core/gtd/reminders";
 import { TG } from "@/texts";
 import type { GtdFeature } from "./featureTypes";
@@ -17,6 +17,7 @@ export const gtdFeature: GtdFeature = {
   SettingsSection: GtdSettingsSection,
   privacyText: TG.privacy,
   remindersFor,
-  pendingChanges,
-  applyHandover,
+  pendingChangesAll,
+  applyHandoverAll,
+  profileDeleteNote: TG.profileDeleteNote,
 };

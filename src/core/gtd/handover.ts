@@ -16,17 +16,21 @@ export function contentHash(r: GtdReminder): string {
   ).slice(0, 16);
 }
 
+const byRef = (a: { ref: string }, b: { ref: string }) =>
+  a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0;
+
 /**
- * Vergleicht die aktuellen Erinnerungen einer Person mit dem, was schon
- * übergeben ist. Ein Stand einer anderen Person zählt wie keiner.
+ * Vergleicht die aktuellen Erinnerungen aller Personen mit dem, was schon
+ * übergeben ist. Bekannt ist alles aus allen Ständen; so ergeben auch die
+ * Stände gelöschter Profile Rückzüge.
  */
-export function pendingChanges(
+export function pendingChangesAll(
   reminders: GtdReminder[],
-  state: GtdState | null,
-  personId: string,
+  states: GtdState[],
 ): GtdChanges {
-  const own = state?.personId === personId ? state.handedOver : [];
-  const known = new Map(own.map((h) => [h.ref, h.contentHash]));
+  const known = new Map(
+    states.flatMap((s) => s.handedOver.map((h) => [h.ref, h.contentHash])),
+  );
   const current = new Set(reminders.map((r) => r.ref));
   return {
     upserts: reminders.filter((r) => known.get(r.ref) !== contentHash(r)),
@@ -34,29 +38,46 @@ export function pendingChanges(
   };
 }
 
-/** Stand nach einer Übergabe genau dieser Änderungen. */
-export function applyHandover(
-  state: GtdState | null,
-  personId: string,
+/**
+ * Stände nach einer Übergabe genau dieser Änderungen. `upserts` landen im
+ * Stand ihrer Person, `cancels` verschwinden aus dem Stand, der sie enthält.
+ * `put` nennt nur geänderte Stände mit Einträgen, `remove` die Personen,
+ * deren Stand dabei leer geworden ist.
+ */
+export function applyHandoverAll(
+  states: GtdState[],
   changes: GtdChanges,
   at: string,
-): GtdState {
-  const byRef = new Map(
-    (state?.personId === personId ? state.handedOver : []).map((h) => [
-      h.ref,
-      h,
-    ]),
+): { put: GtdState[]; remove: string[] } {
+  const entries = new Map(
+    states.map((s) => [s.personId, new Map(s.handedOver.map((h) => [h.ref, h]))]),
   );
-  for (const ref of changes.cancels) byRef.delete(ref);
-  for (const r of changes.upserts) {
-    byRef.set(r.ref, { ref: r.ref, contentHash: contentHash(r), at });
+  const touched = new Set<string>();
+  const cancelled = new Set(changes.cancels);
+  for (const [personId, byRefMap] of entries) {
+    for (const ref of byRefMap.keys()) {
+      if (!cancelled.has(ref)) continue;
+      byRefMap.delete(ref);
+      touched.add(personId);
+    }
   }
-  return {
-    personId,
-    handedOver: [...byRef.values()].sort((a, b) =>
-      a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0,
-    ),
-  };
+  for (const r of changes.upserts) {
+    let own = entries.get(r.personId);
+    if (!own) {
+      own = new Map();
+      entries.set(r.personId, own);
+    }
+    own.set(r.ref, { ref: r.ref, contentHash: contentHash(r), at });
+    touched.add(r.personId);
+  }
+  const put: GtdState[] = [];
+  const remove: string[] = [];
+  for (const personId of touched) {
+    const handedOver = [...entries.get(personId)!.values()].sort(byRef);
+    if (handedOver.length > 0) put.push({ personId, handedOver });
+    else if (states.some((s) => s.personId === personId)) remove.push(personId);
+  }
+  return { put, remove };
 }
 
 /** Übergabe Version 1; sofort und vergangene Tage werden zu `today`. */

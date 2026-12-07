@@ -15,10 +15,16 @@ const CHECKLIST = [
 
 function run(
   recommendations: Recommendation[],
-  options: { personId?: string; leadMonths?: number; seasonDay?: string } = {},
+  options: {
+    personId?: string;
+    personName?: string;
+    leadMonths?: number;
+    seasonDay?: string;
+  } = {},
 ): GtdReminder[] {
   return remindersFor({
     personId: options.personId ?? "p1",
+    personName: options.personName ?? "Anna",
     recommendations,
     leadMonths: options.leadMonths ?? 6,
     seasonDay: options.seasonDay ?? "09-01",
@@ -49,7 +55,7 @@ describe("remindersFor", () => {
     const reminders = run(recs);
     expect(reminders).toContainEqual(
       expect.objectContaining({
-        title: "Impfung gegen Gürtelrose, 1. Dosis: Termin beim Arzt ausmachen",
+        title: "Anna: Impfung gegen Gürtelrose, 1. Dosis, Termin beim Arzt ausmachen",
         day: "2026-09-01",
         description:
           "Fällig ab 01.03.2027 (60. Geburtstag) laut STIKO, Stand Epid Bull 4/2026.",
@@ -66,7 +72,7 @@ describe("remindersFor", () => {
     expect(six).toMatchObject({
       day: "2029-11-04",
       title:
-        "Impfung gegen Tetanus und Diphtherie, Auffrischung: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Tetanus und Diphtherie, Auffrischung, Termin beim Arzt ausmachen",
       description: "Fällig ab 04.05.2030 laut STIKO, Stand Epid Bull 4/2026.",
       checklist: CHECKLIST,
     });
@@ -89,7 +95,7 @@ describe("remindersFor", () => {
     ]);
     expect(r.day).toBe("2026-12-13");
     expect(r.title).toBe(
-      "Impfung gegen Gürtelrose, 2. Dosis: Termin beim Arzt ausmachen",
+      "Anna: Impfung gegen Gürtelrose, 2. Dosis, Termin beim Arzt ausmachen",
     );
     expect(r.description).toBe(
       "Frühestens ab 10.01.2027, spätestens bis 10.05.2027 laut STIKO, Stand Epid Bull 4/2026.",
@@ -119,15 +125,15 @@ describe("remindersFor", () => {
     expect(reminders.map((r) => [r.day, r.title])).toEqual([
       [
         "2027-09-01",
-        "Impfung gegen Grippe, Saison 2027/28: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen",
       ],
       [
         "2028-09-01",
-        "Impfung gegen Grippe, Saison 2028/29: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2028/29, Termin beim Arzt ausmachen",
       ],
       [
         "2029-09-01",
-        "Impfung gegen Grippe, Saison 2029/30: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2029/30, Termin beim Arzt ausmachen",
       ],
     ]);
     expect(reminders[0].description).toBe(
@@ -182,15 +188,15 @@ describe("remindersFor", () => {
     expect(flu.map((r) => [r.day, r.title])).toEqual([
       [
         "2045-12-18",
-        "Impfung gegen Grippe, Saison 2045/46: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2045/46, Termin beim Arzt ausmachen",
       ],
       [
         "2046-09-01",
-        "Impfung gegen Grippe, Saison 2046/47: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2046/47, Termin beim Arzt ausmachen",
       ],
       [
         "2047-09-01",
-        "Impfung gegen Grippe, Saison 2047/48: Termin beim Arzt ausmachen",
+        "Anna: Impfung gegen Grippe, Saison 2047/48, Termin beim Arzt ausmachen",
       ],
     ]);
   });
@@ -220,6 +226,54 @@ describe("remindersFor", () => {
 
     const zoster = rec({ id: "zoster", status: "soon", dueDate: "2027-03-01" });
     expect(run([booster, zoster])).toEqual(run([zoster, booster]));
+  });
+
+  it("die ref hängt nicht am Namen", () => {
+    // Review Focus 1: Die refs bestehender Installationen bleiben gleich.
+    const zoster = rec({ id: "zoster", status: "soon", dueDate: "2027-03-01" });
+    const refs = (personName: string) =>
+      run([booster, zoster], { personName }).map((r) => r.ref);
+    expect(refs("Ben")).toEqual(refs("Anna"));
+    expect(refs("Anna")).toContain("ip-e100b764a42cd87e");
+  });
+
+  it("der Titel beginnt mit dem Namen der Person", () => {
+    const [r] = run([
+      rec({
+        id: "td",
+        status: "protected",
+        dueDate: "2030-05-04",
+        reason: { kind: "booster", lastDate: "2020-05-04", intervalYears: 10 },
+      }),
+    ]);
+    expect(r.title).toBe(
+      "Anna: Impfung gegen Tetanus und Diphtherie, Auffrischung, Termin beim Arzt ausmachen",
+    );
+  });
+
+  it("die Sammelaktion nennt die Person", () => {
+    const open = rec({
+      id: "hepatitis_b",
+      status: "discuss",
+      reason: { kind: "discuss", topic: "chronic", normalAge: null },
+    });
+    const [questions] = run([open], { personName: "Ben" });
+    expect(questions.title).toBe(
+      "Ben: Beim nächsten Arztbesuch nach Impfungen fragen",
+    );
+  });
+
+  it("jede Erinnerung trägt die personId", () => {
+    const flu = rec({
+      id: "influenza",
+      status: "soon",
+      timing: "season",
+      dueDate: "2027-09-01",
+      reason: { kind: "age", age: 60 },
+    });
+    const reminders = run([booster, flu], { personId: "p7" });
+    expect(reminders.length).toBeGreaterThan(1);
+    for (const r of reminders) expect(r.personId).toBe("p7");
   });
 
   it("keine Erinnerung ohne Empfehlung oder ohne nächsten Termin", () => {
@@ -286,15 +340,16 @@ describe("remindersFor", () => {
     });
     const questionsOf = (reminders: GtdReminder[]) =>
       reminders.find(
-        (r) => r.title === "Beim nächsten Arztbesuch nach Impfungen fragen",
+        (r) => r.title === "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
       );
 
     it("fasst alle offenen Fragen in einer Aktion für sofort zusammen", () => {
       const questions = questionsOf(run([varicella, zoster, hepatitisB]));
       expect(questions).toEqual({
         ref: expect.stringMatching(/^ip-[0-9a-f]{16}$/),
+        personId: "p1",
         day: null,
-        title: "Beim nächsten Arztbesuch nach Impfungen fragen",
+        title: "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
         description:
           "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für dich gilt, entscheidet deine Ärztin oder dein Arzt.",
         checklist: [
