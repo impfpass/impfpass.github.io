@@ -30,6 +30,12 @@ export interface Person {
   birthDate: ISODate;
   answers: PersonAnswers;
   createdAt: string;
+  /**
+   * Letzte Änderung von Name, Geburtsdatum, Blutgruppe oder Angaben. Beim
+   * Zusammenführen übernommener Profile gilt die neuere Fassung; fehlt das
+   * Feld (ältere Daten), zählt `createdAt`.
+   */
+  updatedAt?: string;
   /** Freiwillige Angaben wie im Impfpass; fehlt ein Feld, gibt es keine Angabe. */
   bloodGroup?: BloodGroup;
   rhesus?: Rhesus;
@@ -130,6 +136,12 @@ export interface Settings {
    * installHintDismissed.
    */
   tourDismissed?: boolean;
+  /**
+   * Das angezeigte Profil. Fehlt es oder gibt es die Person nicht mehr, zeigt
+   * die App die zuerst angelegte. Kommt mit in die Sicherung, nie in eine
+   * Profil-Datei.
+   */
+  activePersonId?: string;
 }
 
 export const DEFAULT_ANSWERS: PersonAnswers = {

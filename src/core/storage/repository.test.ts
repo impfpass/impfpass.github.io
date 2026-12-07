@@ -281,15 +281,38 @@ it("Review Focus 5: unlesbarer GTD-Stand ergibt null", async () => {
   expect(await repo.getGtdState("p1")).toBeNull();
 });
 
-it("replaceAll leert den GTD-Stand, er gehört nicht in die Sicherung", async () => {
+it("replaceAll behält die GTD-Stände, auch von Personen, die die Sicherung nicht kennt", async () => {
+  // Der GTD-Stand beschreibt, was im GTD steht (Spec Familienprofile).
+  const other: GtdState = { ...gtdState, personId: "p9" };
   await repo.saveGtdState(gtdState);
+  await repo.saveGtdState(other);
   await repo.replaceAll({
     persons: [person("p1")],
     vaccinations: [],
     decisions: [],
     settings: { leadMonths: 6, seasonDay: "09-01", listSort: "date-desc" },
   });
-  expect(await repo.getGtdState("p1")).toBeNull();
+  const byPerson = (a: GtdState, b: GtdState) =>
+    a.personId.localeCompare(b.personId);
+  expect((await repo.getAllGtdStates()).sort(byPerson)).toEqual([
+    gtdState,
+    other,
+  ]);
+});
+
+it("getAllGtdStates liefert alle lesbaren Stände", async () => {
+  await repo.saveGtdState(gtdState);
+  const raw = await openDB(dbName(), DB_VERSION);
+  await raw.put("gtdStates", { personId: "p2", handedOver: "kaputt" });
+  raw.close();
+  expect(await repo.getAllGtdStates()).toEqual([gtdState]);
+});
+
+it("updateGtdStates speichert und entfernt in einem Zug", async () => {
+  await repo.saveGtdState(gtdState);
+  const next: GtdState = { personId: "p2", handedOver: gtdState.handedOver };
+  await repo.updateGtdStates([next], ["p1"]);
+  expect(await repo.getAllGtdStates()).toEqual([next]);
 });
 
 it("addVaccinations speichert alle Einträge", async () => {
@@ -328,4 +351,66 @@ it("addVaccinations speichert nichts, wenn ein Eintrag scheitert", async () => {
     repo.addVaccinations([vaccination("a", "p1"), broken]),
   ).rejects.toThrow();
   expect(await repo.getVaccinations("p1")).toEqual([]);
+});
+
+it("deletePerson löscht Person, Impfungen, Entscheidungen und Regel-Stand, nicht den GTD-Stand", async () => {
+  for (const id of ["p1", "p2"]) {
+    await repo.savePerson(person(id));
+    await repo.saveVaccination(vaccination(`v-${id}`, id));
+    await repo.saveDecision(decision(id, "td"));
+    await repo.saveRuleState({
+      personId: id,
+      seenVersion: "2026-11-27.1",
+      snapshot: [],
+      notices: [],
+    });
+  }
+  await repo.saveGtdState(gtdState);
+
+  await repo.deletePerson("p1");
+
+  expect((await repo.getPersons()).map((p) => p.id)).toEqual(["p2"]);
+  expect(await repo.getVaccinations("p1")).toEqual([]);
+  expect(await repo.getVaccinations("p2")).toHaveLength(1);
+  expect(await repo.getDecisions("p1")).toEqual([]);
+  expect(await repo.getDecisions("p2")).toHaveLength(1);
+  expect(await repo.getRuleState("p1")).toBeNull();
+  expect(await repo.getRuleState("p2")).not.toBeNull();
+  expect(await repo.getGtdState("p1")).toEqual(gtdState);
+});
+
+it("applyProfileWrites schreibt alles in einer Transaktion", async () => {
+  await repo.saveVaccination(vaccination("alt", "p1"));
+  await repo.applyProfileWrites({
+    persons: [person("p1"), person("p2")],
+    vaccinations: [vaccination("a", "p1"), vaccination("b", "p2")],
+    deleteVaccinationIds: ["alt"],
+    decisions: [decision("p2", "td")],
+  });
+  expect((await repo.getPersons()).map((p) => p.id).sort()).toEqual([
+    "p1",
+    "p2",
+  ]);
+  expect((await repo.getVaccinations("p1")).map((v) => v.id)).toEqual(["a"]);
+  expect((await repo.getVaccinations("p2")).map((v) => v.id)).toEqual(["b"]);
+  expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
+});
+
+it("applyProfileWrites schreibt nichts, wenn ein Eintrag scheitert", async () => {
+  await repo.savePerson({ ...person("p1"), name: "vorher" });
+  const broken = {
+    ...vaccination("b", "p1"),
+    note: () => "nicht speicherbar",
+  } as unknown as Vaccination;
+  await expect(
+    repo.applyProfileWrites({
+      persons: [{ ...person("p1"), name: "nachher" }],
+      vaccinations: [vaccination("a", "p1"), broken],
+      deleteVaccinationIds: [],
+      decisions: [decision("p1", "td")],
+    }),
+  ).rejects.toThrow();
+  expect((await repo.getPersons()).map((p) => p.name)).toEqual(["vorher"]);
+  expect(await repo.getVaccinations("p1")).toEqual([]);
+  expect(await repo.getDecisions("p1")).toEqual([]);
 });

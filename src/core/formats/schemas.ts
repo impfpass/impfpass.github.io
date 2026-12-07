@@ -44,6 +44,7 @@ export const personSchema: z.ZodType<Person> = z.object({
   birthDate: isoDateSchema,
   answers: personAnswersSchema,
   createdAt: timestampSchema,
+  updatedAt: timestampSchema.optional(),
   bloodGroup: z.enum(BLOOD_GROUPS).optional(),
   rhesus: z.enum(RHESUS_VALUES).optional(),
   rhesusFormula: z.string().optional(),
@@ -87,6 +88,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   lastBackupAt: timestampSchema.optional(),
   installHintDismissed: z.boolean().optional(),
   tourDismissed: z.boolean().optional(),
+  activePersonId: z.string().min(1).optional(),
 });
 
 export const ruleStateSchema: z.ZodType<RuleState> = z.object({

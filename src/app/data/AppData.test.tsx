@@ -588,13 +588,15 @@ describe("GTD-Übergabe", () => {
     expect(data().gtd.changes.cancels.length).toBeGreaterThan(0);
   });
 
-  it("Review Focus 5: nach dem Wiederherstellen gilt alles wieder als offen", async () => {
+  it("nach dem Wiederherstellen derselben Daten ist nichts offen", async () => {
+    // Der GTD-Stand bleibt beim Wiederherstellen (Spec Familienprofile).
     await seed({});
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     await act(() => data().actions.markHandedOver(data().gtd.changes));
 
     await act(() => data().actions.restore(backup()));
-    expect(data().gtd.changes.upserts).toEqual(data().gtd.reminders);
+    expect(data().gtd.reminders.length).toBeGreaterThan(0);
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
   });
 
   it("scheitert das Speichern, bleibt alles offen", async () => {

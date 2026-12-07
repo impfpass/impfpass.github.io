@@ -33,9 +33,25 @@ export interface BackupData {
   settings: Settings;
 }
 
+/** Schreibvorgänge beim Übernehmen von Profilen (src/core/profiles/merge.ts). */
+export interface ProfileWrites {
+  persons: Person[];
+  vaccinations: Vaccination[];
+  deleteVaccinationIds: string[];
+  decisions: Decision[];
+}
+
 export interface Repository {
   getPersons(): Promise<Person[]>;
   savePerson(p: Person): Promise<void>;
+  /**
+   * Löscht in einer Transaktion die Person, ihre Impfungen, Entscheidungen
+   * und ihren Regel-Stand. Der GTD-Stand bleibt, bis die Rückzüge übergeben
+   * sind.
+   */
+  deletePerson(personId: string): Promise<void>;
+  /** Alle oder keine Schreibvorgänge, in einer einzigen Transaktion. */
+  applyProfileWrites(w: ProfileWrites): Promise<void>;
   getVaccinations(personId: string): Promise<Vaccination[]>;
   saveVaccination(v: Vaccination): Promise<void>;
   deleteVaccination(id: string): Promise<void>;
@@ -55,11 +71,18 @@ export interface Repository {
   /** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
   getGtdState(personId: string): Promise<GtdState | null>;
   saveGtdState(s: GtdState): Promise<void>;
+  /** Alle lesbaren GTD-Stände; unlesbare fallen weg. */
+  getAllGtdStates(): Promise<GtdState[]>;
+  /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
+  updateGtdStates(put: GtdState[], remove: string[]): Promise<void>;
   /** Voreinstellungen, wenn nichts gespeichert ist. */
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
   exportAll(): Promise<BackupData>;
-  /** Ersetzt alle Daten in einer einzigen Transaktion. */
+  /**
+   * Ersetzt alle Daten in einer einzigen Transaktion. Die GTD-Stände bleiben:
+   * Sie beschreiben, was im GTD steht, nicht die Daten der App.
+   */
   replaceAll(data: BackupData): Promise<void>;
 }
 
@@ -89,6 +112,55 @@ function createRepository(db: ImpfPassDatabase): Repository {
     getPersons: () => db.getAll("persons"),
     savePerson: async (p) => {
       await db.put("persons", p);
+    },
+    deletePerson: async (personId) => {
+      const tx = db.transaction(
+        ["persons", "vaccinations", "decisions", "ruleStates"],
+        "readwrite",
+      );
+      const vaccinations = tx.objectStore("vaccinations");
+      const decisions = tx.objectStore("decisions");
+      const [vaccinationIds, allDecisions] = await Promise.all([
+        vaccinations.index("byPerson").getAllKeys(personId),
+        decisions.getAll(),
+      ]);
+      await Promise.all([
+        tx.objectStore("persons").delete(personId),
+        ...vaccinationIds.map((id) => vaccinations.delete(id)),
+        ...allDecisions
+          .filter((d) => d.personId === personId)
+          .map((d) => decisions.delete([d.personId, d.recommendationId])),
+        tx.objectStore("ruleStates").delete(personId),
+        tx.done,
+      ]);
+    },
+    applyProfileWrites: async (w) => {
+      const tx = db.transaction(
+        ["persons", "vaccinations", "decisions"],
+        "readwrite",
+      );
+      const requests: Promise<unknown>[] = [];
+      try {
+        for (const p of w.persons) {
+          requests.push(tx.objectStore("persons").put(p));
+        }
+        for (const id of w.deleteVaccinationIds) {
+          requests.push(tx.objectStore("vaccinations").delete(id));
+        }
+        for (const v of w.vaccinations) {
+          requests.push(tx.objectStore("vaccinations").put(v));
+        }
+        for (const d of w.decisions) {
+          requests.push(tx.objectStore("decisions").put(d));
+        }
+      } catch (error) {
+        // Wie bei addVaccinations: Ein synchron geworfener Fehler bricht die
+        // Transaktion nicht von selbst ab.
+        tx.abort();
+        await Promise.allSettled([...requests, tx.done]);
+        throw error;
+      }
+      await Promise.all([...requests, tx.done]);
     },
     getVaccinations: (personId) =>
       db.getAllFromIndex("vaccinations", "byPerson", personId),
@@ -140,6 +212,21 @@ function createRepository(db: ImpfPassDatabase): Repository {
     saveGtdState: async (s) => {
       await db.put("gtdStates", s);
     },
+    getAllGtdStates: async () => {
+      const stored: unknown[] = await db.getAll("gtdStates");
+      return stored.flatMap((s) => {
+        const parsed = gtdStateSchema.safeParse(s);
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    updateGtdStates: async (put, remove) => {
+      const tx = db.transaction("gtdStates", "readwrite");
+      await Promise.all([
+        ...remove.map((personId) => tx.store.delete(personId)),
+        ...put.map((s) => tx.store.put(s)),
+        tx.done,
+      ]);
+    },
     getSettings,
     saveSettings: async (s) => {
       await db.put("settings", s, SETTINGS_KEY);
@@ -164,14 +251,17 @@ function createRepository(db: ImpfPassDatabase): Repository {
       };
     },
     replaceAll: async (data) => {
-      // Auch Regel- und GTD-Stand leeren: Sie gehören zu den alten Personen
-      // und werden neu berechnet.
+      // Auch den Regel-Stand leeren: Er gehört zu den alten Daten und wird
+      // neu berechnet. Die GTD-Stände bleiben: Sie beschreiben, was im GTD
+      // steht. Für Personen, die die Sicherung nicht kennt, ergeben sie bei
+      // der nächsten Übergabe Rückzüge.
       // Anfragen einer Transaktion laufen in der gestellten Reihenfolge, die
       // clear-Aufrufe also vor den put-Aufrufen.
       const tx = db.transaction(STORE_NAMES, "readwrite");
       const requests: Promise<unknown>[] = [];
       try {
         for (const name of STORE_NAMES) {
+          if (name === "gtdStates") continue;
           requests.push(tx.objectStore(name).clear());
         }
         for (const p of data.persons) {

@@ -196,3 +196,17 @@ it("eine Sicherung behält die Tour-Einstellung", () => {
   );
   expect(parseBackup(serializeBackup(b)).settings.tourDismissed).toBe(true);
 });
+
+it("eine Sicherung behält updatedAt der Person und activePersonId", () => {
+  const b = createBackup(
+    {
+      ...data,
+      persons: [{ ...data.persons[0], updatedAt: "2026-12-07T09:00:00.000Z" }],
+      settings: { ...DEFAULT_SETTINGS, activePersonId: "p1" },
+    },
+    now,
+  );
+  const back = parseBackup(serializeBackup(b));
+  expect(back.persons[0].updatedAt).toBe("2026-12-07T09:00:00.000Z");
+  expect(back.settings.activePersonId).toBe("p1");
+});
