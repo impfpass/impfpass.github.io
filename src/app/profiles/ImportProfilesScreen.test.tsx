@@ -201,10 +201,10 @@ it("abgewählt bleiben beide Impfungen erhalten", async () => {
       [testVaccination({ id: "x1", batch: "X1", updatedAt: LATER })],
     ),
   );
+  // Erst die Vorschau abwarten: Die Datei wird asynchron gelesen.
+  await screen.findByRole("button", { name: "Übernehmen" });
   await user.click(
-    await within(block("Christa")).findByRole("checkbox", {
-      name: "zusammenlegen",
-    }),
+    within(block("Christa")).getByRole("checkbox", { name: "zusammenlegen" }),
   );
   await user.click(screen.getByRole("button", { name: "Übernehmen" }));
 
