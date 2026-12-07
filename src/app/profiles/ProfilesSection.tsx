@@ -84,61 +84,67 @@ export function ProfilesSection() {
           const nameId = `profile-name-${p.id}`;
           const shown = p.id === person?.id;
           return (
-            <li key={p.id} className="flex min-h-12 items-center gap-2 px-4 py-1">
-              <span id={nameId} className="min-w-0 flex-1 break-words">
+            <li
+              key={p.id}
+              className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+            >
+              {/* Reicht der Platz nicht, rutschen die Knöpfe in eine eigene Zeile. */}
+              <span id={nameId} className="min-w-0 flex-auto break-words">
                 {p.name}
               </span>
-              {shown ? (
-                <span className="px-3 text-muted-foreground">
-                  {T.profiles.shown}
-                </span>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-describedby={nameId}
-                  onClick={() => void show(p.id)}
-                >
-                  {T.profiles.show}
-                </Button>
-              )}
-              {persons.length > 1 && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-describedby={nameId}
-                    >
-                      {T.profiles.delete}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        {T.profiles.deleteTitle(p.name)}
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {T.profiles.deleteText(p.name, counts.get(p.id) ?? 0)}
-                      </AlertDialogDescription>
-                      {gtdFeature.profileDeleteNote && (
-                        <p className="text-base text-muted-foreground">
-                          {gtdFeature.profileDeleteNote}
-                        </p>
-                      )}
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{T.common.cancel}</AlertDialogCancel>
-                      <AlertDialogAction
-                        variant="destructive"
-                        onClick={() => void remove(p)}
+              <div className="ml-auto flex items-center gap-2">
+                {shown ? (
+                  <span className="px-3 text-muted-foreground">
+                    {T.profiles.shown}
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-describedby={nameId}
+                    onClick={() => void show(p.id)}
+                  >
+                    {T.profiles.show}
+                  </Button>
+                )}
+                {persons.length > 1 && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-describedby={nameId}
                       >
                         {T.profiles.delete}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          {T.profiles.deleteTitle(p.name)}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {T.profiles.deleteText(p.name, counts.get(p.id) ?? 0)}
+                        </AlertDialogDescription>
+                        {gtdFeature.profileDeleteNote && (
+                          <p className="text-base text-muted-foreground">
+                            {gtdFeature.profileDeleteNote}
+                          </p>
+                        )}
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{T.common.cancel}</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          onClick={() => void remove(p)}
+                        >
+                          {T.profiles.delete}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+              </div>
             </li>
           );
         })}
