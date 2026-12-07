@@ -1,0 +1,192 @@
+import type { ProfileData } from "../formats/profiles";
+import { isPossibleDuplicate } from "../import/duplicates";
+import type { Decision, Person, Vaccination } from "../model";
+import type { ProfileWrites } from "../storage/repository";
+
+/** Eine Impfung der Datei, die wohl dieselbe ist wie eine auf dem Handy. */
+export interface DuplicatePair {
+  incoming: Vaccination;
+  local: Vaccination;
+}
+
+/** Was das Übernehmen eines Profils aus der Datei ändern würde. */
+export interface ProfilePlan {
+  /** Die Person aus der Datei. */
+  person: Person;
+  isNew: boolean;
+  /** Nur bei !isNew: Die Person aus der Datei ist neuer. */
+  personNewer: boolean;
+  /** Nur bei isNew: vorhandenes Profil mit gleichem Namen und Geburtsdatum. */
+  sameNameAs: Person | null;
+  /** Ohne Treffer und nicht doppelt; enthält `ambiguous`. */
+  added: Vaccination[];
+  /** Treffer über die Kennung, die Datei ist neuer. */
+  changed: Vaccination[];
+  /** Eindeutige Paare. */
+  duplicates: DuplicatePair[];
+  /** Passt zu mehreren vorhandenen oder teilt den Kandidaten mit anderen. */
+  ambiguous: Vaccination[];
+  /** Neu oder neuer. */
+  decisions: Decision[];
+}
+
+export interface ImportChoice {
+  personIds: string[];
+  /** Kennungen aus der Datei, deren Paar nicht zusammengelegt wird. */
+  keepBoth: string[];
+}
+
+const time = (iso: string) => Date.parse(iso);
+const personTime = (p: Person) => time(p.updatedAt ?? p.createdAt);
+const decisionKey = (d: Decision) => `${d.personId}\u0000${d.recommendationId}`;
+
+export function planProfileImport(
+  local: ProfileData,
+  incoming: ProfileData,
+): ProfilePlan[] {
+  const localPersons = new Map(local.persons.map((p) => [p.id, p]));
+  const localById = new Map(local.vaccinations.map((v) => [v.id, v]));
+  const incomingIds = new Set(incoming.vaccinations.map((v) => v.id));
+  const localDecisions = new Map(
+    local.decisions.map((d) => [decisionKey(d), d]),
+  );
+
+  return incoming.persons.map((person) => {
+    const mine = localPersons.get(person.id);
+    const theirs = incoming.vaccinations.filter(
+      (v) => v.personId === person.id,
+    );
+
+    const changed = theirs.filter((v) => {
+      const existing = localById.get(v.id);
+      return existing !== undefined && time(v.updatedAt) > time(existing.updatedAt);
+    });
+
+    const unmatched = theirs.filter((v) => !localById.has(v.id));
+    const candidates = local.vaccinations.filter(
+      (v) => v.personId === person.id && !incomingIds.has(v.id),
+    );
+    const added: Vaccination[] = [];
+    const duplicates: DuplicatePair[] = [];
+    const ambiguous: Vaccination[] = [];
+    for (const v of unmatched) {
+      const matches = candidates.filter((c) => isPossibleDuplicate(v, c));
+      if (matches.length === 0) {
+        added.push(v);
+        continue;
+      }
+      const only = matches.length === 1 ? matches[0] : null;
+      const shared =
+        only !== null &&
+        unmatched.some((o) => o !== v && isPossibleDuplicate(o, only));
+      if (only !== null && !shared) {
+        duplicates.push({ incoming: v, local: only });
+      } else {
+        added.push(v);
+        ambiguous.push(v);
+      }
+    }
+
+    const decisions = incoming.decisions.filter((d) => {
+      if (d.personId !== person.id) return false;
+      const existing = localDecisions.get(decisionKey(d));
+      return existing === undefined || time(d.at) > time(existing.at);
+    });
+
+    return {
+      person,
+      isNew: mine === undefined,
+      personNewer: mine !== undefined && personTime(person) > personTime(mine),
+      sameNameAs:
+        mine !== undefined
+          ? null
+          : (local.persons.find(
+              (p) =>
+                p.name.trim() === person.name.trim() &&
+                p.birthDate === person.birthDate,
+            ) ?? null),
+      added,
+      changed,
+      duplicates,
+      ambiguous,
+      decisions,
+    };
+  });
+}
+
+/**
+ * Legt ein Paar zusammen: Inhalt des neueren Eintrags, die kleinere der
+ * beiden Kennungen, das frühere createdAt. Bei gleichem Zeitpunkt gewinnt
+ * der Inhalt des Eintrags mit der kleineren Kennung, damit zwei Handys in
+ * jeder Reihenfolge beim selben Eintrag landen. `put` ist null, wenn das
+ * Ergebnis der vorhandene Eintrag ist.
+ */
+function mergePair({ incoming, local }: DuplicatePair): {
+  put: Vaccination | null;
+  deleteId: string | null;
+} {
+  const id = incoming.id < local.id ? incoming.id : local.id;
+  const diff = time(incoming.updatedAt) - time(local.updatedAt);
+  const winner =
+    diff > 0 ? incoming : diff < 0 ? local : id === incoming.id ? incoming : local;
+  const createdAt =
+    time(incoming.createdAt) < time(local.createdAt)
+      ? incoming.createdAt
+      : local.createdAt;
+  const deleteId = id === local.id ? null : local.id;
+  if (
+    deleteId === null &&
+    winner === local &&
+    createdAt === local.createdAt &&
+    incoming.personId === local.personId
+  ) {
+    return { put: null, deleteId: null };
+  }
+  return {
+    put: { ...winner, id, createdAt, personId: incoming.personId },
+    deleteId,
+  };
+}
+
+/** false, wenn das Übernehmen dieses Profils nichts ändern würde. */
+export function hasChanges(plan: ProfilePlan): boolean {
+  return (
+    plan.isNew ||
+    plan.personNewer ||
+    plan.added.length > 0 ||
+    plan.changed.length > 0 ||
+    plan.decisions.length > 0 ||
+    plan.duplicates.some((pair) => mergePair(pair).put !== null)
+  );
+}
+
+/** Die Schreibvorgänge für die gewählten Profile. */
+export function profileWrites(
+  plans: ProfilePlan[],
+  choice: ImportChoice,
+): ProfileWrites {
+  const chosen = new Set(choice.personIds);
+  const keepBoth = new Set(choice.keepBoth);
+  const writes: ProfileWrites = {
+    persons: [],
+    vaccinations: [],
+    deleteVaccinationIds: [],
+    decisions: [],
+  };
+  for (const plan of plans) {
+    if (!chosen.has(plan.person.id)) continue;
+    if (plan.isNew || plan.personNewer) writes.persons.push(plan.person);
+    writes.vaccinations.push(...plan.added, ...plan.changed);
+    for (const pair of plan.duplicates) {
+      if (keepBoth.has(pair.incoming.id)) {
+        writes.vaccinations.push(pair.incoming);
+        continue;
+      }
+      const { put, deleteId } = mergePair(pair);
+      if (put !== null) writes.vaccinations.push(put);
+      if (deleteId !== null) writes.deleteVaccinationIds.push(deleteId);
+    }
+    writes.decisions.push(...plan.decisions);
+  }
+  return writes;
+}
