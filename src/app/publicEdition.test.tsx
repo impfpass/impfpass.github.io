@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { seed, testPerson } from "@/test/helpers";
@@ -70,4 +71,23 @@ it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
       "2026-12-05T10:00:00.000Z",
     ),
   ).toThrow("handover unavailable");
+});
+
+it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", async () => {
+  await seed({
+    persons: [
+      testPerson(),
+      testPerson({ id: "p2", name: "Ben", createdAt: "2026-11-28T10:00:00.000Z" }),
+    ],
+  });
+  const user = userEvent.setup();
+  await show("#/einstellungen", "Einstellungen");
+  const section = screen.getByRole("region", { name: "Profile" });
+  const [, benRow] = within(section).getAllByRole("listitem");
+  await user.click(within(benRow).getByRole("button", { name: "Löschen" }));
+
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain("Ben und 0 Impfungen");
+  expect(dialog.textContent).not.toMatch(/\bGTD\b/);
+  expect(dialog.textContent).not.toContain("Erinnerungen");
 });

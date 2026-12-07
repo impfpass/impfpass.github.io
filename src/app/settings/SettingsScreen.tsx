@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { RestoreButton } from "../backup/RestoreButton";
 import { useSaveBackup } from "../backup/useSaveBackup";
 import { useAppData } from "../data/AppData";
+import { ProfilesSection } from "../profiles/ProfilesSection";
 import { focusFirstError } from "../setup/focusFirstError";
 import { PersonFields } from "../setup/PersonFields";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
@@ -214,12 +215,23 @@ export function SettingsScreen() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">{T.settings.title}</h1>
-      <Section id="settings-profile" title={T.settings.profile}>
-        {person && <ProfileForm key={formKey} person={person} />}
-      </Section>
-      <Section id="settings-answers" title={T.answers.title}>
-        {person && <AnswersForm key={formKey} person={person} />}
-      </Section>
+      <ProfilesSection />
+      {person && (
+        <>
+          <Section
+            id="settings-profile"
+            title={T.settings.profileOf(person.name)}
+          >
+            <ProfileForm key={formKey} person={person} />
+          </Section>
+          <Section
+            id="settings-answers"
+            title={T.settings.answersOf(person.name)}
+          >
+            <AnswersForm key={formKey} person={person} />
+          </Section>
+        </>
+      )}
       <Section id="settings-reminders" title={T.settings.reminders}>
         <RemindersSection />
       </Section>
@@ -228,6 +240,7 @@ export function SettingsScreen() {
       )}
       <Section id="settings-transfer" title={T.settings.transfer}>
         <p>{T.settings.transferText}</p>
+        {person && <p>{T.transfer.forProfile(person.name)}</p>}
         <Link href="/uebernehmen" className={LINK_CLASS}>
           {T.settings.transfer}
           <ChevronRight aria-hidden="true" className="size-5" />

@@ -400,7 +400,8 @@ export const T = {
   },
   settings: {
     title: "Einstellungen",
-    profile: "Profil",
+    profileOf: (name: string) => `Profil von ${name}`,
+    answersOf: (name: string) => `Angaben von ${name}`,
     saveProfile: "Profil speichern",
     saved: "Gespeichert.",
     answersIntro:
@@ -542,6 +543,23 @@ export const T = {
     addIntro:
       "Trag Name und Geburtsdatum der Person ein. Die Angaben bleiben auf diesem Gerät.",
     create: "Profil anlegen",
+    sectionTitle: "Profile",
+    show: "Anzeigen",
+    export: "Profile weitergeben",
+    import: "Profile übernehmen",
+    delete: "Löschen",
+    deleteTitle: (name: string) => `Profil von ${name} löschen?`,
+    deleteText: (name: string, count: number) =>
+      `${name} und ${count === 1 ? "1 Impfung" : `${count} Impfungen`} werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.`,
+    deleteFailed: "Das Löschen hat nicht geklappt. Das Profil ist unverändert.",
+    exportTitle: "Profile weitergeben",
+    exportIntro:
+      "Wähl die Profile aus. ImpfPass erstellt daraus eine Datei, die du zum Beispiel per AirDrop oder Nachricht an ein anderes Handy schickst. Einstellungen kommen nicht mit.",
+    exportButton: "Datei erstellen",
+    exportNone: "Wähl mindestens ein Profil aus.",
+    exportDone: "Die Datei ist erstellt.",
+    exportFailed:
+      "Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.",
     errors: {
       notProfiles:
         "Diese Datei enthält weder Profile noch eine Sicherung von ImpfPass.",
@@ -716,6 +734,8 @@ So füllst du die Felder:
   },
   transfer: {
     title: "Impfungen übernehmen",
+    forProfile: (name: string) =>
+      `Die Impfungen kommen zum Profil von ${name}.`,
     intro: (address: string) =>
       `Öffne am PC ${address}, prüf dort deine Impfungen und übertrag sie dann hierher.`,
     waysLabel: "So übernimmst du die Impfungen",

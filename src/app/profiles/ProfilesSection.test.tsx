@@ -1,0 +1,147 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { openRepository } from "@/core/storage/repository";
+import {
+  renderWithData,
+  seed,
+  testPerson,
+  testVaccination,
+} from "@/test/helpers";
+import { App } from "../App";
+import { SettingsScreen } from "../settings/SettingsScreen";
+
+const ben = testPerson({
+  id: "p2",
+  name: "Ben",
+  birthDate: "1970-02-01",
+  createdAt: "2026-11-28T10:00:00.000Z",
+});
+
+const section = () => screen.getByRole("region", { name: "Profile" });
+const row = (name: string) =>
+  within(section())
+    .getAllByRole("listitem")
+    .find((li) => li.textContent?.startsWith(name))!;
+
+it("der Abschnitt Profile listet alle Profile und markiert das angezeigte", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  const headings = screen.getAllByRole("heading", { level: 2 });
+  expect(headings[0].textContent).toBe("Profile");
+  const items = within(section()).getAllByRole("listitem");
+  expect(items).toHaveLength(2);
+  expect(within(row("Christa")).getByText("angezeigt")).toBeTruthy();
+  expect(
+    within(row("Christa")).queryByRole("button", { name: "Anzeigen" }),
+  ).toBeNull();
+  expect(
+    within(row("Ben")).getByRole("button", { name: "Anzeigen" }),
+  ).toBeTruthy();
+  const links = within(section())
+    .getAllByRole("link")
+    .map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([
+    ["Profil hinzufügen", "#/profile/neu"],
+    ["Profile weitergeben", "#/profile/weitergeben"],
+    ["Profile übernehmen", "#/profile/uebernehmen"],
+  ]);
+});
+
+it("„Anzeigen“ wechselt das Profil, und die Formulare zeigen dessen Angaben", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Anzeigen" }));
+
+  await waitFor(() => expect(data().person?.id).toBe("p2"));
+  expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Ben");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Einstellungen" }),
+  ).toBeTruthy();
+  expect(within(row("Ben")).getByText("angezeigt")).toBeTruthy();
+});
+
+it("bei nur einem Profil gibt es kein „Löschen“", async () => {
+  await seed({});
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+  expect(
+    within(section()).queryByRole("button", { name: "Löschen" }),
+  ).toBeNull();
+});
+
+it("Löschen fragt nach, nennt Name und Zahl der Impfungen und löscht erst nach Bestätigung", async () => {
+  await seed({
+    persons: [testPerson(), ben],
+    vaccinations: [testVaccination(), testVaccination({ id: "v2" })],
+  });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  await user.click(within(row("Christa")).getByRole("button", { name: "Löschen" }));
+  let dialog = await screen.findByRole("alertdialog", {
+    name: "Profil von Christa löschen?",
+  });
+  expect(
+    within(dialog).getByText(
+      "Christa und 2 Impfungen werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
+    ),
+  ).toBeTruthy();
+  await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+  expect(data().persons).toHaveLength(2);
+
+  await user.click(within(row("Christa")).getByRole("button", { name: "Löschen" }));
+  dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Löschen" }));
+
+  await waitFor(() => expect(data().persons.map((p) => p.id)).toEqual(["p2"]));
+  expect(data().person?.id).toBe("p2");
+  const repo = await openRepository();
+  expect((await repo.getPersons()).map((p) => p.id)).toEqual(["p2"]);
+  expect(await repo.getVaccinations("p1")).toEqual([]);
+});
+
+it("in der eigenen Fassung nennt die Rückfrage den Rückzug der Erinnerungen", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  const user = userEvent.setup();
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Löschen" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(
+    within(dialog).getByText(
+      "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).getByText(
+      "Ben und 0 Impfungen werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
+    ),
+  ).toBeTruthy();
+});
+
+it("scheitert das Löschen, bleibt das Profil mit einem Hinweis", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  const user = userEvent.setup();
+  window.location.hash = "#/einstellungen";
+  render(
+    <App
+      tourOnStart={false}
+      open={async () => ({
+        ...(await openRepository()),
+        deletePerson: () => Promise.reject(new Error("kaputt")),
+      })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Einstellungen" });
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Löschen" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Löschen" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Das Löschen hat nicht geklappt. Das Profil ist unverändert.",
+  );
+  expect(within(section()).getAllByRole("listitem")).toHaveLength(2);
+});

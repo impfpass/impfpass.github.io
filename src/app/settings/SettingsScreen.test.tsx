@@ -113,6 +113,25 @@ it("verlinkt „Impfungen übernehmen“", async () => {
   ).toBe("#/uebernehmen");
 });
 
+it("die Abschnitte nennen den Namen des angezeigten Profils", async () => {
+  await seed({});
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Profil von Christa" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Angaben von Christa" }),
+  ).toBeTruthy();
+});
+
+it("die Übertragung vom PC nennt das Profil", async () => {
+  await seed({});
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+  expect(
+    screen.getByText("Die Impfungen kommen zum Profil von Christa."),
+  ).toBeTruthy();
+});
+
 it("Info nennt Hinweis, Datenschutz und Version", async () => {
   await seed({});
   await renderWithData(<InfoScreen />, "/einstellungen/info");

@@ -156,6 +156,14 @@ it("zeigt Überschrift, Anleitung und als ersten Weg das Scannen", async () => {
   expect(screen.queryByTestId("transfer-file")).toBeNull();
 });
 
+it("die Übertragung vom PC nennt das Profil", async () => {
+  await seed({});
+  await renderWithData(<TransferScreen />, "/uebernehmen");
+  expect(
+    screen.getByText("Die Impfungen kommen zum Profil von Christa."),
+  ).toBeTruthy();
+});
+
 it("gescannte Teile in umgekehrter Reihenfolge führen zur Vorschau", async () => {
   await seed({});
   const user = userEvent.setup();

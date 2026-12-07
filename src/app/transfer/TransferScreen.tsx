@@ -286,6 +286,7 @@ export function TransferScreen() {
       <div className="flex flex-col gap-2">
         {heading}
         <p>{T.transfer.intro(importPageAddress(import.meta.env.BASE_URL))}</p>
+        {person && <p>{T.transfer.forProfile(person.name)}</p>}
       </div>
       {/* Der Bereich steht immer im DOM, damit Screenreader den Fortschritt vorlesen. */}
       <p role="status" className={collector ? "font-semibold" : "sr-only"}>
