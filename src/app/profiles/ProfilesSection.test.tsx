@@ -116,7 +116,7 @@ it("in der eigenen Fassung nennt die Rückfrage den Rückzug der Erinnerungen", 
   ).toBeTruthy();
   expect(
     within(dialog).getByText(
-      "Ben und 0 Impfungen werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
+      "Das Profil von Ben wird von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
     ),
   ).toBeTruthy();
 });

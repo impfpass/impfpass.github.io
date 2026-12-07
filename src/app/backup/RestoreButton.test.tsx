@@ -191,7 +191,7 @@ it("eine Profil-Datei unter „Sicherung wiederherstellen“ ergibt den Hinweis 
 
   expect(
     await screen.findByText(
-      "Diese Datei enthält Profile, keine Sicherung. Übernimm sie unter Einstellungen, Profile, mit „Profile übernehmen“.",
+      "Diese Datei enthält Profile, keine Sicherung. Übernimm sie mit „Profile übernehmen“.",
     ),
   ).toBeTruthy();
   expect(screen.queryByRole("alertdialog")).toBeNull();

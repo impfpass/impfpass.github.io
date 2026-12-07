@@ -528,7 +528,7 @@ export const T = {
       corrupt: "Die Sicherung ist beschädigt und kann nicht gelesen werden.",
       tooLarge: "Diese Datei ist zu groß für eine ImpfPass-Sicherung.",
       profileFile:
-        "Diese Datei enthält Profile, keine Sicherung. Übernimm sie unter Einstellungen, Profile, mit „Profile übernehmen“.",
+        "Diese Datei enthält Profile, keine Sicherung. Übernimm sie mit „Profile übernehmen“.",
     },
   },
   // Familienprofile (Spec 2026-12-07)
@@ -551,7 +551,7 @@ export const T = {
     delete: "Löschen",
     deleteTitle: (name: string) => `Profil von ${name} löschen?`,
     deleteText: (name: string, count: number) =>
-      `${name} und ${count === 1 ? "1 Impfung" : `${count} Impfungen`} werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.`,
+      `${count === 0 ? `Das Profil von ${name} wird` : `${name} und ${count === 1 ? "1 Impfung" : `${count} Impfungen`} werden`} von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.`,
     deleteFailed: "Das Löschen hat nicht geklappt. Das Profil ist unverändert.",
     exportTitle: "Profile weitergeben",
     exportIntro:
@@ -566,6 +566,7 @@ export const T = {
       "Wähl eine Datei mit Profilen oder eine Sicherung von ImpfPass. Vorhandene Profile werden zusammengeführt, gelöscht wird nichts.",
     chooseFile: "Datei auswählen",
     importButton: "Übernehmen",
+    previewTitle: "Profile in der Datei",
     importNone: "Wähl mindestens ein Profil aus.",
     summaryNew: (count: number) =>
       count === 1 ? "neu, 1 Impfung" : `neu, ${count} Impfungen`,
@@ -573,6 +574,8 @@ export const T = {
       n === 1 ? "1 neue Impfung" : `${n} neue Impfungen`,
     summaryChanged: (n: number) =>
       n === 1 ? "1 geänderte Impfung" : `${n} geänderte Impfungen`,
+    summaryDuplicates: (n: number) =>
+      n === 1 ? "1 doppelte Impfung" : `${n} doppelte Impfungen`,
     summaryDetails: "Angaben geändert",
     summaryNothing: "nichts Neues",
     duplicates: (n: number) =>

@@ -60,16 +60,30 @@ Erwachsene.
   auch schon aus der Einrichtung heraus.
 - Darstellung (829554b): Lange Namen in der Liste der Einstellungen
   behalten ihre Zeile, die Schaltflächen rutschen darunter.
-- Wiki, README, CLAUDE.md und diese Notiz im letzten Commit des Zweigs.
+- Wiki, README, CLAUDE.md und diese Notiz (a25c49a).
+- Abschlussprüfung durch einen frischen Prüfer (74a3ff9): Die Seite
+  „Profile übernehmen“ hat in der Einrichtung jetzt „Zurück zur
+  Einrichtung“. Nach einer Einrichtung per Übernahme erscheint die Tour nicht
+  noch einmal; vorher legte React sie neu an. Ein falscher Satz im Wiki zur
+  Profilliste ist korrigiert.
+- Kleinigkeiten aus der Prüfung (letzter Commit des Zweigs): Ein Paar, das
+  das Handy schon zusammengelegt hat, erscheint in der Vorschau nicht mehr als
+  doppelt. Ändert nur ein Zusammenlegen etwas, nennt die Zusammenfassung
+  „1 doppelte Impfung“. Nach der Wahl der Datei springt der Fokus zur
+  Vorschau. Der Hinweis bei einer Profil-Datei unter „Sicherung
+  wiederherstellen“ nennt keine Einstellungen mehr, die es in der Einrichtung
+  noch nicht gibt. Die Löschfrage sagt bei einem Profil ohne Impfungen „Das
+  Profil von … wird von diesem Gerät gelöscht“.
 
 ## Entscheidungen beim Bauen
 
 - Haben zwei Dubletten denselben Zeitpunkt der letzten Änderung, gilt der
   Inhalt des Eintrags mit der kleineren Kennung, nicht der lokale. Sonst
   behielten zwei Handys nach gegenseitigem Übernehmen verschiedene Inhalte.
-- Ein Dublettenpaar, dessen Zusammenlegen nichts schreibt, zählt in der
-  Vorschau nicht als Änderung. Sonst stünde eine unveränderte Datei des
-  Partners jedes Mal als geändert da.
+- Ein Dublettenpaar, dessen Zusammenlegen nichts schreibt, erscheint in der
+  Vorschau nicht, denn das Handy hat den zusammengelegten Eintrag schon.
+  Sonst stünde eine unveränderte Datei des Partners jedes Mal als geändert
+  da. „Beide behalten“ gibt es für so ein Paar auf diesem Handy nicht.
 - Anlegen und Löschen merken sich das angezeigte Profil nur nach Kräften.
   Ein gescheitertes Speichern der Einstellung nach dem Anlegen würde sonst
   zum zweiten Versuch und damit zu einem doppelten Profil verleiten.
@@ -84,3 +98,16 @@ Erwachsene.
 
 - Release 1.2.0, sobald der User die Notizen auf Deutsch und Englisch und
   die Wiki-Texte freigegeben hat.
+- Kleinigkeiten aus der Abschlussprüfung, die noch warten:
+  - „Angaben geändert“ steht auch, wenn nur Entscheidungen neuer sind.
+    Sonst meint „Angaben“ die Fragen zu Erkrankung, FSME und Beruf.
+  - „2 Profile übernommen“ zählt unveränderte Profile mit.
+  - Klappt das Schreiben und scheitert erst das Neuladen, meldet die
+    Übernahme, die Daten seien unverändert.
+  - Der GTD-Hinweis in der Löschfrage steht außerhalb der Beschreibung des
+    Dialogs, Screenreader lesen ihn beim Öffnen nicht vor.
+  - Die Empfehlungen aller Profile werden auch in der öffentlichen Fassung
+    ausgewertet, und der Abschnitt Profile liest bei jeder Änderung neu aus
+    der Datenbank.
+  - Die GTD-Sammelaktion spricht in der Ich-Form („meiner Erkrankung“,
+    „für dich“), auch bei anderen Profilen.

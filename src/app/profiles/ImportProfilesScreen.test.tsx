@@ -94,6 +94,20 @@ it("zeigt für jedes Profil der Datei, was neu oder geändert ist", async () => 
   }
 });
 
+it("nach der Wahl der Datei springt der Fokus zur Vorschau", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(user, profileFile([testPerson(), ben]));
+
+  const preview = await screen.findByRole("heading", {
+    level: 2,
+    name: "Profile in der Datei",
+  });
+  expect(document.activeElement).toBe(preview);
+});
+
 it("ein Profil ohne Änderungen heißt „nichts Neues“", async () => {
   await seed({ vaccinations: [testVaccination()] });
   const user = userEvent.setup();
@@ -136,6 +150,43 @@ it("doppelt eingetragene Impfungen sind zum Zusammenlegen vorausgewählt", async
   const stored = await (await openRepository()).getVaccinations("p1");
   expect(stored.map((v) => [v.id, v.batch])).toEqual([["v1", "X1"]]);
   expect(data().vaccinations.map((v) => v.id)).toEqual(["v1"]);
+});
+
+it("ändert nur das Zusammenlegen etwas, nennt die Zusammenfassung die doppelte Impfung", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(
+    user,
+    profileFile(
+      [testPerson()],
+      [testVaccination({ id: "x1", batch: "X1", updatedAt: LATER })],
+    ),
+  );
+
+  await screen.findByRole("button", { name: "Übernehmen" });
+  const label = block("Christa").querySelector("label")!;
+  expect(label.textContent).toBe("Christa1 doppelte Impfung");
+});
+
+it("ein schon zusammengelegtes Paar erscheint nicht als doppelt", async () => {
+  await seed({ vaccinations: [testVaccination({ updatedAt: LATER })] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(
+    user,
+    profileFile([testPerson()], [testVaccination({ id: "x1", batch: "X1" })]),
+  );
+
+  await screen.findByRole("button", { name: "Übernehmen" });
+  const christa = block("Christa");
+  expect(christa.textContent).toContain("nichts Neues");
+  expect(christa.textContent).not.toContain("doppelt eingetragen");
+  expect(
+    within(christa).queryByRole("checkbox", { name: "zusammenlegen" }),
+  ).toBeNull();
 });
 
 it("abgewählt bleiben beide Impfungen erhalten", async () => {

@@ -217,6 +217,21 @@ it("bei gleichem Zeitpunkt landen beide Handys trotzdem beim selben Inhalt", () 
   );
 });
 
+it("ein Paar, dessen Zusammenlegen nichts ändert, steht weder in duplicates noch in added", () => {
+  // Das Handy hat schon den zusammengelegten Eintrag: kleinere Kennung,
+  // neuerer Inhalt, früheres createdAt.
+  const mine = vacc("a-local", { updatedAt: T2 });
+  const theirs = vacc("b-file", { batch: "X1", updatedAt: T1, createdAt: T1 });
+  const plans = planProfileImport(
+    data([person("p1")], [mine]),
+    data([person("p1")], [theirs]),
+  );
+  expect(plans[0].duplicates).toEqual([]);
+  expect(plans[0].added).toEqual([]);
+  expect(hasChanges(plans[0])).toBe(false);
+  expect(profileWrites(plans, everything(plans)).vaccinations).toEqual([]);
+});
+
 it("„beide behalten“ übernimmt die Impfung der Datei einzeln", () => {
   const mine = vacc("b-local", { updatedAt: T1 });
   const theirs = vacc("a-file", { updatedAt: T2 });

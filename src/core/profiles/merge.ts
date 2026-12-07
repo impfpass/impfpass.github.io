@@ -22,7 +22,10 @@ export interface ProfilePlan {
   added: Vaccination[];
   /** Treffer über die Kennung, die Datei ist neuer. */
   changed: Vaccination[];
-  /** Eindeutige Paare. */
+  /**
+   * Eindeutige Paare, deren Zusammenlegen etwas ändert. Hat das Handy schon
+   * den zusammengelegten Eintrag, fehlt das Paar hier und in `added`.
+   */
   duplicates: DuplicatePair[];
   /** Passt zu mehreren vorhandenen oder teilt den Kandidaten mit anderen. */
   ambiguous: Vaccination[];
@@ -80,7 +83,8 @@ export function planProfileImport(
         only !== null &&
         unmatched.some((o) => o !== v && isPossibleDuplicate(o, only));
       if (only !== null && !shared) {
-        duplicates.push({ incoming: v, local: only });
+        const pair = { incoming: v, local: only };
+        if (mergePair(pair).put !== null) duplicates.push(pair);
       } else {
         added.push(v);
         ambiguous.push(v);
@@ -156,7 +160,7 @@ export function hasChanges(plan: ProfilePlan): boolean {
     plan.added.length > 0 ||
     plan.changed.length > 0 ||
     plan.decisions.length > 0 ||
-    plan.duplicates.some((pair) => mergePair(pair).put !== null)
+    plan.duplicates.length > 0
   );
 }
 

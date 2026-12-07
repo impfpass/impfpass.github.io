@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ function summary(plan: ProfilePlan): string {
   if (plan.added.length > 0) parts.push(T.profiles.summaryAdded(plan.added.length));
   if (plan.changed.length > 0)
     parts.push(T.profiles.summaryChanged(plan.changed.length));
+  if (plan.duplicates.length > 0)
+    parts.push(T.profiles.summaryDuplicates(plan.duplicates.length));
   if (plan.personNewer || plan.decisions.length > 0)
     parts.push(T.profiles.summaryDetails);
   return parts.join(", ");
@@ -48,6 +50,13 @@ export function ImportProfilesScreen() {
   const [keepBoth, setKeepBoth] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+
+  // Screenreader erfahren sonst nicht, dass unter dem Knopf eine Vorschau
+  // erschienen ist.
+  useEffect(() => {
+    if (view.kind === "preview") previewHeading.current?.focus();
+  }, [view]);
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -138,6 +147,13 @@ export function ImportProfilesScreen() {
       <input ref={input} type="file" className="hidden" onChange={onFile} />
       {view.kind === "preview" && (
         <>
+          <h2
+            ref={previewHeading}
+            tabIndex={-1}
+            className="text-lg font-semibold outline-none"
+          >
+            {T.profiles.previewTitle}
+          </h2>
           <ul className="flex flex-col gap-4">
             {view.plans.map((plan) => {
               const id = `import-profile-${plan.person.id}`;

@@ -56,7 +56,7 @@ Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst
 
 Auf dem anderen Handy wählst du unter Einstellungen, Profile, „Profile übernehmen“ und dann die Datei. Statt einer Profil-Datei geht auch eine Sicherung von ImpfPass. Vor dem Übernehmen zeigt ImpfPass jedes Profil der Datei, etwa „neu, 12 Impfungen“, „2 neue Impfungen“ oder „nichts Neues“, und du wählst aus, welche du übernimmst.
 
-Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an, und du kannst sie mit „zusammenlegen“ zu einem Eintrag machen.
+Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an. Dort ist „zusammenlegen“ angekreuzt, und aus beiden wird ein Eintrag. Nimmst du das Häkchen weg, bleiben beide stehen.
 
 Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eigenes Profil an und schickt es dem anderen. Oder einer legt beide Profile an und gibt sie an das Handy des anderen weiter.
 

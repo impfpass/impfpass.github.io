@@ -87,7 +87,7 @@ it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", 
   await user.click(within(benRow).getByRole("button", { name: "Löschen" }));
 
   const dialog = await screen.findByRole("alertdialog");
-  expect(dialog.textContent).toContain("Ben und 0 Impfungen");
+  expect(dialog.textContent).toContain("Das Profil von Ben wird");
   expect(dialog.textContent).not.toMatch(/\bGTD\b/);
   expect(dialog.textContent).not.toContain("Erinnerungen");
 });

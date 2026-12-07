@@ -58,7 +58,7 @@ With "Profile weitergeben" (pass on profiles) you select one or more profiles an
 
 On the other phone, choose "Profile übernehmen" (import profiles) under settings, "Profile", and then the file. An ImpfPass backup works as well. Before importing, ImpfPass shows each profile in the file, for example "neu, 12 Impfungen" (new, 12 vaccinations), "2 neue Impfungen" (2 new vaccinations) or "nichts Neues" (nothing new), and you choose which ones to import.
 
-A profile that already exists on the phone is merged with the one from the file, not replaced. New vaccinations are added. If the same vaccination was changed on both phones, the newer change wins. Importing never deletes anything: a vaccination you deleted on one phone comes back the next time you import from the other phone. If the same vaccination was entered separately on both phones, the preview shows it as a duplicate, and "zusammenlegen" (merge) turns the two into one entry.
+A profile that already exists on the phone is merged with the one from the file, not replaced. New vaccinations are added. If the same vaccination was changed on both phones, the newer change wins. Importing never deletes anything: a vaccination you deleted on one phone comes back the next time you import from the other phone. If the same vaccination was entered separately on both phones, the preview shows it as a duplicate. "Zusammenlegen" (merge) is ticked there and turns the two into one entry. If you untick it, both stay.
 
 So a couple can start in two ways: each person creates their own profile on their phone and sends it to the other. Or one person creates both profiles and passes them on to the other's phone.
 
