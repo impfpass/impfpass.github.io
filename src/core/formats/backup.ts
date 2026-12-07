@@ -96,10 +96,11 @@ export function parseBackup(text: string): BackupFile {
       : undefined;
   if (format === PROFILES_FORMAT) throw new BackupError("profileFile");
   if (format !== BACKUP_FORMAT) throw new BackupError("notBackup");
+  // Mit passendem Format ist `raw` ein Objekt.
   const version = (raw as { version?: unknown }).version;
   if (
     (typeof version === "number" && version > BACKUP_VERSION) ||
-    hasUnknownDisease(raw)
+    hasUnknownDisease(raw as object)
   ) {
     throw new BackupError("tooNew");
   }
