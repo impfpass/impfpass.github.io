@@ -12,7 +12,9 @@ The phone app and the PC app do not share storage. Vaccinations get from the PC 
 - File: the same data as a file that you bring to the phone yourself.
 - Text: the same data as text to copy and paste.
 
-The backup is a JSON file with everything: person, vaccinations, decisions about recommendations and settings. When restoring, ImpfPass checks the file before replacing anything.
+The backup is a JSON file with everything: all profiles with their vaccinations and decisions about recommendations, plus the settings. When restoring, ImpfPass checks the file before replacing anything.
+
+The profile file that "Profile weitergeben" (pass on profiles) creates is a JSON file too. It contains only the selected profiles with their vaccinations and decisions, no settings. Importing it replaces nothing but merges: each vaccination carries a fixed identifier and the time of its last change, and of two versions of the same vaccination the newer one wins. ImpfPass checks the profile file as well before writing anything.
 
 ## Rules
 

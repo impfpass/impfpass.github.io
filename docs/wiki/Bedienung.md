@@ -16,7 +16,7 @@ In anderen Browsern findest du die Installation meist im Menü des Browsers.
 
 Beim ersten Start fragt ImpfPass nach Name und Geburtsdatum. Danach folgen die „Angaben für Empfehlungen“: ob du eine chronische Erkrankung hast, ob du dich in FSME-Risikogebieten im Freien aufhältst und ob dein Beruf oder Kontakt zu Tieren eine Rolle spielt. Diese Angaben bestimmen, welche Empfehlungen für dich gelten, und lassen sich später in den Einstellungen ändern.
 
-Zum Schluss wählst du, wie du anfangen möchtest: „Einträge selbst eingeben“ oder „Alte Impfungen vom PC übernehmen“. Hast du schon eine Sicherung von ImpfPass, kannst du sie hier gleich wiederherstellen.
+Zum Schluss wählst du, wie du anfangen möchtest: „Einträge selbst eingeben“ oder „Alte Impfungen vom PC übernehmen“. Hast du schon eine Sicherung von ImpfPass, kannst du sie hier gleich wiederherstellen. Hat dir jemand Profile von einem anderen Handy geschickt, übernimmst du sie hier mit „Profile übernehmen“ (siehe [Profile](#profile)).
 
 ### Impfungen eintragen
 
@@ -36,16 +36,33 @@ Tippst du eine Empfehlung an, siehst du, warum sie gilt, die Fundstelle im Epide
 
 ### Einstellungen
 
-- Profil: Name, Geburtsdatum und freiwillig die Blutgruppe
-- Angaben für Empfehlungen: dieselben Fragen wie bei der Einrichtung
+- Profile: alle Profile auf diesem Handy, dazu „Profil hinzufügen“, „Profile weitergeben“ und „Profile übernehmen“
+- Profil von …: Name, Geburtsdatum und freiwillig die Blutgruppe des angezeigten Profils
+- Angaben von …: dieselben Fragen wie bei der Einrichtung, für das angezeigte Profil
 - Erinnerungen: „Vorlauf“ (wie viele Monate vor der Fälligkeit eine Impfung gelb wird) und „Saison-Tag“ (ab wann jährliche Impfungen wie die gegen Grippe gelb werden)
 - Impfungen übernehmen: Impfungen von der PC-App holen
 - Datensicherung: Sicherung speichern und wiederherstellen
 - Info: Hinweise, Stand der STIKO-Regeln, Quellen, Lizenzen, Version, „Tour ansehen“ und der Link zu diesem Wiki
 
+### Profile
+
+ImpfPass führt auf einem Handy die Impfpässe mehrerer Erwachsener, etwa deinen und den deiner Partnerin oder deines Partners. Jedes Profil hat eigene Impfungen, eigene Angaben für Empfehlungen und eigene Entscheidungen. Empfehlungen berechnet ImpfPass ab 18 Jahren.
+
+Oben auf jeder Seite steht der Name des angezeigten Profils. Tippst du darauf, öffnet sich „Wessen Impfpass?“ mit allen Profilen. Ein Tipp auf einen Namen zeigt dessen Impfpass, und dabei bleibt es auch nach einem Neustart. Von dort kommst du auch zu „Profil hinzufügen“ und zu „Profile verwalten“.
+
+„Profil hinzufügen“ fragt nach Name und Geburtsdatum und danach nach den Angaben für Empfehlungen. Unter Einstellungen, Profile, stehen alle Profile mit der Zahl ihrer Impfungen, „Anzeigen“ und „Löschen“. Löschen entfernt das Profil mit allen Impfungen von diesem Gerät; zurückholen lässt es sich nur mit einer Sicherung.
+
+Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst auf „Datei erstellen“. Das Handy öffnet das Teilen-Menü, über das du die Datei zum Beispiel per AirDrop oder Nachricht an ein anderes Handy schickst. Die Datei enthält die Profile mit ihren Impfungen, Angaben und Entscheidungen, aber keine Einstellungen.
+
+Auf dem anderen Handy wählst du unter Einstellungen, Profile, „Profile übernehmen“ und dann die Datei. Statt einer Profil-Datei geht auch eine Sicherung von ImpfPass. Vor dem Übernehmen zeigt ImpfPass jedes Profil der Datei, etwa „neu, 12 Impfungen“, „2 neue Impfungen“ oder „nichts Neues“, und du wählst aus, welche du übernimmst.
+
+Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an, und du kannst sie mit „zusammenlegen“ zu einem Eintrag machen.
+
+Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eigenes Profil an und schickt es dem anderen. Oder einer legt beide Profile an und gibt sie an das Handy des anderen weiter.
+
 ### Sicherung
 
-Deine Daten liegen nur auf diesem Gerät. Unter Einstellungen, Datensicherung, speicherst du mit „Sicherung speichern“ eine Datei mit allen Angaben. Leg sie an einen sicheren Ort, etwa in iCloud Drive oder auf einen anderen Rechner, denn sie enthält deine Impfdaten. Mit „Sicherung wiederherstellen“ holst du sie zurück, zum Beispiel auf einem neuen Handy. Dabei werden die Daten auf dem Gerät durch die Sicherung ersetzt; ImpfPass fragt vorher nach.
+Deine Daten liegen nur auf diesem Gerät. Unter Einstellungen, Datensicherung, speicherst du mit „Sicherung speichern“ eine Datei mit allen Angaben, auch mit allen Profilen. Leg sie an einen sicheren Ort, etwa in iCloud Drive oder auf einen anderen Rechner, denn sie enthält deine Impfdaten. Mit „Sicherung wiederherstellen“ holst du sie zurück, zum Beispiel auf einem neuen Handy. Dabei werden die Daten auf dem Gerät durch die Sicherung ersetzt; ImpfPass fragt vorher nach.
 
 ### Tour wieder ansehen
 

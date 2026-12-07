@@ -18,7 +18,7 @@ Other browsers usually offer installation in their menu.
 
 On first start, ImpfPass asks for your name and date of birth. Then come the "Angaben für Empfehlungen" (details for recommendations): whether you have a chronic illness, whether you spend time outdoors in TBE risk areas, and whether your job or contact with animals matters. These answers decide which recommendations apply to you, and you can change them later in the settings.
 
-Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here.
+Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here. If someone sent you profiles from another phone, import them here with "Profile übernehmen" (import profiles, see [Profiles](#profiles)).
 
 ### Entering vaccinations
 
@@ -38,16 +38,33 @@ Tap a recommendation to see why it applies, its source in the Epidemiologisches 
 
 ### Settings
 
-- "Profil": name, date of birth and, optionally, blood group
-- "Angaben für Empfehlungen": the same questions as during setup
+- "Profile" (profiles): all profiles on this phone, plus "Profil hinzufügen" (add profile), "Profile weitergeben" (pass on profiles) and "Profile übernehmen" (import profiles)
+- "Profil von …" (profile of …): name, date of birth and, optionally, blood group of the profile shown
+- "Angaben von …" (details of …): the same questions as during setup, for the profile shown
 - "Erinnerungen" (reminders): "Vorlauf" (how many months before the due date a vaccination turns yellow) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
 - "Impfungen übernehmen": receive vaccinations from the PC app
 - "Datensicherung": save and restore a backup
 - "Info": notes, state of the STIKO rules, sources, licences, version, "Tour ansehen" (view tour) and the link to this wiki
 
+### Profiles
+
+ImpfPass can keep the vaccination records of several adults on one phone, for example yours and your partner's. Each profile has its own vaccinations, details for recommendations and decisions. ImpfPass calculates recommendations from the age of 18.
+
+The name of the profile shown is at the top of every page. Tap it to open "Wessen Impfpass?" (whose record?) with all profiles. Tapping a name shows that person's record, and it stays that way after a restart. From there you also get to "Profil hinzufügen" (add profile) and "Profile verwalten" (manage profiles).
+
+"Profil hinzufügen" asks for name and date of birth and then for the details for recommendations. Under settings, "Profile", you find all profiles with the number of their vaccinations, "Anzeigen" (show) and "Löschen" (delete). Deleting removes the profile and all its vaccinations from this device; only a backup can bring it back.
+
+With "Profile weitergeben" (pass on profiles) you select one or more profiles and tap "Datei erstellen" (create file). The phone opens the share menu, where you send the file to another phone, for example by AirDrop or message. The file contains the profiles with their vaccinations, details and decisions, but no settings.
+
+On the other phone, choose "Profile übernehmen" (import profiles) under settings, "Profile", and then the file. An ImpfPass backup works as well. Before importing, ImpfPass shows each profile in the file, for example "neu, 12 Impfungen" (new, 12 vaccinations), "2 neue Impfungen" (2 new vaccinations) or "nichts Neues" (nothing new), and you choose which ones to import.
+
+A profile that already exists on the phone is merged with the one from the file, not replaced. New vaccinations are added. If the same vaccination was changed on both phones, the newer change wins. Importing never deletes anything: a vaccination you deleted on one phone comes back the next time you import from the other phone. If the same vaccination was entered separately on both phones, the preview shows it as a duplicate, and "zusammenlegen" (merge) turns the two into one entry.
+
+So a couple can start in two ways: each person creates their own profile on their phone and sends it to the other. Or one person creates both profiles and passes them on to the other's phone.
+
 ### Backup
 
-Your data lives only on this device. Under settings, "Datensicherung", "Sicherung speichern" (save backup) saves a file with everything. Keep it somewhere safe, for example in iCloud Drive or on another computer, because it contains your vaccination data. "Sicherung wiederherstellen" (restore backup) brings it back, for example on a new phone. This replaces the data on the device with the backup; ImpfPass asks first.
+Your data lives only on this device. Under settings, "Datensicherung", "Sicherung speichern" (save backup) saves a file with everything, including all profiles. Keep it somewhere safe, for example in iCloud Drive or on another computer, because it contains your vaccination data. "Sicherung wiederherstellen" (restore backup) brings it back, for example on a new phone. This replaces the data on the device with the backup; ImpfPass asks first.
 
 ### Viewing the tour again
 

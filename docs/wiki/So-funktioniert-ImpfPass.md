@@ -12,7 +12,9 @@ Die Handy-App und die PC-App teilen sich keinen Speicher. Vom PC aufs Handy komm
 - Datei: dieselben Daten als Datei, die du selbst aufs Handy bringst.
 - Text: dieselben Daten als Text zum Kopieren und Einfügen.
 
-Die Sicherung ist eine JSON-Datei mit allen Angaben: Person, Impfungen, Entscheidungen zu Empfehlungen und Einstellungen. Beim Wiederherstellen prüft ImpfPass die Datei, bevor es etwas ersetzt.
+Die Sicherung ist eine JSON-Datei mit allen Angaben: alle Profile mit ihren Impfungen und Entscheidungen zu Empfehlungen sowie die Einstellungen. Beim Wiederherstellen prüft ImpfPass die Datei, bevor es etwas ersetzt.
+
+Die Profil-Datei, die „Profile weitergeben“ erstellt, ist ebenfalls eine JSON-Datei. Sie enthält nur die ausgewählten Profile mit ihren Impfungen und Entscheidungen, keine Einstellungen. Beim Übernehmen ersetzt ImpfPass nichts, sondern führt zusammen: Jede Impfung trägt eine feste Kennung und den Zeitpunkt ihrer letzten Änderung, bei zwei Fassungen derselben Impfung gilt die neuere. Auch die Profil-Datei prüft ImpfPass, bevor es etwas schreibt.
 
 ## Regeln
 
