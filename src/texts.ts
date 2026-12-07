@@ -525,6 +525,18 @@ export const T = {
         "Diese Sicherung stammt aus einer neueren Version von ImpfPass. Bitte aktualisiere die App.",
       corrupt: "Die Sicherung ist beschädigt und kann nicht gelesen werden.",
       tooLarge: "Diese Datei ist zu groß für eine ImpfPass-Sicherung.",
+      profileFile:
+        "Diese Datei enthält Profile, keine Sicherung. Übernimm sie unter Einstellungen, Profile, mit „Profile übernehmen“.",
+    },
+  },
+  // Familienprofile (Spec 2026-12-07)
+  profiles: {
+    errors: {
+      notProfiles:
+        "Diese Datei enthält weder Profile noch eine Sicherung von ImpfPass.",
+      tooNew:
+        "Diese Datei stammt aus einer neueren Version von ImpfPass. Bitte aktualisiere die App.",
+      corrupt: "Die Datei ist beschädigt und kann nicht gelesen werden.",
     },
   },
   pc: {

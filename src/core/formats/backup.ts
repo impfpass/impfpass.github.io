@@ -13,6 +13,11 @@ import {
 
 export const BACKUP_FORMAT = "impfpass-backup";
 export const BACKUP_VERSION = 1;
+/**
+ * Format der Profil-Datei (`profiles.ts`). Steht hier, damit `parseBackup`
+ * sie erkennt, ohne dass sich die beiden Module gegenseitig importieren.
+ */
+export const PROFILES_FORMAT = "impfpass-profiles";
 
 /** Größer wird keine echte Sicherung; schützt vor versehentlich gewählten Videos. */
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
@@ -23,7 +28,7 @@ export interface BackupFile extends BackupData {
   createdAt: string;
 }
 
-export type BackupErrorCode = "notBackup" | "tooNew" | "corrupt";
+export type BackupErrorCode = "notBackup" | "tooNew" | "corrupt" | "profileFile";
 
 /** Die Datei lässt sich nicht als Sicherung lesen. Die Meldung ist für Anwender. */
 export class BackupError extends Error {
@@ -62,7 +67,7 @@ export function createBackup(data: BackupData, now: Date): BackupFile {
 const KNOWN_DISEASES: ReadonlySet<string> = new Set(DISEASE_IDS);
 
 /** Eine neuere App kennt Krankheiten, die diese Version noch nicht kennt. */
-function hasUnknownDisease(raw: object): boolean {
+export function hasUnknownDisease(raw: object): boolean {
   const vaccinations = (raw as { vaccinations?: unknown }).vaccinations;
   if (!Array.isArray(vaccinations)) return false;
   return vaccinations.some((v: unknown) => {
@@ -85,13 +90,12 @@ export function parseBackup(text: string): BackupFile {
   } catch (cause) {
     throw new BackupError("notBackup", { cause });
   }
-  if (
-    typeof raw !== "object" ||
-    raw === null ||
-    (raw as { format?: unknown }).format !== BACKUP_FORMAT
-  ) {
-    throw new BackupError("notBackup");
-  }
+  const format =
+    typeof raw === "object" && raw !== null
+      ? (raw as { format?: unknown }).format
+      : undefined;
+  if (format === PROFILES_FORMAT) throw new BackupError("profileFile");
+  if (format !== BACKUP_FORMAT) throw new BackupError("notBackup");
   const version = (raw as { version?: unknown }).version;
   if (
     (typeof version === "number" && version > BACKUP_VERSION) ||

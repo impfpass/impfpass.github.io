@@ -7,6 +7,8 @@ import {
   parseBackup,
   serializeBackup,
 } from "./backup";
+import { createProfileFile, serializeProfileFile } from "./profiles";
+import { T } from "@/texts";
 
 const now = new Date("2026-11-26T14:00:00Z");
 
@@ -209,4 +211,11 @@ it("eine Sicherung behält updatedAt der Person und activePersonId", () => {
   const back = parseBackup(serializeBackup(b));
   expect(back.persons[0].updatedAt).toBe("2026-12-07T09:00:00.000Z");
   expect(back.settings.activePersonId).toBe("p1");
+});
+
+it("eine Profil-Datei ist keine Sicherung und sagt, wo sie hingehört", () => {
+  const file = createProfileFile(data, ["p1"], now);
+  expect(() => parseBackup(serializeProfileFile(file))).toThrow(
+    T.backup.errors.profileFile,
+  );
 });
