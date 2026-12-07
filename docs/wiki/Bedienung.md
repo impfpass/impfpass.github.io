@@ -50,7 +50,7 @@ ImpfPass führt auf einem Handy die Impfpässe mehrerer Erwachsener, etwa deinen
 
 Oben auf jeder Seite steht der Name des angezeigten Profils. Tippst du darauf, öffnet sich „Wessen Impfpass?“ mit allen Profilen. Ein Tipp auf einen Namen zeigt dessen Impfpass, und dabei bleibt es auch nach einem Neustart. Von dort kommst du auch zu „Profil hinzufügen“ und zu „Profile verwalten“.
 
-„Profil hinzufügen“ fragt nach Name und Geburtsdatum und danach nach den Angaben für Empfehlungen. Unter Einstellungen, Profile, stehen alle Profile mit der Zahl ihrer Impfungen, „Anzeigen“ und „Löschen“. Löschen entfernt das Profil mit allen Impfungen von diesem Gerät; zurückholen lässt es sich nur mit einer Sicherung.
+„Profil hinzufügen“ fragt nach Name und Geburtsdatum und danach nach den Angaben für Empfehlungen. Unter Einstellungen, Profile, stehen alle Profile. Das angezeigte ist markiert, die übrigen haben „Anzeigen“. Gibt es mehr als ein Profil, steht bei jedem „Löschen“. Vor dem Löschen nennt ImpfPass Name und Zahl der Impfungen und fragt nach. Gelöscht wird das Profil mit allen Impfungen auf diesem Gerät; zurückholen lässt es sich nur mit einer Sicherung.
 
 Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst auf „Datei erstellen“. Das Handy öffnet das Teilen-Menü, über das du die Datei zum Beispiel per AirDrop oder Nachricht an ein anderes Handy schickst. Die Datei enthält die Profile mit ihren Impfungen, Angaben und Entscheidungen, aber keine Einstellungen.
 

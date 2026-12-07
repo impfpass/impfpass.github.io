@@ -52,7 +52,7 @@ ImpfPass can keep the vaccination records of several adults on one phone, for ex
 
 The name of the profile shown is at the top of every page. Tap it to open "Wessen Impfpass?" (whose record?) with all profiles. Tapping a name shows that person's record, and it stays that way after a restart. From there you also get to "Profil hinzufügen" (add profile) and "Profile verwalten" (manage profiles).
 
-"Profil hinzufügen" asks for name and date of birth and then for the details for recommendations. Under settings, "Profile", you find all profiles with the number of their vaccinations, "Anzeigen" (show) and "Löschen" (delete). Deleting removes the profile and all its vaccinations from this device; only a backup can bring it back.
+"Profil hinzufügen" asks for name and date of birth and then for the details for recommendations. Under settings, "Profile", you find all profiles. The one shown is marked, the others have "Anzeigen" (show). If there is more than one profile, each has "Löschen" (delete). Before deleting, ImpfPass names the person and the number of vaccinations and asks first. Deleting removes the profile and all its vaccinations from this device; only a backup can bring it back.
 
 With "Profile weitergeben" (pass on profiles) you select one or more profiles and tap "Datei erstellen" (create file). The phone opens the share menu, where you send the file to another phone, for example by AirDrop or message. The file contains the profiles with their vaccinations, details and decisions, but no settings.
 

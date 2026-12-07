@@ -591,6 +591,7 @@ export const T = {
     importFailed:
       "Die Übernahme hat nicht geklappt. Die bisherigen Daten sind unverändert.",
     toOverview: "Zur Übersicht",
+    backToSetup: "Zurück zur Einrichtung",
     errors: {
       notProfiles:
         "Diese Datei enthält weder Profile noch eine Sicherung von ImpfPass.",

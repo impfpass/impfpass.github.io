@@ -76,11 +76,17 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
   const tour = <StartTour enabled={tourOnStart} />;
   if (!person) {
     // Bei der Einrichtung lassen sich Profile von einem anderen Handy übernehmen.
+    // Die Tour steht an derselben Stelle wie in den übrigen Zweigen, damit
+    // React sie nicht neu anlegt und sie nach der Übernahme nicht noch einmal
+    // erscheint.
     if (location === "/profile/uebernehmen") {
       return (
-        <main className="mx-auto flex min-h-dvh max-w-xl flex-col p-6">
-          <ImportProfilesScreen />
-        </main>
+        <>
+          <main className="mx-auto flex min-h-dvh max-w-xl flex-col p-6">
+            <ImportProfilesScreen />
+          </main>
+          {tour}
+        </>
       );
     }
     return (

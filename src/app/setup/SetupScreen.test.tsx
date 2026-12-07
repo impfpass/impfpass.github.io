@@ -102,3 +102,61 @@ it("bei der Einrichtung führt „Profile übernehmen“ zur Seite, danach zeigt
     screen.getByRole("button", { name: "Profil wechseln, angezeigt: Christa" }),
   ).toBeTruthy();
 });
+
+it("bei der Einrichtung führt „Zurück zur Einrichtung“ von „Profile übernehmen“ zurück", async () => {
+  await seed({ persons: [] });
+  const user = userEvent.setup();
+  window.location.hash = "#/";
+  render(<App tourOnStart={false} />);
+  await user.click(
+    await screen.findByRole("link", { name: "Profile übernehmen" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Profile übernehmen" });
+
+  await user.click(screen.getByRole("link", { name: "Zurück zur Einrichtung" }));
+
+  expect(
+    await screen.findByText("Du hast Profile von einem anderen Handy?"),
+  ).toBeTruthy();
+  expect(window.location.hash).toBe("#/");
+});
+
+it("nach der Übernahme aus der Einrichtung kommt die Tour nicht noch einmal", async () => {
+  await seed({ persons: [] });
+  const user = userEvent.setup();
+  window.location.hash = "#/";
+  render(<App />);
+  await screen.findByRole("dialog", { name: "Dein Impfpass auf dem Handy" });
+  await user.click(screen.getByRole("button", { name: "Überspringen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(screen.getByRole("link", { name: "Profile übernehmen" }));
+  await screen.findByRole("heading", { level: 1, name: "Profile übernehmen" });
+  const file = createProfileFile(
+    {
+      persons: [testPerson()],
+      vaccinations: [testVaccination()],
+      decisions: [],
+      settings: DEFAULT_SETTINGS,
+    },
+    ["p1"],
+    new Date("2026-12-01T10:00:00.000Z"),
+  );
+  await user.upload(
+    document.querySelector<HTMLInputElement>('input[type="file"]')!,
+    new File([serializeProfileFile(file)], "impfpass-profile.json", {
+      type: "application/json",
+    }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
+  // hidden: Eine offene Tour verdeckt die Übersicht für Screenreader.
+  await screen.findByRole("heading", {
+    level: 1,
+    name: "Übersicht",
+    hidden: true,
+  });
+
+  // Die Tour öffnet sich nach dem Laden; ein kurzer Moment genügt ihr.
+  await new Promise((r) => setTimeout(r, 200));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

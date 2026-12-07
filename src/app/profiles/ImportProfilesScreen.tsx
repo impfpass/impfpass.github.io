@@ -230,6 +230,12 @@ export function ImportProfilesScreen() {
         </>
       )}
       {error && <ErrorAlert>{error}</ErrorAlert>}
+      {/* Bei der Einrichtung fehlt der Rahmen mit der Navigation. */}
+      {person === null && (
+        <Button asChild variant="outline">
+          <Link href="/">{T.profiles.backToSetup}</Link>
+        </Button>
+      )}
     </div>
   );
 }
