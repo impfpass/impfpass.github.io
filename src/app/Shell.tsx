@@ -3,6 +3,7 @@ import { House, List, Plus, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { T } from "@/texts";
+import { ProfileSwitcher } from "./profiles/ProfileSwitcher";
 
 const ITEMS = [
   {
@@ -32,7 +33,7 @@ const ITEMS = [
 ];
 
 /**
- * Rahmen mit Kopf und unterer Navigation. `onReselect` meldet das Antippen
+ * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. `onReselect` meldet das Antippen
  * des Tabs, der schon gewählt ist.
  */
 export function Shell({
@@ -46,7 +47,10 @@ export function Shell({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b px-4 pt-[env(safe-area-inset-top)]">
-        <p className="mx-auto max-w-xl py-2 font-semibold">{T.app.name}</p>
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <p className="py-2 font-semibold">{T.app.name}</p>
+          <ProfileSwitcher />
+        </div>
       </header>
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28">
         {children}

@@ -8,6 +8,7 @@ import { EntryForm } from "./entry/EntryForm";
 import { gtdFeature } from "@/app/gtd/feature";
 import { ListScreen } from "./list/ListScreen";
 import { OverviewScreen } from "./overview/OverviewScreen";
+import { AddProfileScreen } from "./profiles/AddProfileScreen";
 import { RecommendationDetail } from "./recommendation/RecommendationDetail";
 import { InfoScreen } from "./settings/InfoScreen";
 import { LicenseExplanationsScreen } from "./settings/LicenseExplanationsScreen";
@@ -124,6 +125,9 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
           </Route>
           <Route path="/uebernehmen">
             <TransferScreen />
+          </Route>
+          <Route path="/profile/neu">
+            <AddProfileScreen />
           </Route>
           {GtdScreen && (
             <Route path="/gtd">

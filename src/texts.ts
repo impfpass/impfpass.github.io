@@ -531,6 +531,17 @@ export const T = {
   },
   // Familienprofile (Spec 2026-12-07)
   profiles: {
+    switchLabel: (name: string) => `Profil wechseln, angezeigt: ${name}`,
+    sheetTitle: "Wessen Impfpass?",
+    shown: "angezeigt",
+    add: "Profil hinzufügen",
+    manage: "Profile verwalten",
+    switchFailed:
+      "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
+    addTitle: "Profil hinzufügen",
+    addIntro:
+      "Trag Name und Geburtsdatum der Person ein. Die Angaben bleiben auf diesem Gerät.",
+    create: "Profil anlegen",
     errors: {
       notProfiles:
         "Diese Datei enthält weder Profile noch eine Sicherung von ImpfPass.",
