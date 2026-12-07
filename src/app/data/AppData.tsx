@@ -27,6 +27,7 @@ import {
   type Vaccination,
 } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
+import { activePerson } from "@/core/profiles/active";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import { nextRuleState } from "@/core/rules/ruleState";
 import type { Recommendation, Rulebook } from "@/core/rules/types";
@@ -35,11 +36,15 @@ import {
   requestPersistence,
   type BackupData,
   type DatabaseEvents,
+  type ProfileWrites,
   type Repository,
 } from "@/core/storage/repository";
 
 export interface AppData {
   status: "loading" | "ready" | "unavailable";
+  /** Alle Profile auf dem Gerät, nach createdAt sortiert. */
+  persons: Person[];
+  /** Das angezeigte Profil; die folgenden Angaben beziehen sich auf es. */
   person: Person | null;
   vaccinations: Vaccination[];
   decisions: Decision[];
@@ -55,24 +60,41 @@ export interface AppData {
   /** Das Regelwerk hinter den Empfehlungen, für Stand, Quellen und Angaben zur Regel. */
   rulebook: Rulebook;
   /**
-   * Erinnerungen für die GTD-App und was davon noch nicht übergeben ist
-   * (Plan 4). Ohne Person leer. `changes` bleibt dasselbe Objekt, solange
-   * sich nichts ändert.
+   * Erinnerungen für die GTD-App über alle Profile und was davon noch nicht
+   * übergeben ist (Plan 4, Familienprofile). `changes` bleibt dasselbe
+   * Objekt, solange sich nichts ändert.
    */
   gtd: { reminders: GtdReminder[]; changes: GtdChanges };
   /**
-   * Zählt die Wiederherstellungen seit dem Start. Formulare mit eigenem
-   * Zustand bauen sich damit neu auf, auch wenn die Person dieselbe bleibt.
+   * Zählt Wiederherstellungen und übernommene Profile seit dem Start.
+   * Formulare mit eigenem Zustand bauen sich damit neu auf, auch wenn die
+   * Person dieselbe bleibt.
    */
   restoreCount: number;
   actions: {
-    /** Ohne `answers` gelten die Voreinstellungen (DEFAULT_ANSWERS). */
+    /**
+     * Legt ein weiteres Profil an und zeigt es. Ohne `answers` gelten die
+     * Voreinstellungen (DEFAULT_ANSWERS).
+     */
     createPerson(input: {
       name: string;
       birthDate: ISODate;
       answers?: PersonAnswers;
     }): Promise<void>;
+    /** Setzt `updatedAt` auf jetzt. */
     updatePerson(p: Person): Promise<void>;
+    /**
+     * Zeigt ein anderes Profil und merkt sich die Wahl. Scheitert das Laden
+     * oder Speichern, wirft es, und nichts wechselt.
+     */
+    selectPerson(id: string): Promise<void>;
+    /**
+     * Löscht ein Profil mit seinen Daten. War es angezeigt, folgt das zuerst
+     * angelegte der übrigen.
+     */
+    deletePerson(id: string): Promise<void>;
+    /** Schreibt übernommene Profile (alle oder keine) und lädt neu. */
+    importProfiles(w: ProfileWrites): Promise<void>;
     saveVaccination(v: Vaccination): Promise<void>;
     deleteVaccination(id: string): Promise<void>;
     /** Speichert alle oder keine; die Empfehlungen werden neu berechnet. */
@@ -101,28 +123,56 @@ export interface AppData {
 const AppDataContext = createContext<AppData | null>(null);
 
 interface Loaded {
-  person: Person | null;
-  vaccinations: Vaccination[];
-  decisions: Decision[];
+  /** Nach createdAt sortiert. */
+  persons: Person[];
+  /** Impfungen und Entscheidungen aller Profile. */
+  allVaccinations: Vaccination[];
+  allDecisions: Decision[];
+  /** Regel-Stand des angezeigten Profils. */
   ruleState: RuleState | null;
-  gtdState: GtdState | null;
+  gtdStates: GtdState[];
   settings: Settings;
 }
 
-/** Phase 1 zeigt genau eine Person: die zuerst angelegte. */
+const byCreatedAt = (a: Person, b: Person) =>
+  a.createdAt.localeCompare(b.createdAt);
+
+/** Sofort zuerst, dann nach Tag und ref, wie in remindersFor. */
+const byDay = (a: GtdReminder, b: GtdReminder) => {
+  if (a.day !== b.day) {
+    if (a.day === null) return -1;
+    if (b.day === null) return 1;
+    return a.day < b.day ? -1 : 1;
+  }
+  return a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0;
+};
+
+/** Einstellungen mit diesem angezeigten Profil; ohne Kennung fehlt das Feld. */
+function withActive(settings: Settings, id: string | undefined): Settings {
+  const next = { ...settings };
+  if (id === undefined) delete next.activePersonId;
+  else next.activePersonId = id;
+  return next;
+}
+
+/** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
 async function loadAll(repo: Repository): Promise<Loaded> {
-  const persons = await repo.getPersons();
-  persons.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const person = persons[0] ?? null;
-  const [vaccinations, decisions, ruleState, gtdState, settings] =
-    await Promise.all([
-      person ? repo.getVaccinations(person.id) : Promise.resolve([]),
-      person ? repo.getDecisions(person.id) : Promise.resolve([]),
-      person ? repo.getRuleState(person.id) : Promise.resolve(null),
-      person ? repo.getGtdState(person.id) : Promise.resolve(null),
-      repo.getSettings(),
-    ]);
-  return { person, vaccinations, decisions, ruleState, gtdState, settings };
+  const [data, settings, gtdStates] = await Promise.all([
+    repo.exportAll(),
+    repo.getSettings(),
+    repo.getAllGtdStates(),
+  ]);
+  const persons = [...data.persons].sort(byCreatedAt);
+  const shown = activePerson(persons, settings.activePersonId);
+  const ruleState = shown ? await repo.getRuleState(shown.id) : null;
+  return {
+    persons,
+    allVaccinations: data.vaccinations,
+    allDecisions: data.decisions,
+    ruleState,
+    gtdStates,
+    settings,
+  };
 }
 
 interface State extends Loaded {
@@ -134,11 +184,11 @@ interface State extends Loaded {
 const INITIAL: State = {
   status: "loading",
   repo: null,
-  person: null,
-  vaccinations: [],
-  decisions: [],
+  persons: [],
+  allVaccinations: [],
+  allDecisions: [],
   ruleState: null,
-  gtdState: null,
+  gtdStates: [],
   settings: DEFAULT_SETTINGS,
   restoreCount: 0,
 };
@@ -247,8 +297,23 @@ export function AppDataProvider(props: {
     };
   }, [open, reload, adoptStoredRuleState]);
 
-  const { status, repo, person, vaccinations, decisions, settings } = state;
+  const { status, repo, persons, allVaccinations, allDecisions, settings } =
+    state;
   const { leadMonths, seasonDay } = settings;
+
+  const person = useMemo(
+    () => activePerson(persons, settings.activePersonId),
+    [persons, settings.activePersonId],
+  );
+  const vaccinations = useMemo(
+    () =>
+      person ? allVaccinations.filter((v) => v.personId === person.id) : [],
+    [person, allVaccinations],
+  );
+  const decisions = useMemo(
+    () => (person ? allDecisions.filter((d) => d.personId === person.id) : []),
+    [person, allDecisions],
+  );
 
   const recommendations = useMemo(
     () =>
@@ -261,29 +326,49 @@ export function AppDataProvider(props: {
     [person, vaccinations, decisions, leadMonths, seasonDay, today, rulebook],
   );
 
-  const { gtdState } = state;
+  const { gtdStates } = state;
   const reminders = useMemo(
     () =>
-      person
-        ? gtdFeature.remindersFor({
-            personId: person.id,
-            personName: person.name,
-            recommendations,
+      persons
+        .flatMap((p) =>
+          gtdFeature.remindersFor({
+            personId: p.id,
+            personName: p.name,
+            recommendations:
+              p.id === person?.id
+                ? recommendations
+                : evaluate(
+                    p,
+                    allVaccinations.filter((v) => v.personId === p.id),
+                    allDecisions.filter((d) => d.personId === p.id),
+                    today,
+                    rulebook,
+                    { leadMonths, seasonDay },
+                  ),
             leadMonths,
             seasonDay,
             rulebook,
-          })
-        : [],
-    [person, recommendations, leadMonths, seasonDay, rulebook],
+          }),
+        )
+        .sort(byDay),
+    [
+      persons,
+      person,
+      recommendations,
+      allVaccinations,
+      allDecisions,
+      today,
+      leadMonths,
+      seasonDay,
+      rulebook,
+    ],
   );
   const gtd = useMemo(
     () => ({
       reminders,
-      changes: person
-        ? gtdFeature.pendingChangesAll(reminders, gtdState ? [gtdState] : [])
-        : { upserts: [], cancels: [] },
+      changes: gtdFeature.pendingChangesAll(reminders, gtdStates),
     }),
-    [person, reminders, gtdState],
+    [reminders, gtdStates],
   );
 
   // Hält den Schnappschuss aktuell und erzeugt nach einem neueren Regelwerk
@@ -312,34 +397,111 @@ export function AppDataProvider(props: {
 
   const createPerson = useCallback<AppData["actions"]["createPerson"]>(
     async ({ name, birthDate, answers = DEFAULT_ANSWERS }) => {
+      const r = requireRepo();
+      const now = new Date().toISOString();
       const person: Person = {
         id: crypto.randomUUID(),
         name: name.trim(),
         birthDate,
         answers,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
-      await requireRepo().savePerson(person);
+      await r.savePerson(person);
       adoptStoredRuleState(null);
       setState((s) => ({
         ...s,
-        person,
-        vaccinations: [],
-        decisions: [],
+        persons: [...s.persons, person].sort(byCreatedAt),
+        settings: withActive(s.settings, person.id),
         ruleState: null,
-        gtdState: null,
       }));
       void requestPersistence();
+      // Die Wahl merken. Scheitert das, ist das Profil trotzdem angelegt;
+      // nach einem Neustart zeigt die App dann das zuerst angelegte.
+      await r
+        .saveSettings(withActive(settings, person.id))
+        .catch(() => undefined);
     },
-    [requireRepo, adoptStoredRuleState],
+    [requireRepo, adoptStoredRuleState, settings],
   );
 
   const updatePerson = useCallback(
     async (p: Person) => {
-      await requireRepo().savePerson(p);
-      setState((s) => ({ ...s, person: p }));
+      const next: Person = { ...p, updatedAt: new Date().toISOString() };
+      await requireRepo().savePerson(next);
+      setState((s) => ({
+        ...s,
+        persons: s.persons.map((x) => (x.id === next.id ? next : x)),
+      }));
     },
     [requireRepo],
+  );
+
+  const selectPerson = useCallback(
+    async (id: string) => {
+      const r = requireRepo();
+      const ruleState = await r.getRuleState(id);
+      await r.saveSettings(withActive(settings, id));
+      adoptStoredRuleState(ruleState);
+      setState((s) => ({
+        ...s,
+        settings: withActive(s.settings, id),
+        ruleState,
+      }));
+    },
+    [requireRepo, adoptStoredRuleState, settings],
+  );
+
+  const deletePerson = useCallback(
+    async (id: string) => {
+      const r = requireRepo();
+      await r.deletePerson(id);
+      const drop = (s: State): State => ({
+        ...s,
+        persons: s.persons.filter((p) => p.id !== id),
+        allVaccinations: s.allVaccinations.filter((v) => v.personId !== id),
+        allDecisions: s.allDecisions.filter((d) => d.personId !== id),
+      });
+      if (person?.id !== id) {
+        setState(drop);
+        return;
+      }
+      const next = activePerson(
+        persons.filter((p) => p.id !== id),
+        undefined,
+      );
+      // Ohne lesbaren Regel-Stand entsteht er ohne Hinweise neu.
+      const ruleState = next
+        ? await r.getRuleState(next.id).catch(() => null)
+        : null;
+      adoptStoredRuleState(ruleState);
+      setState((s) => ({
+        ...drop(s),
+        settings: withActive(s.settings, next?.id),
+        ruleState,
+      }));
+      // Scheitert das Speichern, zeigt ein Neustart ohnehin das zuerst
+      // angelegte Profil.
+      await r
+        .saveSettings(withActive(settings, next?.id))
+        .catch(() => undefined);
+    },
+    [requireRepo, adoptStoredRuleState, person, persons, settings],
+  );
+
+  const importProfiles = useCallback(
+    async (w: ProfileWrites) => {
+      const r = requireRepo();
+      await r.applyProfileWrites(w);
+      const loaded = await loadAll(r);
+      adoptStoredRuleState(loaded.ruleState);
+      setState((s) => ({
+        ...s,
+        ...loaded,
+        restoreCount: s.restoreCount + 1,
+      }));
+    },
+    [requireRepo, adoptStoredRuleState],
   );
 
   const saveVaccination = useCallback(
@@ -347,7 +509,7 @@ export function AppDataProvider(props: {
       await requireRepo().saveVaccination(v);
       setState((s) => ({
         ...s,
-        vaccinations: [...s.vaccinations.filter((x) => x.id !== v.id), v],
+        allVaccinations: [...s.allVaccinations.filter((x) => x.id !== v.id), v],
       }));
     },
     [requireRepo],
@@ -358,7 +520,7 @@ export function AppDataProvider(props: {
       await requireRepo().deleteVaccination(id);
       setState((s) => ({
         ...s,
-        vaccinations: s.vaccinations.filter((x) => x.id !== id),
+        allVaccinations: s.allVaccinations.filter((x) => x.id !== id),
       }));
     },
     [requireRepo],
@@ -372,11 +534,11 @@ export function AppDataProvider(props: {
       // (Import mit Ersetzen), die übrigen kommen hinten dazu.
       const byId = new Map(vs.map((v) => [v.id, v]));
       setState((s) => {
-        const known = new Set(s.vaccinations.map((x) => x.id));
+        const known = new Set(s.allVaccinations.map((x) => x.id));
         return {
           ...s,
-          vaccinations: [
-            ...s.vaccinations.map((x) => byId.get(x.id) ?? x),
+          allVaccinations: [
+            ...s.allVaccinations.map((x) => byId.get(x.id) ?? x),
             ...vs.filter((v) => !known.has(v.id)),
           ],
         };
@@ -398,8 +560,12 @@ export function AppDataProvider(props: {
       await r.saveDecision(decision);
       setState((s) => ({
         ...s,
-        decisions: [
-          ...s.decisions.filter((d) => d.recommendationId !== recommendationId),
+        allDecisions: [
+          ...s.allDecisions.filter(
+            (d) =>
+              d.personId !== decision.personId ||
+              d.recommendationId !== recommendationId,
+          ),
           decision,
         ],
       }));
@@ -409,11 +575,13 @@ export function AppDataProvider(props: {
 
   const deleteDecision = useCallback(
     async (recommendationId: string) => {
-      await requireRepo().deleteDecision(requirePerson().id, recommendationId);
+      const personId = requirePerson().id;
+      await requireRepo().deleteDecision(personId, recommendationId);
       setState((s) => ({
         ...s,
-        decisions: s.decisions.filter(
-          (d) => d.recommendationId !== recommendationId,
+        allDecisions: s.allDecisions.filter(
+          (d) =>
+            d.personId !== personId || d.recommendationId !== recommendationId,
         ),
       }));
     },
@@ -460,7 +628,9 @@ export function AppDataProvider(props: {
         settings,
       });
       // replaceAll hat den Regel-Stand geleert (er gehört nicht in die
-      // Sicherung); er entsteht danach ohne Hinweise neu.
+      // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD-Stände
+      // bleiben; für Profile, die die Sicherung nicht kennt, ergeben sie
+      // Rückzüge.
       const loaded = await loadAll(r);
       adoptStoredRuleState(loaded.ruleState);
       setState((s) => ({
@@ -479,23 +649,26 @@ export function AppDataProvider(props: {
 
   const markHandedOver = useCallback(
     async (changes: GtdChanges) => {
-      // Vorläufig für eine Person; Task 5 der Familienprofile stellt auf alle um.
-      const personId = requirePerson().id;
       const { put, remove } = gtdFeature.applyHandoverAll(
-        gtdState ? [gtdState] : [],
+        gtdStates,
         changes,
         new Date().toISOString(),
       );
       await requireRepo().updateGtdStates(put, remove);
-      const next = put.find((s) => s.personId === personId) ?? null;
-      setState((s) => ({ ...s, gtdState: next }));
+      setState((s) => {
+        const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
+        for (const id of remove) byPerson.delete(id);
+        for (const g of put) byPerson.set(g.personId, g);
+        return { ...s, gtdStates: [...byPerson.values()] };
+      });
     },
-    [requireRepo, requirePerson, gtdState],
+    [requireRepo, gtdStates],
   );
 
   const value = useMemo<AppData>(
     () => ({
       status,
+      persons,
       person,
       vaccinations,
       decisions,
@@ -509,6 +682,9 @@ export function AppDataProvider(props: {
       actions: {
         createPerson,
         updatePerson,
+        selectPerson,
+        deletePerson,
+        importProfiles,
         saveVaccination,
         deleteVaccination,
         importVaccinations,
@@ -523,6 +699,7 @@ export function AppDataProvider(props: {
     }),
     [
       status,
+      persons,
       person,
       vaccinations,
       decisions,
@@ -535,6 +712,9 @@ export function AppDataProvider(props: {
       state.restoreCount,
       createPerson,
       updatePerson,
+      selectPerson,
+      deletePerson,
+      importProfiles,
       saveVaccination,
       deleteVaccination,
       importVaccinations,

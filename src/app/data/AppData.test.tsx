@@ -675,3 +675,291 @@ describe("Tour-Einstellung beim Wiederherstellen", () => {
     expect(data().settings.tourDismissed).toBe(true);
   });
 });
+
+describe("mehrere Profile", () => {
+  const ben = testPerson({
+    id: "p2",
+    name: "Ben",
+    birthDate: "1970-02-01",
+    createdAt: "2026-11-28T10:00:00.000Z",
+  });
+  const GTD_TODAY = "2026-11-28";
+  const v1 = { rulebook: V1, today: TODAY };
+  const refsOf = (data: AppData, personId: string) =>
+    data.gtd.reminders
+      .filter((r) => r.personId === personId)
+      .map((r) => r.ref)
+      .sort();
+
+  it("eine bestehende Installation zeigt nach dem Update dieselbe Person", async () => {
+    // Review Focus 1: Settings ohne activePersonId, wie vor den Profilen.
+    await seed({ vaccinations: [testVaccination()] });
+    const { data } = await renderWithData(null, "/", v1);
+    expect(data().persons.map((p) => p.id)).toEqual(["p1"]);
+    expect(data().person?.id).toBe("p1");
+    expect(data().vaccinations.map((v) => v.id)).toEqual(["v1"]);
+    expect(statusOf(data(), "td")).toBe("protected");
+  });
+
+  it("zeigt die gespeicherte Person, auch wenn sie nicht die erste ist", async () => {
+    await seed({
+      persons: [testPerson(), ben],
+      settings: { ...DEFAULT_SETTINGS, activePersonId: "p2" },
+    });
+    const { data } = await renderWithData(null, "/", v1);
+    expect(data().person?.id).toBe("p2");
+    expect(data().persons.map((p) => p.id)).toEqual(["p1", "p2"]);
+  });
+
+  it("selectPerson wechselt Impfungen, Entscheidungen und Empfehlungen und merkt sich die Wahl", async () => {
+    const declined = {
+      personId: "p2",
+      recommendationId: "td",
+      kind: "declined" as const,
+      at: "2026-11-27T10:00:00.000Z",
+    };
+    await seed({
+      persons: [testPerson(), ben],
+      vaccinations: [testVaccination()],
+      decisions: [declined],
+    });
+    const { data, unmount } = await renderWithData(null, "/", v1);
+    expect(statusOf(data(), "td")).toBe("protected");
+
+    await act(() => data().actions.selectPerson("p2"));
+    expect(data().person?.id).toBe("p2");
+    expect(data().vaccinations).toEqual([]);
+    expect(data().decisions).toEqual([declined]);
+    expect(statusOf(data(), "td")).toBe("declined");
+    await waitFor(() => expect(data().ruleState?.personId).toBe("p2"));
+    unmount();
+
+    const again = renderProvider(v1);
+    await waitFor(() => expect(again().status).toBe("ready"));
+    expect(again().person?.id).toBe("p2");
+  });
+
+  it("selectPerson behält die Hinweise auf neue Empfehlungen der Person", async () => {
+    const benSeen = nextRuleState(
+      null,
+      "p2",
+      evaluate(ben, [], [], TODAY, V1, OPTIONS),
+      V1,
+    );
+    const benWithNotices = nextRuleState(
+      benSeen,
+      "p2",
+      evaluate(ben, [], [], TODAY, V2, OPTIONS),
+      V2,
+    );
+    expect(benWithNotices.notices).toHaveLength(1);
+    await seed({
+      persons: [testPerson(), ben],
+      ruleStates: [benWithNotices],
+    });
+    const { data } = await renderWithData(null, "/", {
+      rulebook: V2,
+      today: TODAY,
+    });
+
+    await act(() => data().actions.selectPerson("p2"));
+    await waitFor(() => expect(data().ruleState?.personId).toBe("p2"));
+    expect(data().ruleState?.notices).toEqual(benWithNotices.notices);
+  });
+
+  it("scheitert das Laden in selectPerson, bleibt die angezeigte Person", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const open = async (events?: DatabaseEvents) => {
+      const repo = await openRepository(events);
+      return {
+        ...repo,
+        getRuleState: (id: string) =>
+          id === "p2"
+            ? Promise.reject(new Error("Lesen fehlgeschlagen"))
+            : repo.getRuleState(id),
+      };
+    };
+    const data = renderProvider({ open, ...v1 });
+    await waitFor(() => expect(data().status).toBe("ready"));
+
+    await expect(
+      act(() => data().actions.selectPerson("p2")),
+    ).rejects.toThrow();
+    expect(data().person?.id).toBe("p1");
+    expect(data().settings.activePersonId).toBeUndefined();
+  });
+
+  it("createPerson legt ein weiteres Profil an und zeigt es", async () => {
+    await seed({ vaccinations: [testVaccination()] });
+    const { data, unmount } = await renderWithData(null, "/", v1);
+
+    await act(() =>
+      data().actions.createPerson({ name: " Ben ", birthDate: "1970-02-01" }),
+    );
+    expect(data().persons).toHaveLength(2);
+    expect(data().person?.name).toBe("Ben");
+    expect(data().person?.updatedAt).toBe(data().person?.createdAt);
+    expect(data().vaccinations).toEqual([]);
+    const id = data().person?.id;
+    unmount();
+
+    const again = renderProvider(v1);
+    await waitFor(() => expect(again().status).toBe("ready"));
+    expect(again().person?.id).toBe(id);
+    expect(again().persons).toHaveLength(2);
+  });
+
+  it("updatePerson setzt updatedAt", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", v1);
+    const before = data().person!;
+
+    await act(() =>
+      data().actions.updatePerson({ ...before, name: "Christa B." }),
+    );
+    const after = data().person!;
+    expect(after.name).toBe("Christa B.");
+    expect(after.updatedAt).toBeDefined();
+    expect(after.updatedAt! > before.createdAt).toBe(true);
+    const [stored] = await (await openRepository()).getPersons();
+    expect(stored.updatedAt).toBe(after.updatedAt);
+    expect(data().persons).toEqual([after]);
+  });
+
+  it("deletePerson des angezeigten Profils zeigt das zuerst angelegte der übrigen", async () => {
+    // Review Focus 4: p3 ist vor p2 angelegt.
+    const carl = testPerson({
+      id: "p3",
+      name: "Carl",
+      createdAt: "2026-11-27T10:00:00.000Z",
+    });
+    await seed({
+      persons: [testPerson(), ben, carl],
+      vaccinations: [testVaccination()],
+    });
+    const { data, unmount } = await renderWithData(null, "/", v1);
+
+    await act(() => data().actions.deletePerson("p2"));
+    expect(data().person?.id).toBe("p1");
+
+    await act(() => data().actions.deletePerson("p1"));
+    expect(data().person?.id).toBe("p3");
+    expect(data().persons.map((p) => p.id)).toEqual(["p3"]);
+    expect(data().vaccinations).toEqual([]);
+    const repo = await openRepository();
+    expect(await repo.getVaccinations("p1")).toEqual([]);
+    unmount();
+
+    const again = renderProvider(v1);
+    await waitFor(() => expect(again().status).toBe("ready"));
+    expect(again().person?.id).toBe("p3");
+  });
+
+  it("nach deletePerson stehen die übergebenen Erinnerungen als Rückzug an, nach der Übergabe ist der Stand weg", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const benRefs = refsOf(data(), "p2");
+    expect(benRefs.length).toBeGreaterThan(0);
+
+    await act(() => data().actions.deletePerson("p2"));
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: benRefs });
+
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+    const states = await (await openRepository()).getAllGtdStates();
+    expect(states.map((s) => s.personId)).toEqual(["p1"]);
+  });
+
+  it("importProfiles schreibt die Profile und zeigt sie in persons", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", v1);
+    const benVaccination = testVaccination({ id: "b1", personId: "p2" });
+
+    await act(() =>
+      data().actions.importProfiles({
+        persons: [ben],
+        vaccinations: [benVaccination],
+        deleteVaccinationIds: [],
+        decisions: [],
+      }),
+    );
+    expect(data().persons.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(data().person?.id).toBe("p1");
+    expect(data().restoreCount).toBe(1);
+
+    await act(() => data().actions.selectPerson("p2"));
+    expect(data().vaccinations).toEqual([benVaccination]);
+  });
+
+  it("importProfiles ohne vorhandene Person zeigt danach die zuerst angelegte", async () => {
+    await seed({ persons: [] });
+    const { data } = await renderWithData(null, "/", v1);
+    expect(data().person).toBeNull();
+
+    await act(() =>
+      data().actions.importProfiles({
+        persons: [ben, testPerson()],
+        vaccinations: [],
+        deleteVaccinationIds: [],
+        decisions: [],
+      }),
+    );
+    expect(data().person?.id).toBe("p1");
+  });
+
+  it("die GTD-Erinnerungen umfassen alle Profile", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
+    const reminders = data().gtd.reminders;
+    expect(refsOf(data(), "p1").length).toBeGreaterThan(0);
+    expect(refsOf(data(), "p2").length).toBeGreaterThan(0);
+    for (const r of reminders) {
+      expect(r.title.startsWith(r.personId === "p1" ? "Christa: " : "Ben: ")).toBe(
+        true,
+      );
+    }
+    // Sofort zuerst, dann nach Tag, wie in remindersFor.
+    const days = reminders.map((r) => r.day ?? "");
+    expect(days).toEqual([...days].sort());
+    expect(data().gtd.changes.upserts).toEqual(reminders);
+  });
+
+  it("nach dem Wiederherstellen ohne ein Profil stehen dessen Erinnerungen als Rückzug an", async () => {
+    // Review Focus 5
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const benRefs = refsOf(data(), "p2");
+
+    const backup = createBackup(
+      {
+        persons: [testPerson()],
+        vaccinations: [],
+        decisions: [],
+        settings: DEFAULT_SETTINGS,
+      },
+      new Date("2026-11-27T10:00:00.000Z"),
+    );
+    await act(() => data().actions.restore(backup));
+    expect(data().persons.map((p) => p.id)).toEqual(["p1"]);
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: benRefs });
+  });
+
+  it("importVaccinations landet beim angezeigten Profil", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", v1);
+    await act(() => data().actions.selectPerson("p2"));
+
+    await act(() =>
+      data().actions.importVaccinations([
+        testVaccination({ id: "i1", personId: "p2" }),
+      ]),
+    );
+    expect(data().vaccinations.map((v) => v.id)).toEqual(["i1"]);
+    expect(statusOf(data(), "td")).toBe("protected");
+
+    await act(() => data().actions.selectPerson("p1"));
+    expect(data().vaccinations).toEqual([]);
+  });
+});
