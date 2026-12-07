@@ -130,6 +130,7 @@ export const T = {
       `Am PC kann ein Chatbot die Fotos deines Impfpasses lesen, und du prüfst alles in einer großen Tabelle. Öffne dazu am PC ${address}. Danach überträgst du die Impfungen mit QR-Codes hierher.`,
     startManual: "Einträge selbst eingeben",
     restoreHint: "Du hast schon eine Sicherung von ImpfPass?",
+    profilesHint: "Du hast Profile von einem anderen Handy?",
     errors: {
       nameMissing: "Bitte gib einen Namen ein.",
       birthDateMissing: "Bitte gib das Geburtsdatum ein.",
@@ -560,6 +561,36 @@ export const T = {
     exportDone: "Die Datei ist erstellt.",
     exportFailed:
       "Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.",
+    importTitle: "Profile übernehmen",
+    importIntro:
+      "Wähl eine Datei mit Profilen oder eine Sicherung von ImpfPass. Vorhandene Profile werden zusammengeführt, gelöscht wird nichts.",
+    chooseFile: "Datei auswählen",
+    importButton: "Übernehmen",
+    importNone: "Wähl mindestens ein Profil aus.",
+    summaryNew: (count: number) =>
+      count === 1 ? "neu, 1 Impfung" : `neu, ${count} Impfungen`,
+    summaryAdded: (n: number) =>
+      n === 1 ? "1 neue Impfung" : `${n} neue Impfungen`,
+    summaryChanged: (n: number) =>
+      n === 1 ? "1 geänderte Impfung" : `${n} geänderte Impfungen`,
+    summaryDetails: "Angaben geändert",
+    summaryNothing: "nichts Neues",
+    duplicates: (n: number) =>
+      n === 1
+        ? "1 Impfung doppelt eingetragen:"
+        : `${n} Impfungen doppelt eingetragen:`,
+    mergeDuplicate: "zusammenlegen",
+    ambiguous: (n: number) =>
+      n === 1
+        ? "1 Impfung passt zu mehreren vorhandenen und kommt einzeln dazu."
+        : `${n} Impfungen passen zu mehreren vorhandenen und kommen einzeln dazu.`,
+    sameName: (name: string) =>
+      `Es gibt schon ein anderes Profil „${name}“ mit demselben Geburtsdatum. Das gelieferte kommt als eigenes Profil dazu.`,
+    imported: (n: number) =>
+      n === 1 ? "1 Profil übernommen." : `${n} Profile übernommen.`,
+    importFailed:
+      "Die Übernahme hat nicht geklappt. Die bisherigen Daten sind unverändert.",
+    toOverview: "Zur Übersicht",
     errors: {
       notProfiles:
         "Diese Datei enthält weder Profile noch eine Sicherung von ImpfPass.",

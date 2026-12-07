@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Route, Router, Switch } from "wouter";
+import { Route, Router, Switch, useLocation } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import type { Repository } from "@/core/storage/repository";
 import { AppDataProvider, useAppData } from "./data/AppData";
@@ -10,6 +10,7 @@ import { ListScreen } from "./list/ListScreen";
 import { OverviewScreen } from "./overview/OverviewScreen";
 import { AddProfileScreen } from "./profiles/AddProfileScreen";
 import { ExportProfilesScreen } from "./profiles/ExportProfilesScreen";
+import { ImportProfilesScreen } from "./profiles/ImportProfilesScreen";
 import { RecommendationDetail } from "./recommendation/RecommendationDetail";
 import { InfoScreen } from "./settings/InfoScreen";
 import { LicenseExplanationsScreen } from "./settings/LicenseExplanationsScreen";
@@ -59,6 +60,7 @@ function EditEntry({ id }: { id: string }) {
  */
 function Screens({ tourOnStart }: { tourOnStart: boolean }) {
   const { status, person } = useAppData();
+  const [location] = useLocation();
   const [reselectNew, setReselectNew] = useState(0);
   // Nur die eigene Fassung hat die Seite; sonst führt #/gtd zur Übersicht.
   const GtdScreen = gtdFeature.Screen;
@@ -73,6 +75,14 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
   if (status === "unavailable") return <StorageError />;
   const tour = <StartTour enabled={tourOnStart} />;
   if (!person) {
+    // Bei der Einrichtung lassen sich Profile von einem anderen Handy übernehmen.
+    if (location === "/profile/uebernehmen") {
+      return (
+        <main className="mx-auto flex min-h-dvh max-w-xl flex-col p-6">
+          <ImportProfilesScreen />
+        </main>
+      );
+    }
     return (
       <>
         <SetupScreen />
@@ -132,6 +142,9 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
           </Route>
           <Route path="/profile/weitergeben">
             <ExportProfilesScreen />
+          </Route>
+          <Route path="/profile/uebernehmen">
+            <ImportProfilesScreen />
           </Route>
           {GtdScreen && (
             <Route path="/gtd">

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { useLocation } from "wouter";
+import { ChevronRight } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { todayISO } from "@/core/dates";
@@ -14,6 +15,7 @@ import { T } from "@/texts";
 import { focusFirstError } from "./focusFirstError";
 import { PersonFields } from "./PersonFields";
 import { validatePerson, type PersonErrors } from "./validatePerson";
+import { LINK_CLASS } from "../settings/Section";
 
 export function SetupScreen() {
   const { actions } = useAppData();
@@ -158,6 +160,13 @@ export function SetupScreen() {
       <section className="flex flex-col gap-2 border-t pt-6">
         <p>{T.setup.restoreHint}</p>
         <RestoreButton />
+      </section>
+      <section className="flex flex-col gap-2">
+        <p>{T.setup.profilesHint}</p>
+        <Link href="/profile/uebernehmen" className={LINK_CLASS}>
+          {T.profiles.import}
+          <ChevronRight aria-hidden="true" className="size-5" />
+        </Link>
       </section>
     </main>
   );

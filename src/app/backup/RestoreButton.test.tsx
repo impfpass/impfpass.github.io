@@ -1,6 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBackup, serializeBackup } from "@/core/formats/backup";
+import {
+  createProfileFile,
+  serializeProfileFile,
+} from "@/core/formats/profiles";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import {
@@ -161,4 +165,35 @@ it("Wiederherstellen übernimmt keine Geräte-Einstellungen aus der Sicherung", 
   expect(data().settings.lastBackupAt).toBe("2026-11-20T09:00:00.000Z");
   const repo = await openRepository();
   expect((await repo.getSettings()).installHintDismissed).toBeUndefined();
+});
+
+it("eine Profil-Datei unter „Sicherung wiederherstellen“ ergibt den Hinweis auf „Profile übernehmen“", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<RestoreButton />);
+  const file = createProfileFile(
+    {
+      persons: [testPerson({ id: "p9", name: "Hans" })],
+      vaccinations: [],
+      decisions: [],
+      settings: DEFAULT_SETTINGS,
+    },
+    ["p9"],
+    new Date("2026-12-01T10:00:00Z"),
+  );
+
+  await user.upload(
+    fileInput(),
+    new File([serializeProfileFile(file)], "impfpass-profile.json", {
+      type: "application/json",
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      "Diese Datei enthält Profile, keine Sicherung. Übernimm sie unter Einstellungen, Profile, mit „Profile übernehmen“.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(data().persons.map((p) => p.id)).toEqual(["p1"]);
 });

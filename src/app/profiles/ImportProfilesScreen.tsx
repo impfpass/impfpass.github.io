@@ -1,0 +1,235 @@
+import { useRef, useState, type ChangeEvent } from "react";
+import { Link, useLocation } from "wouter";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { formatDate } from "@/core/dates";
+import { MAX_BACKUP_BYTES } from "@/core/formats/backup";
+import { parseProfileSource, ProfileFileError } from "@/core/formats/profiles";
+import {
+  hasChanges,
+  planProfileImport,
+  profileWrites,
+  type ProfilePlan,
+} from "@/core/profiles/merge";
+import { T } from "@/texts";
+import { useAppData } from "../data/AppData";
+import { vaccinationName } from "../format";
+
+type View =
+  | { kind: "choose" }
+  | { kind: "preview"; plans: ProfilePlan[] }
+  | { kind: "done"; count: number };
+
+/** Zusammenfassung eines Profils in der Vorschau, Teile mit „, “ verbunden. */
+function summary(plan: ProfilePlan): string {
+  if (!hasChanges(plan)) return T.profiles.summaryNothing;
+  if (plan.isNew) return T.profiles.summaryNew(plan.added.length);
+  const parts: string[] = [];
+  if (plan.added.length > 0) parts.push(T.profiles.summaryAdded(plan.added.length));
+  if (plan.changed.length > 0)
+    parts.push(T.profiles.summaryChanged(plan.changed.length));
+  if (plan.personNewer || plan.decisions.length > 0)
+    parts.push(T.profiles.summaryDetails);
+  return parts.join(", ");
+}
+
+/**
+ * Profile aus einer Datei oder Sicherung übernehmen (#/profile/uebernehmen).
+ * Ohne Person, bei der Einrichtung, zeigt die App die Seite ohne Rahmen.
+ */
+export function ImportProfilesScreen() {
+  const { person, actions } = useAppData();
+  const [, navigate] = useLocation();
+  const input = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<View>({ kind: "choose" });
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [keepBoth, setKeepBoth] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Zurücksetzen, damit dieselbe Datei noch einmal gewählt werden kann.
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setView({ kind: "choose" });
+    if (file.size > MAX_BACKUP_BYTES) {
+      setError(T.backup.errors.tooLarge);
+      return;
+    }
+    try {
+      const incoming = parseProfileSource(await file.text());
+      const plans = planProfileImport(await actions.exportData(), incoming);
+      setChosen(new Set(plans.map((p) => p.person.id)));
+      setKeepBoth(new Set());
+      setView({ kind: "preview", plans });
+    } catch (err) {
+      setError(
+        err instanceof ProfileFileError ? err.message : T.profiles.importFailed,
+      );
+    }
+  }
+
+  function toggle(set: Set<string>, id: string, on: boolean): Set<string> {
+    const next = new Set(set);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  }
+
+  async function importChosen(plans: ProfilePlan[]) {
+    const personIds = plans
+      .filter((p) => chosen.has(p.person.id))
+      .map((p) => p.person.id);
+    if (personIds.length === 0) {
+      setError(T.profiles.importNone);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const setup = person === null;
+    try {
+      await actions.importProfiles(
+        profileWrites(plans, { personIds, keepBoth: [...keepBoth] }),
+      );
+      // Bei der Einrichtung zeigt die App danach die Übersicht.
+      if (setup) navigate("/");
+      else setView({ kind: "done", count: personIds.length });
+    } catch {
+      setError(T.profiles.importFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading = (
+    <h1 className="text-2xl font-semibold">{T.profiles.importTitle}</h1>
+  );
+
+  if (view.kind === "done") {
+    return (
+      <div className="flex flex-col gap-5">
+        {heading}
+        <p role="status">{T.profiles.imported(view.count)}</p>
+        <Button asChild variant="outline">
+          <Link href="/">{T.profiles.toOverview}</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        {heading}
+        <p>{T.profiles.importIntro}</p>
+      </div>
+      <Button
+        type="button"
+        variant={view.kind === "preview" ? "outline" : "default"}
+        onClick={() => input.current?.click()}
+      >
+        {T.profiles.chooseFile}
+      </Button>
+      {/* Ohne accept: iOS graut JSON-Dateien sonst teils aus. */}
+      <input ref={input} type="file" className="hidden" onChange={onFile} />
+      {view.kind === "preview" && (
+        <>
+          <ul className="flex flex-col gap-4">
+            {view.plans.map((plan) => {
+              const id = `import-profile-${plan.person.id}`;
+              return (
+                <li
+                  key={plan.person.id}
+                  className="flex flex-col gap-3 rounded-md border p-4"
+                >
+                  <div className="flex min-h-11 items-center gap-3">
+                    <Checkbox
+                      id={id}
+                      checked={chosen.has(plan.person.id)}
+                      onCheckedChange={(c) =>
+                        setChosen(toggle(chosen, plan.person.id, c === true))
+                      }
+                    />
+                    <Label
+                      htmlFor={id}
+                      className="min-h-11 flex-1 flex-col items-start justify-center gap-0.5 font-normal"
+                    >
+                      <span className="font-medium break-words">
+                        {plan.person.name}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {summary(plan)}
+                      </span>
+                    </Label>
+                  </div>
+                  {plan.sameNameAs && (
+                    <p>{T.profiles.sameName(plan.sameNameAs.name)}</p>
+                  )}
+                  {plan.duplicates.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <p>{T.profiles.duplicates(plan.duplicates.length)}</p>
+                      {plan.duplicates.map(({ incoming }) => {
+                        const box = `merge-${incoming.id}`;
+                        const what = `${box}-what`;
+                        return (
+                          <div
+                            key={incoming.id}
+                            className="flex min-h-11 items-center gap-3"
+                          >
+                            <span id={what} className="min-w-0 flex-1">
+                              <span className="tabular-nums">
+                                {formatDate(
+                                  incoming.date,
+                                  incoming.datePrecision,
+                                )}
+                              </span>{" "}
+                              <span className="break-words">
+                                {vaccinationName(incoming)}
+                              </span>
+                            </span>
+                            <Checkbox
+                              id={box}
+                              aria-describedby={what}
+                              checked={!keepBoth.has(incoming.id)}
+                              onCheckedChange={(c) =>
+                                setKeepBoth(
+                                  toggle(keepBoth, incoming.id, c !== true),
+                                )
+                              }
+                            />
+                            <Label
+                              htmlFor={box}
+                              className="min-h-11 items-center font-normal"
+                            >
+                              {T.profiles.mergeDuplicate}
+                            </Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {plan.ambiguous.length > 0 && (
+                    <p>{T.profiles.ambiguous(plan.ambiguous.length)}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <Button
+            type="button"
+            size="lg"
+            disabled={busy}
+            onClick={() => void importChosen(view.plans)}
+          >
+            {T.profiles.importButton}
+          </Button>
+        </>
+      )}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
+    </div>
+  );
+}
