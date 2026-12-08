@@ -54,7 +54,7 @@ The name of the profile shown is at the top of every page. Tap it to open "Wesse
 
 "Profil hinzufügen" asks for name and date of birth and then for the details for recommendations. Under settings, "Profile", you find all profiles. The one shown is marked, the others have "Anzeigen" (show). If there is more than one profile, each has "Löschen" (delete). Before deleting, ImpfPass names the person and the number of vaccinations and asks first. Deleting removes the profile and all its vaccinations from this device; only a backup can bring it back.
 
-With "Profile weitergeben" (pass on profiles) you select one or more profiles and tap "Datei erstellen" (create file). The phone opens the share menu, where you send the file to another phone, for example by AirDrop or message. The file contains the profiles with their vaccinations, details and decisions, but no settings.
+With "Profile weitergeben" (pass on profiles) you select one or more profiles and tap "Datei erstellen" (create file). The phone opens the share menu, where you send the file to another phone, for example by AirDrop or message. The file contains the profiles with their vaccinations, details and decisions, but no settings. If you send the file by message, email or a cloud service, the vaccination data passes through that provider.
 
 On the other phone, choose "Profile übernehmen" (import profiles) under settings, "Profile", and then the file. An ImpfPass backup works as well. Before importing, ImpfPass shows each profile in the file, for example "neu, 12 Impfungen" (new, 12 vaccinations), "2 neue Impfungen" (2 new vaccinations) or "nichts Neues" (nothing new), and you choose which ones to import.
 

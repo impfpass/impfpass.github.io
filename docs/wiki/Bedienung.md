@@ -52,7 +52,7 @@ Oben auf jeder Seite steht der Name des angezeigten Profils. Tippst du darauf, �
 
 „Profil hinzufügen“ fragt nach Name und Geburtsdatum und danach nach den Angaben für Empfehlungen. Unter Einstellungen, Profile, stehen alle Profile. Das angezeigte ist markiert, die übrigen haben „Anzeigen“. Gibt es mehr als ein Profil, steht bei jedem „Löschen“. Vor dem Löschen nennt ImpfPass Name und Zahl der Impfungen und fragt nach. Gelöscht wird das Profil mit allen Impfungen auf diesem Gerät; zurückholen lässt es sich nur mit einer Sicherung.
 
-Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst auf „Datei erstellen“. Das Handy öffnet das Teilen-Menü, über das du die Datei zum Beispiel per AirDrop oder Nachricht an ein anderes Handy schickst. Die Datei enthält die Profile mit ihren Impfungen, Angaben und Entscheidungen, aber keine Einstellungen.
+Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst auf „Datei erstellen“. Das Handy öffnet das Teilen-Menü, über das du die Datei zum Beispiel per AirDrop oder Nachricht an ein anderes Handy schickst. Die Datei enthält die Profile mit ihren Impfungen, Angaben und Entscheidungen, aber keine Einstellungen. Schickst du die Datei per Nachricht, E-Mail oder über eine Cloud, gehen die Impfdaten dabei über deren Anbieter.
 
 Auf dem anderen Handy wählst du unter Einstellungen, Profile, „Profile übernehmen“ und dann die Datei. Statt einer Profil-Datei geht auch eine Sicherung von ImpfPass. Vor dem Übernehmen zeigt ImpfPass jedes Profil der Datei, etwa „neu, 12 Impfungen“, „2 neue Impfungen“ oder „nichts Neues“, und du wählst aus, welche du übernimmst.
 
