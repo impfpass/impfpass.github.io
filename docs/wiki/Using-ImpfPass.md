@@ -18,7 +18,7 @@ Other browsers usually offer installation in their menu.
 
 On first start, ImpfPass asks for your name and date of birth. Then come the "Angaben für Empfehlungen" (details for recommendations): whether you have a chronic illness, whether you spend time outdoors in TBE risk areas, and whether your job or contact with animals matters. These answers decide which recommendations apply to you, and you can change them later in the settings.
 
-Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here. If someone sent you profiles from another phone, import them here with "Profile übernehmen" (import profiles, see [Profiles](#profiles)).
+Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here. If someone sent you profiles from another phone, import them here with "Profile übernehmen" (import profiles, see [Family profiles](#family-profiles)).
 
 ### Entering vaccinations
 
@@ -46,7 +46,7 @@ Tap a recommendation to see why it applies, its source in the Epidemiologisches 
 - "Datensicherung": save and restore a backup
 - "Info": notes, state of the STIKO rules, sources, licences, version, "Tour ansehen" (view tour) and the link to this wiki
 
-### Profiles
+### Family profiles
 
 ImpfPass can keep the vaccination records of several adults on one phone, for example yours and your partner's. Each profile has its own vaccinations, details for recommendations and decisions. ImpfPass calculates recommendations from the age of 18.
 

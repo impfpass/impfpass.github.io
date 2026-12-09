@@ -2,10 +2,10 @@
 
 ## Deutsch
 
-ImpfPass ist ein Impfpass für das Handy. Die App zeigt deine Impfungen und ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene. Alle Daten bleiben im Browser auf deinem Gerät.
+ImpfPass ist ein Impfpass für das Handy. Die App zeigt deine Impfungen und ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene. Mit Familienprofilen führt ein Handy auch die Impfpässe mehrerer Erwachsener, etwa eines Paares. Alle Daten bleiben im Browser auf deinem Gerät.
 
 - [Zweck](Zweck): wofür ImpfPass gut ist und was es nicht ist
-- [Bedienung](Bedienung): Handy-App und PC-App Schritt für Schritt
+- [Bedienung](Bedienung): Handy-App und PC-App Schritt für Schritt, mit [Familienprofilen](Bedienung#familienprofile)
 - [So funktioniert ImpfPass](So-funktioniert-ImpfPass): Technik, Regeln, Auslesen der STIKO-Empfehlungen
 
 Handy-App: https://impfpass.github.io/
@@ -13,10 +13,10 @@ PC-App zum Übernehmen alter Impfungen: https://impfpass.github.io/import/
 
 ## English
 
-ImpfPass is a vaccination record for your phone. The app lists your vaccinations and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults. All data stays in the browser on your device. The app itself is in German.
+ImpfPass is a vaccination record for your phone. The app lists your vaccinations and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults. With family profiles, one phone can also keep the records of several adults, for example a couple. All data stays in the browser on your device. The app itself is in German.
 
 - [Purpose](Purpose): what ImpfPass is for and what it is not
-- [Using ImpfPass](Using-ImpfPass): the phone app and the PC app step by step
+- [Using ImpfPass](Using-ImpfPass): the phone app and the PC app step by step, including [family profiles](Using-ImpfPass#family-profiles)
 - [How ImpfPass works](How-ImpfPass-works): technology, rules, reading the STIKO recommendations
 
 Phone app: https://impfpass.github.io/

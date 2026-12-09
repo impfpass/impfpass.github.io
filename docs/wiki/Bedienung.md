@@ -16,7 +16,7 @@ In anderen Browsern findest du die Installation meist im Menü des Browsers.
 
 Beim ersten Start fragt ImpfPass nach Name und Geburtsdatum. Danach folgen die „Angaben für Empfehlungen“: ob du eine chronische Erkrankung hast, ob du dich in FSME-Risikogebieten im Freien aufhältst und ob dein Beruf oder Kontakt zu Tieren eine Rolle spielt. Diese Angaben bestimmen, welche Empfehlungen für dich gelten, und lassen sich später in den Einstellungen ändern.
 
-Zum Schluss wählst du, wie du anfangen möchtest: „Einträge selbst eingeben“ oder „Alte Impfungen vom PC übernehmen“. Hast du schon eine Sicherung von ImpfPass, kannst du sie hier gleich wiederherstellen. Hat dir jemand Profile von einem anderen Handy geschickt, übernimmst du sie hier mit „Profile übernehmen“ (siehe [Profile](#profile)).
+Zum Schluss wählst du, wie du anfangen möchtest: „Einträge selbst eingeben“ oder „Alte Impfungen vom PC übernehmen“. Hast du schon eine Sicherung von ImpfPass, kannst du sie hier gleich wiederherstellen. Hat dir jemand Profile von einem anderen Handy geschickt, übernimmst du sie hier mit „Profile übernehmen“ (siehe [Familienprofile](#familienprofile)).
 
 ### Impfungen eintragen
 
@@ -44,7 +44,7 @@ Tippst du eine Empfehlung an, siehst du, warum sie gilt, die Fundstelle im Epide
 - Datensicherung: Sicherung speichern und wiederherstellen
 - Info: Hinweise, Stand der STIKO-Regeln, Quellen, Lizenzen, Version, „Tour ansehen“ und der Link zu diesem Wiki
 
-### Profile
+### Familienprofile
 
 ImpfPass führt auf einem Handy die Impfpässe mehrerer Erwachsener, etwa deinen und den deiner Partnerin oder deines Partners. Jedes Profil hat eigene Impfungen, eigene Angaben für Empfehlungen und eigene Entscheidungen. Empfehlungen berechnet ImpfPass ab 18 Jahren.
 

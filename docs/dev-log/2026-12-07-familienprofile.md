@@ -99,6 +99,12 @@ Erwachsene.
   getrennt, wie bei den Impfungen. Eine Person, die nur erneut gespeichert
   wurde, ohne dass sich ihre Angaben geändert haben, gilt beim Übernehmen
   nicht als geändert.
+- Auffindbarkeit (10.12.2026): Der User fand die Familienprofile in Wiki und
+  README nicht, denn das Wort kam dort nicht vor, und der Abschnitt hieß nur
+  „Profile“. Jetzt nennen die Startseite des Wikis und die Seiten Zweck und
+  Purpose die Familienprofile, der Abschnitt in der Bedienung heißt
+  „Familienprofile“ (englisch „Family profiles“), und die README hat einen
+  eigenen Absatz dazu.
 
 ## Entscheidungen beim Bauen
 
@@ -122,3 +128,7 @@ Erwachsene.
 - Release 1.2.1 mit den Nachzüglern auf „Release machen“ des Users. Der neue
   Wortlaut der GTD-Sammelaktion ist mit seinem Ja zum Push seit dem
   9.12.2026 in der eigenen Fassung.
+- Nach der Release 1.2.1, wenn das Wiki die neuen Überschriften hat: in den
+  Notizen der Release 1.2.0 auf GitHub die Links `Bedienung#profile` und
+  `Using-ImpfPass#profiles` auf `#familienprofile` und `#family-profiles`
+  umstellen (vom User am 10.12.2026 freigegeben).

@@ -9,6 +9,7 @@ What the app offers over the paper card:
 - The app tells you when the next booster is due.
 - It shows which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you, each with its source.
 - When STIKO changes its recommendations, the new rules reach the app by themselves with the next update.
+- With family profiles, one phone also keeps the records of other adults, for example your partner's, and passes them to another phone as a file.
 
 ## Who it is for
 

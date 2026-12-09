@@ -9,6 +9,7 @@ Was die App dem Papier-Impfpass voraushat:
 - Die App sagt dir, wann die nächste Auffrischung fällig ist.
 - Sie zeigt, welche Impfungen die Ständige Impfkommission (STIKO) für dich empfiehlt, jede mit ihrer Fundstelle.
 - Ändert die STIKO ihre Empfehlungen, kommen die neuen Regeln mit dem nächsten Update von selbst in die App.
+- Ein Handy führt mit Familienprofilen auch die Impfpässe weiterer Erwachsener, etwa deiner Partnerin oder deines Partners, und gibt sie als Datei an ein anderes Handy weiter.
 
 ## Für wen
 
