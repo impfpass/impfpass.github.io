@@ -73,6 +73,7 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
     );
   }
   if (status === "unavailable") return <StorageError />;
+  if (status === "stale") return <StorageError stale />;
   const tour = <StartTour enabled={tourOnStart} />;
   if (!person) {
     // Bei der Einrichtung lassen sich Profile von einem anderen Handy übernehmen.

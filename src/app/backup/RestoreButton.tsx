@@ -59,11 +59,8 @@ export function RestoreButton() {
       await actions.restore(backup);
       setDone(true);
     } catch (err) {
-      setError(
-        err instanceof ReloadFailedError
-          ? T.backup.restoredNotShown
-          : T.backup.restoreFailed,
-      );
+      // Gespeichert ist alles; die App bittet dann selbst ums Neuöffnen.
+      if (!(err instanceof ReloadFailedError)) setError(T.backup.restoreFailed);
     }
   }
 

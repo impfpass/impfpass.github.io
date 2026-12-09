@@ -114,6 +114,10 @@ export const T = {
   storageError: {
     title: "Speichern nicht möglich",
     text: "ImpfPass kann auf diesem Gerät keine Daten speichern. Das passiert zum Beispiel im privaten Modus des Browsers. Öffne ImpfPass in einem normalen Fenster.",
+    /** Gespeichert, aber das Neuladen danach ist gescheitert. */
+    staleTitle: "ImpfPass neu öffnen",
+    staleText:
+      "Die Daten sind gespeichert, ImpfPass zeigt aber noch den alten Stand. Schließe ImpfPass ganz und öffne es wieder.",
   },
   setup: {
     title: "Willkommen",
@@ -519,8 +523,6 @@ export const T = {
       backupSummary(date, names, count),
     confirmActionEmpty: "Übernehmen",
     restored: "Die Sicherung wurde wiederhergestellt.",
-    restoredNotShown:
-      "Die Sicherung ist wiederhergestellt, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
     restoreFailed:
       "Die Wiederherstellung hat nicht geklappt. Die bisherigen Daten sind unverändert.",
     errors: {
@@ -578,7 +580,9 @@ export const T = {
       n === 1 ? "1 geänderte Impfung" : `${n} geänderte Impfungen`,
     summaryDuplicates: (n: number) =>
       n === 1 ? "1 doppelte Impfung" : `${n} doppelte Impfungen`,
-    summaryDecisions: (n: number) =>
+    summaryNewDecisions: (n: number) =>
+      n === 1 ? "1 neue Entscheidung" : `${n} neue Entscheidungen`,
+    summaryChangedDecisions: (n: number) =>
       n === 1 ? "1 geänderte Entscheidung" : `${n} geänderte Entscheidungen`,
     summaryDetails: "Angaben geändert",
     summaryNothing: "nichts Neues",
@@ -599,8 +603,6 @@ export const T = {
       n === 1
         ? "Das Profil auf diesem Gerät war schon auf dem neuesten Stand."
         : "Die Profile auf diesem Gerät waren schon auf dem neuesten Stand.",
-    importedNotShown:
-      "Die Übernahme ist gespeichert, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
     importFailed:
       "Die Übernahme hat nicht geklappt. Die bisherigen Daten sind unverändert.",
     toOverview: "Zur Übersicht",

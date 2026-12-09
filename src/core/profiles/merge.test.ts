@@ -144,6 +144,16 @@ it("die neuere Person gewinnt, ohne updatedAt zählt createdAt", () => {
   expect(profileWrites(older, everything(older)).persons).toEqual([]);
 });
 
+it("eine neuere, aber gleiche Person zählt nicht als geändert", () => {
+  const plans = planProfileImport(
+    data([person("p1", { answers: { ...DEFAULT_ANSWERS } })]),
+    data([person("p1", { updatedAt: T1 })]),
+  );
+  expect(plans[0].personNewer).toBe(false);
+  expect(hasChanges(plans[0])).toBe(false);
+  expect(profileWrites(plans, everything(plans)).persons).toEqual([]);
+});
+
 it("die neuere Entscheidung gewinnt, vorhandene ohne Gegenstück bleiben", () => {
   const newer = dec({ kind: "declined", at: T2 });
   const plans = planProfileImport(
@@ -158,6 +168,8 @@ it("die neuere Entscheidung gewinnt, vorhandene ohne Gegenstück bleiben", () =>
     newer,
     dec({ recommendationId: "mmr", at: T0 }),
   ]);
+  // „mmr“ gibt es auf dem Handy noch nicht, „td“ schon.
+  expect(plans[0].newDecisions).toBe(1);
   const old = planProfileImport(
     data([person("p1")], [], [dec({ at: T2 })]),
     data([person("p1")], [], [dec({ kind: "declined", at: T1 })]),
@@ -166,7 +178,11 @@ it("die neuere Entscheidung gewinnt, vorhandene ohne Gegenstück bleiben", () =>
 });
 
 it("eine doppelt eingetragene Impfung wird zusammengelegt", () => {
-  const mine = vacc("b-local", { label: "Grippe", updatedAt: T1, createdAt: T0 });
+  const mine = vacc("b-local", {
+    label: "Grippe",
+    updatedAt: T1,
+    createdAt: T0,
+  });
   const theirs = vacc("a-file", { batch: "X1", updatedAt: T2, createdAt: T1 });
   const plans = planProfileImport(
     data([person("p1")], [mine]),
@@ -287,7 +303,7 @@ it("nicht gewählte Profile ergeben keine Schreibvorgänge", () => {
 it("hasChanges ist false, wenn nichts neu oder neuer ist", () => {
   const same = data([person("p1")], [vacc("v1")], [dec()]);
   expect(hasChanges(planProfileImport(same, same)[0])).toBe(false);
-  expect(
-    hasChanges(planProfileImport(data([]), data([person("p1")]))[0]),
-  ).toBe(true);
+  expect(hasChanges(planProfileImport(data([]), data([person("p1")]))[0])).toBe(
+    true,
+  );
 });

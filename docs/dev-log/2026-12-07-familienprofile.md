@@ -90,6 +90,15 @@ Erwachsene.
   dem Zustand der App (`vaccinationCounts`) statt bei jeder Änderung die
   Datenbank zu lesen. Die GTD-Sammelaktion für Arztfragen spricht nicht mehr
   in der Ich-Form; sie nennt die Person beim Namen.
+- Durchsicht der Nachzügler durch einen frischen Prüfer, nichts Kritisches
+  oder Wichtiges; seine Kleinigkeiten sind gleich erledigt. Scheitert nach
+  Übernahme oder Wiederherstellung erst das Neuladen, geht die App in den
+  Zustand `stale` und zeigt nur noch „ImpfPass neu öffnen“. Sonst könnte
+  man mit dem alten Stand weiterarbeiten und dabei die gerade gespeicherten
+  Daten überschreiben. Neue und geänderte Entscheidungen zählt die Vorschau
+  getrennt, wie bei den Impfungen. Eine Person, die nur erneut gespeichert
+  wurde, ohne dass sich ihre Angaben geändert haben, gilt beim Übernehmen
+  nicht als geändert.
 
 ## Entscheidungen beim Bauen
 

@@ -42,7 +42,11 @@ import {
 import { ReloadFailedError } from "./reloadFailed";
 
 export interface AppData {
-  status: "loading" | "ready" | "unavailable";
+  /**
+   * `stale`: Ein Schreiben hat geklappt, das Neuladen danach nicht. Die
+   * Daten im Zustand sind veraltet und dürfen nicht mehr gespeichert werden.
+   */
+  status: "loading" | "ready" | "unavailable" | "stale";
   /** Alle Profile auf dem Gerät, nach createdAt sortiert. */
   persons: Person[];
   /** Zahl der Impfungen je Profil, nach `personId`; ohne Impfungen fehlt es. */
@@ -98,7 +102,8 @@ export interface AppData {
     deletePerson(id: string): Promise<void>;
     /**
      * Schreibt übernommene Profile (alle oder keine) und lädt neu. Scheitert
-     * erst das Neuladen, wirft es ReloadFailedError.
+     * erst das Neuladen, wirft es ReloadFailedError, und `status` wird
+     * `stale`.
      */
     importProfiles(w: ProfileWrites): Promise<void>;
     saveVaccination(v: Vaccination): Promise<void>;
@@ -115,7 +120,10 @@ export interface AppData {
     /** Leert die Hinweise im Regel-Stand. */
     dismissNotices(): Promise<void>;
     saveSettings(s: Settings): Promise<void>;
-    /** Scheitert erst das Neuladen nach dem Ersetzen, wirft es ReloadFailedError. */
+    /**
+     * Scheitert erst das Neuladen nach dem Ersetzen, wirft es
+     * ReloadFailedError, und `status` wird `stale`.
+     */
     restore(b: BackupFile): Promise<void>;
     /** Alle gespeicherten Daten für eine Sicherung. */
     exportData(): Promise<BackupData>;
@@ -160,15 +168,6 @@ function withActive(settings: Settings, id: string | undefined): Settings {
   if (id === undefined) delete next.activePersonId;
   else next.activePersonId = id;
   return next;
-}
-
-/** Neu laden nach einem Schreiben, das schon geklappt hat. */
-async function reloadAfterWrite(repo: Repository): Promise<Loaded> {
-  try {
-    return await loadAll(repo);
-  } catch (err) {
-    throw new ReloadFailedError(err);
-  }
 }
 
 /** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
@@ -516,6 +515,16 @@ export function AppDataProvider(props: {
     [requireRepo, adoptStoredRuleState, person, persons, settings],
   );
 
+  /** Neu laden nach einem Schreiben, das schon geklappt hat. */
+  const reloadAfterWrite = useCallback(async (r: Repository) => {
+    try {
+      return await loadAll(r);
+    } catch (err) {
+      setState((s) => ({ ...s, status: "stale" }));
+      throw new ReloadFailedError(err);
+    }
+  }, []);
+
   const importProfiles = useCallback(
     async (w: ProfileWrites) => {
       const r = requireRepo();
@@ -528,7 +537,7 @@ export function AppDataProvider(props: {
         restoreCount: s.restoreCount + 1,
       }));
     },
-    [requireRepo, adoptStoredRuleState],
+    [requireRepo, adoptStoredRuleState, reloadAfterWrite],
   );
 
   const saveVaccination = useCallback(
@@ -666,7 +675,7 @@ export function AppDataProvider(props: {
         restoreCount: s.restoreCount + 1,
       }));
     },
-    [requireRepo, adoptStoredRuleState],
+    [requireRepo, adoptStoredRuleState, reloadAfterWrite],
   );
 
   const exportData = useCallback(

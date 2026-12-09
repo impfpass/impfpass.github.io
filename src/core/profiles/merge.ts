@@ -14,7 +14,10 @@ export interface ProfilePlan {
   /** Die Person aus der Datei. */
   person: Person;
   isNew: boolean;
-  /** Nur bei !isNew: Die Person aus der Datei ist neuer. */
+  /**
+   * Nur bei !isNew: Die Person aus der Datei ist neuer und hat andere
+   * Angaben. Ein bloß erneutes Speichern ohne Änderung zählt nicht.
+   */
   personNewer: boolean;
   /** Nur bei isNew: vorhandenes Profil mit gleichem Namen und Geburtsdatum. */
   sameNameAs: Person | null;
@@ -31,6 +34,8 @@ export interface ProfilePlan {
   ambiguous: Vaccination[];
   /** Neu oder neuer. */
   decisions: Decision[];
+  /** Wie viele von `decisions` es auf dem Handy noch nicht gibt. */
+  newDecisions: number;
 }
 
 export interface ImportChoice {
@@ -42,6 +47,23 @@ export interface ImportChoice {
 const time = (iso: string) => Date.parse(iso);
 const personTime = (p: Person) => time(p.updatedAt ?? p.createdAt);
 const decisionKey = (d: Decision) => `${d.personId}\u0000${d.recommendationId}`;
+
+/** JSON mit sortierten Schlüsseln, damit die Reihenfolge nicht zählt. */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : v,
+  );
+}
+
+/** Gleiche Angaben, ohne Rücksicht auf die Zeitpunkte. */
+function sameDetails(a: Person, b: Person): boolean {
+  const details = (p: Person) => ({ ...p, createdAt: "", updatedAt: "" });
+  return stableJson(details(a)) === stableJson(details(b));
+}
 
 export function planProfileImport(
   local: ProfileData,
@@ -62,7 +84,9 @@ export function planProfileImport(
 
     const changed = theirs.filter((v) => {
       const existing = localById.get(v.id);
-      return existing !== undefined && time(v.updatedAt) > time(existing.updatedAt);
+      return (
+        existing !== undefined && time(v.updatedAt) > time(existing.updatedAt)
+      );
     });
 
     const unmatched = theirs.filter((v) => !localById.has(v.id));
@@ -100,7 +124,10 @@ export function planProfileImport(
     return {
       person,
       isNew: mine === undefined,
-      personNewer: mine !== undefined && personTime(person) > personTime(mine),
+      personNewer:
+        mine !== undefined &&
+        personTime(person) > personTime(mine) &&
+        !sameDetails(person, mine),
       sameNameAs:
         mine !== undefined
           ? null
@@ -114,6 +141,8 @@ export function planProfileImport(
       duplicates,
       ambiguous,
       decisions,
+      newDecisions: decisions.filter((d) => !localDecisions.has(decisionKey(d)))
+        .length,
     };
   });
 }
@@ -132,7 +161,13 @@ function mergePair({ incoming, local }: DuplicatePair): {
   const id = incoming.id < local.id ? incoming.id : local.id;
   const diff = time(incoming.updatedAt) - time(local.updatedAt);
   const winner =
-    diff > 0 ? incoming : diff < 0 ? local : id === incoming.id ? incoming : local;
+    diff > 0
+      ? incoming
+      : diff < 0
+        ? local
+        : id === incoming.id
+          ? incoming
+          : local;
   const createdAt =
     time(incoming.createdAt) < time(local.createdAt)
       ? incoming.createdAt

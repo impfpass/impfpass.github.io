@@ -157,7 +157,8 @@ function questions(
 
 /**
  * Alle bekannten Erinnerungen einer Person, sofort zuerst, dann nach Tag.
- * Der Name steht nur im Titel, die ref hängt nicht an ihm.
+ * Der Name steht im Titel, bei den Arztfragen auch in der Beschreibung; die
+ * ref hängt nicht an ihm.
  */
 export function remindersFor(input: {
   personId: string;

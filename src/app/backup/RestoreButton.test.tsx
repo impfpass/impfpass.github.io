@@ -86,11 +86,11 @@ it("gültige Datei: Rückfrage, dann ersetzt", async () => {
   ).toBeTruthy();
 });
 
-it("klappt das Ersetzen und scheitert erst das Neuladen, sagt die Meldung, dass wiederhergestellt ist", async () => {
+it("klappt das Ersetzen und scheitert erst das Neuladen, meldet es kein Scheitern und sperrt den alten Stand", async () => {
   await seed({ vaccinations: [testVaccination()] });
   const user = userEvent.setup();
   let replaced = false;
-  await renderWithData(<RestoreButton />, "/", {
+  const { data } = await renderWithData(<RestoreButton />, "/", {
     open: async () => {
       const repo = await openRepository();
       return {
@@ -123,9 +123,8 @@ it("klappt das Ersetzen und scheitert erst das Neuladen, sagt die Meldung, dass 
   await screen.findByRole("alertdialog");
   await user.click(screen.getByRole("button", { name: "Ersetzen" }));
 
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Die Sicherung ist wiederhergestellt, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
-  );
+  await waitFor(() => expect(data().status).toBe("stale"));
+  expect(screen.queryByText(/nicht geklappt/)).toBeNull();
   const persons = await (await openRepository()).getPersons();
   expect(persons.map((p) => p.id)).toEqual(["p9"]);
 });

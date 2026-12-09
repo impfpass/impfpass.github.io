@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBackup, serializeBackup } from "@/core/formats/backup";
 import {
@@ -18,6 +18,7 @@ import {
   testPerson,
   testVaccination,
 } from "@/test/helpers";
+import { App } from "../App";
 import { ImportProfilesScreen } from "./ImportProfilesScreen";
 
 const LATER = "2026-12-01T10:00:00.000Z";
@@ -79,7 +80,7 @@ it("zeigt für jedes Profil der Datei, was neu oder geändert ist", async () => 
   await upload(
     user,
     profileFile(
-      [testPerson({ updatedAt: LATER }), ben],
+      [testPerson({ updatedAt: LATER, bloodGroup: "A" }), ben],
       [
         testVaccination({ label: "Boostrix", updatedAt: LATER }),
         testVaccination({
@@ -132,8 +133,17 @@ it("ein Profil ohne Änderungen heißt „nichts Neues“", async () => {
   expect(block("Christa").textContent).toContain("nichts Neues");
 });
 
-it("sind nur Entscheidungen neuer, nennt die Zusammenfassung die Entscheidungen", async () => {
-  await seed({ vaccinations: [testVaccination()] });
+it("sind nur Entscheidungen neu oder neuer, nennt die Zusammenfassung die Entscheidungen", async () => {
+  const decision = (recommendationId: string, at: string): Decision => ({
+    personId: "p1",
+    recommendationId,
+    kind: "declined",
+    at,
+  });
+  await seed({
+    vaccinations: [testVaccination()],
+    decisions: [decision("hepatitis_b", "2026-11-26T10:00:00.000Z")],
+  });
   const user = userEvent.setup();
   await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
 
@@ -142,19 +152,14 @@ it("sind nur Entscheidungen neuer, nennt die Zusammenfassung die Entscheidungen"
     profileFile(
       [testPerson()],
       [testVaccination()],
-      [
-        {
-          personId: "p1",
-          recommendationId: "hepatitis_b",
-          kind: "declined",
-          at: LATER,
-        },
-      ],
+      [decision("hepatitis_b", LATER), decision("varicella", LATER)],
     ),
   );
 
   await screen.findByRole("button", { name: "Übernehmen" });
-  expect(block("Christa").textContent).toContain("1 geänderte Entscheidung");
+  expect(block("Christa").textContent).toContain(
+    "1 neue Entscheidung, 1 geänderte Entscheidung",
+  );
   expect(block("Christa").textContent).not.toContain("Angaben");
 });
 
@@ -308,31 +313,44 @@ it("ändert sich an keinem gewählten Profil etwas, sagt die Meldung das", async
   ).toBeTruthy();
 });
 
-it("klappt das Schreiben und scheitert erst das Neuladen, sagt die Meldung, dass gespeichert ist", async () => {
+it("klappt das Schreiben und scheitert erst das Neuladen, bittet ImpfPass ums Neuöffnen", async () => {
   await seed({});
   const user = userEvent.setup();
   let written = false;
-  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen", {
-    open: async () => {
-      const repo = await openRepository();
-      return {
-        ...repo,
-        applyProfileWrites: async (w) => {
-          await repo.applyProfileWrites(w);
-          written = true;
-        },
-        exportAll: () =>
-          written ? Promise.reject(new Error("kaputt")) : repo.exportAll(),
-      };
-    },
-  });
+  window.location.hash = "#/profile/uebernehmen";
+  render(
+    <App
+      tourOnStart={false}
+      open={async () => {
+        const repo = await openRepository();
+        return {
+          ...repo,
+          applyProfileWrites: async (w) => {
+            await repo.applyProfileWrites(w);
+            written = true;
+          },
+          exportAll: () =>
+            written ? Promise.reject(new Error("kaputt")) : repo.exportAll(),
+        };
+      }}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Profile übernehmen" });
 
   await upload(user, profileFile([ben]));
   await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
 
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Die Übernahme ist gespeichert, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
+  // Der alte Stand bleibt nicht bedienbar, sonst überschriebe er die Daten.
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "ImpfPass neu öffnen",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Die Daten sind gespeichert, ImpfPass zeigt aber noch den alten Stand. Schließe ImpfPass ganz und öffne es wieder.",
   );
+  expect(screen.queryByRole("button", { name: "Übernehmen" })).toBeNull();
   const persons = await (await openRepository()).getPersons();
   expect(persons.map((p) => p.id).sort()).toEqual(["p1", "p2"]);
 });

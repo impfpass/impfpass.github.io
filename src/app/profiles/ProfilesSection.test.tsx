@@ -172,7 +172,8 @@ it("die Zahl der Impfungen in der Rückfrage liest die Datenbank nicht erneut", 
       "Ben und 1 Impfung werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
     ),
   ).toBeTruthy();
-  // Einmal beim Laden der App, sonst nicht.
+  // Einmal beim Laden der App. Liest künftig ein anderer Abschnitt der
+  // Einstellungen beim Öffnen, zählt das hier mit.
   expect(reads).toBe(1);
 });
 

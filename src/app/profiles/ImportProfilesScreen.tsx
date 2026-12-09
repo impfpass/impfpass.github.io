@@ -35,8 +35,11 @@ function summary(plan: ProfilePlan): string {
     parts.push(T.profiles.summaryChanged(plan.changed.length));
   if (plan.duplicates.length > 0)
     parts.push(T.profiles.summaryDuplicates(plan.duplicates.length));
-  if (plan.decisions.length > 0)
-    parts.push(T.profiles.summaryDecisions(plan.decisions.length));
+  const changedDecisions = plan.decisions.length - plan.newDecisions;
+  if (plan.newDecisions > 0)
+    parts.push(T.profiles.summaryNewDecisions(plan.newDecisions));
+  if (changedDecisions > 0)
+    parts.push(T.profiles.summaryChangedDecisions(changedDecisions));
   if (plan.personNewer) parts.push(T.profiles.summaryDetails);
   return parts.join(", ");
 }
@@ -116,11 +119,9 @@ export function ImportProfilesScreen() {
           chosen: picked.length,
         });
     } catch (err) {
-      setError(
-        err instanceof ReloadFailedError
-          ? T.profiles.importedNotShown
-          : T.profiles.importFailed,
-      );
+      // Gespeichert ist alles; die App bittet dann selbst ums Neuöffnen.
+      if (!(err instanceof ReloadFailedError))
+        setError(T.profiles.importFailed);
     } finally {
       setBusy(false);
     }
