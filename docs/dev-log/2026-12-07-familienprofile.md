@@ -119,5 +119,6 @@ Erwachsene.
 
 ## Offen
 
-- Release 1.2.1 mit den Nachzüglern, sobald der User den Wortlaut der
-  GTD-Sammelaktion und die Release freigibt.
+- Release 1.2.1 mit den Nachzüglern auf „Release machen“ des Users. Der neue
+  Wortlaut der GTD-Sammelaktion ist mit seinem Ja zum Push seit dem
+  9.12.2026 in der eigenen Fassung.

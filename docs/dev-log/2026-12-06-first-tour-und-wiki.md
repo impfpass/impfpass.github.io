@@ -125,9 +125,9 @@ eigenem Test:
   Token des Workflows durch, das Secret `WIKI_TOKEN` ist nicht nötig. Auch
   die Läufe zu 1.1.1 und 1.2.0 haben das Wiki geschrieben.
 
-## Offen
+## Zurückgestellt
 
 - Die Seitenleiste „Contributors“ des Repos zeigt am 9.12.2026 weiter zwei
   Einträge, obwohl die API nur CTeitzel kennt. Das ist ein Zwischenspeicher
-  bei GitHub. Bleibt er, stellt der User einen Antrag beim GitHub-Support;
-  am Code ist dafür nichts zu tun.
+  bei GitHub, den nur der GitHub-Support bereinigen kann; am Code ist dafür
+  nichts zu tun. Der User hat den Punkt am 10.12.2026 zurückgestellt.
