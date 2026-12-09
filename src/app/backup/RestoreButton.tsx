@@ -19,6 +19,7 @@ import {
   type BackupFile,
 } from "@/core/formats/backup";
 import { useAppData } from "../data/AppData";
+import { ReloadFailedError } from "../data/reloadFailed";
 import { T } from "@/texts";
 
 export function RestoreButton() {
@@ -57,8 +58,12 @@ export function RestoreButton() {
     try {
       await actions.restore(backup);
       setDone(true);
-    } catch {
-      setError(T.backup.restoreFailed);
+    } catch (err) {
+      setError(
+        err instanceof ReloadFailedError
+          ? T.backup.restoredNotShown
+          : T.backup.restoreFailed,
+      );
     }
   }
 

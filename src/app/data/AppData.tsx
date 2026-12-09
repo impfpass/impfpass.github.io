@@ -39,11 +39,14 @@ import {
   type ProfileWrites,
   type Repository,
 } from "@/core/storage/repository";
+import { ReloadFailedError } from "./reloadFailed";
 
 export interface AppData {
   status: "loading" | "ready" | "unavailable";
   /** Alle Profile auf dem Gerät, nach createdAt sortiert. */
   persons: Person[];
+  /** Zahl der Impfungen je Profil, nach `personId`; ohne Impfungen fehlt es. */
+  vaccinationCounts: ReadonlyMap<string, number>;
   /** Das angezeigte Profil; die folgenden Angaben beziehen sich auf es. */
   person: Person | null;
   vaccinations: Vaccination[];
@@ -93,7 +96,10 @@ export interface AppData {
      * angelegte der übrigen.
      */
     deletePerson(id: string): Promise<void>;
-    /** Schreibt übernommene Profile (alle oder keine) und lädt neu. */
+    /**
+     * Schreibt übernommene Profile (alle oder keine) und lädt neu. Scheitert
+     * erst das Neuladen, wirft es ReloadFailedError.
+     */
     importProfiles(w: ProfileWrites): Promise<void>;
     saveVaccination(v: Vaccination): Promise<void>;
     deleteVaccination(id: string): Promise<void>;
@@ -109,6 +115,7 @@ export interface AppData {
     /** Leert die Hinweise im Regel-Stand. */
     dismissNotices(): Promise<void>;
     saveSettings(s: Settings): Promise<void>;
+    /** Scheitert erst das Neuladen nach dem Ersetzen, wirft es ReloadFailedError. */
     restore(b: BackupFile): Promise<void>;
     /** Alle gespeicherten Daten für eine Sicherung. */
     exportData(): Promise<BackupData>;
@@ -153,6 +160,15 @@ function withActive(settings: Settings, id: string | undefined): Settings {
   if (id === undefined) delete next.activePersonId;
   else next.activePersonId = id;
   return next;
+}
+
+/** Neu laden nach einem Schreiben, das schon geklappt hat. */
+async function reloadAfterWrite(repo: Repository): Promise<Loaded> {
+  try {
+    return await loadAll(repo);
+  } catch (err) {
+    throw new ReloadFailedError(err);
+  }
 }
 
 /** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
@@ -310,6 +326,13 @@ export function AppDataProvider(props: {
       person ? allVaccinations.filter((v) => v.personId === person.id) : [],
     [person, allVaccinations],
   );
+  const vaccinationCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const v of allVaccinations) {
+      counts.set(v.personId, (counts.get(v.personId) ?? 0) + 1);
+    }
+    return counts;
+  }, [allVaccinations]);
   const decisions = useMemo(
     () => (person ? allDecisions.filter((d) => d.personId === person.id) : []),
     [person, allDecisions],
@@ -329,28 +352,32 @@ export function AppDataProvider(props: {
   const { gtdStates } = state;
   const reminders = useMemo(
     () =>
-      persons
-        .flatMap((p) =>
-          gtdFeature.remindersFor({
-            personId: p.id,
-            personName: p.name,
-            recommendations:
-              p.id === person?.id
-                ? recommendations
-                : evaluate(
-                    p,
-                    allVaccinations.filter((v) => v.personId === p.id),
-                    allDecisions.filter((d) => d.personId === p.id),
-                    today,
-                    rulebook,
-                    { leadMonths, seasonDay },
-                  ),
-            leadMonths,
-            seasonDay,
-            rulebook,
-          }),
-        )
-        .sort(byDay),
+      // Die öffentliche Fassung übergibt nichts und braucht die Empfehlungen
+      // der übrigen Profile nicht.
+      import.meta.env.VITE_EDITION === "public"
+        ? []
+        : persons
+            .flatMap((p) =>
+              gtdFeature.remindersFor({
+                personId: p.id,
+                personName: p.name,
+                recommendations:
+                  p.id === person?.id
+                    ? recommendations
+                    : evaluate(
+                        p,
+                        allVaccinations.filter((v) => v.personId === p.id),
+                        allDecisions.filter((d) => d.personId === p.id),
+                        today,
+                        rulebook,
+                        { leadMonths, seasonDay },
+                      ),
+                leadMonths,
+                seasonDay,
+                rulebook,
+              }),
+            )
+            .sort(byDay),
     [
       persons,
       person,
@@ -493,7 +520,7 @@ export function AppDataProvider(props: {
     async (w: ProfileWrites) => {
       const r = requireRepo();
       await r.applyProfileWrites(w);
-      const loaded = await loadAll(r);
+      const loaded = await reloadAfterWrite(r);
       adoptStoredRuleState(loaded.ruleState);
       setState((s) => ({
         ...s,
@@ -631,7 +658,7 @@ export function AppDataProvider(props: {
       // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD-Stände
       // bleiben; für Profile, die die Sicherung nicht kennt, ergeben sie
       // Rückzüge.
-      const loaded = await loadAll(r);
+      const loaded = await reloadAfterWrite(r);
       adoptStoredRuleState(loaded.ruleState);
       setState((s) => ({
         ...s,
@@ -669,6 +696,7 @@ export function AppDataProvider(props: {
     () => ({
       status,
       persons,
+      vaccinationCounts,
       person,
       vaccinations,
       decisions,
@@ -700,6 +728,7 @@ export function AppDataProvider(props: {
     [
       status,
       persons,
+      vaccinationCounts,
       person,
       vaccinations,
       decisions,

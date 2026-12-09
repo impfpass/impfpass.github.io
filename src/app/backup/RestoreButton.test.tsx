@@ -86,6 +86,50 @@ it("gültige Datei: Rückfrage, dann ersetzt", async () => {
   ).toBeTruthy();
 });
 
+it("klappt das Ersetzen und scheitert erst das Neuladen, sagt die Meldung, dass wiederhergestellt ist", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  let replaced = false;
+  await renderWithData(<RestoreButton />, "/", {
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        replaceAll: async (d) => {
+          await repo.replaceAll(d);
+          replaced = true;
+        },
+        exportAll: () =>
+          replaced ? Promise.reject(new Error("kaputt")) : repo.exportAll(),
+      };
+    },
+  });
+  const other = createBackup(
+    {
+      persons: [testPerson({ id: "p9", name: "Hans" })],
+      vaccinations: [testVaccination({ id: "v9", personId: "p9" })],
+      decisions: [],
+      settings: DEFAULT_SETTINGS,
+    },
+    new Date("2026-11-20T09:00:00Z"),
+  );
+
+  await user.upload(
+    fileInput(),
+    new File([serializeBackup(other)], "sicherung.json", {
+      type: "application/json",
+    }),
+  );
+  await screen.findByRole("alertdialog");
+  await user.click(screen.getByRole("button", { name: "Ersetzen" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Die Sicherung ist wiederhergestellt, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
+  );
+  const persons = await (await openRepository()).getPersons();
+  expect(persons.map((p) => p.id)).toEqual(["p9"]);
+});
+
 it("zu große Datei wird gar nicht erst gelesen", async () => {
   await seed({ vaccinations: [testVaccination()] });
   const user = userEvent.setup();

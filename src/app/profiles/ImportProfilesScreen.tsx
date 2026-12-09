@@ -15,25 +15,29 @@ import {
 } from "@/core/profiles/merge";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { ReloadFailedError } from "../data/reloadFailed";
 import { vaccinationName } from "../format";
 
 type View =
   | { kind: "choose" }
   | { kind: "preview"; plans: ProfilePlan[] }
-  | { kind: "done"; count: number };
+  /** `changed` zählt nur Profile, an denen sich etwas geändert hat. */
+  | { kind: "done"; changed: number; chosen: number };
 
 /** Zusammenfassung eines Profils in der Vorschau, Teile mit „, “ verbunden. */
 function summary(plan: ProfilePlan): string {
   if (!hasChanges(plan)) return T.profiles.summaryNothing;
   if (plan.isNew) return T.profiles.summaryNew(plan.added.length);
   const parts: string[] = [];
-  if (plan.added.length > 0) parts.push(T.profiles.summaryAdded(plan.added.length));
+  if (plan.added.length > 0)
+    parts.push(T.profiles.summaryAdded(plan.added.length));
   if (plan.changed.length > 0)
     parts.push(T.profiles.summaryChanged(plan.changed.length));
   if (plan.duplicates.length > 0)
     parts.push(T.profiles.summaryDuplicates(plan.duplicates.length));
-  if (plan.personNewer || plan.decisions.length > 0)
-    parts.push(T.profiles.summaryDetails);
+  if (plan.decisions.length > 0)
+    parts.push(T.profiles.summaryDecisions(plan.decisions.length));
+  if (plan.personNewer) parts.push(T.profiles.summaryDetails);
   return parts.join(", ");
 }
 
@@ -90,9 +94,8 @@ export function ImportProfilesScreen() {
   }
 
   async function importChosen(plans: ProfilePlan[]) {
-    const personIds = plans
-      .filter((p) => chosen.has(p.person.id))
-      .map((p) => p.person.id);
+    const picked = plans.filter((p) => chosen.has(p.person.id));
+    const personIds = picked.map((p) => p.person.id);
     if (personIds.length === 0) {
       setError(T.profiles.importNone);
       return;
@@ -106,9 +109,18 @@ export function ImportProfilesScreen() {
       );
       // Bei der Einrichtung zeigt die App danach die Übersicht.
       if (setup) navigate("/");
-      else setView({ kind: "done", count: personIds.length });
-    } catch {
-      setError(T.profiles.importFailed);
+      else
+        setView({
+          kind: "done",
+          changed: picked.filter(hasChanges).length,
+          chosen: picked.length,
+        });
+    } catch (err) {
+      setError(
+        err instanceof ReloadFailedError
+          ? T.profiles.importedNotShown
+          : T.profiles.importFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -122,7 +134,11 @@ export function ImportProfilesScreen() {
     return (
       <div className="flex flex-col gap-5">
         {heading}
-        <p role="status">{T.profiles.imported(view.count)}</p>
+        <p role="status">
+          {view.changed > 0
+            ? T.profiles.imported(view.changed)
+            : T.profiles.upToDate(view.chosen)}
+        </p>
         <Button asChild variant="outline">
           <Link href="/">{T.profiles.toOverview}</Link>
         </Button>

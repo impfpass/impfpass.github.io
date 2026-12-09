@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { gtdFeature } from "@/app/gtd/feature";
@@ -24,31 +24,8 @@ const HEADING_ID = "settings-profiles";
 
 /** Abschnitt „Profile“ der Einstellungen: anzeigen, löschen, weitergeben. */
 export function ProfilesSection() {
-  const { status, persons, person, vaccinations, actions } = useAppData();
-  const [counts, setCounts] = useState<Map<string, number>>(new Map());
+  const { persons, vaccinationCounts, person, actions } = useAppData();
   const [problem, setProblem] = useState<string | null>(null);
-
-  // Die Zahl der Impfungen je Profil für die Rückfrage beim Löschen. Die
-  // Impfungen des angezeigten Profils ändern sich hier, die übrigen nur mit
-  // den Profilen.
-  useEffect(() => {
-    if (status !== "ready") return;
-    let current = true;
-    actions
-      .exportData()
-      .then((data) => {
-        if (!current) return;
-        const next = new Map<string, number>();
-        for (const v of data.vaccinations) {
-          next.set(v.personId, (next.get(v.personId) ?? 0) + 1);
-        }
-        setCounts(next);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [status, actions, persons, vaccinations]);
 
   async function show(id: string) {
     setProblem(null);
@@ -123,14 +100,20 @@ export function ProfilesSection() {
                         <AlertDialogTitle>
                           {T.profiles.deleteTitle(p.name)}
                         </AlertDialogTitle>
-                        <AlertDialogDescription>
-                          {T.profiles.deleteText(p.name, counts.get(p.id) ?? 0)}
+                        {/* Ein Element, damit Screenreader beide Sätze vorlesen. */}
+                        <AlertDialogDescription asChild>
+                          <div className="flex flex-col gap-2">
+                            <p>
+                              {T.profiles.deleteText(
+                                p.name,
+                                vaccinationCounts.get(p.id) ?? 0,
+                              )}
+                            </p>
+                            {gtdFeature.profileDeleteNote && (
+                              <p>{gtdFeature.profileDeleteNote}</p>
+                            )}
+                          </div>
                         </AlertDialogDescription>
-                        {gtdFeature.profileDeleteNote && (
-                          <p className="text-base text-muted-foreground">
-                            {gtdFeature.profileDeleteNote}
-                          </p>
-                        )}
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{T.common.cancel}</AlertDialogCancel>

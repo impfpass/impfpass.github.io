@@ -15,7 +15,7 @@ import {
   type Vaccination,
 } from "@/core/model";
 import type { Rulebook } from "@/core/rules/types";
-import { openRepository } from "@/core/storage/repository";
+import { openRepository, type Repository } from "@/core/storage/repository";
 
 export function testPerson(overrides: Partial<Person> = {}): Person {
   return {
@@ -68,12 +68,17 @@ export async function seed(data: {
 /**
  * Rendert einen Bildschirm mit echter Datenanbindung und Hash-Routing.
  * `data()` liefert den jeweils aktuellen Stand von useAppData.
- * `options` geht an den Provider (Test-Regelwerk, fester Tag).
+ * `options` geht an den Provider (Test-Regelwerk, fester Tag, eigener
+ * Speicher).
  */
 export async function renderWithData(
   ui: ReactNode,
   route = "/",
-  options: { rulebook?: Rulebook; today?: ISODate } = {},
+  options: {
+    rulebook?: Rulebook;
+    today?: ISODate;
+    open?: () => Promise<Repository>;
+  } = {},
 ) {
   window.location.hash = route;
   let latest: AppData | null = null;
@@ -82,7 +87,11 @@ export async function renderWithData(
     return null;
   }
   const result = render(
-    <AppDataProvider rulebook={options.rulebook} today={options.today}>
+    <AppDataProvider
+      rulebook={options.rulebook}
+      today={options.today}
+      open={options.open}
+    >
       <Router hook={useHashLocation}>
         {ui}
         <Probe />

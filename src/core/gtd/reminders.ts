@@ -150,7 +150,7 @@ function questions(
     personId,
     day: null,
     title: Q.title(personName),
-    description: Q.description,
+    description: Q.description(personName),
     checklist: [...asked, Q.answer],
   };
 }

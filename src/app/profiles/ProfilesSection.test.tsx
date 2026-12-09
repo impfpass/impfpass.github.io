@@ -53,7 +53,9 @@ it("„Anzeigen“ wechselt das Profil, und die Formulare zeigen dessen Angaben"
   const user = userEvent.setup();
   const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
 
-  await user.click(within(row("Ben")).getByRole("button", { name: "Anzeigen" }));
+  await user.click(
+    within(row("Ben")).getByRole("button", { name: "Anzeigen" }),
+  );
 
   await waitFor(() => expect(data().person?.id).toBe("p2"));
   expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Ben");
@@ -79,7 +81,9 @@ it("Löschen fragt nach, nennt Name und Zahl der Impfungen und löscht erst nach
   const user = userEvent.setup();
   const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
 
-  await user.click(within(row("Christa")).getByRole("button", { name: "Löschen" }));
+  await user.click(
+    within(row("Christa")).getByRole("button", { name: "Löschen" }),
+  );
   let dialog = await screen.findByRole("alertdialog", {
     name: "Profil von Christa löschen?",
   });
@@ -91,7 +95,9 @@ it("Löschen fragt nach, nennt Name und Zahl der Impfungen und löscht erst nach
   await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
   expect(data().persons).toHaveLength(2);
 
-  await user.click(within(row("Christa")).getByRole("button", { name: "Löschen" }));
+  await user.click(
+    within(row("Christa")).getByRole("button", { name: "Löschen" }),
+  );
   dialog = await screen.findByRole("alertdialog");
   await user.click(within(dialog).getByRole("button", { name: "Löschen" }));
 
@@ -119,6 +125,55 @@ it("in der eigenen Fassung nennt die Rückfrage den Rückzug der Erinnerungen", 
       "Das Profil von Ben wird von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
     ),
   ).toBeTruthy();
+});
+
+it("den GTD-Hinweis lesen Screenreader mit der Rückfrage vor", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  const user = userEvent.setup();
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Löschen" }));
+  const dialog = await screen.findByRole("alertdialog");
+  const description = document.getElementById(
+    dialog.getAttribute("aria-describedby")!,
+  )!;
+  expect(description.textContent).toContain(
+    "Das Profil von Ben wird von diesem Gerät gelöscht.",
+  );
+  expect(description.textContent).toContain(
+    "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
+  );
+});
+
+it("die Zahl der Impfungen in der Rückfrage liest die Datenbank nicht erneut", async () => {
+  await seed({
+    persons: [testPerson(), ben],
+    vaccinations: [testVaccination({ id: "b1", personId: "p2" })],
+  });
+  const user = userEvent.setup();
+  let reads = 0;
+  await renderWithData(<SettingsScreen />, "/einstellungen", {
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        exportAll: () => {
+          reads += 1;
+          return repo.exportAll();
+        },
+      };
+    },
+  });
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Löschen" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(
+    within(dialog).getByText(
+      "Ben und 1 Impfung werden von diesem Gerät gelöscht. Zurückholen lässt sich das nur mit einer Sicherung.",
+    ),
+  ).toBeTruthy();
+  // Einmal beim Laden der App, sonst nicht.
+  expect(reads).toBe(1);
 });
 
 it("scheitert das Löschen, bleibt das Profil mit einem Hinweis", async () => {

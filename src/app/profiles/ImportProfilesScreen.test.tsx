@@ -5,7 +5,12 @@ import {
   createProfileFile,
   serializeProfileFile,
 } from "@/core/formats/profiles";
-import { DEFAULT_SETTINGS, type Person, type Vaccination } from "@/core/model";
+import {
+  DEFAULT_SETTINGS,
+  type Decision,
+  type Person,
+  type Vaccination,
+} from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import {
   renderWithData,
@@ -28,9 +33,13 @@ const carl = testPerson({
   createdAt: "2026-11-29T10:00:00.000Z",
 });
 
-function profileFile(persons: Person[], vaccinations: Vaccination[] = []) {
+function profileFile(
+  persons: Person[],
+  vaccinations: Vaccination[] = [],
+  decisions: Decision[] = [],
+) {
   const f = createProfileFile(
-    { persons, vaccinations, decisions: [], settings: DEFAULT_SETTINGS },
+    { persons, vaccinations, decisions, settings: DEFAULT_SETTINGS },
     persons.map((p) => p.id),
     new Date(LATER),
   );
@@ -73,7 +82,11 @@ it("zeigt für jedes Profil der Datei, was neu oder geändert ist", async () => 
       [testPerson({ updatedAt: LATER }), ben],
       [
         testVaccination({ label: "Boostrix", updatedAt: LATER }),
-        testVaccination({ id: "n1", date: "2011-01-01", diseases: ["measles"] }),
+        testVaccination({
+          id: "n1",
+          date: "2011-01-01",
+          diseases: ["measles"],
+        }),
         testVaccination({ id: "n2", date: "2012-01-01", diseases: ["mumps"] }),
         ...benVaccinations,
       ],
@@ -87,9 +100,9 @@ it("zeigt für jedes Profil der Datei, was neu oder geändert ist", async () => 
   expect(block("Ben").textContent).toContain("neu, 23 Impfungen");
   for (const name of ["Christa", "Ben"]) {
     expect(
-      within(block(name)).getAllByRole("checkbox")[0].getAttribute(
-        "aria-checked",
-      ),
+      within(block(name))
+        .getAllByRole("checkbox")[0]
+        .getAttribute("aria-checked"),
     ).toBe("true");
   }
 });
@@ -117,6 +130,32 @@ it("ein Profil ohne Änderungen heißt „nichts Neues“", async () => {
 
   await screen.findByRole("button", { name: "Übernehmen" });
   expect(block("Christa").textContent).toContain("nichts Neues");
+});
+
+it("sind nur Entscheidungen neuer, nennt die Zusammenfassung die Entscheidungen", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(
+    user,
+    profileFile(
+      [testPerson()],
+      [testVaccination()],
+      [
+        {
+          personId: "p1",
+          recommendationId: "hepatitis_b",
+          kind: "declined",
+          at: LATER,
+        },
+      ],
+    ),
+  );
+
+  await screen.findByRole("button", { name: "Übernehmen" });
+  expect(block("Christa").textContent).toContain("1 geänderte Entscheidung");
+  expect(block("Christa").textContent).not.toContain("Angaben");
 });
 
 it("doppelt eingetragene Impfungen sind zum Zusammenlegen vorausgewählt", async () => {
@@ -241,6 +280,61 @@ it("nicht angekreuzte Profile werden nicht übernommen", async () => {
   ).toBe("#/");
   expect(data().persons.map((p) => p.id)).toEqual(["p1", "p2"]);
   expect(data().person?.id).toBe("p1");
+});
+
+it("die Meldung zählt nur Profile, an denen sich etwas ändert", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(user, profileFile([testPerson(), ben], [testVaccination()]));
+  await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
+
+  expect(await screen.findByText("1 Profil übernommen.")).toBeTruthy();
+});
+
+it("ändert sich an keinem gewählten Profil etwas, sagt die Meldung das", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  const user = userEvent.setup();
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen");
+
+  await upload(user, profileFile([testPerson()], [testVaccination()]));
+  await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
+
+  expect(
+    await screen.findByText(
+      "Das Profil auf diesem Gerät war schon auf dem neuesten Stand.",
+    ),
+  ).toBeTruthy();
+});
+
+it("klappt das Schreiben und scheitert erst das Neuladen, sagt die Meldung, dass gespeichert ist", async () => {
+  await seed({});
+  const user = userEvent.setup();
+  let written = false;
+  await renderWithData(<ImportProfilesScreen />, "/profile/uebernehmen", {
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        applyProfileWrites: async (w) => {
+          await repo.applyProfileWrites(w);
+          written = true;
+        },
+        exportAll: () =>
+          written ? Promise.reject(new Error("kaputt")) : repo.exportAll(),
+      };
+    },
+  });
+
+  await upload(user, profileFile([ben]));
+  await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Die Übernahme ist gespeichert, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
+  );
+  const persons = await (await openRepository()).getPersons();
+  expect(persons.map((p) => p.id).sort()).toEqual(["p1", "p2"]);
 });
 
 it("eine Sicherung als Quelle übernimmt keine Einstellungen", async () => {

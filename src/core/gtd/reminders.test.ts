@@ -55,7 +55,8 @@ describe("remindersFor", () => {
     const reminders = run(recs);
     expect(reminders).toContainEqual(
       expect.objectContaining({
-        title: "Anna: Impfung gegen Gürtelrose, 1. Dosis, Termin beim Arzt ausmachen",
+        title:
+          "Anna: Impfung gegen Gürtelrose, 1. Dosis, Termin beim Arzt ausmachen",
         day: "2026-09-01",
         description:
           "Fällig ab 01.03.2027 (60. Geburtstag) laut STIKO, Stand Epid Bull 4/2026.",
@@ -340,10 +341,11 @@ describe("remindersFor", () => {
     });
     const questionsOf = (reminders: GtdReminder[]) =>
       reminders.find(
-        (r) => r.title === "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
+        (r) =>
+          r.title === "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
       );
 
-    it("fasst alle offenen Fragen in einer Aktion für sofort zusammen", () => {
+    it("fasst alle offenen Fragen in einer Aktion für sofort zusammen, ohne Ich-Form", () => {
       const questions = questionsOf(run([varicella, zoster, hepatitisB]));
       expect(questions).toEqual({
         ref: expect.stringMatching(/^ip-[0-9a-f]{16}$/),
@@ -351,11 +353,11 @@ describe("remindersFor", () => {
         day: null,
         title: "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
         description:
-          "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für dich gilt, entscheidet deine Ärztin oder dein Arzt.",
+          "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für Anna gilt, entscheidet die Ärztin oder der Arzt.",
         checklist: [
           "Gürtelrose schon jetzt?",
-          "Hepatitis B wegen meiner Erkrankung?",
-          "Windpocken: Bluttest, ob ich geschützt bin?",
+          "Hepatitis B wegen einer Erkrankung?",
+          "Windpocken: Bluttest, ob Schutz besteht?",
           "Antworten in ImpfPass eintragen",
         ],
       });

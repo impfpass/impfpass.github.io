@@ -519,6 +519,8 @@ export const T = {
       backupSummary(date, names, count),
     confirmActionEmpty: "Übernehmen",
     restored: "Die Sicherung wurde wiederhergestellt.",
+    restoredNotShown:
+      "Die Sicherung ist wiederhergestellt, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
     restoreFailed:
       "Die Wiederherstellung hat nicht geklappt. Die bisherigen Daten sind unverändert.",
     errors: {
@@ -576,6 +578,8 @@ export const T = {
       n === 1 ? "1 geänderte Impfung" : `${n} geänderte Impfungen`,
     summaryDuplicates: (n: number) =>
       n === 1 ? "1 doppelte Impfung" : `${n} doppelte Impfungen`,
+    summaryDecisions: (n: number) =>
+      n === 1 ? "1 geänderte Entscheidung" : `${n} geänderte Entscheidungen`,
     summaryDetails: "Angaben geändert",
     summaryNothing: "nichts Neues",
     duplicates: (n: number) =>
@@ -591,6 +595,12 @@ export const T = {
       `Es gibt schon ein anderes Profil „${name}“ mit demselben Geburtsdatum. Das gelieferte kommt als eigenes Profil dazu.`,
     imported: (n: number) =>
       n === 1 ? "1 Profil übernommen." : `${n} Profile übernommen.`,
+    upToDate: (n: number) =>
+      n === 1
+        ? "Das Profil auf diesem Gerät war schon auf dem neuesten Stand."
+        : "Die Profile auf diesem Gerät waren schon auf dem neuesten Stand.",
+    importedNotShown:
+      "Die Übernahme ist gespeichert, wird aber noch nicht angezeigt. Bitte öffne ImpfPass neu.",
     importFailed:
       "Die Übernahme hat nicht geklappt. Die bisherigen Daten sind unverändert.",
     toOverview: "Zur Übersicht",
@@ -889,11 +899,12 @@ export const TG = {
     questions: {
       title: (person: string) =>
         `${person}: Beim nächsten Arztbesuch nach Impfungen fragen`,
-      description:
-        "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für dich gilt, entscheidet deine Ärztin oder dein Arzt.",
+      // Die Aktion kann zu jedem Profil gehören, deshalb ohne Ich- und Du-Form.
+      description: (person: string) =>
+        `Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für ${person} gilt, entscheidet die Ärztin oder der Arzt.`,
       earlier: (name: string) => `${name} schon jetzt?`,
-      illness: (name: string) => `${name} wegen meiner Erkrankung?`,
-      serology: (name: string) => `${name}: Bluttest, ob ich geschützt bin?`,
+      illness: (name: string) => `${name} wegen einer Erkrankung?`,
+      serology: (name: string) => `${name}: Bluttest, ob Schutz besteht?`,
       answer: "Antworten in ImpfPass eintragen",
     },
     screen: {

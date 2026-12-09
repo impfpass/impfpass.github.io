@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/core/model";
+import { evaluate } from "@/core/rules/evaluate";
 import { seed, testPerson } from "@/test/helpers";
 import { App } from "./App";
 import { gtdFeature } from "./gtd/feature";
@@ -11,6 +12,12 @@ vi.mock(
   "@/app/gtd/feature",
   async () => await import("@/app/gtd/feature.public"),
 );
+
+// Zählt mit, für wen die App Empfehlungen auswertet.
+vi.mock("@/core/rules/evaluate", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/core/rules/evaluate")>();
+  return { ...actual, evaluate: vi.fn(actual.evaluate) };
+});
 
 const PRIVACY =
   "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.";
@@ -77,7 +84,11 @@ it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", 
   await seed({
     persons: [
       testPerson(),
-      testPerson({ id: "p2", name: "Ben", createdAt: "2026-11-28T10:00:00.000Z" }),
+      testPerson({
+        id: "p2",
+        name: "Ben",
+        createdAt: "2026-11-28T10:00:00.000Z",
+      }),
     ],
   });
   const user = userEvent.setup();
@@ -90,4 +101,28 @@ it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", 
   expect(dialog.textContent).toContain("Das Profil von Ben wird");
   expect(dialog.textContent).not.toMatch(/\bGTD\b/);
   expect(dialog.textContent).not.toContain("Erinnerungen");
+});
+
+it("die öffentliche Fassung wertet nur das angezeigte Profil aus", async () => {
+  vi.stubEnv("VITE_EDITION", "public");
+  try {
+    await seed({
+      persons: [
+        testPerson(),
+        testPerson({
+          id: "p2",
+          name: "Ben",
+          createdAt: "2026-11-28T10:00:00.000Z",
+        }),
+      ],
+    });
+    vi.mocked(evaluate).mockClear();
+    await show("#/", "Übersicht");
+
+    const evaluated = vi.mocked(evaluate).mock.calls.map(([p]) => p.id);
+    expect(evaluated).toContain("p1");
+    expect(evaluated).not.toContain("p2");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
