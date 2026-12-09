@@ -74,6 +74,22 @@ Erwachsene.
   wiederherstellen“ nennt keine Einstellungen mehr, die es in der Einrichtung
   noch nicht gibt. Die Löschfrage sagt bei einem Profil ohne Impfungen „Das
   Profil von … wird von diesem Gerät gelöscht“.
+- Release 1.2.0 (9ea5968) am 9.12.2026.
+- Nachzügler nach der Release (13cf5f2): Der User wollte auch die
+  zurückgestellten Kleinigkeiten erledigt haben und hielt fest, dass eine
+  Release erst kommt, wenn alles sauber ist. Die Vorschau nennt neuere
+  Entscheidungen jetzt eigens („1 geänderte Entscheidung“), „Angaben
+  geändert“ steht nur noch für die Person selbst. „n Profile übernommen“
+  zählt nur Profile, an denen sich etwas geändert hat; ändert sich nichts,
+  heißt es „schon auf dem neuesten Stand“. Klappt das Schreiben und scheitert
+  erst das Neuladen, sagen Übernahme und Wiederherstellung, dass gespeichert
+  ist, statt „unverändert“ (`ReloadFailedError`); die Wiederherstellung hatte
+  denselben Fehler schon vor den Profilen. Der GTD-Hinweis der Löschfrage
+  gehört zur Beschreibung des Dialogs. Die öffentliche Fassung wertet nur das
+  angezeigte Profil aus, und der Abschnitt Profile zählt die Impfungen aus
+  dem Zustand der App (`vaccinationCounts`) statt bei jeder Änderung die
+  Datenbank zu lesen. Die GTD-Sammelaktion für Arztfragen spricht nicht mehr
+  in der Ich-Form; sie nennt die Person beim Namen.
 
 ## Entscheidungen beim Bauen
 
@@ -89,25 +105,10 @@ Erwachsene.
   zum zweiten Versuch und damit zu einem doppelten Profil verleiten.
 - `PROFILES_FORMAT` steht in `backup.ts` und wird aus `profiles.ts`
   weitergereicht, um einen Kreis zwischen den beiden Dateien zu vermeiden.
-- Die Vorschau zeigt „Angaben geändert“ auch, wenn nur Entscheidungen neuer
-  sind. Nach einer Übernahme aus der Einrichtung geht es direkt zur
-  Übersicht.
+- Nach einer Übernahme aus der Einrichtung geht es direkt zur Übersicht.
 - Die Tour bleibt, wie sie ist.
 
 ## Offen
 
-- Release 1.2.0, sobald der User die Notizen auf Deutsch und Englisch und
-  die Wiki-Texte freigegeben hat.
-- Kleinigkeiten aus der Abschlussprüfung, die noch warten:
-  - „Angaben geändert“ steht auch, wenn nur Entscheidungen neuer sind.
-    Sonst meint „Angaben“ die Fragen zu Erkrankung, FSME und Beruf.
-  - „2 Profile übernommen“ zählt unveränderte Profile mit.
-  - Klappt das Schreiben und scheitert erst das Neuladen, meldet die
-    Übernahme, die Daten seien unverändert.
-  - Der GTD-Hinweis in der Löschfrage steht außerhalb der Beschreibung des
-    Dialogs, Screenreader lesen ihn beim Öffnen nicht vor.
-  - Die Empfehlungen aller Profile werden auch in der öffentlichen Fassung
-    ausgewertet, und der Abschnitt Profile liest bei jeder Änderung neu aus
-    der Datenbank.
-  - Die GTD-Sammelaktion spricht in der Ich-Form („meiner Erkrankung“,
-    „für dich“), auch bei anderen Profilen.
+- Release 1.2.1 mit den Nachzüglern, sobald der User den Wortlaut der
+  GTD-Sammelaktion und die Release freigibt.

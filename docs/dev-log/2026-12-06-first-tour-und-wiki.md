@@ -119,13 +119,15 @@ eigenem Test:
   dass die Anleitung entsteht, und verweist aufs README; die Release folgt
   direkt auf den Push. Geändert ist hier nichts.
 
+## Erledigt nach dem Bauen
+
+- Release 1.1.0 am 6.12.2026. Der erste Wiki-Push lief mit dem normalen
+  Token des Workflows durch, das Secret `WIKI_TOKEN` ist nicht nötig. Auch
+  die Läufe zu 1.1.1 und 1.2.0 haben das Wiki geschrieben.
+
 ## Offen
 
-- Der erste echte Wiki-Push kommt mit der Release 1.1.0. Erst dieser Lauf
-  zeigt, ob die Organisation `impfpass` dem Job das Schreiben ins Wiki
-  erlaubt. Wenn nicht, legt der User einen Zugangsschlüssel als Secret
-  `WIKI_TOKEN` an und startet den Lauf neu.
-- Die Seitenleiste „Contributors“ des Repos ansehen: Nach dem Umschreiben der
-  Historie am 5.12. sollte Claude dort nicht mehr stehen.
-- Die Release 1.1.0 selbst, nach der Freigabe der Tour- und Wiki-Texte durch
-  den User.
+- Die Seitenleiste „Contributors“ des Repos zeigt am 9.12.2026 weiter zwei
+  Einträge, obwohl die API nur CTeitzel kennt. Das ist ein Zwischenspeicher
+  bei GitHub. Bleibt er, stellt der User einen Antrag beim GitHub-Support;
+  am Code ist dafür nichts zu tun.
