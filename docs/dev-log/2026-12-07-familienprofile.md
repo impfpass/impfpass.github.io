@@ -105,6 +105,11 @@ Erwachsene.
   Purpose die Familienprofile, der Abschnitt in der Bedienung heißt
   „Familienprofile“ (englisch „Family profiles“), und die README hat einen
   eigenen Absatz dazu.
+- Release 1.2.1 (f07a75e) am 10.12.2026 mit den Korrekturen nach 1.2.0 und
+  den neuen Wiki-Texten. Beide Fassungen zeigen 1.2.1, der Job `wiki` war
+  grün, und die Links von der Startseite des Wikis führen zu den Abschnitten
+  „Familienprofile“ und „Family profiles“. Danach zeigen auch die Notizen der
+  Release 1.2.0 auf diese Abschnitte und nennen den neuen Namen.
 
 ## Entscheidungen beim Bauen
 
@@ -122,13 +127,3 @@ Erwachsene.
   weitergereicht, um einen Kreis zwischen den beiden Dateien zu vermeiden.
 - Nach einer Übernahme aus der Einrichtung geht es direkt zur Übersicht.
 - Die Tour bleibt, wie sie ist.
-
-## Offen
-
-- Release 1.2.1 mit den Nachzüglern auf „Release machen“ des Users. Der neue
-  Wortlaut der GTD-Sammelaktion ist mit seinem Ja zum Push seit dem
-  9.12.2026 in der eigenen Fassung.
-- Nach der Release 1.2.1, wenn das Wiki die neuen Überschriften hat: in den
-  Notizen der Release 1.2.0 auf GitHub die Links `Bedienung#profile` und
-  `Using-ImpfPass#profiles` auf `#familienprofile` und `#family-profiles`
-  umstellen (vom User am 10.12.2026 freigegeben).
