@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ICS-Test" />
+    <title>ICS-Test</title>
+    <style>
+      body {
+        font:
+          18px/1.45 system-ui,
+          sans-serif;
+        max-width: 36rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      button {
+        display: block;
+        width: 100%;
+        min-height: 3rem;
+        margin: 0.5rem 0;
+        font: inherit;
+        text-align: left;
+        padding: 0.5rem 0.75rem;
+      }
+      label {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        min-height: 2.75rem;
+      }
+      #status {
+        font-weight: 600;
+        min-height: 1.5em;
+      }
+      small {
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ICS-Test</h1>
+    <p>
+      Wegwerf-Test: Wie kommt eine Kalenderdatei aus einer Web-App in den
+      Kalender? Die Datei enthält zwei Testtermine am 28.12.2026 und am
+      15.01.2027, jeweils ganztägig mit Alarm um 9 Uhr. Beide heißen
+      „ImpfPass-Test“ und lassen sich danach löschen.
+    </p>
+    <p id="mode"></p>
+
+    <label>
+      <input type="checkbox" id="changed" />
+      Geänderte Fassung (gleiche Termine, anderer Titel)
+    </label>
+
+    <button type="button" id="b1">1. Über das Teilen-Menü</button>
+    <button type="button" id="b2">2. Als Download</button>
+    <button type="button" id="b3">3. Datei direkt öffnen</button>
+    <button type="button" id="b4">4. Als Daten-Link öffnen</button>
+
+    <p id="status" role="status"></p>
+    <p>
+      <small
+        >Bitte jeweils notieren: Welche Nummer, in Safari oder vom
+        Home-Bildschirm, und was ist passiert (Kalender bietet „Hinzufügen“ an,
+        Datei landet in „Dateien“, nichts passiert, Fehlermeldung).</small
+      >
+    </p>
+
+    <script>
+      const pad = (n) => String(n).padStart(2, "0");
+      const status = (text) => {
+        document.getElementById("status").textContent = text;
+      };
+
+      document.getElementById("mode").textContent =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        navigator.standalone
+          ? "Läuft als App vom Home-Bildschirm."
+          : "Läuft im Browser.";
+
+      function stamp() {
+        const d = new Date();
+        return (
+          d.getUTCFullYear() +
+          pad(d.getUTCMonth() + 1) +
+          pad(d.getUTCDate()) +
+          "T" +
+          pad(d.getUTCHours()) +
+          pad(d.getUTCMinutes()) +
+          pad(d.getUTCSeconds()) +
+          "Z"
+        );
+      }
+
+      const escape = (s) =>
+        s
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\n/g, "\\n");
+
+      // Zeilen nach RFC 5545 auf höchstens 75 Bytes falten.
+      function fold(line) {
+        const enc = new TextEncoder();
+        const parts = [];
+        let current = "";
+        let bytes = 0;
+        for (const ch of line) {
+          const size = enc.encode(ch).length;
+          const limit = parts.length === 0 ? 75 : 74;
+          if (bytes + size > limit) {
+            parts.push(current);
+            current = "";
+            bytes = 0;
+          }
+          current += ch;
+          bytes += size;
+        }
+        parts.push(current);
+        return parts.join("\r\n ");
+      }
+
+      function event(n, day, title, changed) {
+        const d = new Date(
+          Date.UTC(
+            +day.slice(0, 4),
+            +day.slice(4, 6) - 1,
+            +day.slice(6, 8) + 1,
+          ),
+        );
+        const end =
+          d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate());
+        return [
+          "BEGIN:VEVENT",
+          `UID:ics-test-${n}@impfpass.github.io`,
+          `DTSTAMP:${stamp()}`,
+          `SEQUENCE:${changed ? 1 : 0}`,
+          `DTSTART;VALUE=DATE:${day}`,
+          `DTEND;VALUE=DATE:${end}`,
+          `SUMMARY:${escape(title)}`,
+          "DESCRIPTION:" +
+            escape(
+              "Testtermin aus dem ICS-Test von ImpfPass. Fällig ab 01.03.2027 laut STIKO.\n\n" +
+                "- Termin beim Arzt ausmachen\n" +
+                "- Termin in den Kalender eintragen, Impfpass mitnehmen\n" +
+                "- Nach der Impfung in ImpfPass eintragen",
+            ),
+          "TRANSP:TRANSPARENT",
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          `DESCRIPTION:${escape(title)}`,
+          "TRIGGER:PT9H",
+          "END:VALARM",
+          "END:VEVENT",
+        ];
+      }
+
+      function ics() {
+        const changed = document.getElementById("changed").checked;
+        const suffix = changed ? " (geändert)" : "";
+        const lines = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//ImpfPass//ICS-Test//DE",
+          "CALSCALE:GREGORIAN",
+          "METHOD:PUBLISH",
+          ...event(
+            1,
+            "20261228",
+            "ImpfPass-Test 1: Grippe-Impfung, Termin ausmachen" + suffix,
+            changed,
+          ),
+          ...event(
+            2,
+            "20270115",
+            "ImpfPass-Test 2: Gürtelrose-Impfung (1. Dosis), Termin ausmachen" +
+              suffix,
+            changed,
+          ),
+          "END:VCALENDAR",
+        ];
+        return lines.map(fold).join("\r\n") + "\r\n";
+      }
+
+      const file = () =>
+        new File([ics()], "impfpass-test.ics", { type: "text/calendar" });
+
+      document.getElementById("b1").addEventListener("click", async () => {
+        const f = file();
+        if (
+          typeof navigator.canShare !== "function" ||
+          !navigator.canShare({ files: [f] })
+        ) {
+          status("1: Teilen-Menü mit Dateien gibt es hier nicht.");
+          return;
+        }
+        try {
+          await navigator.share({ files: [f], title: f.name });
+          status("1: Teilen-Menü geschlossen, Datei weitergegeben.");
+        } catch (e) {
+          status(`1: ${e.name}: ${e.message}`);
+        }
+      });
+
+      document.getElementById("b2").addEventListener("click", () => {
+        const url = URL.createObjectURL(file());
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "impfpass-test.ics";
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        status("2: Download angestoßen.");
+      });
+
+      document.getElementById("b3").addEventListener("click", () => {
+        const url = URL.createObjectURL(file());
+        status("3: Datei wird geöffnet.");
+        window.location.href = url;
+      });
+
+      document.getElementById("b4").addEventListener("click", () => {
+        status("4: Daten-Link wird geöffnet.");
+        window.location.href =
+          "data:text/calendar;charset=utf-8," + encodeURIComponent(ics());
+      });
+    </script>
+  </body>
+</html>
