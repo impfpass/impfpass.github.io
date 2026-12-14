@@ -9,6 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  applyCalendarChanges,
+  calendarEvents,
+  pendingCalendarChanges,
+  remainingInCalendar,
+} from "@/core/calendar/events";
 import { todayISO } from "@/core/dates";
 import type { BackupFile } from "@/core/formats/backup";
 import type { GtdChanges } from "@/core/gtd/handover";
@@ -17,15 +23,21 @@ import { gtdFeature } from "@/app/gtd/feature";
 import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
+  type CalendarChanges,
+  type CalendarEvent,
+  type CalendarState,
   type Decision,
   type GtdState,
   type ISODate,
   type Person,
   type PersonAnswers,
+  type ReminderTarget,
   type RuleState,
   type Settings,
   type Vaccination,
 } from "@/core/model";
+import { remindersFor } from "@/core/reminders/reminders";
+import { reminderTarget as targetOf } from "@/core/reminders/target";
 import { evaluate } from "@/core/rules/evaluate";
 import { activePerson } from "@/core/profiles/active";
 import { RULEBOOK } from "@/core/rules/rulebook";
@@ -39,6 +51,7 @@ import {
   type ProfileWrites,
   type Repository,
 } from "@/core/storage/repository";
+import { T } from "@/texts";
 import { ReloadFailedError } from "./reloadFailed";
 
 export interface AppData {
@@ -67,11 +80,28 @@ export interface AppData {
   /** Das Regelwerk hinter den Empfehlungen, für Stand, Quellen und Angaben zur Regel. */
   rulebook: Rulebook;
   /**
+   * Wohin Erinnerungen gehen; `null` heißt nicht gewählt. Gerechnet und
+   * verglichen wird nur für dieses Ziel, das andere Gedächtnis ruht.
+   */
+  reminderTarget: ReminderTarget | null;
+  /**
    * Erinnerungen für die GTD-App über alle Profile und was davon noch nicht
    * übergeben ist (Plan 4, Familienprofile). `changes` bleibt dasselbe
-   * Objekt, solange sich nichts ändert.
+   * Objekt, solange sich nichts ändert. Ist „GTD“ nicht das Ziel, ist beides
+   * leer: Ein Vergleich mit einer leeren Liste ergäbe Rückzüge für alles.
    */
   gtd: { reminders: GtdReminder[]; changes: GtdChanges };
+  /**
+   * Kalendertermine über alle Profile. `events` gibt es bei Ziel „Kalender“
+   * und ohne Wahl (dann weiß die Oberfläche, ob es etwas anzubieten gibt),
+   * `changes` nur bei Ziel „Kalender“. `remaining` zählt bei jedem Ziel, wie
+   * viele Termine von heute an im Kalender stehen.
+   */
+  calendar: {
+    events: CalendarEvent[];
+    changes: CalendarChanges;
+    remaining: number;
+  };
   /**
    * Zählt Wiederherstellungen und übernommene Profile seit dem Start.
    * Formulare mit eigenem Zustand bauen sich damit neu auf, auch wenn die
@@ -132,6 +162,14 @@ export interface AppData {
      * scheitert das, wirft es, und alles bleibt offen.
      */
     markHandedOver(changes: GtdChanges): Promise<void>;
+    /**
+     * Merkt sich diese Termine als im Kalender, nachdem ihre Datei gespeichert
+     * ist, und räumt verstrichene Einträge weg. Speichert zuerst; scheitert
+     * das, wirft es, und alles bleibt neu.
+     */
+    markCalendarExported(events: CalendarEvent[]): Promise<void>;
+    /** Nimmt Termine heraus, die der Nutzer im Kalender gelöscht hat. */
+    markCalendarRemoved(uids: string[]): Promise<void>;
   };
 }
 
@@ -146,8 +184,20 @@ interface Loaded {
   /** Regel-Stand des angezeigten Profils. */
   ruleState: RuleState | null;
   gtdStates: GtdState[];
+  calendarStates: CalendarState[];
   settings: Settings;
 }
+
+// Feste leere Werte für ein Ziel, das nicht gilt: dieselben Objekte, damit
+// niemand deswegen neu rendert.
+const NO_REMINDERS: GtdReminder[] = [];
+const NO_EVENTS: CalendarEvent[] = [];
+const NO_GTD_CHANGES: GtdChanges = { upserts: [], cancels: [] };
+const NO_CALENDAR_CHANGES: CalendarChanges = {
+  add: [],
+  remove: [],
+  expired: [],
+};
 
 const byCreatedAt = (a: Person, b: Person) =>
   a.createdAt.localeCompare(b.createdAt);
@@ -172,10 +222,11 @@ function withActive(settings: Settings, id: string | undefined): Settings {
 
 /** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
 async function loadAll(repo: Repository): Promise<Loaded> {
-  const [data, settings, gtdStates] = await Promise.all([
+  const [data, settings, gtdStates, calendarStates] = await Promise.all([
     repo.exportAll(),
     repo.getSettings(),
     repo.getAllGtdStates(),
+    repo.getAllCalendarStates(),
   ]);
   const persons = [...data.persons].sort(byCreatedAt);
   const shown = activePerson(persons, settings.activePersonId);
@@ -186,6 +237,7 @@ async function loadAll(repo: Repository): Promise<Loaded> {
     allDecisions: data.decisions,
     ruleState,
     gtdStates,
+    calendarStates,
     settings,
   };
 }
@@ -204,6 +256,7 @@ const INITIAL: State = {
   allDecisions: [],
   ruleState: null,
   gtdStates: [],
+  calendarStates: [],
   settings: DEFAULT_SETTINGS,
   restoreCount: 0,
 };
@@ -348,36 +401,35 @@ export function AppDataProvider(props: {
     [person, vaccinations, decisions, leadMonths, seasonDay, today, rulebook],
   );
 
-  const { gtdStates } = state;
-  const reminders = useMemo(
+  const { gtdStates, calendarStates } = state;
+  const target = targetOf(settings, gtdFeature.available);
+
+  // Die Empfehlungen aller Profile, einmal ausgewertet für beide Ziele. Bei
+  // „Aus“ braucht niemand die der übrigen Profile.
+  const evaluated = useMemo(
     () =>
-      // Die öffentliche Fassung übergibt nichts und braucht die Empfehlungen
-      // der übrigen Profile nicht.
-      import.meta.env.VITE_EDITION === "public"
+      target === "off"
         ? []
-        : persons
-            .flatMap((p) =>
-              gtdFeature.remindersFor({
-                personId: p.id,
-                personName: p.name,
-                recommendations:
-                  p.id === person?.id
-                    ? recommendations
-                    : evaluate(
-                        p,
-                        allVaccinations.filter((v) => v.personId === p.id),
-                        allDecisions.filter((d) => d.personId === p.id),
-                        today,
-                        rulebook,
-                        { leadMonths, seasonDay },
-                      ),
-                leadMonths,
-                seasonDay,
-                rulebook,
-              }),
-            )
-            .sort(byDay),
+        : persons.map((p) => ({
+            personId: p.id,
+            personName: p.name,
+            recommendations:
+              p.id === person?.id
+                ? recommendations
+                : evaluate(
+                    p,
+                    allVaccinations.filter((v) => v.personId === p.id),
+                    allDecisions.filter((d) => d.personId === p.id),
+                    today,
+                    rulebook,
+                    { leadMonths, seasonDay },
+                  ),
+            leadMonths,
+            seasonDay,
+            rulebook,
+          })),
     [
+      target,
       persons,
       person,
       recommendations,
@@ -389,12 +441,45 @@ export function AppDataProvider(props: {
       rulebook,
     ],
   );
-  const gtd = useMemo(
-    () => ({
+  const gtd = useMemo(() => {
+    if (target !== "gtd")
+      return { reminders: NO_REMINDERS, changes: NO_GTD_CHANGES };
+    const reminders = evaluated
+      .flatMap((input) => gtdFeature.remindersFor(input))
+      .sort(byDay);
+    return {
       reminders,
       changes: gtdFeature.pendingChangesAll(reminders, gtdStates),
+    };
+  }, [target, evaluated, gtdStates]);
+  // Ohne Wahl nur die Termine: Daran sieht die Übersicht, ob es etwas
+  // anzubieten gibt.
+  const events = useMemo(
+    () =>
+      target === "calendar" || target === null
+        ? calendarEvents(
+            evaluated.flatMap((input) =>
+              remindersFor(input, T.calendar.reminders),
+            ),
+            today,
+          )
+        : NO_EVENTS,
+    [target, evaluated, today],
+  );
+  const calendarChanges = useMemo(
+    () =>
+      target === "calendar"
+        ? pendingCalendarChanges(events, calendarStates, today)
+        : NO_CALENDAR_CHANGES,
+    [target, events, calendarStates, today],
+  );
+  const calendar = useMemo(
+    () => ({
+      events,
+      changes: calendarChanges,
+      remaining: remainingInCalendar(calendarStates, today),
     }),
-    [reminders, gtdStates],
+    [events, calendarChanges, calendarStates, today],
   );
 
   // Hält den Schnappschuss aktuell und erzeugt nach einem neueren Regelwerk
@@ -657,6 +742,13 @@ export function AppDataProvider(props: {
       ) {
         settings.tourDismissed = device.tourDismissed;
       }
+      // Ebenso das Ziel der Erinnerungen: Sicherungen vor 1.3 kennen es nicht.
+      if (
+        settings.reminderTarget === undefined &&
+        device.reminderTarget !== undefined
+      ) {
+        settings.reminderTarget = device.reminderTarget;
+      }
       await r.replaceAll({
         persons: b.persons,
         vaccinations: b.vaccinations,
@@ -664,9 +756,9 @@ export function AppDataProvider(props: {
         settings,
       });
       // replaceAll hat den Regel-Stand geleert (er gehört nicht in die
-      // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD-Stände
-      // bleiben; für Profile, die die Sicherung nicht kennt, ergeben sie
-      // Rückzüge.
+      // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD- und die
+      // Kalender-Stände bleiben; für Profile, die die Sicherung nicht kennt,
+      // ergeben sie Rückzüge und Termine zum Löschen.
       const loaded = await reloadAfterWrite(r);
       adoptStoredRuleState(loaded.ruleState);
       setState((s) => ({
@@ -701,6 +793,34 @@ export function AppDataProvider(props: {
     [requireRepo, gtdStates],
   );
 
+  /** Schreibt geänderte Kalender-Stände, erst in die Datenbank, dann hierher. */
+  const updateCalendar = useCallback(
+    async (change: { add: CalendarEvent[]; drop: string[] }) => {
+      const { put, remove } = applyCalendarChanges(
+        calendarStates,
+        // Verstrichene Einträge ohne Erinnerung braucht niemand mehr.
+        { add: change.add, drop: [...change.drop, ...calendarChanges.expired] },
+        new Date().toISOString(),
+      );
+      await requireRepo().updateCalendarStates(put, remove);
+      setState((s) => {
+        const byPerson = new Map(s.calendarStates.map((c) => [c.personId, c]));
+        for (const id of remove) byPerson.delete(id);
+        for (const c of put) byPerson.set(c.personId, c);
+        return { ...s, calendarStates: [...byPerson.values()] };
+      });
+    },
+    [requireRepo, calendarStates, calendarChanges],
+  );
+  const markCalendarExported = useCallback(
+    (events: CalendarEvent[]) => updateCalendar({ add: events, drop: [] }),
+    [updateCalendar],
+  );
+  const markCalendarRemoved = useCallback(
+    (uids: string[]) => updateCalendar({ add: [], drop: uids }),
+    [updateCalendar],
+  );
+
   const value = useMemo<AppData>(
     () => ({
       status,
@@ -714,7 +834,9 @@ export function AppDataProvider(props: {
       settings,
       today,
       rulebook,
+      reminderTarget: target,
       gtd,
+      calendar,
       restoreCount: state.restoreCount,
       actions: {
         createPerson,
@@ -732,6 +854,8 @@ export function AppDataProvider(props: {
         restore,
         exportData,
         markHandedOver,
+        markCalendarExported,
+        markCalendarRemoved,
       },
     }),
     [
@@ -746,7 +870,9 @@ export function AppDataProvider(props: {
       settings,
       today,
       rulebook,
+      target,
       gtd,
+      calendar,
       state.restoreCount,
       createPerson,
       updatePerson,
@@ -763,6 +889,8 @@ export function AppDataProvider(props: {
       restore,
       exportData,
       markHandedOver,
+      markCalendarExported,
+      markCalendarRemoved,
     ],
   );
 

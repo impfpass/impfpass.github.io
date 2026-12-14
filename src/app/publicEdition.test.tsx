@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
-import { seed, testPerson } from "@/test/helpers";
+import { renderWithData, seed, testPerson } from "@/test/helpers";
 import { App } from "./App";
 import { gtdFeature } from "./gtd/feature";
 
@@ -64,6 +64,7 @@ it("die Info-Seite nennt den Datenschutz-Satz ohne GTD", async () => {
 });
 
 it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
+  expect(gtdFeature.available).toBe(false);
   expect(gtdFeature.Screen).toBeNull();
   expect(gtdFeature.SettingsSection).toBeNull();
   expect(gtdFeature.profileDeleteNote).toBeNull();
@@ -103,26 +104,68 @@ it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", 
   expect(dialog.textContent).not.toContain("Erinnerungen");
 });
 
-it("die öffentliche Fassung wertet nur das angezeigte Profil aus", async () => {
-  vi.stubEnv("VITE_EDITION", "public");
-  try {
-    await seed({
-      persons: [
-        testPerson(),
-        testPerson({
-          id: "p2",
-          name: "Ben",
-          createdAt: "2026-11-28T10:00:00.000Z",
-        }),
-      ],
-    });
-    vi.mocked(evaluate).mockClear();
-    await show("#/", "Übersicht");
+describe("Erinnerungen in der öffentlichen Fassung", () => {
+  const DAY = "2026-12-13";
+  const persons = [
+    testPerson(),
+    testPerson({
+      id: "p2",
+      name: "Ben",
+      createdAt: "2026-11-28T10:00:00.000Z",
+    }),
+  ];
+  /** Für wen die App Empfehlungen ausgewertet hat. */
+  const evaluated = () => vi.mocked(evaluate).mock.calls.map(([p]) => p.id);
 
-    const evaluated = vi.mocked(evaluate).mock.calls.map(([p]) => p.id);
-    expect(evaluated).toContain("p1");
-    expect(evaluated).not.toContain("p2");
-  } finally {
+  beforeEach(() => {
+    vi.stubEnv("VITE_EDITION", "public");
+    vi.mocked(evaluate).mockClear();
+  });
+  afterEach(() => {
     vi.unstubAllEnvs();
-  }
+  });
+
+  it("in der öffentlichen Fassung zählt reminderTarget gtd als nicht gewählt", async () => {
+    // Review Focus 5: etwa aus einer Sicherung der eigenen Fassung.
+    await seed({
+      persons,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        reminderTarget: "gtd",
+        gtdUrl: "https://gtd.example/impfpass",
+      },
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().reminderTarget).toBeNull();
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+    expect(data().calendar.changes.add).toEqual([]);
+    // Es gäbe etwas anzubieten.
+    expect(data().calendar.events.length).toBeGreaterThan(0);
+  });
+
+  it("die öffentliche Fassung berechnet bei Ziel Kalender Termine für alle Profile", async () => {
+    await seed({
+      persons,
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    const titles = data().calendar.changes.add.map((e) => e.title);
+    expect(titles.some((t) => t.startsWith("Christa: "))).toBe(true);
+    expect(titles.some((t) => t.startsWith("Ben: "))).toBe(true);
+    expect(JSON.stringify(data().calendar.events)).not.toMatch(
+      /\bGTD\b|, Stand /,
+    );
+    expect(evaluated()).toContain("p2");
+  });
+
+  it("bei Ziel Aus wertet die App nur das angezeigte Profil aus", async () => {
+    await seed({
+      persons,
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "off" },
+    });
+    await show("#/", "Übersicht");
+    expect(evaluated()).toContain("p1");
+    expect(evaluated()).not.toContain("p2");
+  });
 });

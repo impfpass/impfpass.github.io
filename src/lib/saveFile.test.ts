@@ -73,3 +73,33 @@ it("ruft mit preferShare false navigator.share nicht auf", async () => {
   expect(share).not.toHaveBeenCalled();
   expect(clicked).toHaveLength(1);
 });
+
+describe("Freigabe der Adresse", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gibt die Adresse ohne Angabe nach 10 Sekunden frei", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", {});
+    stubDownload();
+
+    await saveFile(file, { preferShare: false });
+    vi.advanceTimersByTime(9_999);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:datei");
+  });
+
+  it("gibt die Adresse nach revokeAfterMs frei", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", {});
+    stubDownload();
+
+    await saveFile(file, { preferShare: false, revokeAfterMs: 60_000 });
+    vi.advanceTimersByTime(59_999);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:datei");
+  });
+});

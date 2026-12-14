@@ -8,6 +8,8 @@ import type { remindersFor } from "@/core/gtd/reminders";
  * Alias den Stummel aus `feature.public.ts`. Hier stehen nur Typen.
  */
 export interface GtdFeature {
+  /** Ob diese Fassung an die GTD-App übergeben kann. */
+  available: boolean;
   /** Hinweis auf offene Erinnerungen in Übersicht und Formular. */
   Banner: ComponentType;
   /** Seite unter #/gtd; ohne sie gibt es die Route nicht. */

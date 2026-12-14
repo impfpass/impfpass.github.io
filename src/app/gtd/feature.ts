@@ -12,6 +12,7 @@ import { GtdSettingsSection } from "./GtdSettingsSection";
  * Build zeigt dieser Bezeichner auf `feature.public.ts`.
  */
 export const gtdFeature: GtdFeature = {
+  available: true,
   Banner: GtdBanner,
   Screen: GtdScreen,
   SettingsSection: GtdSettingsSection,

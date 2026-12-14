@@ -7,6 +7,7 @@ import type { GtdFeature } from "./featureTypes";
  * deren Code und Texte nicht im Bundle landen.
  */
 export const gtdFeature: GtdFeature = {
+  available: false,
   Banner: () => null,
   Screen: null,
   SettingsSection: null,

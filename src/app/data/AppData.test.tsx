@@ -7,11 +7,15 @@ import {
   parseBackup,
   serializeBackup,
 } from "@/core/formats/backup";
+import { applyHandoverAll, pendingChangesAll } from "@/core/gtd/handover";
+import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
 import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
+  type CalendarState,
   type RuleState,
   type Settings,
+  type Vaccination,
 } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
@@ -112,6 +116,12 @@ describe("Tagesdatum", () => {
     expect(data().today).toBe("2026-01-15");
   });
 });
+
+/** Mit eingetragener Adresse gilt ohne weitere Wahl das Ziel „GTD“. */
+const GTD_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  gtdUrl: "https://gtd.example/impfpass",
+};
 
 // Test-Regelwerk mit festen Regeln, damit die Tests nicht von den
 // STIKO-Regeln abhängen.
@@ -553,13 +563,13 @@ describe("GTD-Übergabe", () => {
         persons: [testPerson()],
         vaccinations: [],
         decisions: [],
-        settings: DEFAULT_SETTINGS,
+        settings: GTD_SETTINGS,
       },
       new Date("2026-11-27T10:00:00.000Z"),
     );
 
   it("ohne Stand ist alles offen, nach der Übergabe nichts mehr, auch nach neuem Laden", async () => {
-    await seed({});
+    await seed({ settings: GTD_SETTINGS });
     const { data, unmount } = await renderWithData(null, "/", {
       today: GTD_TODAY,
     });
@@ -577,7 +587,7 @@ describe("GTD-Übergabe", () => {
   });
 
   it("eine neue Impfung verschiebt Fälligkeiten: neue Erinnerungen und zurückgezogene", async () => {
-    await seed({});
+    await seed({ settings: GTD_SETTINGS });
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     await act(() => data().actions.markHandedOver(data().gtd.changes));
 
@@ -590,7 +600,7 @@ describe("GTD-Übergabe", () => {
 
   it("nach dem Wiederherstellen derselben Daten ist nichts offen", async () => {
     // Der GTD-Stand bleibt beim Wiederherstellen (Spec Familienprofile).
-    await seed({});
+    await seed({ settings: GTD_SETTINGS });
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     await act(() => data().actions.markHandedOver(data().gtd.changes));
 
@@ -600,10 +610,11 @@ describe("GTD-Übergabe", () => {
   });
 
   it("scheitert das Speichern, bleibt alles offen", async () => {
-    await seed({});
+    await seed({ settings: GTD_SETTINGS });
     const open = async (events?: DatabaseEvents) => ({
       ...(await openRepository(events)),
-      updateGtdStates: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
+      updateGtdStates: () =>
+        Promise.reject(new Error("Speichern fehlgeschlagen")),
     });
     const data = renderProvider({ open, today: GTD_TODAY });
     await waitFor(() => expect(data().status).toBe("ready"));
@@ -636,7 +647,12 @@ describe("Tour-Einstellung beim Wiederherstellen", () => {
     return parseBackup(
       serializeBackup(
         createBackup(
-          { persons: [testPerson()], vaccinations: [], decisions: [], settings },
+          {
+            persons: [testPerson()],
+            vaccinations: [],
+            decisions: [],
+            settings,
+          },
           new Date("2026-12-06T10:00:00Z"),
         ),
       ),
@@ -856,7 +872,10 @@ describe("mehrere Profile", () => {
   });
 
   it("nach deletePerson stehen die übergebenen Erinnerungen als Rückzug an, nach der Übergabe ist der Stand weg", async () => {
-    await seed({ persons: [testPerson(), ben] });
+    await seed({
+      persons: [testPerson(), ben],
+      settings: GTD_SETTINGS,
+    });
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     await act(() => data().actions.markHandedOver(data().gtd.changes));
     const benRefs = refsOf(data(), "p2");
@@ -909,15 +928,18 @@ describe("mehrere Profile", () => {
   });
 
   it("die GTD-Erinnerungen umfassen alle Profile", async () => {
-    await seed({ persons: [testPerson(), ben] });
+    await seed({
+      persons: [testPerson(), ben],
+      settings: GTD_SETTINGS,
+    });
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     const reminders = data().gtd.reminders;
     expect(refsOf(data(), "p1").length).toBeGreaterThan(0);
     expect(refsOf(data(), "p2").length).toBeGreaterThan(0);
     for (const r of reminders) {
-      expect(r.title.startsWith(r.personId === "p1" ? "Christa: " : "Ben: ")).toBe(
-        true,
-      );
+      expect(
+        r.title.startsWith(r.personId === "p1" ? "Christa: " : "Ben: "),
+      ).toBe(true);
     }
     // Sofort zuerst, dann nach Tag, wie in remindersFor.
     const days = reminders.map((r) => r.day ?? "");
@@ -927,17 +949,21 @@ describe("mehrere Profile", () => {
 
   it("nach dem Wiederherstellen ohne ein Profil stehen dessen Erinnerungen als Rückzug an", async () => {
     // Review Focus 5
-    await seed({ persons: [testPerson(), ben] });
+    await seed({
+      persons: [testPerson(), ben],
+      settings: GTD_SETTINGS,
+    });
     const { data } = await renderWithData(null, "/", { today: GTD_TODAY });
     await act(() => data().actions.markHandedOver(data().gtd.changes));
     const benRefs = refsOf(data(), "p2");
+    expect(benRefs.length).toBeGreaterThan(0);
 
     const backup = createBackup(
       {
         persons: [testPerson()],
         vaccinations: [],
         decisions: [],
-        settings: DEFAULT_SETTINGS,
+        settings: GTD_SETTINGS,
       },
       new Date("2026-11-27T10:00:00.000Z"),
     );
@@ -961,5 +987,362 @@ describe("mehrere Profile", () => {
 
     await act(() => data().actions.selectPerson("p1"));
     expect(data().vaccinations).toEqual([]);
+  });
+});
+
+describe("Ziel der Erinnerungen und Kalender", () => {
+  const DAY = "2026-12-13";
+  const WITH_ADDRESS: Settings = {
+    ...DEFAULT_SETTINGS,
+    gtdUrl: "https://gtd.example/impfpass",
+  };
+  const CALENDAR: Settings = {
+    ...DEFAULT_SETTINGS,
+    reminderTarget: "calendar",
+  };
+  const ben = testPerson({
+    id: "p2",
+    name: "Ben",
+    birthDate: "1970-02-01",
+    createdAt: "2026-11-28T10:00:00.000Z",
+  });
+  const NOTHING = { add: [], remove: [], expired: [] };
+  const NO_HANDOVER = { upserts: [], cancels: [] };
+
+  /** Erinnerungen fürs GTD, unabhängig vom Provider berechnet wie vor 1.3. */
+  const gtdRemindersBefore = (vaccinations = [] as Vaccination[]) =>
+    gtdRemindersFor({
+      personId: "p1",
+      personName: "Christa",
+      recommendations: evaluate(
+        testPerson(),
+        vaccinations,
+        [],
+        DAY,
+        RULEBOOK,
+        OPTIONS,
+      ),
+      ...OPTIONS,
+      rulebook: RULEBOOK,
+    });
+  /** Der GTD-Stand, als wäre vor dem Update alles übergeben worden. */
+  const handedOverBefore = () =>
+    applyHandoverAll(
+      [],
+      { upserts: gtdRemindersBefore(), cancels: [] },
+      "2026-12-01T10:00:00.000Z",
+    ).put;
+
+  it("ohne reminderTarget und mit Adresse gilt GTD, und es steht dasselbe an wie vor dem Update", async () => {
+    // Review Focus 1
+    await seed({ settings: WITH_ADDRESS, gtdStates: handedOverBefore() });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().reminderTarget).toBe("gtd");
+    expect(data().gtd.reminders.length).toBeGreaterThan(0);
+    expect(data().gtd.reminders).toEqual(gtdRemindersBefore());
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+    expect(data().calendar.events).toEqual([]);
+    expect(data().calendar.changes).toEqual(NOTHING);
+  });
+
+  it("bei Ziel Kalender ruht das GTD: keine Erinnerungen, keine Rückzüge", async () => {
+    // Review Focus 2
+    await seed({
+      settings: { ...WITH_ADDRESS, reminderTarget: "calendar" },
+      gtdStates: handedOverBefore(),
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().reminderTarget).toBe("calendar");
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+    expect(data().calendar.changes.add.length).toBeGreaterThan(0);
+    expect(data().calendar.changes.add).toEqual(data().calendar.events);
+  });
+
+  it("zurück auf GTD steht nur an, was sich geändert hat", async () => {
+    // Review Focus 2
+    const states = handedOverBefore();
+    await seed({
+      settings: { ...WITH_ADDRESS, reminderTarget: "calendar" },
+      gtdStates: states,
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    const toGtd = () =>
+      act(() =>
+        data().actions.saveSettings({
+          ...data().settings,
+          reminderTarget: "gtd",
+        }),
+      );
+    const toCalendar = () =>
+      act(() =>
+        data().actions.saveSettings({
+          ...data().settings,
+          reminderTarget: "calendar",
+        }),
+      );
+
+    await toGtd();
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+
+    await toCalendar();
+    const vaccination = testVaccination({ date: "2020-05-04" });
+    await act(() => data().actions.saveVaccination(vaccination));
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+
+    await toGtd();
+    const expected = pendingChangesAll(
+      gtdRemindersBefore([vaccination]),
+      states,
+    );
+    expect(data().gtd.changes).toEqual(expected);
+    expect(expected.upserts.length).toBeGreaterThan(0);
+    expect(expected.upserts.length).toBeLessThan(data().gtd.reminders.length);
+    expect(expected.cancels.length).toBeGreaterThan(0);
+  });
+
+  it("bei Ziel Kalender sind Termine aller Profile neu, sortiert nach Tag", async () => {
+    await seed({ persons: [testPerson(), ben], settings: CALENDAR });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    const { events, changes } = data().calendar;
+    expect(events.some((e) => e.title.startsWith("Christa: "))).toBe(true);
+    expect(events.some((e) => e.title.startsWith("Ben: "))).toBe(true);
+    for (const e of events) {
+      expect(
+        e.title.startsWith(e.personId === "p1" ? "Christa: " : "Ben: "),
+      ).toBe(true);
+      expect(e.date > DAY).toBe(true);
+      expect(e.notes).not.toMatch(/GTD|, Stand |Kalender-Aktion/);
+    }
+    const dates = events.map((e) => e.date);
+    expect(dates).toEqual([...dates].sort());
+    expect(changes).toEqual({ add: events, remove: [], expired: [] });
+    expect(data().calendar.remaining).toBe(0);
+  });
+
+  it("markCalendarExported merkt sich die Termine, danach ist nichts mehr neu", async () => {
+    await seed({ settings: CALENDAR });
+    const { data, unmount } = await renderWithData(null, "/", { today: DAY });
+    const count = data().calendar.events.length;
+    expect(count).toBeGreaterThan(0);
+
+    await act(() =>
+      data().actions.markCalendarExported(data().calendar.changes.add),
+    );
+    expect(data().calendar.changes).toEqual(NOTHING);
+    expect(data().calendar.events).toHaveLength(count);
+    expect(data().calendar.remaining).toBe(count);
+    unmount();
+
+    const again = renderProvider({ today: DAY });
+    await waitFor(() => expect(again().status).toBe("ready"));
+    expect(again().calendar.changes).toEqual(NOTHING);
+    expect(again().calendar.remaining).toBe(count);
+  });
+
+  it("leere Änderungen bleiben dasselbe Objekt, solange sich nichts ändert", async () => {
+    await seed({ settings: CALENDAR });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    await act(() =>
+      data().actions.markCalendarExported(data().calendar.changes.add),
+    );
+    const before = data().calendar.changes;
+    const gtdBefore = data().gtd.changes;
+    await act(() => data().actions.dismissNotices());
+    await act(() =>
+      data().actions.saveSettings({ ...data().settings, listSort: "date-asc" }),
+    );
+    expect(data().calendar.changes).toBe(before);
+    expect(data().gtd.changes).toBe(gtdBefore);
+  });
+
+  it("markCalendarExported wirft, wenn das Speichern scheitert, und alles bleibt neu", async () => {
+    await seed({ settings: CALENDAR });
+    const open = async (events?: DatabaseEvents) => ({
+      ...(await openRepository(events)),
+      updateCalendarStates: () =>
+        Promise.reject(new Error("Speichern fehlgeschlagen")),
+    });
+    const data = renderProvider({ open, today: DAY });
+    await waitFor(() => expect(data().status).toBe("ready"));
+    const before = data().calendar.changes;
+    expect(before.add.length).toBeGreaterThan(0);
+
+    await expect(
+      act(() => data().actions.markCalendarExported(before.add)),
+    ).rejects.toThrow();
+    expect(data().calendar.changes).toEqual(before);
+  });
+
+  it("nach einer eingetragenen Impfung steht der Termin unter remove; markCalendarRemoved nimmt ihn heraus", async () => {
+    await seed({ settings: CALENDAR });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    await act(() =>
+      data().actions.markCalendarExported(data().calendar.changes.add),
+    );
+    const tetanus = data().calendar.events.find((e) =>
+      e.title.includes("Tetanus"),
+    )!;
+    expect(tetanus.date).toBe("2026-12-14");
+
+    await act(() =>
+      data().actions.saveVaccination(testVaccination({ date: "2020-05-04" })),
+    );
+    const { add, remove } = data().calendar.changes;
+    expect(remove.map((e) => e.uid)).toContain(tetanus.uid);
+    expect(remove.find((e) => e.uid === tetanus.uid)).toMatchObject({
+      title: tetanus.title,
+      date: "2026-12-14",
+    });
+    // Die Auffrischung 2030 ist ein neuer Termin.
+    expect(add.some((e) => e.title.includes("Tetanus"))).toBe(true);
+
+    await act(() =>
+      data().actions.markCalendarRemoved(remove.map((e) => e.uid)),
+    );
+    expect(data().calendar.changes.remove).toEqual([]);
+    expect(data().calendar.changes.add).toEqual(add);
+  });
+
+  it("verstrichene, weggefallene Einträge räumt das nächste Merken weg", async () => {
+    const stale: CalendarState = {
+      personId: "p1",
+      exported: [
+        {
+          uid: "a".repeat(24),
+          title: "Christa: alt und vorbei",
+          date: "2026-11-01",
+          at: "2026-10-01T10:00:00.000Z",
+        },
+        {
+          uid: "b".repeat(24),
+          title: "Christa: alt, aber noch im Kalender",
+          date: "2027-01-10",
+          at: "2026-10-01T10:00:00.000Z",
+        },
+      ],
+    };
+    await seed({ settings: CALENDAR, calendarStates: [stale] });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().calendar.changes.expired).toEqual(["a".repeat(24)]);
+    expect(data().calendar.changes.remove.map((e) => e.uid)).toEqual([
+      "b".repeat(24),
+    ]);
+    expect(data().calendar.remaining).toBe(1);
+
+    await act(() => data().actions.markCalendarRemoved(["b".repeat(24)]));
+    expect(data().calendar.changes.expired).toEqual([]);
+    expect(data().calendar.changes.remove).toEqual([]);
+    expect(await (await openRepository()).getAllCalendarStates()).toEqual([]);
+  });
+
+  it("ohne Wahl gibt es Termine, aber keine Änderungen", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().reminderTarget).toBeNull();
+    expect(data().calendar.events.length).toBeGreaterThan(0);
+    expect(data().calendar.changes).toEqual(NOTHING);
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+  });
+
+  it("bei Aus gibt es weder Termine noch Änderungen", async () => {
+    await seed({
+      settings: { ...WITH_ADDRESS, reminderTarget: "off" },
+      gtdStates: handedOverBefore(),
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().reminderTarget).toBe("off");
+    expect(data().calendar.events).toEqual([]);
+    expect(data().calendar.changes).toEqual(NOTHING);
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual(NO_HANDOVER);
+    // Die Empfehlungen der Übersicht gibt es weiter.
+    expect(data().recommendations.length).toBeGreaterThan(0);
+  });
+
+  it("remaining zählt die Termine im Kalender auch bei anderem Ziel", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "off" },
+      calendarStates: [
+        {
+          personId: "p1",
+          exported: [
+            { uid: "a".repeat(24), title: "A", date: "2026-12-12", at },
+            { uid: "b".repeat(24), title: "B", date: "2026-12-13", at },
+          ],
+        },
+        {
+          personId: "p9",
+          exported: [
+            { uid: "c".repeat(24), title: "C", date: "2027-09-01", at },
+          ],
+        },
+      ],
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(data().calendar.remaining).toBe(2);
+    expect(data().calendar.changes).toEqual(NOTHING);
+  });
+
+  describe("Wiederherstellen", () => {
+    const fileWith = (settings: Settings) =>
+      parseBackup(
+        serializeBackup(
+          createBackup(
+            {
+              persons: [testPerson()],
+              vaccinations: [],
+              decisions: [],
+              settings,
+            },
+            new Date("2026-12-12T10:00:00Z"),
+          ),
+        ),
+      );
+
+    it("behält die Kalender-Stände", async () => {
+      await seed({ settings: CALENDAR });
+      const { data } = await renderWithData(null, "/", { today: DAY });
+      await act(() =>
+        data().actions.markCalendarExported(data().calendar.changes.add),
+      );
+      const count = data().calendar.remaining;
+
+      await act(() => data().actions.restore(fileWith(CALENDAR)));
+      expect(data().calendar.changes).toEqual(NOTHING);
+      expect(data().calendar.remaining).toBe(count);
+    });
+
+    it("behält das Ziel des Geräts, wenn die Sicherung keins kennt", async () => {
+      await seed({ settings: CALENDAR });
+      const { data } = await renderWithData(null, "/", { today: DAY });
+      await act(() => data().actions.restore(fileWith(DEFAULT_SETTINGS)));
+      expect(data().settings.reminderTarget).toBe("calendar");
+      expect(data().reminderTarget).toBe("calendar");
+      expect(
+        (await (await openRepository()).getSettings()).reminderTarget,
+      ).toBe("calendar");
+    });
+
+    it("ohne Ziel auf dem Gerät und in der Sicherung bleibt es nicht gewählt", async () => {
+      await seed({});
+      const { data } = await renderWithData(null, "/", { today: DAY });
+      await act(() => data().actions.restore(fileWith(DEFAULT_SETTINGS)));
+      expect("reminderTarget" in data().settings).toBe(false);
+      expect(data().reminderTarget).toBeNull();
+    });
+
+    it("übernimmt das Ziel aus der Sicherung", async () => {
+      await seed({ settings: CALENDAR });
+      const { data } = await renderWithData(null, "/", { today: DAY });
+      await act(() =>
+        data().actions.restore(
+          fileWith({ ...DEFAULT_SETTINGS, reminderTarget: "off" }),
+        ),
+      );
+      expect(data().reminderTarget).toBe("off");
+    });
   });
 });

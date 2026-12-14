@@ -4,10 +4,17 @@ export type SaveResult = "shared" | "downloaded" | "cancelled";
  * Gibt eine Datei aus. Mit `preferShare` (Standard) zuerst über das
  * Teilen-Menü, etwa auf dem iPhone nach „Dateien“, sonst als Download. Die
  * PC-App übergibt `false`, damit Windows sein Teilen-Fenster nicht öffnet.
+ *
+ * `revokeAfterMs`: wie lange die Adresse eines Downloads gültig bleibt. Der
+ * Kalender-Export hält sie länger, weil die Vorschau des iPhone-Kalenders
+ * offen bleiben kann.
  */
 export async function saveFile(
   file: File,
-  { preferShare = true }: { preferShare?: boolean } = {},
+  {
+    preferShare = true,
+    revokeAfterMs = 10_000,
+  }: { preferShare?: boolean; revokeAfterMs?: number } = {},
 ): Promise<SaveResult> {
   if (
     preferShare &&
@@ -37,7 +44,7 @@ export async function saveFile(
     a.remove();
   } finally {
     // Erst nach dem Start des Downloads freigeben.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setTimeout(() => URL.revokeObjectURL(url), revokeAfterMs);
   }
   return "downloaded";
 }
