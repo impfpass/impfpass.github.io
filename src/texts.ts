@@ -24,6 +24,38 @@ function backupSummary(
   return `Die Sicherung vom ${date}${forWhom} enthält ${count} ${count === 1 ? "Impfung" : "Impfungen"}.`;
 }
 
+/**
+ * Texte der Erinnerungen, die für jedes Ziel gleich sind. Sie landen in der
+ * GTD-App und im Kalender; wer sie ändert, ändert die Übergabe ans GTD.
+ */
+const REMINDER_ITEMS = {
+  title: (person: string, name: string, detail: string) =>
+    `${person}: Impfung gegen ${name}${detail}, Termin beim Arzt ausmachen`,
+  dose: (n: number) => `, ${n}. Dosis`,
+  booster: ", Auffrischung",
+  season: (label: string) => `, Saison ${label}`,
+  dueFrom: (date: string) => `Fällig ab ${date}`,
+  dueFromAge: (date: string, age: number) =>
+    `Fällig ab ${date} (${age}. Geburtstag)`,
+  dueNow: "Jetzt fällig",
+  earliest: (date: string) => `Frühestens ab ${date}`,
+  latest: (date: string) => `, spätestens bis ${date}`,
+  seasonYearly: (label: string) => `Jährliche Impfung für die Saison ${label}`,
+  seasonEarliest: (date: string) => `, frühestens ab ${date}`,
+};
+
+const REMINDER_QUESTIONS = {
+  title: (person: string) =>
+    `${person}: Beim nächsten Arztbesuch nach Impfungen fragen`,
+  // Die Aktion kann zu jedem Profil gehören, deshalb ohne Ich- und Du-Form.
+  description: (person: string) =>
+    `Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für ${person} gilt, entscheidet die Ärztin oder der Arzt.`,
+  earlier: (name: string) => `${name} schon jetzt?`,
+  illness: (name: string) => `${name} wegen einer Erkrankung?`,
+  serology: (name: string) => `${name}: Bluttest, ob Schutz besteht?`,
+  answer: "Antworten in ImpfPass eintragen",
+};
+
 export const T = {
   app: {
     name: "ImpfPass",
@@ -837,6 +869,23 @@ So füllst du die Felder:
       corrupt: "Die Übertragung ist beschädigt. Erzeuge sie am PC neu.",
     },
   },
+  // Erinnerungen im Kalender (Entwurf vom 13.12.2026).
+  calendar: {
+    // Texte der Termine. Kein „, Stand “: Daran erkennt die Prüfung der
+    // öffentlichen Fassung die eigene.
+    reminders: {
+      items: {
+        ...REMINDER_ITEMS,
+        source: (edition: string) => ` laut STIKO (${edition}).`,
+        checklist: [
+          "Termin beim Arzt ausmachen",
+          "Impfpass zum Termin mitnehmen",
+          "Nach der Impfung in ImpfPass eintragen",
+        ],
+      },
+      questions: REMINDER_QUESTIONS,
+    },
+  },
 } as const;
 
 /**
@@ -877,20 +926,7 @@ export const TG = {
         : `${n} Erinnerungen noch nicht im GTD`,
     open: "Ins GTD übernehmen",
     items: {
-      title: (person: string, name: string, detail: string) =>
-        `${person}: Impfung gegen ${name}${detail}, Termin beim Arzt ausmachen`,
-      dose: (n: number) => `, ${n}. Dosis`,
-      booster: ", Auffrischung",
-      season: (label: string) => `, Saison ${label}`,
-      dueFrom: (date: string) => `Fällig ab ${date}`,
-      dueFromAge: (date: string, age: number) =>
-        `Fällig ab ${date} (${age}. Geburtstag)`,
-      dueNow: "Jetzt fällig",
-      earliest: (date: string) => `Frühestens ab ${date}`,
-      latest: (date: string) => `, spätestens bis ${date}`,
-      seasonYearly: (label: string) =>
-        `Jährliche Impfung für die Saison ${label}`,
-      seasonEarliest: (date: string) => `, frühestens ab ${date}`,
+      ...REMINDER_ITEMS,
       source: (edition: string) => ` laut STIKO, Stand ${edition}.`,
       checklist: [
         "Termin beim Arzt ausmachen",
@@ -898,17 +934,7 @@ export const TG = {
         "Nach der Impfung in ImpfPass eintragen",
       ],
     },
-    questions: {
-      title: (person: string) =>
-        `${person}: Beim nächsten Arztbesuch nach Impfungen fragen`,
-      // Die Aktion kann zu jedem Profil gehören, deshalb ohne Ich- und Du-Form.
-      description: (person: string) =>
-        `Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für ${person} gilt, entscheidet die Ärztin oder der Arzt.`,
-      earlier: (name: string) => `${name} schon jetzt?`,
-      illness: (name: string) => `${name} wegen einer Erkrankung?`,
-      serology: (name: string) => `${name}: Bluttest, ob Schutz besteht?`,
-      answer: "Antworten in ImpfPass eintragen",
-    },
+    questions: REMINDER_QUESTIONS,
     screen: {
       title: "Ins GTD übernehmen",
       intro: (host: string) =>

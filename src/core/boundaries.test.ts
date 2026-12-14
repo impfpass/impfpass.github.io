@@ -105,6 +105,21 @@ it("nur die Handy-App übergibt ans GTD: src/import nutzt weder src/core/gtd noc
     ),
   ).toEqual(["../import/x.tsx", "../import/y.tsx"]);
   expect(offenders(importSources, gtd)).toEqual([]);
+  // Auch die neutrale Berechnung und der Kalender gehören nur zur Handy-App.
+  const reminders = (t: string) =>
+    startsWithDir(t, "../core/reminders") ||
+    startsWithDir(t, "../core/calendar");
+  expect(
+    offenders(
+      {
+        "../import/x.tsx":
+          'import { remindersFor } from "@/core/reminders/reminders";',
+        "../import/y.tsx": 'import { buildIcs } from "../core/calendar/ics";',
+      },
+      reminders,
+    ),
+  ).toEqual(["../import/x.tsx", "../import/y.tsx"]);
+  expect(offenders(importSources, reminders)).toEqual([]);
 });
 
 // GTD-Grenze: Im öffentlichen Build ersetzt ein Alias genau den Bezeichner
