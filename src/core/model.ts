@@ -207,6 +207,45 @@ export interface GtdState {
   handedOver: GtdHandedOver[];
 }
 
+/** Ein Termin, der als im Kalender gilt, weil seine Datei gespeichert wurde. */
+export interface CalendarExported {
+  uid: string;
+  /** Titel beim Speichern; damit nennt die App einen weggefallenen Termin. */
+  title: string;
+  /** Tag, auf dem der Termin im Kalender liegt. */
+  date: ISODate;
+  at: string;
+}
+
+/**
+ * Was je Person im Kalender steht. Gehört nicht in die Sicherung: Es
+ * beschreibt den Kalender, nicht die Daten der App.
+ */
+export interface CalendarState {
+  personId: string;
+  exported: CalendarExported[];
+}
+
+/** Eine Erinnerung als ganztägiger Kalendertermin. */
+export interface CalendarEvent {
+  uid: string;
+  personId: string;
+  title: string;
+  date: ISODate;
+  notes: string;
+}
+
+/**
+ * Unterschied zwischen den aktuellen Terminen und dem, was im Kalender steht:
+ * `add` ist neu, `remove` soll der Nutzer im Kalender löschen, `expired` sind
+ * Kennungen weggefallener Termine, deren Tag vorbei ist.
+ */
+export interface CalendarChanges {
+  add: CalendarEvent[];
+  remove: CalendarExported[];
+  expired: string[];
+}
+
 /** Felder einer Zeile des PC-Imports, bei denen der Chatbot unsicher sein kann. */
 export type RowField = "date" | "label" | "batch" | "doctor" | "diseases";
 
