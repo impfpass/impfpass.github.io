@@ -64,11 +64,20 @@ Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eig
 
 ImpfPass kann dich über den Kalender deines Handys an Impfungen erinnern. Dazu wählst du unter Einstellungen, Erinnerungen, bei „Wohin sollen Erinnerungen gehen?“ die Möglichkeit „Kalender“. Mit „Aus“ gibt es keine Erinnerungen. Solange du nichts gewählt hast, steht auf der Übersicht die Zeile „An Impfungen erinnern lassen?“, die zu den Einstellungen führt.
 
-Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel nennt den Namen des Profils und die Impfung und endet auf „Termin beim Arzt ausmachen“. Der Termin liegt um den eingestellten Vorlauf vor dem Tag, an dem die Impfung fällig wird. Was schon fällig ist, liegt auf dem nächsten Tag. In den Notizen stehen der Stand der Impfung und eine kurze Checkliste. Die Erinnerungen aller Profile kommen in eine Datei.
+Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel beginnt mit dem Namen des Profils, etwa „Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen“. In den Notizen stehen, ab wann die Impfung fällig ist, die Ausgabe der STIKO-Empfehlungen und eine kurze Checkliste. Die Erinnerungen aller Profile kommen in eine Datei.
+
+Auf welchem Tag ein Termin liegt, hängt von der Impfung ab:
+
+- Erste Impfungen und Auffrischungen: um den eingestellten Vorlauf vor dem Tag, an dem die Impfung fällig wird.
+- Weitere Dosen einer Impfserie: vier Wochen vor dem frühesten Tag für die nächste Dosis.
+- Jährliche Impfungen wie die gegen Grippe: am eingestellten Saison-Tag, für die nächsten drei Saisons. Gilt die Empfehlung erst ab einem Tag mitten in der Saison, liegt der erste Termin vier Wochen vor diesem Tag, aber nicht vor dem Saison-Tag.
+- Was schon fällig ist: am nächsten Tag.
+
+Manche Impfungen empfiehlt die STIKO bei bestimmten Erkrankungen früher oder zusätzlich. Solche offenen Fragen fasst ImpfPass je Profil in einem Termin „Beim nächsten Arztbesuch nach Impfungen fragen“ zusammen, der ebenfalls auf dem nächsten Tag liegt.
 
 Gibt es etwas für den Kalender, zeigen Übersicht und Eingabeformular einen Hinweis wie „2 Änderungen für deinen Kalender“. Er führt zur Seite „In den Kalender übernehmen“, die du auch über die Einstellungen erreichst. Unter „Neu für deinen Kalender“ stehen die Termine mit Titel und Tag. „Kalenderdatei speichern“ gibt sie als Datei (.ics) aus. Auf dem iPhone öffnet sich der Kalender mit einer Vorschau: Tippe dort auf „Alle hinzufügen“ und wähle den Kalender. Was in der gespeicherten Datei steht, gilt für ImpfPass danach als übernommen, denn eine Rückmeldung vom Kalender gibt es nicht.
 
-Der Kalender ändert einen Termin nicht, den er schon kennt. Bekommt eine Erinnerung einen neuen Tag, etwa weil du den Vorlauf änderst, steht sie deshalb als neuer Termin in der nächsten Datei. Den alten nennt die Seite unter „Nicht mehr nötig“, zusammen mit Terminen, die sich erledigt haben, zum Beispiel weil du die Impfung eingetragen hast. Diese Termine löschst du selbst in deinem Kalender und tippst danach auf „Im Kalender gelöscht“.
+Der Kalender des iPhones ändert einen Termin nicht, den er schon kennt. Bekommt eine Erinnerung einen neuen Tag, etwa weil du den Vorlauf änderst, steht sie deshalb als neuer Termin in der nächsten Datei. Den alten nennt die Seite unter „Nicht mehr nötig“, zusammen mit Terminen, die sich erledigt haben, zum Beispiel weil du die Impfung eingetragen hast. Diese Termine löschst du selbst in deinem Kalender und tippst danach auf „Im Kalender gelöscht“.
 
 Ist alles übernommen, steht dort „Dein Kalender ist auf dem neuesten Stand“. Hat die Übernahme im Kalender nicht geklappt, gibt „Alle noch einmal speichern“ alle Erinnerungen erneut aus. Das iPhone erkennt Termine, die es schon hat, und legt sie kein zweites Mal an. Andere Kalender legen sie vielleicht doppelt an.
 

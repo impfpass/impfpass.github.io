@@ -1,6 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
+import {
+  createBackup,
+  parseBackup,
+  serializeBackup,
+} from "@/core/formats/backup";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
 import { renderWithData, seed, testPerson } from "@/test/helpers";
@@ -145,6 +150,42 @@ it("eine wiederhergestellte Sicherung mit Ziel gtd zeigt kein GTD und bietet Eri
       .map((r) => r.getAttribute("aria-checked")),
   ).toEqual(["false", "false"]);
   expect(document.body.textContent).not.toMatch(/\bGTD\b/);
+});
+
+it("das Wiederherstellen einer Sicherung mit Ziel gtd ersetzt die Wahl des Geräts durch „nicht gewählt“", async () => {
+  // Review Focus 5 über den echten Weg: Datei lesen und wiederherstellen.
+  await seed({
+    persons: [testPerson()],
+    settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+  });
+  const { data } = await renderWithData(null);
+  expect(data().reminderTarget).toBe("calendar");
+  const backup = parseBackup(
+    serializeBackup(
+      createBackup(
+        {
+          persons: [testPerson()],
+          vaccinations: [],
+          decisions: [],
+          settings: {
+            ...DEFAULT_SETTINGS,
+            reminderTarget: "gtd",
+            gtdUrl: "https://gtd.example/impfpass",
+          },
+        },
+        new Date("2026-12-13T10:00:00Z"),
+      ),
+    ),
+  );
+
+  await act(() => data().actions.restore(backup));
+
+  expect(data().settings.reminderTarget).toBe("gtd");
+  expect(data().reminderTarget).toBeNull();
+  expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+  expect(data().calendar.changes).toEqual({ add: [], remove: [], expired: [] });
+  // Die Termine stehen bereit, damit die Übersicht Erinnerungen anbietet.
+  expect(data().calendar.events.length).toBeGreaterThan(0);
 });
 
 it("#/kalender gibt es auch in der öffentlichen Fassung", async () => {

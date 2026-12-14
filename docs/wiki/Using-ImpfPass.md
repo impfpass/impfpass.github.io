@@ -66,11 +66,20 @@ So a couple can start in two ways: each person creates their own profile on thei
 
 ImpfPass can remind you of vaccinations through your phone's calendar. Under settings, "Erinnerungen" (reminders), choose "Kalender" (calendar) at "Wohin sollen Erinnerungen gehen?" (where should reminders go?). "Aus" (off) means no reminders. As long as you have chosen nothing, the overview shows the line "An Impfungen erinnern lassen?" (get reminders for vaccinations?), which leads to the settings.
 
-Each reminder is an all-day event with an alert at 9 am. Its title names the profile and the vaccination and ends with "Termin beim Arzt ausmachen" (make an appointment with the doctor). The event lies the chosen lead time before the day the vaccination is due. What is already due lands on the next day. The notes hold the state of the vaccination and a short checklist. The reminders of all profiles go into one file.
+Each reminder is an all-day event with an alert at 9 am. Its title starts with the name of the profile, for example "Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen" (Anna: flu vaccination, season 2027/28, make an appointment with the doctor). The notes say from when the vaccination is due, name the issue of the STIKO recommendations and hold a short checklist. The reminders of all profiles go into one file.
+
+The day of an event depends on the vaccination:
+
+- First vaccinations and boosters: the chosen lead time before the day the vaccination is due.
+- Further doses of a series: four weeks before the earliest day for the next dose.
+- Yearly vaccinations such as flu: on the chosen season day, for the next three seasons. If the recommendation only starts on a day in the middle of the season, the first event lies four weeks before that day, but not before the season day.
+- What is already due: on the next day.
+
+STIKO recommends some vaccinations earlier or additionally for people with certain illnesses. ImpfPass collects such open questions per profile in one event, "Beim nächsten Arztbesuch nach Impfungen fragen" (ask about vaccinations at the next doctor's visit), which also lands on the next day.
 
 When there is something for the calendar, the overview and the entry form show a notice such as "2 Änderungen für deinen Kalender" (2 changes for your calendar). It leads to the page "In den Kalender übernehmen" (add to the calendar), which you also reach from the settings. "Neu für deinen Kalender" (new for your calendar) lists the events with title and day. "Kalenderdatei speichern" (save calendar file) writes them to a file (.ics). On an iPhone the calendar opens with a preview: tap "Alle hinzufügen" (add all) there and pick the calendar. ImpfPass then treats everything in the saved file as added, because the calendar does not report back.
 
-The calendar does not change an event it already knows. If a reminder gets a new day, for example because you change the lead time, it therefore appears as a new event in the next file. The page lists the old one under "Nicht mehr nötig" (no longer needed), together with events that are done, for example because you entered the vaccination. You delete these events in your calendar yourself and then tap "Im Kalender gelöscht" (deleted in the calendar).
+The iPhone calendar does not change an event it already knows. If a reminder gets a new day, for example because you change the lead time, it therefore appears as a new event in the next file. The page lists the old one under "Nicht mehr nötig" (no longer needed), together with events that are done, for example because you entered the vaccination. You delete these events in your calendar yourself and then tap "Im Kalender gelöscht" (deleted in the calendar).
 
 When everything has been added, the page says "Dein Kalender ist auf dem neuesten Stand" (your calendar is up to date). If adding to the calendar did not work, "Alle noch einmal speichern" (save all again) writes all reminders once more. The iPhone recognises events it already has and does not add them twice. Other calendars may create duplicates.
 

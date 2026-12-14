@@ -1,6 +1,6 @@
 # ImpfPass
 
-Impfpass als Web-App für das Handy. Man trägt Impfungen ein, sieht sie nach Datum, Impfstoff oder Krankheit sortiert und sichert sie als Datei. Eine Übersicht zeigt, was nach den STIKO-Empfehlungen ansteht. Ältere Einträge kommen über eine PC-App aus dem Papierpass, Erinnerungen gehen an die GTD-App des Betreuers. Alles läuft im Browser, es gibt keinen Server.
+Impfpass als Web-App für das Handy. Man trägt Impfungen ein, sieht sie nach Datum, Impfstoff oder Krankheit sortiert und sichert sie als Datei. Eine Übersicht zeigt, was nach den STIKO-Empfehlungen ansteht. Ältere Einträge kommen über eine PC-App aus dem Papierpass. Erinnerungen gehen als Kalenderdatei (.ics) in den Kalender des Handys oder, nur in der eigenen Fassung, an die GTD-App des Betreuers. Alles läuft im Browser, es gibt keinen Server.
 
 Das Repo baut zwei Fassungen: die öffentliche ohne GTD unter `/`, die sich nur durch eine Release ändert, und die eigene des Users mit GTD unter `/mein/`, gebaut aus jedem Push (siehe „Veröffentlichen“ und „Release machen“).
 

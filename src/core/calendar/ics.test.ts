@@ -132,7 +132,9 @@ describe("buildIcs", () => {
     expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
   });
 
-  it("ohne Termine bleibt ein leerer, gültiger Kalender", () => {
+  // Ohne VEVENT ist das nach RFC 5545 kein gültiger Kalender; die Seite gibt
+  // deshalb nie eine leere Liste aus.
+  it("ohne Termine bleibt nur der Rahmen des Kalenders", () => {
     expect(buildIcs([], NOW)).toBe(
       "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ImpfPass//Erinnerungen//DE\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR\r\n",
     );
