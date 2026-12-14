@@ -26,7 +26,8 @@ type ChoiceGroupProps<T extends string> = Labelling & {
       }
     | {
         clearable?: false;
-        value: NoInfer<T>;
+        /** `undefined`: Noch ist nichts gewählt. */
+        value: NoInfer<T> | undefined;
         onChange(value: NoInfer<T>): void;
       }
   );
@@ -34,7 +35,7 @@ type ChoiceGroupProps<T extends string> = Labelling & {
 /**
  * Auswahl aus zwei bis vier Möglichkeiten als Reihe gleich breiter
  * Tipp-Flächen. Jede ist mindestens 44 px hoch, der Text darf umbrechen.
- * Ohne `clearable` bleibt immer eine Möglichkeit gewählt.
+ * Ohne `clearable` lässt sich eine Wahl nur wechseln, nicht aufheben.
  */
 export function ChoiceGroup<T extends string>(props: ChoiceGroupProps<T>) {
   const { options, value } = props;

@@ -6,11 +6,10 @@ import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { formatLocalDay, todayISO } from "@/core/dates";
 import type { Person, PersonAnswers } from "@/core/model";
-import { gtdFeature } from "@/app/gtd/feature";
 import { AnswersFields } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
+import { RemindersSection } from "./RemindersSection";
 import { LINK_CLASS, Section } from "./Section";
-import { Label } from "@/components/ui/label";
 import { RestoreButton } from "../backup/RestoreButton";
 import { useSaveBackup } from "../backup/useSaveBackup";
 import { useAppData } from "../data/AppData";
@@ -119,73 +118,6 @@ function AnswersForm({ person }: { person: Person }) {
   );
 }
 
-const LEAD_MONTHS = [1, 2, 3, 4, 6, 9, 12];
-const SEASON_DAYS = ["08-01", "08-15", "09-01", "09-15", "10-01"] as const;
-const SELECT_CLASS =
-  "h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
-function RemindersSection() {
-  const { settings, actions } = useAppData();
-  const [failed, setFailed] = useState(false);
-
-  async function change(next: typeof settings) {
-    setFailed(false);
-    try {
-      await actions.saveSettings(next);
-    } catch {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="settings-lead">{T.settings.leadTime}</Label>
-        <select
-          id="settings-lead"
-          className={SELECT_CLASS}
-          value={settings.leadMonths}
-          aria-describedby="settings-lead-help"
-          onChange={(e) =>
-            void change({ ...settings, leadMonths: Number(e.target.value) })
-          }
-        >
-          {LEAD_MONTHS.map((n) => (
-            <option key={n} value={n}>
-              {T.settings.leadTimeOption(n)}
-            </option>
-          ))}
-        </select>
-        <p id="settings-lead-help" className="text-muted-foreground">
-          {T.settings.leadTimeHelp}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="settings-season">{T.settings.seasonDay}</Label>
-        <select
-          id="settings-season"
-          className={SELECT_CLASS}
-          value={settings.seasonDay}
-          aria-describedby="settings-season-help"
-          onChange={(e) =>
-            void change({ ...settings, seasonDay: e.target.value })
-          }
-        >
-          {SEASON_DAYS.map((d) => (
-            <option key={d} value={d}>
-              {T.settings.seasonDayOptions[d]}
-            </option>
-          ))}
-        </select>
-        <p id="settings-season-help" className="text-muted-foreground">
-          {T.settings.seasonDayHelp}
-        </p>
-      </div>
-      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
-    </div>
-  );
-}
-
 function BackupSection() {
   const { settings } = useAppData();
   const { save, busy, failed } = useSaveBackup();
@@ -211,7 +143,6 @@ export function SettingsScreen() {
   // Neu aufbauen, wenn nach einer Wiederherstellung andere Angaben da sind,
   // auch bei derselben Person. Eigenes Speichern baut nichts neu auf.
   const formKey = person ? `${person.id}-${restoreCount}` : "";
-  const GtdSettings = gtdFeature.SettingsSection;
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">{T.settings.title}</h1>
@@ -233,11 +164,8 @@ export function SettingsScreen() {
         </>
       )}
       <Section id="settings-reminders" title={T.settings.reminders}>
-        <RemindersSection />
+        <RemindersSection ready={status === "ready"} resetKey={restoreCount} />
       </Section>
-      {GtdSettings && (
-        <GtdSettings ready={status === "ready"} resetKey={restoreCount} />
-      )}
       <Section id="settings-transfer" title={T.settings.transfer}>
         <p>{T.settings.transferText}</p>
         {person && <p>{T.transfer.forProfile(person.name)}</p>}

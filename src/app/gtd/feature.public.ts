@@ -8,6 +8,7 @@ import type { GtdFeature } from "./featureTypes";
  */
 export const gtdFeature: GtdFeature = {
   available: false,
+  targetLabel: null,
   Banner: () => null,
   Screen: null,
   SettingsSection: null,

@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DEFAULT_SETTINGS } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import {
   renderWithData,
@@ -108,8 +109,54 @@ it("Löschen fragt nach, nennt Name und Zahl der Impfungen und löscht erst nach
   expect(await repo.getVaccinations("p1")).toEqual([]);
 });
 
+const WITH_ADDRESS = {
+  ...DEFAULT_SETTINGS,
+  gtdUrl: "https://gtd.example/impfpass",
+};
+const GTD_NOTE =
+  "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.";
+const CALENDAR_NOTE =
+  "Die Kalender-Termine dieses Profils nennt ImpfPass danach zum Löschen.";
+
+it("bei Ziel Kalender nennt die Rückfrage die Kalender-Termine", async () => {
+  await seed({
+    persons: [testPerson(), ben],
+    settings: { ...WITH_ADDRESS, reminderTarget: "calendar" },
+  });
+  const user = userEvent.setup();
+  await renderWithData(<SettingsScreen />, "/einstellungen");
+
+  await user.click(within(row("Ben")).getByRole("button", { name: "Löschen" }));
+  const dialog = await screen.findByRole("alertdialog");
+  const description = document.getElementById(
+    dialog.getAttribute("aria-describedby")!,
+  )!;
+  expect(description.textContent).toContain(CALENDAR_NOTE);
+  expect(description.textContent).not.toContain(GTD_NOTE);
+});
+
+it.each([
+  ["ohne Wahl", DEFAULT_SETTINGS],
+  ["bei Aus", { ...WITH_ADDRESS, reminderTarget: "off" as const }],
+])(
+  "%s hat die Rückfrage keinen Zusatz zu Erinnerungen",
+  async (_name, settings) => {
+    await seed({ persons: [testPerson(), ben], settings });
+    const user = userEvent.setup();
+    await renderWithData(<SettingsScreen />, "/einstellungen");
+
+    await user.click(
+      within(row("Ben")).getByRole("button", { name: "Löschen" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Das Profil von Ben wird");
+    expect(dialog.textContent).not.toContain(GTD_NOTE);
+    expect(dialog.textContent).not.toContain(CALENDAR_NOTE);
+  },
+);
+
 it("in der eigenen Fassung nennt die Rückfrage den Rückzug der Erinnerungen", async () => {
-  await seed({ persons: [testPerson(), ben] });
+  await seed({ persons: [testPerson(), ben], settings: WITH_ADDRESS });
   const user = userEvent.setup();
   await renderWithData(<SettingsScreen />, "/einstellungen");
 
@@ -128,7 +175,7 @@ it("in der eigenen Fassung nennt die Rückfrage den Rückzug der Erinnerungen", 
 });
 
 it("den GTD-Hinweis lesen Screenreader mit der Rückfrage vor", async () => {
-  await seed({ persons: [testPerson(), ben] });
+  await seed({ persons: [testPerson(), ben], settings: WITH_ADDRESS });
   const user = userEvent.setup();
   await renderWithData(<SettingsScreen />, "/einstellungen");
 

@@ -13,6 +13,7 @@ import { GtdSettingsSection } from "./GtdSettingsSection";
  */
 export const gtdFeature: GtdFeature = {
   available: true,
+  targetLabel: TG.settings.targetLabel,
   Banner: GtdBanner,
   Screen: GtdScreen,
   SettingsSection: GtdSettingsSection,

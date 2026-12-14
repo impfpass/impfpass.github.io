@@ -444,6 +444,15 @@ export const T = {
     answersIntro:
       "Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. Diese Angaben bleiben auf diesem Gerät.",
     reminders: "Erinnerungen",
+    target: "Wohin sollen Erinnerungen gehen?",
+    targetOff: "Aus",
+    targetCalendar: "Kalender",
+    calendarHelp:
+      "Die Erinnerungen kommen als Kalenderdatei (.ics) in den Kalender deines Handys. ImpfPass merkt sich, was schon drin ist.",
+    calendarRemaining: (n: number) =>
+      n === 1
+        ? "In deinem Kalender steht noch 1 Termin von ImpfPass. Er bleibt dort, bis du ihn löschst."
+        : `In deinem Kalender stehen noch ${n} Termine von ImpfPass. Sie bleiben dort, bis du sie löschst.`,
     leadTime: "Vorlauf",
     leadTimeOption: (n: number) => (n === 1 ? "1 Monat" : `${n} Monate`),
     leadTimeHelp:
@@ -480,7 +489,7 @@ export const T = {
     notMedicalAdvice:
       "ImpfPass ersetzt keine ärztliche Beratung. Sprich vor einer Impfung mit deiner Ärztin oder deinem Arzt.",
     privacy:
-      "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.",
+      "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.",
     backup: "Die Sicherung enthält deine Impfdaten. Bewahre sie sicher auf.",
     version: (v: string) => `Version ${v}`,
     rules: "Empfehlungen",
@@ -876,6 +885,9 @@ So füllst du die Felder:
         ? "1 Änderung für deinen Kalender"
         : `${n} Änderungen für deinen Kalender`,
     open: "In den Kalender übernehmen",
+    /** Zusatz beim Löschen eines Profils, wenn Erinnerungen in den Kalender gehen. */
+    profileDeleteNote:
+      "Die Kalender-Termine dieses Profils nennt ImpfPass danach zum Löschen.",
     offer: "An Impfungen erinnern lassen?",
     screen: {
       title: "In den Kalender übernehmen",
@@ -932,12 +944,13 @@ export const TP = {
  */
 export const TG = {
   privacy:
-    "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder bei der Übergabe ans GTD.",
+    "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung, einer Kalenderdatei oder bei der Übergabe ans GTD.",
   /** Zusatz beim Löschen eines Profils. */
   profileDeleteNote:
     "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
   settings: {
-    title: "GTD-Übergabe",
+    /** Name des Ziels in der Wahl „Wohin sollen Erinnerungen gehen?“. */
+    targetLabel: "GTD",
     address: "Adresse der Übernahmeseite",
     help: "Die Adresse der Seite in deiner GTD-App, die Erinnerungen von ImpfPass übernimmt. Ohne Adresse ist die Übergabe ausgeschaltet.",
     invalid:

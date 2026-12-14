@@ -24,7 +24,15 @@ const HEADING_ID = "settings-profiles";
 
 /** Abschnitt „Profile“ der Einstellungen: anzeigen, löschen, weitergeben. */
 export function ProfilesSection() {
-  const { persons, vaccinationCounts, person, actions } = useAppData();
+  const { persons, vaccinationCounts, person, reminderTarget, actions } =
+    useAppData();
+  // Was mit den Erinnerungen des Profils geschieht, hängt am Ziel.
+  const deleteNote =
+    reminderTarget === "gtd"
+      ? gtdFeature.profileDeleteNote
+      : reminderTarget === "calendar"
+        ? T.calendar.profileDeleteNote
+        : null;
   const [problem, setProblem] = useState<string | null>(null);
 
   async function show(id: string) {
@@ -109,9 +117,7 @@ export function ProfilesSection() {
                                 vaccinationCounts.get(p.id) ?? 0,
                               )}
                             </p>
-                            {gtdFeature.profileDeleteNote && (
-                              <p>{gtdFeature.profileDeleteNote}</p>
-                            )}
+                            {deleteNote && <p>{deleteNote}</p>}
                           </div>
                         </AlertDialogDescription>
                       </AlertDialogHeader>

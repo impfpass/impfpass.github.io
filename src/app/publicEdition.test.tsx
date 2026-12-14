@@ -20,7 +20,7 @@ vi.mock("@/core/rules/evaluate", async (importOriginal) => {
 });
 
 const PRIVACY =
-  "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.";
+  "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.";
 
 async function seedWithAddress() {
   // Etwa aus einer Sicherung der eigenen Fassung: Die Adresse steht drin.
@@ -57,7 +57,7 @@ it("#/gtd zeigt in der öffentlichen Fassung die Übersicht", async () => {
   expect(document.body.textContent).not.toMatch(/\bGTD\b/);
 });
 
-it("die Info-Seite nennt den Datenschutz-Satz ohne GTD", async () => {
+it("die Info-Seite nennt den Datenschutz-Satz mit der Kalenderdatei und ohne GTD", async () => {
   await seedWithAddress();
   await show("#/einstellungen/info", "Info");
   expect(screen.getByText(PRIVACY)).toBeTruthy();
@@ -65,6 +65,7 @@ it("die Info-Seite nennt den Datenschutz-Satz ohne GTD", async () => {
 
 it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
   expect(gtdFeature.available).toBe(false);
+  expect(gtdFeature.targetLabel).toBeNull();
   expect(gtdFeature.Screen).toBeNull();
   expect(gtdFeature.SettingsSection).toBeNull();
   expect(gtdFeature.profileDeleteNote).toBeNull();
@@ -102,6 +103,85 @@ it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", 
   expect(dialog.textContent).toContain("Das Profil von Ben wird");
   expect(dialog.textContent).not.toMatch(/\bGTD\b/);
   expect(dialog.textContent).not.toContain("Erinnerungen");
+});
+
+it("die öffentliche Fassung bietet nur Aus und Kalender an", async () => {
+  await seed({ persons: [testPerson()] });
+  await show("#/einstellungen", "Einstellungen");
+  const section = screen.getByRole("region", { name: "Erinnerungen" });
+  expect(
+    within(section)
+      .getAllByRole("radio")
+      .map((r) => r.textContent),
+  ).toEqual(["Aus", "Kalender"]);
+  expect(within(section).getByLabelText("Vorlauf")).toBeTruthy();
+});
+
+it("eine wiederhergestellte Sicherung mit Ziel gtd zeigt kein GTD und bietet Erinnerungen wieder an", async () => {
+  // Review Focus 5: So stehen die Einstellungen nach dem Wiederherstellen
+  // einer Sicherung der eigenen Fassung da.
+  await seed({
+    persons: [testPerson()],
+    settings: {
+      ...DEFAULT_SETTINGS,
+      reminderTarget: "gtd",
+      gtdUrl: "https://gtd.example/impfpass",
+    },
+  });
+  await show("#/", "Übersicht");
+  expect(
+    screen
+      .getByRole("link", { name: "An Impfungen erinnern lassen?" })
+      .getAttribute("href"),
+  ).toBe("#/einstellungen");
+  expect(document.body.textContent).not.toMatch(/\bGTD\b/);
+  cleanup();
+
+  await show("#/einstellungen", "Einstellungen");
+  const section = screen.getByRole("region", { name: "Erinnerungen" });
+  expect(
+    within(section)
+      .getAllByRole("radio")
+      .map((r) => r.getAttribute("aria-checked")),
+  ).toEqual(["false", "false"]);
+  expect(document.body.textContent).not.toMatch(/\bGTD\b/);
+});
+
+it("#/kalender gibt es auch in der öffentlichen Fassung", async () => {
+  await seed({
+    persons: [testPerson()],
+    settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+  });
+  await show("#/kalender", "In den Kalender übernehmen");
+  expect(
+    screen.getByRole("button", { name: "Kalenderdatei speichern" }),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/\bGTD\b|, Stand /);
+});
+
+it("in der öffentlichen Fassung nennt die Rückfrage bei Ziel Kalender die Termine, nicht GTD", async () => {
+  await seed({
+    persons: [
+      testPerson(),
+      testPerson({
+        id: "p2",
+        name: "Ben",
+        createdAt: "2026-11-28T10:00:00.000Z",
+      }),
+    ],
+    settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+  });
+  const user = userEvent.setup();
+  await show("#/einstellungen", "Einstellungen");
+  const section = screen.getByRole("region", { name: "Profile" });
+  const [, benRow] = within(section).getAllByRole("listitem");
+  await user.click(within(benRow).getByRole("button", { name: "Löschen" }));
+
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain(
+    "Die Kalender-Termine dieses Profils nennt ImpfPass danach zum Löschen.",
+  );
+  expect(dialog.textContent).not.toMatch(/\bGTD\b/);
 });
 
 describe("Erinnerungen in der öffentlichen Fassung", () => {

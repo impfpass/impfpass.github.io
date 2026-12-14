@@ -14,7 +14,9 @@ export interface GtdFeature {
   Banner: ComponentType;
   /** Seite unter #/gtd; ohne sie gibt es die Route nicht. */
   Screen: ComponentType | null;
-  /** Abschnitt der Einstellungen samt Überschrift. */
+  /** Name des Ziels „GTD“ in den Einstellungen; null ohne Übergabe. */
+  targetLabel: string | null;
+  /** Adressformular und Link im Abschnitt „Erinnerungen“ der Einstellungen. */
   SettingsSection: ComponentType<{ ready: boolean; resetKey: number }> | null;
   /** Datenschutz-Satz der Info-Seite. */
   privacyText: string;

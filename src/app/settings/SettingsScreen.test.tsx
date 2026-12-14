@@ -1,10 +1,14 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { AppDataProvider } from "@/app/data/AppData";
 import { createBackup } from "@/core/formats/backup";
-import { DEFAULT_ANSWERS, DEFAULT_SETTINGS } from "@/core/model";
+import {
+  DEFAULT_ANSWERS,
+  DEFAULT_SETTINGS,
+  type CalendarState,
+} from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import { renderWithData, seed, testPerson } from "@/test/helpers";
 import { InfoScreen } from "./InfoScreen";
@@ -401,7 +405,7 @@ it("eine Angabe zur Person lässt einen noch nicht gespeicherten Namen stehen", 
 
 describe("GTD-Übergabe", () => {
   it("speichert die Adresse ohne Leerzeichen und verlinkt dann die Übergabe", async () => {
-    await seed({});
+    await seed({ settings: { ...DEFAULT_SETTINGS, reminderTarget: "gtd" } });
     const user = userEvent.setup();
     const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
     expect(
@@ -425,7 +429,7 @@ describe("GTD-Übergabe", () => {
   });
 
   it("Review Focus 3: eine unvollständige Adresse wird nicht gespeichert", async () => {
-    await seed({});
+    await seed({ settings: { ...DEFAULT_SETTINGS, reminderTarget: "gtd" } });
     const user = userEvent.setup();
     const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
 
@@ -455,5 +459,218 @@ describe("GTD-Übergabe", () => {
 
     await waitFor(() => expect("gtdUrl" in data().settings).toBe(false));
     expect(await screen.findByText("Gespeichert.")).toBeTruthy();
+    // „GTD“ bleibt gewählt, das Adressfeld verschwindet nicht unter den Fingern.
+    expect(data().reminderTarget).toBe("gtd");
+    expect(screen.getByLabelText("Adresse der Übernahmeseite")).toBeTruthy();
+  });
+});
+
+describe("Ziel der Erinnerungen", () => {
+  const QUESTION = "Wohin sollen Erinnerungen gehen?";
+  const CALENDAR_HELP =
+    "Die Erinnerungen kommen als Kalenderdatei (.ics) in den Kalender deines Handys. ImpfPass merkt sich, was schon drin ist.";
+  const region = () => screen.getByRole("region", { name: "Erinnerungen" });
+  const choice = (name: string) =>
+    within(region()).getByRole("radio", { name });
+  const chosen = () =>
+    within(region())
+      .getAllByRole("radio")
+      .filter((r) => r.getAttribute("aria-checked") === "true")
+      .map((r) => r.textContent);
+  const show = (today = "2026-12-13") =>
+    renderWithData(<SettingsScreen />, "/einstellungen", { today });
+  const inCalendar = (dates: string[]): CalendarState[] => [
+    {
+      personId: "p1",
+      exported: dates.map((date, i) => ({
+        uid: String(i).repeat(24),
+        title: `Termin ${i}`,
+        date,
+        at: "2026-12-01T10:00:00.000Z",
+      })),
+    },
+  ];
+
+  it("ohne Wahl ist keine Möglichkeit markiert, Vorlauf und Saison-Tag sind da", async () => {
+    await seed({});
+    await show();
+    expect(
+      within(region()).getByRole("radiogroup", { name: QUESTION }),
+    ).toBeTruthy();
+    expect(
+      within(region())
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Aus", "Kalender", "GTD"]);
+    expect(chosen()).toEqual([]);
+    expect(within(region()).getByLabelText("Vorlauf")).toBeTruthy();
+    expect(within(region()).getByLabelText("Saison-Tag")).toBeTruthy();
+    expect(screen.queryByLabelText("Adresse der Übernahmeseite")).toBeNull();
+    expect(screen.queryByText(CALENDAR_HELP)).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "In den Kalender übernehmen" }),
+    ).toBeNull();
+  });
+
+  it("ein Tipp auf Kalender speichert das Ziel und zeigt Erklärung und Link", async () => {
+    await seed({});
+    const user = userEvent.setup();
+    const { data } = await show();
+
+    await user.click(choice("Kalender"));
+
+    await waitFor(() =>
+      expect(data().settings.reminderTarget).toBe("calendar"),
+    );
+    expect((await (await openRepository()).getSettings()).reminderTarget).toBe(
+      "calendar",
+    );
+    expect(chosen()).toEqual(["Kalender"]);
+    expect(within(region()).getByText(CALENDAR_HELP)).toBeTruthy();
+    expect(
+      within(region())
+        .getByRole("link", { name: "In den Kalender übernehmen" })
+        .getAttribute("href"),
+    ).toBe("#/kalender");
+    expect(screen.queryByLabelText("Adresse der Übernahmeseite")).toBeNull();
+    expect(within(region()).getByLabelText("Vorlauf")).toBeTruthy();
+  });
+
+  it("bei GTD stehen Adressfeld und Link unter der Wahl, ohne eigene Überschrift", async () => {
+    await seed({});
+    const user = userEvent.setup();
+    const { data } = await show();
+
+    await user.click(choice("GTD"));
+
+    await waitFor(() => expect(data().settings.reminderTarget).toBe("gtd"));
+    expect(chosen()).toEqual(["GTD"]);
+    expect(
+      within(region()).getByLabelText("Adresse der Übernahmeseite"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "GTD-Übergabe" })).toBeNull();
+    expect(screen.queryByText(CALENDAR_HELP)).toBeNull();
+
+    await user.type(
+      screen.getByLabelText("Adresse der Übernahmeseite"),
+      "https://gtd.example/x",
+    );
+    await user.click(screen.getByRole("button", { name: "Adresse speichern" }));
+    expect(
+      (
+        await within(region()).findByRole("link", {
+          name: "Ins GTD übernehmen",
+        })
+      ).getAttribute("href"),
+    ).toBe("#/gtd");
+  });
+
+  it("mit gespeicherter Adresse und ohne Wahl ist GTD markiert", async () => {
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, gtdUrl: "https://gtd.example/x" },
+    });
+    const { data } = await show();
+    expect(chosen()).toEqual(["GTD"]);
+    expect(
+      (
+        within(region()).getByLabelText(
+          "Adresse der Übernahmeseite",
+        ) as HTMLInputElement
+      ).value,
+    ).toBe("https://gtd.example/x");
+    expect(
+      within(region()).getByRole("link", { name: "Ins GTD übernehmen" }),
+    ).toBeTruthy();
+    // Das Update schreibt nichts um.
+    expect("reminderTarget" in data().settings).toBe(false);
+  });
+
+  it("bei Aus steht nur die Wahl mit Vorlauf und Saison-Tag da", async () => {
+    await seed({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        gtdUrl: "https://gtd.example/x",
+        reminderTarget: "off",
+      },
+    });
+    await show();
+    expect(chosen()).toEqual(["Aus"]);
+    expect(within(region()).getByLabelText("Vorlauf")).toBeTruthy();
+    expect(within(region()).getByLabelText("Saison-Tag")).toBeTruthy();
+    expect(screen.queryByLabelText("Adresse der Übernahmeseite")).toBeNull();
+    expect(screen.queryByText(CALENDAR_HELP)).toBeNull();
+    expect(within(region()).queryByRole("link")).toBeNull();
+  });
+
+  it("ein zweiter Tipp auf die gewählte Möglichkeit hebt die Wahl nicht auf", async () => {
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+    });
+    const user = userEvent.setup();
+    const { data } = await show();
+
+    await user.click(choice("Kalender"));
+
+    expect(chosen()).toEqual(["Kalender"]);
+    expect(data().settings.reminderTarget).toBe("calendar");
+  });
+
+  it("nach dem Wechsel weg vom Kalender nennt der Abschnitt die Termine, die dort bleiben", async () => {
+    // Zwei Termine von heute an, einer ist vorbei.
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+      calendarStates: inCalendar(["2026-12-01", "2026-12-13", "2027-09-01"]),
+    });
+    const user = userEvent.setup();
+    await show();
+    expect(screen.queryByText(/In deinem Kalender steh/)).toBeNull();
+
+    await user.click(choice("Aus"));
+
+    expect(
+      await within(region()).findByText(
+        "In deinem Kalender stehen noch 2 Termine von ImpfPass. Sie bleiben dort, bis du sie löschst.",
+      ),
+    ).toBeTruthy();
+
+    await user.click(choice("Kalender"));
+    await waitFor(() =>
+      expect(screen.queryByText(/In deinem Kalender steh/)).toBeNull(),
+    );
+  });
+
+  it("ein einzelner Termin im Kalender steht in der Einzahl da", async () => {
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "off" },
+      calendarStates: inCalendar(["2027-09-01"]),
+    });
+    await show();
+    expect(
+      within(region()).getByText(
+        "In deinem Kalender steht noch 1 Termin von ImpfPass. Er bleibt dort, bis du ihn löschst.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("scheitert das Speichern der Wahl, erscheint die Fehlermeldung", async () => {
+    await seed({});
+    const open = async () => ({
+      ...(await openRepository()),
+      saveSettings: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
+    });
+    const user = userEvent.setup();
+    const { data } = await renderWithData(
+      <SettingsScreen />,
+      "/einstellungen",
+      { open },
+    );
+
+    await user.click(choice("Kalender"));
+
+    expect((await within(region()).findByRole("alert")).textContent).toBe(
+      "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    );
+    expect(chosen()).toEqual([]);
+    expect(data().reminderTarget).toBeNull();
   });
 });

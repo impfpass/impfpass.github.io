@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { gtdAddress, normalizeGtdAddress } from "@/core/formats/gtd";
+import type { Settings } from "@/core/model";
 import { T, TG } from "@/texts";
 import { useAppData } from "../data/AppData";
-import { LINK_CLASS, Section } from "../settings/Section";
+import { LINK_CLASS } from "../settings/Section";
 
 function GtdForm() {
   const { settings, actions } = useAppData();
@@ -24,8 +25,10 @@ function GtdForm() {
       return;
     }
     setInvalid(false);
-    // Ohne Adresse fehlt das Feld ganz, statt leer zu sein.
-    const next = { ...settings };
+    // Ohne Adresse fehlt das Feld ganz, statt leer zu sein. Das Ziel steht ab
+    // jetzt ausdrücklich da: Bisher folgte es vielleicht nur aus der Adresse,
+    // und ohne sie verschwände dieses Formular beim Leeren des Feldes.
+    const next: Settings = { ...settings, reminderTarget: "gtd" };
     if (normalized === null) delete next.gtdUrl;
     else next.gtdUrl = normalized;
     try {
@@ -79,9 +82,10 @@ function GtdForm() {
 }
 
 /**
- * Abschnitt „GTD-Übergabe“ der Einstellungen. Das Formular erscheint erst
- * nach dem Laden (`ready`), sonst stünde die gespeicherte Adresse nicht im
- * Feld; `resetKey` baut es nach einer Wiederherstellung neu auf.
+ * Adresse der Übergabe im Abschnitt „Erinnerungen“ der Einstellungen, wenn
+ * „GTD“ das Ziel ist. Das Formular erscheint erst nach dem Laden (`ready`),
+ * sonst stünde die gespeicherte Adresse nicht im Feld; `resetKey` baut es
+ * nach einer Wiederherstellung neu auf.
  */
 export function GtdSettingsSection({
   ready,
@@ -90,9 +94,5 @@ export function GtdSettingsSection({
   ready: boolean;
   resetKey: number;
 }) {
-  return (
-    <Section id="settings-gtd-title" title={TG.settings.title}>
-      {ready && <GtdForm key={resetKey} />}
-    </Section>
-  );
+  return ready ? <GtdForm key={resetKey} /> : null;
 }
