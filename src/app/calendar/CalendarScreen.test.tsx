@@ -145,7 +145,7 @@ it("nach dem Speichern steht die Bestätigung da, und die Liste ist leer", async
   ).toBeNull();
 });
 
-it("scheitert das Merken, erscheint die Fehlermeldung, und die Termine bleiben neu", async () => {
+it("geht die Datei hinaus und scheitert nur das Merken, sagt die Seite genau das, und die Termine bleiben neu", async () => {
   await seed({ settings: CALENDAR });
   const open = async (events?: DatabaseEvents) => ({
     ...(await openRepository(events)),
@@ -163,13 +163,32 @@ it("scheitert das Merken, erscheint die Fehlermeldung, und die Termine bleiben n
   );
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    "Die Datei ist gespeichert, aber ImpfPass konnte sich das nicht merken. Die Termine gelten deshalb weiter als neu. Speichere sie später noch einmal; das iPhone legt vorhandene Termine nicht doppelt an.",
   );
+  expect(saveFile).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("status")).toBeNull();
   expect(data().calendar.changes.add).toEqual(before);
   expect(
     screen.getByRole("button", { name: "Kalenderdatei speichern" }),
   ).toBeTruthy();
+});
+
+it("scheitert schon die Ausgabe der Datei, bleibt es bei der allgemeinen Meldung, und nichts gilt als übernommen", async () => {
+  await seed({ settings: CALENDAR });
+  vi.mocked(saveFile).mockRejectedValueOnce(new Error("kein Download"));
+  const { data } = await show();
+  const before = data().calendar.changes.add;
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("button", { name: "Kalenderdatei speichern" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(data().calendar.changes.add).toEqual(before);
+  expect(await (await openRepository()).getAllCalendarStates()).toEqual([]);
 });
 
 it("listet Termine, die nicht mehr nötig sind, und nimmt sie nach der Bestätigung heraus", async () => {

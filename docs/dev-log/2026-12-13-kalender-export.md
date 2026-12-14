@@ -102,6 +102,31 @@ Zweig `kalender-export`, von `main` bei 13d3868.
 - Scheitert die Ausgabe der Datei, zeigt die Seite dieselbe Meldung wie beim
   gescheiterten Merken, und nichts gilt als übernommen.
 
+## Abschlussprüfung (14.12.2026)
+
+Ein frischer Prüfer hat den ganzen Zweig gelesen: nichts Kritisches, ein
+wichtiger Befund, sieben Kleinigkeiten.
+
+- Wichtig (1b490c5): Das Wiki sagte, jeder Termin liege um den Vorlauf vor
+  der Fälligkeit. Das gilt nur für erste Impfungen und Auffrischungen. Jetzt
+  nennt es auch Folgedosen, jährliche Impfungen und den Sammeltermin fürs
+  Arztgespräch.
+- Gleich miterledigt: zwei ungenaue Wiki-Sätze, ein Test, der in der
+  öffentlichen Fassung eine Sicherung mit Ziel „GTD“ wirklich
+  wiederherstellt, ein falscher Testname und der erste Absatz der CLAUDE.md.
+- Eigener Fehlertext: Geht die Datei hinaus und scheitert nur das Merken,
+  sagt die Seite das jetzt und rät, später noch einmal zu speichern.
+- Geprüft und gelassen: „Alle noch einmal speichern“ merkt sich für einen
+  schon fälligen Termin den neuen Tag. Hatte die erste Übernahme doch
+  geklappt, behält das iPhone den alten Tag, und „Nicht mehr nötig“ kann
+  einen Tag lang ein Datum nennen, das es im Kalender nicht gibt. Der Knopf
+  ist aber für den Fall da, dass die Übernahme nicht geklappt hat. Dann
+  stimmt der neue Tag, und mit dem alten würde ein Termin im Kalender nie
+  zum Löschen genannt.
+- Gelassen: Verstrichene Einträge eines gelöschten Profils bleiben im
+  Speicher, bis auf der Kalenderseite das nächste Mal etwas bestätigt wird.
+  Sie werden weder gezählt noch gezeigt.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem

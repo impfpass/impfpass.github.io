@@ -116,6 +116,10 @@ export function applyCalendarChanges(
       own = new Map();
       entries.set(e.personId, own);
     }
+    // Auch ein schon gemerkter Termin bekommt Titel und Tag aus der neuen
+    // Datei. „Alle noch einmal speichern“ ist für den Fall da, dass die
+    // Übernahme nicht geklappt hat: Dann steht der Termin erst jetzt im
+    // Kalender, und zwar auf dem neuen Tag.
     own.set(e.uid, { uid: e.uid, title: e.title, date: e.date, at });
     touched.add(e.personId);
   }

@@ -896,6 +896,8 @@ So füllst du die Felder:
       help: "Auf dem iPhone öffnet sich der Kalender: Tippe dort auf „Alle hinzufügen“. Auf anderen Geräten öffnest du die gespeicherte Datei mit deiner Kalender-App. Klappt das nicht, importiere sie am PC in deinen Kalender.",
       saved:
         "Die Datei ist gespeichert. Die Termine gelten jetzt als übernommen.",
+      rememberFailed:
+        "Die Datei ist gespeichert, aber ImpfPass konnte sich das nicht merken. Die Termine gelten deshalb weiter als neu. Speichere sie später noch einmal; das iPhone legt vorhandene Termine nicht doppelt an.",
       remove: "Nicht mehr nötig",
       removeIntro:
         "Diese Termine sind erledigt oder haben einen neuen Tag. Lösche sie in deinem Kalender.",

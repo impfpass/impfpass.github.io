@@ -16,6 +16,9 @@ import { useAppData } from "../data/AppData";
  */
 const KEEP_FILE_MS = 60_000;
 
+/** Die Datei ist draußen, nur das Merken hat nicht geklappt. */
+class NotRemembered extends Error {}
+
 /**
  * Erinnerungen als Kalenderdatei (.ics) ausgeben. Als übernommen gilt, was
  * gespeichert wurde; eine Rückmeldung des Kalenders gibt es nicht. Weil der
@@ -27,7 +30,7 @@ export function CalendarScreen() {
   const S = T.calendar.screen;
   const { events, changes } = calendar;
   const [message, setMessage] = useState<string | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const addId = useId();
   const removeId = useId();
@@ -36,13 +39,15 @@ export function CalendarScreen() {
   /** Führt eine der Aktionen aus und zeigt danach Bestätigung oder Fehler. */
   async function run(action: () => Promise<void>, confirmation: string) {
     setMessage(null);
-    setSaveFailed(false);
+    setProblem(null);
     setBusy(true);
     try {
       await action();
       setMessage(confirmation);
-    } catch {
-      setSaveFailed(true);
+    } catch (e) {
+      setProblem(
+        e instanceof NotRemembered ? S.rememberFailed : T.common.saveFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -56,7 +61,11 @@ export function CalendarScreen() {
       });
       // Als Download: Nur so öffnet das iPhone die Vorschau des Kalenders.
       await saveFile(file, { preferShare: false, revokeAfterMs: KEEP_FILE_MS });
-      await actions.markCalendarExported(list);
+      try {
+        await actions.markCalendarExported(list);
+      } catch {
+        throw new NotRemembered();
+      }
     }, S.saved);
 
   const remove = () =>
@@ -150,7 +159,7 @@ export function CalendarScreen() {
       <h1 className="text-2xl font-semibold">{S.title}</h1>
       {/* Oben, damit die Bestätigung vor dem steht, was als Nächstes geht. */}
       {message && <p role="status">{message}</p>}
-      {saveFailed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
+      {problem && <ErrorAlert>{problem}</ErrorAlert>}
       {body}
     </div>
   );
