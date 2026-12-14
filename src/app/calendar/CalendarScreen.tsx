@@ -148,9 +148,10 @@ export function CalendarScreen() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">{S.title}</h1>
-      {body}
+      {/* Oben, damit die Bestätigung vor dem steht, was als Nächstes geht. */}
       {message && <p role="status">{message}</p>}
       {saveFailed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
+      {body}
     </div>
   );
 }

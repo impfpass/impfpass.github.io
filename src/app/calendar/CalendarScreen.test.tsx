@@ -131,6 +131,13 @@ it("nach dem Speichern steht die Bestätigung da, und die Liste ist leer", async
   expect(status.textContent).toBe(
     "Die Datei ist gespeichert. Die Termine gelten jetzt als übernommen.",
   );
+  // Die Bestätigung steht vor dem Angebot, alles noch einmal zu speichern.
+  const again = screen.getByRole("button", {
+    name: "Alle noch einmal speichern",
+  });
+  expect(
+    status.compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(data().calendar.changes).toEqual(NOTHING);
   expect(screen.queryByText("Neu für deinen Kalender")).toBeNull();
   expect(
