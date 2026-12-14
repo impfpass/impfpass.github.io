@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { DEFAULT_SETTINGS } from "../model";
 import {
+  calendarStateSchema,
   gtdStateSchema,
   personSchema,
   ruleStateSchema,
@@ -91,5 +92,46 @@ describe("settingsSchema", () => {
       settingsSchema.parse({ ...DEFAULT_SETTINGS, reminderTarget: "sms" })
         .reminderTarget,
     ).toBeUndefined();
+  });
+});
+
+describe("calendarStateSchema", () => {
+  const valid = {
+    personId: "p1",
+    exported: [
+      {
+        uid: "0123456789abcdef01234567",
+        title: "Anna: Impfung gegen Grippe, Termin beim Arzt ausmachen",
+        date: "2027-09-01",
+        at: "2026-12-13T19:00:00.000Z",
+      },
+    ],
+  };
+  const withEntry = (entry: object) => ({
+    ...valid,
+    exported: [{ ...valid.exported[0], ...entry }],
+  });
+
+  it("nimmt einen gültigen Stand an", () => {
+    expect(calendarStateSchema.parse(valid)).toEqual(valid);
+    expect(
+      calendarStateSchema.safeParse({ ...valid, exported: [] }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["eine uid mit falscher Länge", { uid: "0123456789abcdef" }],
+    ["eine uid mit anderen Zeichen", { uid: "0123456789abcdef0123456Z" }],
+    ["einen leeren Titel", { title: "" }],
+    ["einen Tag, den es nicht gibt", { date: "2027-02-30" }],
+    ["einen Zeitstempel ohne Uhrzeit", { at: "2026-12-13" }],
+  ])("lehnt %s ab", (_name, entry) => {
+    expect(calendarStateSchema.safeParse(withEntry(entry)).success).toBe(false);
+  });
+
+  it("lehnt einen Stand ohne Person ab", () => {
+    expect(
+      calendarStateSchema.safeParse({ ...valid, personId: "" }).success,
+    ).toBe(false);
   });
 });

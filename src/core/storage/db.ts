@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type {
+  CalendarState,
   Decision,
   GtdState,
   Person,
@@ -24,7 +25,7 @@ export function dbName(): string {
     : "impfpass-personal";
 }
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const SETTINGS_KEY = "settings";
 
 export interface ImpfPassDB extends DBSchema {
@@ -37,6 +38,7 @@ export interface ImpfPassDB extends DBSchema {
   decisions: { key: [string, string]; value: Decision };
   ruleStates: { key: string; value: RuleState };
   gtdStates: { key: string; value: GtdState };
+  calendarStates: { key: string; value: CalendarState };
   settings: { key: string; value: Settings };
 }
 
@@ -48,6 +50,7 @@ export const STORE_NAMES = [
   "decisions",
   "ruleStates",
   "gtdStates",
+  "calendarStates",
   "settings",
 ] as const;
 
@@ -63,8 +66,8 @@ export interface DatabaseEvents {
 }
 
 /**
- * Öffnet die Datenbank. Alle Stores entstehen schon in Version 1, damit
- * Plan 2 und Plan 4 keine Migration brauchen.
+ * Öffnet die Datenbank. Version 2 (Release 1.3) legt nur den Store
+ * `calendarStates` an; vorhandene Daten bleiben, wie sie sind.
  */
 export async function openDatabase(
   events: DatabaseEvents = {},
@@ -92,6 +95,9 @@ export async function openDatabase(
         db.createObjectStore("ruleStates", { keyPath: "personId" });
         db.createObjectStore("gtdStates", { keyPath: "personId" });
         db.createObjectStore("settings");
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore("calendarStates", { keyPath: "personId" });
       }
     },
   });

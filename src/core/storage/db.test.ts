@@ -73,3 +73,50 @@ describe("Datenbank je Fassung", () => {
     expect(names).toEqual(["impfpass-personal"]);
   });
 });
+
+it("das Upgrade von Version 1 legt calendarStates an und behält alle Daten", async () => {
+  // Die Datenbank, wie Version 1.2 sie angelegt hat.
+  const old = await openDB(dbName(), 1, {
+    upgrade(db) {
+      db.createObjectStore("persons", { keyPath: "id" });
+      db.createObjectStore("vaccinations", {
+        keyPath: "id",
+      }).createIndex("byPerson", "personId");
+      db.createObjectStore("decisions", {
+        keyPath: ["personId", "recommendationId"],
+      });
+      db.createObjectStore("ruleStates", { keyPath: "personId" });
+      db.createObjectStore("gtdStates", { keyPath: "personId" });
+      db.createObjectStore("settings");
+    },
+  });
+  const person = { id: "p1", name: "Anna" };
+  const gtdState = { personId: "p1", handedOver: [] };
+  await old.put("persons", person);
+  await old.put("gtdStates", gtdState);
+  old.close();
+
+  const db = await openDatabase();
+
+  expect(DB_VERSION).toBe(2);
+  expect(db.version).toBe(2);
+  expect([...db.objectStoreNames].sort()).toEqual([
+    "calendarStates",
+    "decisions",
+    "gtdStates",
+    "persons",
+    "ruleStates",
+    "settings",
+    "vaccinations",
+  ]);
+  expect(await db.getAll("persons")).toEqual([person]);
+  expect(await db.getAll("gtdStates")).toEqual([gtdState]);
+  expect(await db.getAll("calendarStates")).toEqual([]);
+  db.close();
+});
+
+it("eine neue Datenbank hat calendarStates mit der Person als Schlüssel", async () => {
+  const db = await openDatabase();
+  expect(db.transaction("calendarStates").store.keyPath).toBe("personId");
+  db.close();
+});

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DISEASE_IDS } from "../catalog/diseases";
 import { isValidISODate } from "../dates";
 import type {
+  CalendarState,
   Decision,
   Draft,
   GtdState,
@@ -125,6 +126,19 @@ export const gtdStateSchema: z.ZodType<GtdState> = z.object({
     z.object({
       ref: z.string().regex(/^ip-[0-9a-f]{16}$/),
       contentHash: z.string().min(1),
+      at: timestampSchema,
+    }),
+  ),
+});
+
+/** Was je Person im Kalender steht (Release 1.3). */
+export const calendarStateSchema: z.ZodType<CalendarState> = z.object({
+  personId: z.string().min(1),
+  exported: z.array(
+    z.object({
+      uid: z.string().regex(/^[0-9a-f]{24}$/),
+      title: z.string().min(1),
+      date: isoDateSchema,
       at: timestampSchema,
     }),
   ),

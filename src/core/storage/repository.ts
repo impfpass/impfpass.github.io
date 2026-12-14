@@ -1,5 +1,10 @@
-import { gtdStateSchema, ruleStateSchema } from "../formats/schemas";
+import {
+  calendarStateSchema,
+  gtdStateSchema,
+  ruleStateSchema,
+} from "../formats/schemas";
 import type {
+  CalendarState,
   Decision,
   GtdState,
   Person,
@@ -75,13 +80,18 @@ export interface Repository {
   getAllGtdStates(): Promise<GtdState[]>;
   /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
   updateGtdStates(put: GtdState[], remove: string[]): Promise<void>;
+  /** Alle lesbaren Kalender-Stände; unlesbare fallen weg. */
+  getAllCalendarStates(): Promise<CalendarState[]>;
+  /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
+  updateCalendarStates(put: CalendarState[], remove: string[]): Promise<void>;
   /** Voreinstellungen, wenn nichts gespeichert ist. */
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
   exportAll(): Promise<BackupData>;
   /**
-   * Ersetzt alle Daten in einer einzigen Transaktion. Die GTD-Stände bleiben:
-   * Sie beschreiben, was im GTD steht, nicht die Daten der App.
+   * Ersetzt alle Daten in einer einzigen Transaktion. Die GTD- und die
+   * Kalender-Stände bleiben: Sie beschreiben, was im GTD und im Kalender
+   * steht, nicht die Daten der App.
    */
   replaceAll(data: BackupData): Promise<void>;
 }
@@ -227,6 +237,23 @@ function createRepository(db: ImpfPassDatabase): Repository {
         tx.done,
       ]);
     },
+    getAllCalendarStates: async () => {
+      const stored: unknown[] = await db.getAll("calendarStates");
+      // Ein unlesbarer Stand wird verworfen; dann gilt für die Person alles
+      // einmal als neu.
+      return stored.flatMap((s) => {
+        const parsed = calendarStateSchema.safeParse(s);
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    updateCalendarStates: async (put, remove) => {
+      const tx = db.transaction("calendarStates", "readwrite");
+      await Promise.all([
+        ...remove.map((personId) => tx.store.delete(personId)),
+        ...put.map((s) => tx.store.put(s)),
+        tx.done,
+      ]);
+    },
     getSettings,
     saveSettings: async (s) => {
       await db.put("settings", s, SETTINGS_KEY);
@@ -252,16 +279,17 @@ function createRepository(db: ImpfPassDatabase): Repository {
     },
     replaceAll: async (data) => {
       // Auch den Regel-Stand leeren: Er gehört zu den alten Daten und wird
-      // neu berechnet. Die GTD-Stände bleiben: Sie beschreiben, was im GTD
-      // steht. Für Personen, die die Sicherung nicht kennt, ergeben sie bei
-      // der nächsten Übergabe Rückzüge.
+      // neu berechnet. Die GTD- und die Kalender-Stände bleiben: Sie
+      // beschreiben, was im GTD und im Kalender steht. Für Personen, die die
+      // Sicherung nicht kennt, ergeben sie bei der nächsten Übergabe Rückzüge
+      // und im Kalender Termine zum Löschen.
       // Anfragen einer Transaktion laufen in der gestellten Reihenfolge, die
       // clear-Aufrufe also vor den put-Aufrufen.
       const tx = db.transaction(STORE_NAMES, "readwrite");
       const requests: Promise<unknown>[] = [];
       try {
         for (const name of STORE_NAMES) {
-          if (name === "gtdStates") continue;
+          if (name === "gtdStates" || name === "calendarStates") continue;
           requests.push(tx.objectStore(name).clear());
         }
         for (const p of data.persons) {

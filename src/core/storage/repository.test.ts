@@ -1,6 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { openDB } from "idb";
 import type {
+  CalendarState,
   Decision,
   GtdState,
   ListSort,
@@ -413,4 +414,64 @@ it("applyProfileWrites schreibt nichts, wenn ein Eintrag scheitert", async () =>
   expect((await repo.getPersons()).map((p) => p.name)).toEqual(["vorher"]);
   expect(await repo.getVaccinations("p1")).toEqual([]);
   expect(await repo.getDecisions("p1")).toEqual([]);
+});
+
+const calendarState: CalendarState = {
+  personId: "p1",
+  exported: [
+    {
+      uid: "0123456789abcdef01234567",
+      title: "Anna: Impfung gegen Grippe, Termin beim Arzt ausmachen",
+      date: "2027-09-01",
+      at: "2026-12-13T19:00:00.000Z",
+    },
+  ],
+};
+
+it("getAllCalendarStates liefert alle lesbaren Stände", async () => {
+  await repo.updateCalendarStates([calendarState], []);
+  const raw = await openDB(dbName(), DB_VERSION);
+  await raw.put("calendarStates", { personId: "p2", exported: "kaputt" });
+  raw.close();
+  expect(await repo.getAllCalendarStates()).toEqual([calendarState]);
+});
+
+it("updateCalendarStates speichert und entfernt in einem Zug", async () => {
+  await repo.updateCalendarStates([calendarState], []);
+  const next: CalendarState = { ...calendarState, personId: "p2" };
+  await repo.updateCalendarStates([next], ["p1"]);
+  expect(await repo.getAllCalendarStates()).toEqual([next]);
+});
+
+it("replaceAll behält die Kalender-Stände, auch von Personen, die die Sicherung nicht kennt", async () => {
+  const other: CalendarState = { ...calendarState, personId: "p9" };
+  await repo.updateCalendarStates([calendarState, other], []);
+  await repo.replaceAll({
+    persons: [person("p1")],
+    vaccinations: [],
+    decisions: [],
+    settings: { leadMonths: 6, seasonDay: "09-01", listSort: "date-asc" },
+  });
+  expect(await repo.getAllCalendarStates()).toEqual([calendarState, other]);
+});
+
+it("deletePerson behält den Kalender-Stand der Person", async () => {
+  await repo.savePerson(person("p1"));
+  await repo.updateCalendarStates([calendarState], []);
+  await repo.deletePerson("p1");
+  expect(await repo.getPersons()).toEqual([]);
+  expect(await repo.getAllCalendarStates()).toEqual([calendarState]);
+});
+
+it("exportAll enthält die Kalender-Stände nicht", async () => {
+  await repo.savePerson(person("p1"));
+  await repo.updateCalendarStates([calendarState], []);
+  const data = await repo.exportAll();
+  expect(Object.keys(data).sort()).toEqual([
+    "decisions",
+    "persons",
+    "settings",
+    "vaccinations",
+  ]);
+  expect(JSON.stringify(data)).not.toContain(calendarState.exported[0].uid);
 });
