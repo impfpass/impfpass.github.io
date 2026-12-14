@@ -16,7 +16,7 @@ import { useAppData } from "../data/AppData";
  * Rückmeldung der GTD-App gibt es nicht.
  */
 export function GtdScreen() {
-  const { settings, gtd, today, actions } = useAppData();
+  const { settings, reminderTarget, gtd, today, actions } = useAppData();
   const G = TG.gtd.screen;
   const { changes, reminders } = gtd;
   const [message, setMessage] = useState<string | null>(null);
@@ -76,7 +76,20 @@ export function GtdScreen() {
   }
 
   let body;
-  if (!address) {
+  if (reminderTarget !== "gtd") {
+    // Das Gedächtnis ruht, solange Erinnerungen woandershin gehen.
+    body = (
+      <>
+        <p>{G.notTarget}</p>
+        <Link
+          href="/einstellungen"
+          className="flex min-h-11 items-center self-start underline"
+        >
+          {G.toSettings}
+        </Link>
+      </>
+    );
+  } else if (!address) {
     body = (
       <>
         <p>{G.noAddress}</p>

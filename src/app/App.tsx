@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Route, Router, Switch, useLocation } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import type { Repository } from "@/core/storage/repository";
+import { CalendarScreen } from "./calendar/CalendarScreen";
 import { AppDataProvider, useAppData } from "./data/AppData";
 import { EntryDetail } from "./entry/EntryDetail";
 import { EntryForm } from "./entry/EntryForm";
@@ -152,6 +153,9 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
           </Route>
           <Route path="/profile/uebernehmen">
             <ImportProfilesScreen />
+          </Route>
+          <Route path="/kalender">
+            <CalendarScreen />
           </Route>
           {GtdScreen && (
             <Route path="/gtd">

@@ -376,3 +376,18 @@ it("die Lizenzseiten behalten die untere Navigation und führen zurück", async 
     }),
   ).toBeTruthy();
 });
+
+it("#/kalender zeigt die Seite „In den Kalender übernehmen“", async () => {
+  await seed({
+    persons: [testPerson()],
+    settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+  });
+  window.location.hash = "#/kalender";
+  render(<App tourOnStart={false} />);
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "In den Kalender übernehmen",
+    }),
+  ).toBeTruthy();
+});

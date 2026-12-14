@@ -6,7 +6,7 @@ import { formatDate } from "@/core/dates";
 import { needsTbeQuestion } from "@/core/rules/questions";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
-import { gtdFeature } from "@/app/gtd/feature";
+import { ReminderBanner } from "../calendar/ReminderBanner";
 import { InstallHint } from "../InstallHint";
 import { DiscussCard } from "./DiscussCard";
 import { groupForOverview, type Light } from "./lights";
@@ -38,7 +38,7 @@ export function OverviewScreen() {
       <h1 className="text-2xl font-semibold">{T.overview.title}</h1>
       <InstallHint />
       <NoticeBanner notices={notices} />
-      <gtdFeature.Banner />
+      <ReminderBanner offer />
       {showTbe && <TbeQuestion />}
       {under18 ? (
         <p>{T.overview.under18}</p>

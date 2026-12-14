@@ -120,7 +120,8 @@ it("Review Focus 4: scheitert das Speichern, sagt die App es und alles bleibt of
   await seed({ settings: withAddress });
   const open = async (events?: DatabaseEvents) => ({
     ...(await openRepository(events)),
-    updateGtdStates: () => Promise.reject(new Error("Speichern fehlgeschlagen")),
+    updateGtdStates: () =>
+      Promise.reject(new Error("Speichern fehlgeschlagen")),
   });
   let latest: AppData | null = null;
   function Probe() {
@@ -172,7 +173,8 @@ it("nennt zurückzuziehende Erinnerungen", async () => {
 });
 
 it("ohne Adresse verweist die Seite auf die Einstellungen", async () => {
-  await seed({});
+  // „GTD“ ist gewählt, die Adresse fehlt noch.
+  await seed({ settings: { ...DEFAULT_SETTINGS, reminderTarget: "gtd" } });
   await renderWithData(<GtdScreen />, "/gtd", { today: TODAY });
   expect(
     screen.getByText(
@@ -235,4 +237,28 @@ it("eine ungültige Adresse aus einer Sicherung zählt wie keine", async () => {
     ),
   ).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Link öffnen" })).toBeNull();
+});
+
+it.each([
+  [
+    "bei Ziel Kalender",
+    { ...withAddress, reminderTarget: "calendar" as const },
+  ],
+  ["bei Aus", { ...withAddress, reminderTarget: "off" as const }],
+  ["ohne Wahl und ohne Adresse", DEFAULT_SETTINGS],
+])("%s führt die Seite zu den Einstellungen", async (_name, settings) => {
+  await seed({ settings });
+  await renderWithData(<GtdScreen />, "/gtd", { today: TODAY });
+  expect(
+    screen.getByText(
+      "Erinnerungen gehen im Moment nicht ans GTD. Das stellst du in den Einstellungen um.",
+    ),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "Zu den Einstellungen" })
+      .getAttribute("href"),
+  ).toBe("#/einstellungen");
+  expect(screen.queryByRole("link", { name: "Link öffnen" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Text kopieren" })).toBeNull();
 });

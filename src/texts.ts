@@ -871,6 +871,33 @@ So füllst du die Felder:
   },
   // Erinnerungen im Kalender (Entwurf vom 13.12.2026).
   calendar: {
+    pending: (n: number) =>
+      n === 1
+        ? "1 Änderung für deinen Kalender"
+        : `${n} Änderungen für deinen Kalender`,
+    open: "In den Kalender übernehmen",
+    offer: "An Impfungen erinnern lassen?",
+    screen: {
+      title: "In den Kalender übernehmen",
+      add: "Neu für deinen Kalender",
+      save: "Kalenderdatei speichern",
+      help: "Auf dem iPhone öffnet sich der Kalender: Tippe dort auf „Alle hinzufügen“. Auf anderen Geräten öffnest du die gespeicherte Datei mit deiner Kalender-App. Klappt das nicht, importiere sie am PC in deinen Kalender.",
+      saved:
+        "Die Datei ist gespeichert. Die Termine gelten jetzt als übernommen.",
+      remove: "Nicht mehr nötig",
+      removeIntro:
+        "Diese Termine sind erledigt oder haben einen neuen Tag. Lösche sie in deinem Kalender.",
+      removed: "Im Kalender gelöscht",
+      removedDone: "Gemerkt. Diese Termine nennt ImpfPass nicht mehr.",
+      upToDate: "Dein Kalender ist auf dem neuesten Stand.",
+      resend:
+        "Hat die Übernahme im Kalender nicht geklappt? Dann speichere alle Erinnerungen noch einmal. Das iPhone erkennt vorhandene Termine, andere Kalender legen sie vielleicht doppelt an.",
+      resendSave: "Alle noch einmal speichern",
+      tomorrow: "morgen",
+      notTarget:
+        "Erinnerungen gehen im Moment nicht in den Kalender. Das stellst du in den Einstellungen um.",
+      toSettings: "Zu den Einstellungen",
+    },
     // Texte der Termine. Kein „, Stand “: Daran erkennt die Prüfung der
     // öffentlichen Fassung die eigene.
     reminders: {
@@ -963,6 +990,8 @@ export const TG = {
       noAddress:
         "Trag in den Einstellungen die Adresse deiner GTD-App ein, dann kannst du Erinnerungen übergeben.",
       toSettings: "Zu den Einstellungen",
+      notTarget:
+        "Erinnerungen gehen im Moment nicht ans GTD. Das stellst du in den Einstellungen um.",
     },
   },
 } as const;

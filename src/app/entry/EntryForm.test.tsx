@@ -281,3 +281,40 @@ it("nach dem Speichern bietet die App die GTD-Übergabe an, wenn sich Erinnerung
       .getAttribute("href"),
   ).toBe("#/gtd");
 });
+
+it("nach dem Speichern weist die App bei Ziel Kalender auf die Änderungen hin", async () => {
+  await seed({
+    persons: [testPerson()],
+    settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+  });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<EntryForm />, "/impfungen/neu");
+  await act(() =>
+    data().actions.markCalendarExported(data().calendar.changes.add),
+  );
+
+  await user.type(screen.getByLabelText("Impfstoff"), "Boos");
+  await user.click(screen.getByRole("button", { name: "Boostrix Polio" }));
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+
+  expect(await screen.findByText("Sicherung speichern?")).toBeTruthy();
+  expect(screen.getByText(/Änderung(en)? für deinen Kalender/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "In den Kalender übernehmen" })
+      .getAttribute("href"),
+  ).toBe("#/kalender");
+});
+
+it("nach dem Speichern drängt die App ohne Wahl nicht zu Erinnerungen", async () => {
+  await seed({ persons: [testPerson()] });
+  const user = userEvent.setup();
+  await renderWithData(<EntryForm />, "/impfungen/neu");
+
+  await user.type(screen.getByLabelText("Impfstoff"), "Boos");
+  await user.click(screen.getByRole("button", { name: "Boostrix Polio" }));
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+
+  expect(await screen.findByText("Sicherung speichern?")).toBeTruthy();
+  expect(screen.queryByText("An Impfungen erinnern lassen?")).toBeNull();
+});

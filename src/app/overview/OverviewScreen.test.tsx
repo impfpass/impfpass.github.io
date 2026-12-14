@@ -376,3 +376,46 @@ it("die Fußzeile nennt das Regelwerk aus dem Kontext", async () => {
     screen.getByText("STIKO-Stand: Testausgabe 2030, Regeln vom 02.01.2030"),
   ).toBeTruthy();
 });
+
+describe("Hinweis auf Erinnerungen je Ziel", () => {
+  const settings = {
+    leadMonths: 6,
+    seasonDay: "09-01",
+    listSort: "date-desc" as const,
+  };
+
+  it("zeigt bei Ziel Kalender den Kalender-Hinweis", async () => {
+    await seed({ settings: { ...settings, reminderTarget: "calendar" } });
+    const { data } = await renderWithData(<OverviewScreen />, "/", {
+      today: TODAY,
+    });
+    const n = data().calendar.changes.add.length;
+    expect(n).toBeGreaterThan(1);
+    expect(
+      screen.getByText(`${n} Änderungen für deinen Kalender`),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "In den Kalender übernehmen" })
+        .getAttribute("href"),
+    ).toBe("#/kalender");
+    expect(screen.queryByText("An Impfungen erinnern lassen?")).toBeNull();
+  });
+
+  it("bietet ohne Wahl an, sich erinnern zu lassen", async () => {
+    await seed({ settings });
+    await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+    expect(
+      screen
+        .getByRole("link", { name: "An Impfungen erinnern lassen?" })
+        .getAttribute("href"),
+    ).toBe("#/einstellungen");
+  });
+
+  it("bei Aus steht nichts zu Erinnerungen da", async () => {
+    await seed({ settings: { ...settings, reminderTarget: "off" } });
+    await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+    expect(screen.queryByText("An Impfungen erinnern lassen?")).toBeNull();
+    expect(screen.queryByText(/für deinen Kalender/)).toBeNull();
+  });
+});
