@@ -123,6 +123,9 @@ export function normalizeListSort(value: unknown): ListSort {
   return "date-desc";
 }
 
+/** Wohin Erinnerungen gehen: nirgends, in den Kalender oder an die GTD-App. */
+export type ReminderTarget = "off" | "calendar" | "gtd";
+
 export interface Settings {
   leadMonths: number;
   /** Tag für Saison-Erinnerungen als `MM-DD`. */
@@ -142,6 +145,12 @@ export interface Settings {
    * Profil-Datei.
    */
   activePersonId?: string;
+  /**
+   * Das gewählte Ziel der Erinnerungen; fehlt es, ist nichts gewählt. Welches
+   * Ziel gilt, entscheidet `reminderTarget` in `reminders/target.ts`. Kommt
+   * mit in die Sicherung.
+   */
+  reminderTarget?: ReminderTarget;
 }
 
 export const DEFAULT_ANSWERS: PersonAnswers = {

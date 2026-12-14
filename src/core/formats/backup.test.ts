@@ -219,3 +219,21 @@ it("eine Profil-Datei ist keine Sicherung und sagt, wo sie hingehört", () => {
     T.backup.errors.profileFile,
   );
 });
+
+it("reminderTarget kommt mit in die Sicherung und wieder heraus", () => {
+  const b = createBackup(
+    { ...data, settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" } },
+    now,
+  );
+  expect(parseBackup(serializeBackup(b)).settings.reminderTarget).toBe(
+    "calendar",
+  );
+});
+
+it("eine Sicherung mit unbekanntem reminderTarget lässt sich lesen", () => {
+  const file = JSON.parse(serializeBackup(createBackup(data, now)));
+  file.settings.reminderTarget = "sms";
+  expect(
+    parseBackup(JSON.stringify(file)).settings.reminderTarget,
+  ).toBeUndefined();
+});

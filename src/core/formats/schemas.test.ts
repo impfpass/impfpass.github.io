@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { gtdStateSchema, personSchema, ruleStateSchema } from "./schemas";
+import { DEFAULT_SETTINGS } from "../model";
+import {
+  gtdStateSchema,
+  personSchema,
+  ruleStateSchema,
+  settingsSchema,
+} from "./schemas";
 
 it("zod prüft ohne eval, sonst meldet die strikte CSP einen Verstoß", () => {
   // zod 4 probiert sonst beim Anlegen von Objekt-Schemata `new Function("")`.
@@ -60,5 +66,30 @@ describe("gtdStateSchema", () => {
       gtdStateSchema.safeParse({ personId: "p1", handedOver: "kaputt" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("settingsSchema", () => {
+  it.each(["off", "calendar", "gtd"] as const)(
+    "Einstellungen nehmen reminderTarget %s an",
+    (reminderTarget) => {
+      expect(
+        settingsSchema.parse({ ...DEFAULT_SETTINGS, reminderTarget })
+          .reminderTarget,
+      ).toBe(reminderTarget);
+    },
+  );
+
+  it("ohne reminderTarget bleibt das Feld weg", () => {
+    expect(
+      "reminderTarget" in settingsSchema.parse({ ...DEFAULT_SETTINGS }),
+    ).toBe(false);
+  });
+
+  it("ein unbekanntes reminderTarget fällt weg, statt zu scheitern", () => {
+    expect(
+      settingsSchema.parse({ ...DEFAULT_SETTINGS, reminderTarget: "sms" })
+        .reminderTarget,
+    ).toBeUndefined();
   });
 });

@@ -89,6 +89,12 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   installHintDismissed: z.boolean().optional(),
   tourDismissed: z.boolean().optional(),
   activePersonId: z.string().min(1).optional(),
+  // Ein unbekannter Wert, etwa aus einer neueren Version, zählt als nicht
+  // gewählt und lässt die Sicherung nicht scheitern.
+  reminderTarget: z
+    .enum(["off", "calendar", "gtd"])
+    .optional()
+    .catch(undefined),
 });
 
 export const ruleStateSchema: z.ZodType<RuleState> = z.object({
