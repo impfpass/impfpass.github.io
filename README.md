@@ -8,6 +8,8 @@ Eine Übersicht ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) f�
 
 Mit Familienprofilen führt ein Handy die Impfpässe mehrerer Erwachsener, etwa eines Paares. Profile lassen sich als Datei an ein anderes Handy weitergeben und werden dort mit vorhandenen zusammengeführt.
 
+Auf Wunsch erinnert der Kalender des Handys an fällige Impfungen: ImpfPass gibt die Erinnerungen als Kalenderdatei (.ics) aus und merkt sich, welche Termine schon im Kalender stehen.
+
 ImpfPass ersetzt keine ärztliche Beratung.
 
 ImpfPass läuft auf dem iPhone ab iOS 16.4 und in aktuellen Versionen von Chrome, Edge, Firefox und Safari. Auf älteren Geräten erscheint ein Hinweis statt einer leeren Seite.
@@ -23,6 +25,8 @@ Eine ausführliche Anleitung auf Deutsch und Englisch steht im [Wiki](https://gi
 ImpfPass is a vaccination record for your phone. The web app lists your vaccinations, takes new entries and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults by what is due. All data stays in the browser on your device; there is no server. A second app for the PC at https://impfpass.github.io/import/ imports older vaccinations from a paper vaccination card with the help of a chatbot. The apps are in German; the [wiki](https://github.com/impfpass/impfpass.github.io/wiki) explains them in English.
 
 With family profiles, one phone keeps the records of several adults, for example a couple. Profiles can be passed to another phone as a file, where they are merged with existing ones.
+
+If you like, your phone's calendar reminds you of vaccinations that are due: ImpfPass writes the reminders to a calendar file (.ics) and remembers which events are already in the calendar.
 
 ImpfPass does not replace medical advice.
 

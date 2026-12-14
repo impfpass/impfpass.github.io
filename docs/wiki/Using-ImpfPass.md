@@ -41,7 +41,7 @@ Tap a recommendation to see why it applies, its source in the Epidemiologisches 
 - "Profile" (profiles): all profiles on this phone, plus "Profil hinzufügen" (add profile), "Profile weitergeben" (pass on profiles) and "Profile übernehmen" (import profiles)
 - "Profil von …" (profile of …): name, date of birth and, optionally, blood group of the profile shown
 - "Angaben von …" (details of …): the same questions as during setup, for the profile shown
-- "Erinnerungen" (reminders): "Vorlauf" (how many months before the due date a vaccination turns yellow) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
+- "Erinnerungen" (reminders): where reminders go ("Aus", off, or "Kalender", calendar; see [Calendar reminders](#calendar-reminders)), "Vorlauf" (how many months before the due date a vaccination turns yellow) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
 - "Impfungen übernehmen": receive vaccinations from the PC app
 - "Datensicherung": save and restore a backup
 - "Info": notes, state of the STIKO rules, sources, licences, version, "Tour ansehen" (view tour) and the link to this wiki
@@ -61,6 +61,22 @@ On the other phone, choose "Profile übernehmen" (import profiles) under setting
 A profile that already exists on the phone is merged with the one from the file, not replaced. New vaccinations are added. If the same vaccination was changed on both phones, the newer change wins. Importing never deletes anything: a vaccination you deleted on one phone comes back the next time you import from the other phone. If the same vaccination was entered separately on both phones, the preview shows it as a duplicate. "Zusammenlegen" (merge) is ticked there and turns the two into one entry. If you untick it, both stay.
 
 So a couple can start in two ways: each person creates their own profile on their phone and sends it to the other. Or one person creates both profiles and passes them on to the other's phone.
+
+### Calendar reminders
+
+ImpfPass can remind you of vaccinations through your phone's calendar. Under settings, "Erinnerungen" (reminders), choose "Kalender" (calendar) at "Wohin sollen Erinnerungen gehen?" (where should reminders go?). "Aus" (off) means no reminders. As long as you have chosen nothing, the overview shows the line "An Impfungen erinnern lassen?" (get reminders for vaccinations?), which leads to the settings.
+
+Each reminder is an all-day event with an alert at 9 am. Its title names the profile and the vaccination and ends with "Termin beim Arzt ausmachen" (make an appointment with the doctor). The event lies the chosen lead time before the day the vaccination is due. What is already due lands on the next day. The notes hold the state of the vaccination and a short checklist. The reminders of all profiles go into one file.
+
+When there is something for the calendar, the overview and the entry form show a notice such as "2 Änderungen für deinen Kalender" (2 changes for your calendar). It leads to the page "In den Kalender übernehmen" (add to the calendar), which you also reach from the settings. "Neu für deinen Kalender" (new for your calendar) lists the events with title and day. "Kalenderdatei speichern" (save calendar file) writes them to a file (.ics). On an iPhone the calendar opens with a preview: tap "Alle hinzufügen" (add all) there and pick the calendar. ImpfPass then treats everything in the saved file as added, because the calendar does not report back.
+
+The calendar does not change an event it already knows. If a reminder gets a new day, for example because you change the lead time, it therefore appears as a new event in the next file. The page lists the old one under "Nicht mehr nötig" (no longer needed), together with events that are done, for example because you entered the vaccination. You delete these events in your calendar yourself and then tap "Im Kalender gelöscht" (deleted in the calendar).
+
+When everything has been added, the page says "Dein Kalender ist auf dem neuesten Stand" (your calendar is up to date). If adding to the calendar did not work, "Alle noch einmal speichern" (save all again) writes all reminders once more. The iPhone recognises events it already has and does not add them twice. Other calendars may create duplicates.
+
+This has been tested with the iPhone calendar. On other devices, open the saved file with your calendar app. If that does not work, import it into your calendar on a PC; the events reach your phone from there.
+
+The file is created on your device, and ImpfPass does not send it anywhere. If your calendar syncs with a service such as iCloud or Google, the events and their titles are stored there afterwards. ImpfPass remembers what is already in the calendar on this device only. It is not part of the backup. After restoring on a new phone, all reminders therefore count as new once.
 
 ### Backup
 

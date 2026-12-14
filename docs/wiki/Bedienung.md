@@ -39,7 +39,7 @@ Tippst du eine Empfehlung an, siehst du, warum sie gilt, die Fundstelle im Epide
 - Profile: alle Profile auf diesem Handy, dazu „Profil hinzufügen“, „Profile weitergeben“ und „Profile übernehmen“
 - Profil von …: Name, Geburtsdatum und freiwillig die Blutgruppe des angezeigten Profils
 - Angaben von …: dieselben Fragen wie bei der Einrichtung, für das angezeigte Profil
-- Erinnerungen: „Vorlauf“ (wie viele Monate vor der Fälligkeit eine Impfung gelb wird) und „Saison-Tag“ (ab wann jährliche Impfungen wie die gegen Grippe gelb werden)
+- Erinnerungen: wohin Erinnerungen gehen („Aus“ oder „Kalender“, siehe [Erinnerungen im Kalender](#erinnerungen-im-kalender)), „Vorlauf“ (wie viele Monate vor der Fälligkeit eine Impfung gelb wird) und „Saison-Tag“ (ab wann jährliche Impfungen wie die gegen Grippe gelb werden)
 - Impfungen übernehmen: Impfungen von der PC-App holen
 - Datensicherung: Sicherung speichern und wiederherstellen
 - Info: Hinweise, Stand der STIKO-Regeln, Quellen, Lizenzen, Version, „Tour ansehen“ und der Link zu diesem Wiki
@@ -59,6 +59,22 @@ Auf dem anderen Handy wählst du unter Einstellungen, Profile, „Profile übern
 Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an. Dort ist „zusammenlegen“ angekreuzt, und aus beiden wird ein Eintrag. Nimmst du das Häkchen weg, bleiben beide stehen.
 
 Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eigenes Profil an und schickt es dem anderen. Oder einer legt beide Profile an und gibt sie an das Handy des anderen weiter.
+
+### Erinnerungen im Kalender
+
+ImpfPass kann dich über den Kalender deines Handys an Impfungen erinnern. Dazu wählst du unter Einstellungen, Erinnerungen, bei „Wohin sollen Erinnerungen gehen?“ die Möglichkeit „Kalender“. Mit „Aus“ gibt es keine Erinnerungen. Solange du nichts gewählt hast, steht auf der Übersicht die Zeile „An Impfungen erinnern lassen?“, die zu den Einstellungen führt.
+
+Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel nennt den Namen des Profils und die Impfung und endet auf „Termin beim Arzt ausmachen“. Der Termin liegt um den eingestellten Vorlauf vor dem Tag, an dem die Impfung fällig wird. Was schon fällig ist, liegt auf dem nächsten Tag. In den Notizen stehen der Stand der Impfung und eine kurze Checkliste. Die Erinnerungen aller Profile kommen in eine Datei.
+
+Gibt es etwas für den Kalender, zeigen Übersicht und Eingabeformular einen Hinweis wie „2 Änderungen für deinen Kalender“. Er führt zur Seite „In den Kalender übernehmen“, die du auch über die Einstellungen erreichst. Unter „Neu für deinen Kalender“ stehen die Termine mit Titel und Tag. „Kalenderdatei speichern“ gibt sie als Datei (.ics) aus. Auf dem iPhone öffnet sich der Kalender mit einer Vorschau: Tippe dort auf „Alle hinzufügen“ und wähle den Kalender. Was in der gespeicherten Datei steht, gilt für ImpfPass danach als übernommen, denn eine Rückmeldung vom Kalender gibt es nicht.
+
+Der Kalender ändert einen Termin nicht, den er schon kennt. Bekommt eine Erinnerung einen neuen Tag, etwa weil du den Vorlauf änderst, steht sie deshalb als neuer Termin in der nächsten Datei. Den alten nennt die Seite unter „Nicht mehr nötig“, zusammen mit Terminen, die sich erledigt haben, zum Beispiel weil du die Impfung eingetragen hast. Diese Termine löschst du selbst in deinem Kalender und tippst danach auf „Im Kalender gelöscht“.
+
+Ist alles übernommen, steht dort „Dein Kalender ist auf dem neuesten Stand“. Hat die Übernahme im Kalender nicht geklappt, gibt „Alle noch einmal speichern“ alle Erinnerungen erneut aus. Das iPhone erkennt Termine, die es schon hat, und legt sie kein zweites Mal an. Andere Kalender legen sie vielleicht doppelt an.
+
+Geprüft ist der Weg mit dem Kalender des iPhones. Auf anderen Geräten öffnest du die gespeicherte Datei mit deiner Kalender-App. Klappt das nicht, importierst du sie am PC in deinen Kalender; von dort kommen die Termine aufs Handy.
+
+Die Datei entsteht auf deinem Gerät, ImpfPass schickt sie nirgendwohin. Gleicht dein Kalender seine Termine mit einem Dienst wie iCloud oder Google ab, liegen die Termine mit ihren Titeln danach auch dort. Was schon im Kalender ist, merkt sich ImpfPass nur auf diesem Gerät. In der Sicherung steht es nicht. Nach dem Wiederherstellen auf einem neuen Handy gelten deshalb einmal alle Erinnerungen als neu.
 
 ### Sicherung
 

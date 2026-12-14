@@ -9,6 +9,7 @@ Was die App dem Papier-Impfpass voraushat:
 - Die App sagt dir, wann die nächste Auffrischung fällig ist.
 - Sie zeigt, welche Impfungen die Ständige Impfkommission (STIKO) für dich empfiehlt, jede mit ihrer Fundstelle.
 - Ändert die STIKO ihre Empfehlungen, kommen die neuen Regeln mit dem nächsten Update von selbst in die App.
+- Auf Wunsch legt sie Erinnerungen als Termine in den Kalender deines Handys.
 - Ein Handy führt mit Familienprofilen auch die Impfpässe weiterer Erwachsener, etwa deiner Partnerin oder deines Partners, und gibt sie als Datei an ein anderes Handy weiter.
 
 ## Für wen
@@ -25,7 +26,7 @@ ImpfPass ist auch kein amtlicher Nachweis. Der Papier-Impfpass oder ein ärztlic
 
 ## Datenschutz
 
-Alle Daten bleiben im Browser auf deinem Gerät. Es gibt keinen Server, kein Konto und keine Anfragen an Dritte. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung.
+Alle Daten bleiben im Browser auf deinem Gerät. Es gibt keinen Server, kein Konto und keine Anfragen an Dritte. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.
 
 Weil die Daten nur auf dem Gerät liegen, solltest du ab und zu eine Sicherung speichern. Sonst sind sie weg, wenn das Handy verloren geht oder der Browser seine Daten löscht. Wie das geht, steht unter [Bedienung](Bedienung).
 

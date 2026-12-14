@@ -9,6 +9,7 @@ What the app offers over the paper card:
 - The app tells you when the next booster is due.
 - It shows which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you, each with its source.
 - When STIKO changes its recommendations, the new rules reach the app by themselves with the next update.
+- If you like, it puts reminders into your phone's calendar as events.
 - With family profiles, one phone also keeps the records of other adults, for example your partner's, and passes them to another phone as a file.
 
 ## Who it is for
@@ -27,7 +28,7 @@ ImpfPass is not an official record either. The paper vaccination card or a medic
 
 ## Privacy
 
-All data stays in the browser on your device. There is no server, no account and no requests to third parties. Data only leaves the device when you trigger it yourself, for example when you save a backup.
+All data stays in the browser on your device. There is no server, no account and no requests to third parties. Data only leaves the device when you trigger it yourself, for example when you save a backup or a calendar file.
 
 Because the data only lives on the device, you should save a backup now and then. Otherwise it is gone if the phone is lost or the browser deletes its data. [Using ImpfPass](Using-ImpfPass) explains how.
 
