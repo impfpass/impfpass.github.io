@@ -79,6 +79,8 @@ Gibt es etwas für den Kalender, zeigen Übersicht und Eingabeformular einen Hin
 
 Der Kalender des iPhones ändert einen Termin nicht, den er schon kennt. Bekommt eine Erinnerung einen neuen Tag, etwa weil du den Vorlauf änderst, steht sie deshalb als neuer Termin in der nächsten Datei. Den alten nennt die Seite unter „Nicht mehr nötig“, zusammen mit Terminen, die sich erledigt haben, zum Beispiel weil du die Impfung eingetragen hast. Diese Termine löschst du selbst in deinem Kalender und tippst danach auf „Im Kalender gelöscht“.
 
+Stellst du später von „Kalender“ auf „Aus“ um, bleiben die Termine von ImpfPass in deinem Kalender. Die Einstellungen sagen dann, wie viele es noch sind. Über „Termine ansehen“ kommst du zu einer Liste unter „Noch in deinem Kalender“. Hast du die Termine gelöscht, tippst du dort auf „Im Kalender gelöscht“, und der Hinweis verschwindet.
+
 Ist alles übernommen, steht dort „Dein Kalender ist auf dem neuesten Stand“. Hat die Übernahme im Kalender nicht geklappt, gibt „Alle noch einmal speichern“ alle Erinnerungen erneut aus. Das iPhone erkennt Termine, die es schon hat, und legt sie kein zweites Mal an. Andere Kalender legen sie vielleicht doppelt an.
 
 Geprüft ist der Weg mit dem Kalender des iPhones. Auf anderen Geräten öffnest du die gespeicherte Datei mit deiner Kalender-App. Klappt das nicht, importierst du sie am PC in deinen Kalender; von dort kommen die Termine aufs Handy.

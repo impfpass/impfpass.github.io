@@ -331,7 +331,7 @@ describe("applyCalendarChanges", () => {
 });
 
 describe("remainingInCalendar", () => {
-  it("zählt nur Einträge von heute an", () => {
+  it("nennt nur Einträge von heute an, über alle Profile nach Tag sortiert", () => {
     const states: CalendarState[] = [
       {
         personId: "p1",
@@ -345,7 +345,10 @@ describe("remainingInCalendar", () => {
         exported: [{ uid: "c", title: "C", date: "2027-01-01", at: AT }],
       },
     ];
-    expect(remainingInCalendar(states, TODAY)).toBe(2);
-    expect(remainingInCalendar([], TODAY)).toBe(0);
+    expect(remainingInCalendar(states, TODAY).map((e) => e.uid)).toEqual([
+      "b",
+      "c",
+    ]);
+    expect(remainingInCalendar([], TODAY)).toEqual([]);
   });
 });

@@ -308,6 +308,78 @@ it.each<[string, Settings]>([
       .getByRole("link", { name: "Zu den Einstellungen" })
       .getAttribute("href"),
   ).toBe("#/einstellungen");
-  expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByText("Nicht mehr nötig")).toBeNull();
+  // Der Termin von ImpfPass steht noch im Kalender und wird genannt.
+  const section = screen.getByRole("region", {
+    name: "Noch in deinem Kalender",
+  });
+  expect(within(section).getAllByRole("listitem")).toHaveLength(1);
+});
+
+describe("Termine, die nach dem Wechsel des Ziels im Kalender bleiben", () => {
+  const OFF: Settings = { ...DEFAULT_SETTINGS, reminderTarget: "off" };
+  /** Ein Termin von gestern und einer in der Zukunft, im selben Profil. */
+  const twoEntries: CalendarState = {
+    personId: "p1",
+    exported: [
+      {
+        uid: "a".repeat(24),
+        title: "Christa: Impfung gegen Grippe, Termin beim Arzt ausmachen",
+        date: "2026-12-12",
+        at: "2026-10-01T10:00:00.000Z",
+      },
+      stale.exported[0],
+    ],
+  };
+
+  it("listet die Termine von heute an mit Titel und Tag", async () => {
+    await seed({ settings: OFF, calendarStates: [twoEntries] });
+    await show();
+    const section = screen.getByRole("region", {
+      name: "Noch in deinem Kalender",
+    });
+    expect(
+      within(section).getByText(
+        "Diese Termine von ImpfPass stehen noch in deinem Kalender. Lösche sie dort, wenn du sie nicht mehr brauchst.",
+      ),
+    ).toBeTruthy();
+    const items = within(section).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toContain(stale.exported[0].title);
+    expect(items[0].textContent).toContain("01.03.2027");
+  });
+
+  it("nach der Bestätigung vergisst ImpfPass genau diese Termine, und die Liste ist weg", async () => {
+    await seed({ settings: OFF, calendarStates: [twoEntries] });
+    const { data } = await show();
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "Im Kalender gelöscht" }),
+    );
+
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Gemerkt. Diese Termine nennt ImpfPass nicht mehr.",
+    );
+    expect(screen.queryByText("Noch in deinem Kalender")).toBeNull();
+    expect(data().calendar.remaining).toEqual([]);
+    // Der Termin von gestern stand nicht in der Liste und bleibt gemerkt.
+    const db = await openRepository();
+    expect(
+      (await db.getAllCalendarStates()).flatMap((s) =>
+        s.exported.map((e) => e.uid),
+      ),
+    ).toEqual(["a".repeat(24)]);
+    expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it("ohne Termine von heute an gibt es weder Liste noch Knopf", async () => {
+    await seed({
+      settings: OFF,
+      calendarStates: [{ ...twoEntries, exported: [twoEntries.exported[0]] }],
+    });
+    await show();
+    expect(screen.queryByText("Noch in deinem Kalender")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

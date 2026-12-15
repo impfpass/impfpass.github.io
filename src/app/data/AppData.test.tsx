@@ -1117,7 +1117,7 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     const dates = events.map((e) => e.date);
     expect(dates).toEqual([...dates].sort());
     expect(changes).toEqual({ add: events, remove: [], expired: [] });
-    expect(data().calendar.remaining).toBe(0);
+    expect(data().calendar.remaining).toHaveLength(0);
   });
 
   it("markCalendarExported merkt sich die Termine, danach ist nichts mehr neu", async () => {
@@ -1131,13 +1131,13 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     );
     expect(data().calendar.changes).toEqual(NOTHING);
     expect(data().calendar.events).toHaveLength(count);
-    expect(data().calendar.remaining).toBe(count);
+    expect(data().calendar.remaining).toHaveLength(count);
     unmount();
 
     const again = renderProvider({ today: DAY });
     await waitFor(() => expect(again().status).toBe("ready"));
     expect(again().calendar.changes).toEqual(NOTHING);
-    expect(again().calendar.remaining).toBe(count);
+    expect(again().calendar.remaining).toHaveLength(count);
   });
 
   it("leere Änderungen bleiben dasselbe Objekt, solange sich nichts ändert", async () => {
@@ -1228,7 +1228,7 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     expect(data().calendar.changes.remove.map((e) => e.uid)).toEqual([
       "b".repeat(24),
     ]);
-    expect(data().calendar.remaining).toBe(1);
+    expect(data().calendar.remaining).toHaveLength(1);
 
     await act(() => data().actions.markCalendarRemoved(["b".repeat(24)]));
     expect(data().calendar.changes.expired).toEqual([]);
@@ -1282,7 +1282,7 @@ describe("Ziel der Erinnerungen und Kalender", () => {
       ],
     });
     const { data } = await renderWithData(null, "/", { today: DAY });
-    expect(data().calendar.remaining).toBe(2);
+    expect(data().calendar.remaining).toHaveLength(2);
     expect(data().calendar.changes).toEqual(NOTHING);
   });
 
@@ -1308,11 +1308,11 @@ describe("Ziel der Erinnerungen und Kalender", () => {
       await act(() =>
         data().actions.markCalendarExported(data().calendar.changes.add),
       );
-      const count = data().calendar.remaining;
+      const count = data().calendar.remaining.length;
 
       await act(() => data().actions.restore(fileWith(CALENDAR)));
       expect(data().calendar.changes).toEqual(NOTHING);
-      expect(data().calendar.remaining).toBe(count);
+      expect(data().calendar.remaining).toHaveLength(count);
     });
 
     it("behält das Ziel des Geräts, wenn die Sicherung keins kennt", async () => {

@@ -632,6 +632,11 @@ describe("Ziel der Erinnerungen", () => {
         "In deinem Kalender stehen noch 2 Termine von ImpfPass. Sie bleiben dort, bis du sie löschst.",
       ),
     ).toBeTruthy();
+    expect(
+      within(region())
+        .getByRole("link", { name: "Termine ansehen" })
+        .getAttribute("href"),
+    ).toBe("#/kalender");
 
     await user.click(choice("Kalender"));
     await waitFor(() =>

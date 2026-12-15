@@ -28,12 +28,13 @@ class NotRemembered extends Error {}
 export function CalendarScreen() {
   const { reminderTarget, calendar, today, actions } = useAppData();
   const S = T.calendar.screen;
-  const { events, changes } = calendar;
+  const { events, changes, remaining } = calendar;
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const addId = useId();
   const removeId = useId();
+  const leftId = useId();
   const tomorrow = addDays(today, 1);
 
   /** Führt eine der Aktionen aus und zeigt danach Bestätigung oder Fehler. */
@@ -68,9 +69,10 @@ export function CalendarScreen() {
       }
     }, S.saved);
 
-  const remove = () =>
+  /** Diese Termine gelten danach als im Kalender gelöscht. */
+  const remove = (list: { uid: string }[]) =>
     run(
-      () => actions.markCalendarRemoved(changes.remove.map((e) => e.uid)),
+      () => actions.markCalendarRemoved(list.map((e) => e.uid)),
       S.removedDone,
     );
 
@@ -85,6 +87,29 @@ export function CalendarScreen() {
         >
           {S.toSettings}
         </Link>
+        {/* Nach dem Wechsel weg vom Kalender: Was dort noch steht, lässt sich
+            hier abhaken, sonst bliebe der Hinweis in den Einstellungen. */}
+        {remaining.length > 0 && (
+          <section aria-labelledby={leftId} className="flex flex-col gap-3">
+            <h2 id={leftId} className="text-xl font-semibold">
+              {S.left}
+            </h2>
+            <p>{S.leftIntro}</p>
+            <EventList
+              items={remaining}
+              dayOf={(date) => formatDate(date, "day")}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              disabled={busy}
+              onClick={() => void remove(remaining)}
+            >
+              {S.removed}
+            </Button>
+          </section>
+        )}
       </>
     );
   } else {
@@ -128,7 +153,7 @@ export function CalendarScreen() {
               variant="outline"
               className="self-start"
               disabled={busy}
-              onClick={() => void remove()}
+              onClick={() => void remove(changes.remove)}
             >
               {S.removed}
             </Button>

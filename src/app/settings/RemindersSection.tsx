@@ -58,10 +58,16 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
             void change({ ...settings, reminderTarget: next })
           }
         />
-        {reminderTarget !== "calendar" && calendar.remaining > 0 && (
-          <p className="text-muted-foreground">
-            {T.settings.calendarRemaining(calendar.remaining)}
-          </p>
+        {reminderTarget !== "calendar" && calendar.remaining.length > 0 && (
+          <>
+            <p className="text-muted-foreground">
+              {T.settings.calendarRemaining(calendar.remaining.length)}
+            </p>
+            <Link href="/kalender" className={LINK_CLASS}>
+              {T.settings.calendarRemainingShow}
+              <ChevronRight aria-hidden="true" className="size-5" />
+            </Link>
+          </>
         )}
       </div>
       <div className="flex flex-col gap-2">

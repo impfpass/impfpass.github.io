@@ -126,6 +126,13 @@ wichtiger Befund, sieben Kleinigkeiten.
 - Gelassen: Verstrichene Einträge eines gelöschten Profils bleiben im
   Speicher, bis auf der Kalenderseite das nächste Mal etwas bestätigt wird.
   Sie werden weder gezählt noch gezeigt.
+- Auf Wunsch des Users nachgebaut (15.12.2026): Der Hinweis „In deinem
+  Kalender stehen noch N Termine“ ließ sich nicht loswerden. Die Termine
+  reichen bis 2056, also blieb er nach dem Wechsel auf „Aus“ jahrzehntelang
+  stehen, auch wenn sie längst gelöscht waren. Jetzt führt „Termine ansehen“
+  zur Kalenderseite, die sie unter „Noch in deinem Kalender“ listet. „Im
+  Kalender gelöscht“ vergisst genau diese Termine; verstrichene bleiben
+  gemerkt, weil sie nicht in der Liste standen.
 
 ## Werkzeug-Falle
 

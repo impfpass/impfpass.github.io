@@ -25,6 +25,7 @@ import {
   DEFAULT_SETTINGS,
   type CalendarChanges,
   type CalendarEvent,
+  type CalendarExported,
   type CalendarState,
   type Decision,
   type GtdState,
@@ -94,13 +95,13 @@ export interface AppData {
   /**
    * Kalendertermine über alle Profile. `events` gibt es bei Ziel „Kalender“
    * und ohne Wahl (dann weiß die Oberfläche, ob es etwas anzubieten gibt),
-   * `changes` nur bei Ziel „Kalender“. `remaining` zählt bei jedem Ziel, wie
-   * viele Termine von heute an im Kalender stehen.
+   * `changes` nur bei Ziel „Kalender“. `remaining` nennt bei jedem Ziel die
+   * Termine, die von heute an im Kalender stehen.
    */
   calendar: {
     events: CalendarEvent[];
     changes: CalendarChanges;
-    remaining: number;
+    remaining: CalendarExported[];
   };
   /**
    * Zählt Wiederherstellungen und übernommene Profile seit dem Start.

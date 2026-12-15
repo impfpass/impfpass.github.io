@@ -453,6 +453,7 @@ export const T = {
       n === 1
         ? "In deinem Kalender steht noch 1 Termin von ImpfPass. Er bleibt dort, bis du ihn löschst."
         : `In deinem Kalender stehen noch ${n} Termine von ImpfPass. Sie bleiben dort, bis du sie löschst.`,
+    calendarRemainingShow: "Termine ansehen",
     leadTime: "Vorlauf",
     leadTimeOption: (n: number) => (n === 1 ? "1 Monat" : `${n} Monate`),
     leadTimeHelp:
@@ -911,6 +912,9 @@ So füllst du die Felder:
       notTarget:
         "Erinnerungen gehen im Moment nicht in den Kalender. Das stellst du in den Einstellungen um.",
       toSettings: "Zu den Einstellungen",
+      left: "Noch in deinem Kalender",
+      leftIntro:
+        "Diese Termine von ImpfPass stehen noch in deinem Kalender. Lösche sie dort, wenn du sie nicht mehr brauchst.",
     },
     // Texte der Termine. Kein „, Stand “: Daran erkennt die Prüfung der
     // öffentlichen Fassung die eigene.

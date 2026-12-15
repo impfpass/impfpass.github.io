@@ -133,11 +133,13 @@ export function applyCalendarChanges(
   return { put, remove };
 }
 
-/** Wie viele Termine von heute an im Kalender stehen. */
+/** Die Termine von heute an, die im Kalender stehen, nach Tag sortiert. */
 export function remainingInCalendar(
   states: CalendarState[],
   today: ISODate,
-): number {
-  return states.flatMap((s) => s.exported).filter((e) => e.date >= today)
-    .length;
+): CalendarExported[] {
+  return states
+    .flatMap((s) => s.exported)
+    .filter((e) => e.date >= today)
+    .sort(byDateThenUid);
 }

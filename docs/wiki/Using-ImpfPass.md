@@ -81,6 +81,8 @@ When there is something for the calendar, the overview and the entry form show a
 
 The iPhone calendar does not change an event it already knows. If a reminder gets a new day, for example because you change the lead time, it therefore appears as a new event in the next file. The page lists the old one under "Nicht mehr nötig" (no longer needed), together with events that are done, for example because you entered the vaccination. You delete these events in your calendar yourself and then tap "Im Kalender gelöscht" (deleted in the calendar).
 
+If you later switch from "Kalender" to "Aus", the events from ImpfPass stay in your calendar. The settings then say how many are left. "Termine ansehen" (show events) leads to a list under "Noch in deinem Kalender" (still in your calendar). Once you have deleted the events, tap "Im Kalender gelöscht" there, and the note goes away.
+
 When everything has been added, the page says "Dein Kalender ist auf dem neuesten Stand" (your calendar is up to date). If adding to the calendar did not work, "Alle noch einmal speichern" (save all again) writes all reminders once more. The iPhone recognises events it already has and does not add them twice. Other calendars may create duplicates.
 
 This has been tested with the iPhone calendar. On other devices, open the saved file with your calendar app. If that does not work, import it into your calendar on a PC; the events reach your phone from there.

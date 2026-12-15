@@ -248,7 +248,12 @@ Hinweis noch Übergabe:
 - Stehen im Kalender-Gedächtnis noch Termine von heute an und ist „Kalender“
   nicht mehr das Ziel, sagt der Abschnitt in den Einstellungen unter der Wahl:
   „In deinem Kalender stehen noch 5 Termine von ImpfPass. Sie bleiben dort,
-  bis du sie löschst.“ *(Festlegung Claude)*. Eine Liste dazu gibt es nicht.
+  bis du sie löschst.“ *(Festlegung Claude)*. Darunter führt „Termine
+  ansehen“ zu `#/kalender`. Dort stehen diese Termine unter „Noch in deinem
+  Kalender“ mit dem Knopf „Im Kalender gelöscht“; danach vergisst ImpfPass
+  sie, und der Hinweis ist weg. *(Nachtrag 15.12.2026 auf Wunsch des Users:
+  Ohne Liste blieb der Hinweis bei Terminen bis 2056 jahrzehntelang stehen,
+  auch wenn sie längst gelöscht waren.)*
 
 ### Der Termin im Kalender
 
