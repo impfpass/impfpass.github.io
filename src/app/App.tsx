@@ -19,6 +19,7 @@ import { LicensesScreen } from "./settings/LicensesScreen";
 import { LicenseTextsScreen } from "./settings/LicenseTextsScreen";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { SetupScreen } from "./setup/SetupScreen";
+import { ScrollToTop } from "./ScrollToTop";
 import { Shell } from "./Shell";
 import { StorageError } from "./StorageError";
 import { StartTour } from "./tour/PhoneTour";
@@ -182,6 +183,7 @@ export function App({
   return (
     <AppDataProvider open={open}>
       <Router hook={useHashLocation}>
+        <ScrollToTop />
         <Screens tourOnStart={tourOnStart} />
       </Router>
     </AppDataProvider>

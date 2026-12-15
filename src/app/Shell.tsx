@@ -33,8 +33,9 @@ const ITEMS = [
 ];
 
 /**
- * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. `onReselect` meldet das Antippen
- * des Tabs, der schon gewählt ist.
+ * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. Das
+ * Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
+ * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich.
  */
 export function Shell({
   children,
@@ -68,7 +69,9 @@ export function Shell({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
-                    if (active) onReselect?.(href);
+                    if (!active) return;
+                    window.scrollTo(0, 0);
+                    onReselect?.(href);
                   }}
                   className={cn(
                     "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-sm",

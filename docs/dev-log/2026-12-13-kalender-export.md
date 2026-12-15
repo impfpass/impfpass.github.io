@@ -134,6 +134,21 @@ wichtiger Befund, sieben Kleinigkeiten.
   Kalender gelöscht“ vergisst genau diese Termine; verstrichene bleiben
   gemerkt, weil sie nicht in der Liste standen.
 
+## Seitenanfang (15.12.2026)
+
+Beim Prüfen der Liste fiel auf: Ein Seitenwechsel tauscht nur den Inhalt
+aus, die Scroll-Position blieb stehen. Wer in den Einstellungen weit unten
+auf „Info“ oder „Termine ansehen“ tippte, landete unten auf der neuen Seite.
+Das war schon vor 1.3 so und betraf alle Seiten.
+
+- Eine neue Seite beginnt jetzt oben (`src/app/ScrollToTop.tsx`).
+- Zurück und Vor im Verlauf bleiben beim Browser, der die alte Stelle selbst
+  wiederherstellt. Erkannt wird das an popstate, das wouter beim Öffnen einer
+  Seite nicht auslöst. Die Adresse dazu wird gemerkt, damit ein Zurück ohne
+  Seitenwechsel die nächste neue Seite nicht falsch einordnet.
+- Auf Wunsch des Users: Der schon gewählte Tab unten springt beim erneuten
+  Antippen nach oben.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem

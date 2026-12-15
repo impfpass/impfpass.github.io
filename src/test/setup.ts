@@ -18,6 +18,10 @@ afterEach(() => {
   cleanup();
 });
 
+// jsdom kann nicht scrollen und meldet sonst bei jedem Seitenwechsel einen
+// Fehler. Tests, die das Springen prüfen, setzen einen Spion darauf.
+if (typeof window !== "undefined") window.scrollTo = () => {};
+
 // jsdom kennt ResizeObserver nicht, Radix Switch und Checkbox brauchen ihn.
 globalThis.ResizeObserver ??= class {
   observe() {}
