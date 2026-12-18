@@ -172,6 +172,17 @@ abgedeckt (`src/app/ScrollPosition.tsx`):
 - Grenze: Die Seite „Verwendete Software“ lädt ihre Liste nach. Kehrt man
   dorthin zurück, kann die Stelle zu weit oben liegen.
 
+Zweiter Test am iPhone (18.12.2026, Stand aef5cf0): Beide Wege führten
+weiter nach oben. Belegt ist die Ursache nicht, Safari lässt sich hier nicht
+prüfen. Berichte im Netz sprechen dafür, dass Safari auf dem iPhone nach dem
+Zurückgehen selbst noch eine Stelle setzt, nach der Seite. Deshalb:
+
+- ImpfPass hält eine wiederhergestellte Stelle eine Sekunde lang fest und
+  holt sie zurück, wenn etwas anderes sie ändert. Tippt oder scrollt man
+  selbst, hört das sofort auf.
+- `history.scrollRestoration = "manual"` steht jetzt bei jedem Eintrag. Die
+  Einstellung gehört nach der Spezifikation zum einzelnen Eintrag.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem

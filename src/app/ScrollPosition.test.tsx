@@ -87,19 +87,60 @@ it("Zurück im Browser bringt die vorige Seite an ihre Stelle, Vor die nächste"
   await waitFor(() => expect(y).toBe(300));
 });
 
+it("setzt der Browser nach dem Zurückgehen selbst eine Stelle, holt ImpfPass die gemerkte zurück", async () => {
+  await showSettings();
+  scrollPage(2900);
+  await openInfo(userEvent.setup());
+
+  window.history.back();
+  await heading("Einstellungen");
+  await waitFor(() => expect(y).toBe(2900));
+  // So wie Safari auf dem iPhone: Es setzt danach noch einmal seine Stelle.
+  scrollPage(0);
+
+  await waitFor(() => expect(y).toBe(2900));
+});
+
+it("scrollt man nach dem Zurückgehen selbst, bleibt es bei dieser Stelle", async () => {
+  await showSettings();
+  scrollPage(2900);
+  await openInfo(userEvent.setup());
+  window.history.back();
+  await heading("Einstellungen");
+  await waitFor(() => expect(y).toBe(2900));
+
+  window.dispatchEvent(new Event("touchstart"));
+  scrollPage(1200);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  expect(y).toBe(1200);
+});
+
+it("jeder Eintrag im Verlauf überlässt die Stelle ImpfPass", async () => {
+  await showSettings();
+  const user = userEvent.setup();
+  await openInfo(user);
+  window.history.scrollRestoration = "auto";
+
+  await user.click(within(main()).getByRole("link", { name: "Einstellungen" }));
+  await heading("Einstellungen");
+
+  expect(window.history.scrollRestoration).toBe("manual");
+});
+
 it("der Link zurück zur vorigen Seite geht im Verlauf zurück und bringt sie an ihre Stelle", async () => {
   await showSettings();
-  const before = window.history.length;
   scrollPage(2900);
   const user = userEvent.setup();
   await openInfo(user);
+  const before = window.history.length;
 
   await user.click(within(main()).getByRole("link", { name: "Einstellungen" }));
 
   await heading("Einstellungen");
   await waitFor(() => expect(y).toBe(2900));
-  // Zurück im Verlauf, kein neuer Eintrag: Vor führt wieder zu „Info“.
-  expect(window.history.length).toBe(before + 1);
+  // Zurück im Verlauf, kein neuer Eintrag.
+  expect(window.history.length).toBe(before);
   expect(window.location.hash).toBe("#/einstellungen");
 });
 
