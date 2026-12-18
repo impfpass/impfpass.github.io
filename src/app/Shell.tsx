@@ -35,7 +35,9 @@ const ITEMS = [
 /**
  * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. Das
  * Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
- * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich.
+ * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich. Steht man
+ * schon auf genau dieser Seite, entsteht dabei kein neuer Eintrag im Verlauf,
+ * sonst führte Zurück auf dieselbe Seite.
  */
 export function Shell({
   children,
@@ -68,8 +70,9 @@ export function Shell({
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => {
+                  onClick={(event) => {
                     if (!active) return;
+                    if (location === href) event.preventDefault();
                     window.scrollTo(0, 0);
                     onReselect?.(href);
                   }}

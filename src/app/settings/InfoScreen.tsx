@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
 import { gtdFeature } from "@/app/gtd/feature";
 import { T } from "@/texts";
+import { BackLink } from "../BackLink";
 import { useAppData } from "../data/AppData";
 import { PhoneTour } from "../tour/PhoneTour";
 import { versionLine } from "./version";
@@ -12,13 +12,7 @@ export function InfoScreen() {
   const [tourOpen, setTourOpen] = useState(false);
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href="/einstellungen"
-        className="flex min-h-11 items-center gap-1 self-start text-muted-foreground"
-      >
-        <ChevronLeft aria-hidden="true" className="size-5" />
-        {T.settings.title}
-      </Link>
+      <BackLink href="/einstellungen">{T.settings.title}</BackLink>
       <h1 className="text-2xl font-semibold">{T.info.title}</h1>
       <div className="flex flex-col gap-2">
         <button

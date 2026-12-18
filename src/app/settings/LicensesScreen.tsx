@@ -1,7 +1,7 @@
-import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
 import type { LicenseSummary } from "@/core/licenses";
 import { T } from "@/texts";
+import { BackLink } from "../BackLink";
 import { loadLicenseSummary } from "./licenseData";
 import { useLoaded } from "./useLoaded";
 
@@ -16,13 +16,7 @@ export function LicensesScreen({
   const state = useLoaded(load);
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href="/einstellungen/info"
-        className="flex min-h-11 items-center gap-1 self-start text-muted-foreground"
-      >
-        <ChevronLeft aria-hidden="true" className="size-5" />
-        {T.info.title}
-      </Link>
+      <BackLink href="/einstellungen/info">{T.info.title}</BackLink>
       <h1 className="text-2xl font-semibold">{T.licenseScreen.title}</h1>
       {state.status === "loading" && <p>{T.app.loading}</p>}
       {state.status === "failed" && (

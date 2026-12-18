@@ -149,6 +149,29 @@ Das war schon vor 1.3 so und betraf alle Seiten.
 - Auf Wunsch des Users: Der schon gewählte Tab unten springt beim erneuten
   Antippen nach oben.
 
+Test am iPhone (18.12.2026): Zurück führte in Safari zu den Einstellungen
+ganz oben statt an die alte Stelle. Ob der User den Link „‹ Einstellungen“
+oder die Zurück-Taste von Safari genommen hat, ist offen; beides ist jetzt
+abgedeckt (`src/app/ScrollPosition.tsx`):
+
+- ImpfPass merkt die Stelle jeder Seite selbst und stellt sie beim Zurück-
+  und Vorgehen wieder her, sobald die Seite dasteht
+  (`history.scrollRestoration = "manual"`). Jeder Verlaufseintrag bekommt
+  dafür eine Kennung im Zustand; ein Eintrag ohne Kennung ist eine neue
+  Seite.
+- Die Links „‹ …“ oben auf Unterseiten (`src/app/BackLink.tsx`) gehen im
+  Verlauf zurück, wenn man von genau dieser Seite kam. Sonst öffnen sie sie
+  neu, oben. In der App vom Home-Bildschirm gibt es keine Zurück-Taste, dort
+  sind sie der einzige Weg zurück.
+- Der schon gewählte Tab legt keinen neuen Verlaufseintrag mehr an, sonst
+  führte Zurück auf dieselbe Seite.
+- Gemerkt wird die Stelle beim Antippen und bei popstate. Erst lief es über
+  Scroll-Ereignisse, die der Browser nur schickt, wenn er zeichnet, dann über
+  hashchange, wo React die neue Seite manchmal schon gezeichnet hat. Beides
+  hat der Test im Browser gezeigt, nicht die Tests in jsdom.
+- Grenze: Die Seite „Verwendete Software“ lädt ihre Liste nach. Kehrt man
+  dorthin zurück, kann die Stelle zu weit oben liegen.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem

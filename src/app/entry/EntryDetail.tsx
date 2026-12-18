@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import {
@@ -16,21 +15,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { diseaseLabel } from "@/core/catalog/diseases";
 import { formatDate } from "@/core/dates";
+import { BackLink } from "../BackLink";
 import { useAppData } from "../data/AppData";
 import { vaccinationName } from "../format";
 import { T } from "@/texts";
-
-function BackLink() {
-  return (
-    <Link
-      href="/impfungen"
-      className="flex min-h-11 items-center gap-1 self-start text-muted-foreground"
-    >
-      <ChevronLeft aria-hidden="true" className="size-5" />
-      {T.list.title}
-    </Link>
-  );
-}
 
 function Field({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -51,7 +39,7 @@ export function EntryDetail({ id }: { id: string }) {
   if (!v) {
     return (
       <div className="flex flex-col gap-4">
-        <BackLink />
+        <BackLink href="/impfungen">{T.list.title}</BackLink>
         <p>{T.entry.notFound}</p>
       </div>
     );
@@ -70,7 +58,7 @@ export function EntryDetail({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <BackLink />
+      <BackLink href="/impfungen">{T.list.title}</BackLink>
       <h1 className="text-2xl font-semibold break-words">{name}</h1>
       <dl className="flex flex-col gap-3">
         <Field

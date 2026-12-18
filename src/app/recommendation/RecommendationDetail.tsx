@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -12,24 +11,13 @@ import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { vaccinationName } from "../format";
 import { sortByDate } from "../list/grouping";
+import { BackLink } from "../BackLink";
 import { DiscussReason } from "../overview/DiscussCard";
 import { statusText } from "../overview/statusText";
 
 const R = T.rec.detail.reason;
 const NN = T.rec.detail.notNeededReasons;
 const NOT_NEEDED_CHOICES = [NN.illness, NN.serology, NN.otherCard, NN.other];
-
-function BackLink() {
-  return (
-    <Link
-      href="/"
-      className="flex min-h-11 items-center gap-1 self-start text-muted-foreground"
-    >
-      <ChevronLeft aria-hidden="true" className="size-5" />
-      {T.nav.overview}
-    </Link>
-  );
-}
 
 function ReasonSentence({ rec }: { rec: Recommendation }) {
   const r = rec.reason;
@@ -215,7 +203,7 @@ export function RecommendationDetail({ id }: { id: string }) {
   if (!rec) {
     return (
       <div className="flex flex-col gap-4">
-        <BackLink />
+        <BackLink href="/">{T.nav.overview}</BackLink>
         <p>{T.rec.detail.notFound}</p>
       </div>
     );
@@ -259,7 +247,7 @@ export function RecommendationDetail({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <BackLink />
+      <BackLink href="/">{T.nav.overview}</BackLink>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">
           {T.rec.names[rec.id] ?? rec.id}
