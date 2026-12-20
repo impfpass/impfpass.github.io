@@ -183,6 +183,14 @@ Zurückgehen selbst noch eine Stelle setzt, nach der Seite. Deshalb:
 - `history.scrollRestoration = "manual"` steht jetzt bei jedem Eintrag. Die
   Einstellung gehört nach der Spezifikation zum einzelnen Eintrag.
 
+Dritter Test am iPhone (20.12.2026, Stand e530977): Die Zurück-Taste bringt
+die Einstellungen wieder an ihre Stelle. Oben landete man über den Link
+„Zu den Einstellungen“ auf der Kalenderseite; er öffnete die Einstellungen
+neu. Er und die beiden gleichen Links auf der GTD-Seite sind jetzt ein
+`ReturnLink` (`src/app/BackLink.tsx`): Kam man von den Einstellungen, geht
+er im Verlauf zurück, sonst öffnet er sie oben. `BackLink` ist derselbe
+Link mit Pfeil und grauer Schrift.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem

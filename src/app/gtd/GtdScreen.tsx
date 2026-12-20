@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,6 +8,7 @@ import { buildPayload, type GtdChanges } from "@/core/gtd/handover";
 import { copyText } from "@/lib/copyText";
 import { T, TG } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { ReturnLink } from "../BackLink";
 
 /**
  * Übergabe der Erinnerungen an die GTD-App als Link oder als Text
@@ -81,24 +81,24 @@ export function GtdScreen() {
     body = (
       <>
         <p>{G.notTarget}</p>
-        <Link
+        <ReturnLink
           href="/einstellungen"
           className="flex min-h-11 items-center self-start underline"
         >
           {G.toSettings}
-        </Link>
+        </ReturnLink>
       </>
     );
   } else if (!address) {
     body = (
       <>
         <p>{G.noAddress}</p>
-        <Link
+        <ReturnLink
           href="/einstellungen"
           className="flex min-h-11 items-center self-start underline"
         >
           {G.toSettings}
-        </Link>
+        </ReturnLink>
       </>
     );
   } else if (!pending && reminders.length === 0) {

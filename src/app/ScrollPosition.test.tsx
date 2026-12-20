@@ -181,3 +181,51 @@ it("der schon gewählte Tab springt nach oben, ohne einen Eintrag im Verlauf anz
   expect(window.location.hash).toBe("#/einstellungen");
   expect(window.history.length).toBe(before);
 });
+
+/** Öffnet eine Seite so, als hätte man sie von der angezeigten aus geöffnet. */
+async function openFromHere(hash: string, title: string) {
+  // Wie ein scroll-Ereignis beim Scrollen: ImpfPass merkt sich die Stelle.
+  window.dispatchEvent(new Event("scroll"));
+  window.location.hash = hash;
+  await heading(title);
+}
+
+describe.each([
+  ["#/kalender", "In den Kalender übernehmen"],
+  ["#/gtd", "Ins GTD übernehmen"],
+])("„Zu den Einstellungen“ auf %s", (hash, title) => {
+  it("geht im Verlauf zurück, wenn man von den Einstellungen kam", async () => {
+    await showSettings();
+    scrollPage(2900);
+    await openFromHere(hash, title);
+    const before = window.history.length;
+
+    await userEvent
+      .setup()
+      .click(
+        within(main()).getByRole("link", { name: "Zu den Einstellungen" }),
+      );
+    await heading("Einstellungen");
+
+    await waitFor(() => expect(y).toBe(2900));
+    // Zurück im Verlauf, kein neuer Eintrag.
+    expect(window.history.length).toBe(before);
+  });
+
+  it("öffnet die Einstellungen oben, wenn man von woanders kam", async () => {
+    await show("#/", "Übersicht");
+    scrollPage(500);
+    await openFromHere(hash, title);
+    const before = window.history.length;
+
+    await userEvent
+      .setup()
+      .click(
+        within(main()).getByRole("link", { name: "Zu den Einstellungen" }),
+      );
+    await heading("Einstellungen");
+
+    expect(y).toBe(0);
+    expect(window.history.length).toBe(before + 1);
+  });
+});

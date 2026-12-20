@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { buildIcs, ICS_FILE_NAME, ICS_MIME } from "@/core/calendar/ics";
@@ -8,6 +7,7 @@ import type { CalendarEvent } from "@/core/model";
 import { saveFile } from "@/lib/saveFile";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { ReturnLink } from "../BackLink";
 
 /**
  * So lange bleibt die Adresse der Datei gültig. Die Vorschau des
@@ -81,12 +81,12 @@ export function CalendarScreen() {
     body = (
       <>
         <p>{S.notTarget}</p>
-        <Link
+        <ReturnLink
           href="/einstellungen"
           className="flex min-h-11 items-center self-start underline"
         >
           {S.toSettings}
-        </Link>
+        </ReturnLink>
         {/* Nach dem Wechsel weg vom Kalender: Was dort noch steht, lässt sich
             hier abhaken, sonst bliebe der Hinweis in den Einstellungen. */}
         {remaining.length > 0 && (
