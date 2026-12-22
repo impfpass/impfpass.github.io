@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ISODate } from "@/core/model";
-import { person } from "@/test/rules";
+import type { Decision, DiseaseId, ISODate } from "@/core/model";
+import { freeShot, person } from "@/test/rules";
 import type { RuleContext } from "../types";
 import { eb4 } from "../recommendations/eb4";
 import {
+  afterDoctor,
   childStatus,
   complete,
   earlierOf,
@@ -158,5 +159,73 @@ describe("Ergebnisse ohne Termin (Entwurf, „Reihenfolge“)", () => {
       },
       notes: [{ kind: "imprecise" }],
     });
+  });
+});
+
+describe("afterDoctor: Die Praxis empfiehlt sie, die Zahl der Dosen ist offen (S. 16, S. 29)", () => {
+  const AT = "2032-02-01T10:00:00.000Z";
+  const source = eb4(16, "Tab. 2");
+  const after = (
+    createdAt: string | null,
+    diseases: DiseaseId[] = ["meningococcal_b"],
+    kind: Decision["kind"] = "doctor_recommends",
+  ) =>
+    afterDoctor(
+      {
+        ...ctx("2032-03-01"),
+        decision: {
+          personId: kid.id,
+          recommendationId: "meningococcal_b",
+          kind,
+          at: AT,
+        },
+        vaccinations:
+          createdAt === null
+            ? []
+            : [{ ...freeShot("2032-01-20", diseases), createdAt }],
+      },
+      ["meningococcal_b"],
+      { source },
+    );
+  const recommended = {
+    ...empty,
+    reason: { kind: "indication", indication: "doctor" },
+    source,
+  };
+  const due = { ...recommended, status: "due", overdueFrom: null };
+
+  it("sofort fällig ohne Datum, nie überfällig", () => {
+    expect(after(null)).toStrictEqual(due);
+  });
+
+  it("geschützt, sobald eine Dosis nach der Antwort eingetragen ist", () => {
+    expect(after("2032-02-01T09:59:59.999Z")).toStrictEqual(due);
+    expect(after(AT)).toStrictEqual(due);
+    expect(after("2032-02-01T10:00:00.001Z")).toStrictEqual({
+      ...recommended,
+      status: "protected",
+      notes: [{ kind: "practice_open" }],
+    });
+  });
+
+  it("vergleicht Zeitpunkte, auch mit anderer Zeitzone aus einer Sicherung", () => {
+    expect(after("2032-02-01T11:00:00+02:00")?.status).toBe("due");
+    expect(after("2032-02-01T09:30:00-01:00")?.status).toBe("protected");
+  });
+
+  it("nur eine Dosis gegen diese Krankheit zählt", () => {
+    const later = "2032-02-02T10:00:00.000Z";
+    expect(after(later, ["meningococcal_acwy"])?.status).toBe("due");
+    expect(after(later, ["tetanus", "meningococcal_b"])?.status).toBe(
+      "protected",
+    );
+  });
+
+  it("ohne diese Antwort nichts", () => {
+    const base = { source };
+    expect(afterDoctor(ctx("2032-03-01"), ["meningococcal_b"], base)).toBe(
+      null,
+    );
+    expect(after(AT, ["meningococcal_b"], "doctor_not_applicable")).toBe(null);
   });
 });

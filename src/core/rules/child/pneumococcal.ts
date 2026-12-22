@@ -10,11 +10,14 @@ import type { Rule, RuleContext, RuleResult } from "../types";
 import { childDoses, type Dose } from "./doses";
 import {
   CLOSING,
+  EIGHT_WEEKS,
   FIRST,
+  FOUR_WEEKS,
   primaryResult,
   primarySeries,
+  SIX_MONTHS,
+  type PlanRow,
   type PrimaryOptions,
-  type Step,
 } from "./series";
 import { complete, earlierOf, withNotes } from "./status";
 
@@ -23,23 +26,32 @@ const INDICATION_SOURCE = eb4(17, "Tab. 2, Pneumokokken, Kategorie I");
 /** Bis zu diesem Alter für alle Kinder empfohlen, danach bei Erkrankung (S. 65). */
 const STANDARD_UNTIL_AGE = 2;
 
-const FOUR_WEEKS = { days: 28 };
-const EIGHT_WEEKS = { days: 56 };
 /** Beginn ab 12 Monaten (S. 65 Tab. 11B). */
-const FROM_FIRST_BIRTHDAY: Step[] = [FIRST, { gap: EIGHT_WEEKS }];
+const FROM_FIRST_BIRTHDAY: PlanRow = {
+  steps: [FIRST, { gap: EIGHT_WEEKS }],
+  counts: EIGHT_WEEKS,
+};
 
 const OPTIONS: PrimaryOptions = {
   id: "pneumococcal",
   // Abstände in Wochen (S. 31), sonst wie die Sechsfach-Impfung.
   plan: {
-    steps: {
-      infant: [FIRST, { age: 4, gap: EIGHT_WEEKS }, CLOSING],
-      preterm: [
-        FIRST,
-        { age: 3, gap: FOUR_WEEKS },
-        { age: 4, gap: FOUR_WEEKS },
-        CLOSING,
-      ],
+    rows: {
+      infant: {
+        steps: [FIRST, { age: 4, gap: EIGHT_WEEKS }, CLOSING],
+        counts: EIGHT_WEEKS,
+        closing: SIX_MONTHS,
+      },
+      preterm: {
+        steps: [
+          FIRST,
+          { age: 3, gap: FOUR_WEEKS },
+          { age: 4, gap: FOUR_WEEKS },
+          CLOSING,
+        ],
+        counts: FOUR_WEEKS,
+        closing: SIX_MONTHS,
+      },
       toddler: FROM_FIRST_BIRTHDAY,
       older: FROM_FIRST_BIRTHDAY,
     },

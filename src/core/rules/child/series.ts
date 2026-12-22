@@ -45,11 +45,34 @@ export interface PrimaryOptions {
 export interface Step {
   age?: number;
   gap: Interval;
+  /** Spätester Abstand, danach ist sie überfällig; sonst gilt die übliche Frist. */
+  latest?: Interval;
+}
+
+/** Langer Abstand vor der letzten Dosis und wo er steht. */
+export interface ClosingGap {
+  months: 5 | 6 | 12;
+  source: SourceRef;
+}
+
+/** Eine Zeile der Tabelle: Was gilt bei Beginn in diesem Alter? */
+export interface PlanRow {
+  steps: Step[];
+  /** Ab diesem Abstand zur letzten zählenden zählt eine Dosis. */
+  counts: Interval;
+  /** Fehlt er, genügt es, dass die letzte Dosis zählt. */
+  closing?: ClosingGap;
+  /** Nach „Noch eine Dosis nötig“; sonst 6 Monate nach der letzten. */
+  extra?: Step;
 }
 
 export interface SeriesPlan {
-  /** Je nach Alter bei der 1. Dosis; „preterm“ nur bei Beginn unter 12 Monaten. */
-  steps: Record<Exclude<Start, "birth"> | "preterm", Step[]>;
+  rows: Record<Exclude<Start, "birth">, PlanRow> & {
+    /** Beginn unter 12 Monaten; fehlt die Zeile, gilt für Frühgeborene „infant“. */
+    preterm?: PlanRow;
+  };
+  /** Ab diesem Alter gilt „older“, sonst ab 5 Jahren. */
+  olderFromAge?: Interval;
   /**
    * Zwei Dosen ab diesem Alter mit diesem Abstand genügen, auch nach früheren
    * Dosen. Nach der ersten ist die nächste deshalb nach diesem Abstand dran.
@@ -58,8 +81,9 @@ export interface SeriesPlan {
 }
 
 /**
- * Alter bei der 1. Dosis: unter 12 Monaten, bis 4 Jahre, ab 5 Jahren. „birth“
- * steht für den eigenen Plan mit einer Dosis in der ersten Lebenswoche.
+ * Alter bei der 1. Dosis: unter 12 Monaten, bis 4 Jahre, ab 5 Jahren (oder ab
+ * `olderFromAge`). „birth“ steht für den eigenen Plan mit einer Dosis in der
+ * ersten Lebenswoche.
  */
 type Start = "birth" | "infant" | "toddler" | "older";
 
@@ -102,33 +126,60 @@ const EXTRA: Step = { gap: { months: 6 } };
 
 const GAP_SOURCE = eb4(40, "Kap. 4.5 Impfabstände");
 
+export const FOUR_WEEKS: Interval = { days: 28 };
+export const EIGHT_WEEKS: Interval = { days: 56 };
+export const SIX_MONTHS: ClosingGap = { months: 6, source: GAP_SOURCE };
+const FIVE_MONTHS: ClosingGap = { months: 5, source: GAP_SOURCE };
+
 /** Tab. 1A (S. 8) und Tab. 11A bis 11D (S. 64 bis 67). */
 const PRIMARY_PLAN: SeriesPlan = {
-  steps: {
-    infant: [FIRST, { age: 4, gap: { months: 2 } }, CLOSING],
-    preterm: [
-      FIRST,
-      { age: 3, gap: { months: 1 } },
-      { age: 4, gap: { months: 1 } },
-      CLOSING,
-    ],
-    toddler: [FIRST, { gap: { months: 2 } }, { gap: { months: 6 } }],
-    older: [FIRST, { gap: { months: 1 } }, { gap: { months: 6 } }],
+  rows: {
+    infant: {
+      steps: [FIRST, { age: 4, gap: { months: 2 } }, CLOSING],
+      counts: EIGHT_WEEKS,
+      closing: SIX_MONTHS,
+    },
+    preterm: {
+      steps: [
+        FIRST,
+        { age: 3, gap: { months: 1 } },
+        { age: 4, gap: { months: 1 } },
+        CLOSING,
+      ],
+      counts: FOUR_WEEKS,
+      closing: SIX_MONTHS,
+    },
+    toddler: {
+      steps: [FIRST, { gap: { months: 2 } }, { gap: { months: 6 } }],
+      counts: FOUR_WEEKS,
+      closing: SIX_MONTHS,
+    },
+    older: {
+      steps: [FIRST, { gap: { months: 1 } }, { gap: { months: 6 } }],
+      counts: FOUR_WEEKS,
+      closing: FIVE_MONTHS,
+    },
   },
+};
+
+/**
+ * 0-1-6 oder 0-1-2-12 Monate, das weiß nur die Praxis (S. 24). Die App nennt
+ * einen Termin erst nach „Noch eine Dosis nötig“.
+ */
+const BIRTH_ROW: PlanRow = {
+  steps: [],
+  counts: FOUR_WEEKS,
+  closing: FIVE_MONTHS,
 };
 
 const planOf = (opts: PrimaryOptions) => opts.plan ?? PRIMARY_PLAN;
 
-function stepsFor(
-  start: Start,
-  preterm: boolean,
-  opts: PrimaryOptions,
-): Step[] {
-  // 0-1-6 oder 0-1-2-12 Monate, das weiß nur die Praxis (S. 24). Die App nennt
-  // einen Termin erst nach „Noch eine Dosis nötig“.
-  if (start === "birth") return [];
+function rowFor(start: Start, preterm: boolean, plan: SeriesPlan): PlanRow {
+  if (start === "birth") return BIRTH_ROW;
   // Vier Dosen für Frühgeborene gibt es nur bei Beginn unter 12 Monaten.
-  return planOf(opts).steps[start === "infant" && preterm ? "preterm" : start];
+  if (start === "infant" && preterm)
+    return plan.rows.preterm ?? plan.rows.infant;
+  return plan.rows[start];
 }
 
 /** So viele zählende Dosen gehören zur Serie. */
@@ -138,15 +189,17 @@ function dosesNeeded(
   opts: PrimaryOptions,
 ): number {
   if (start === "birth") return preterm ? 4 : 3;
-  return stepsFor(start, preterm, opts).length;
+  return rowFor(start, preterm, planOf(opts)).steps.length;
 }
 
-function startOf(date: ISODate, birthDate: ISODate): Start {
+function startOf(date: ISODate, birthDate: ISODate, plan: SeriesPlan): Start {
   if (date < addYears(birthDate, 1)) return "infant";
-  return date < addYears(birthDate, 5) ? "toddler" : "older";
+  const older = addInterval(birthDate, plan.olderFromAge ?? { years: 5 });
+  return date < older ? "toddler" : "older";
 }
 
 function isPreterm(ctx: RuleContext, opts: PrimaryOptions): boolean {
+  if (!planOf(opts).rows.preterm) return false;
   return opts.preterm ?? ctx.person.answers.preterm === true;
 }
 
@@ -165,16 +218,12 @@ function walk(
   const preterm = isPreterm(ctx, opts);
   const start = opts.birthDose
     ? "birth"
-    : startOf(doses.at(0)?.from ?? ctx.today, birthDate);
+    : startOf(doses.at(0)?.from ?? ctx.today, birthDate, planOf(opts));
   const { twoDoses } = planOf(opts);
-  const countingGap =
-    start === "infant"
-      ? { days: preterm ? 28 : 56 }
-      : (twoDoses?.gap ?? { days: 28 });
-  const closingGap = {
-    months: start === "older" || start === "birth" ? 5 : 6,
-  };
-  const closesFrom = start === "birth" ? dosesNeeded(start, preterm, opts) : 3;
+  const row = rowFor(start, preterm, planOf(opts));
+  const needed = dosesNeeded(start, preterm, opts);
+  // Von den vier Dosen der Frühgeborenen genügen mit 11 Monaten drei.
+  const closesFrom = start === "birth" ? needed : Math.min(needed, 3);
 
   // Fürs Zählen gelten alle möglichen Tage, für den Abschluss nur die, die in
   // dieser Reihenfolge bleiben.
@@ -182,9 +231,14 @@ function walk(
 
   /**
    * Die Dosis mit den Tagen, an denen sie die Serie abschließt, sonst null.
-   * `number` ist null, wenn sie nicht zählt.
+   * `number` ist null, wenn sie nicht zählt, `lastCounted` die Stelle der letzten
+   * zählenden davor.
    */
-  const closingBy = (i: number, number: number | null): Dose | null => {
+  const closingBy = (
+    i: number,
+    number: number | null,
+    lastCounted: number,
+  ): Dose | null => {
     const dose = limited[i];
     const days: ISODate[] = [];
     if (opts.closeFromAge) days.push(addInterval(birthDate, opts.closeFromAge));
@@ -197,7 +251,9 @@ function walk(
     }
     if (number !== null && number >= closesFrom) {
       // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
-      const afterGap = addInterval(limited[i - 1].from, closingGap);
+      const afterGap = row.closing
+        ? addMonths(limited[i - 1].from, row.closing.months)
+        : addInterval(limited[lastCounted].from, row.counts);
       // Frühgeborene brauchen vor dem Alter von 11 Monaten vier Dosen.
       days.push(
         preterm && number === 3
@@ -212,21 +268,21 @@ function walk(
 
   let given = 0;
   let notCounted = 0;
-  let lastCounted: Dose | undefined;
+  let lastCounted = -1;
   for (const [i, dose] of doses.entries()) {
     const answer = dose.v.practice?.[opts.id];
     const counts =
-      lastCounted === undefined || gapPossible(lastCounted, dose, countingGap);
+      lastCounted < 0 || gapPossible(doses[lastCounted], dose, row.counts);
     const closing =
       answer === "complete"
         ? limited[i]
         : answer === "another"
           ? null
-          : closingBy(i, counts ? given + 1 : null);
+          : closingBy(i, counts ? given + 1 : null, lastCounted);
     if (closing) return { start, given: given + 1, notCounted, closing };
     if (counts) {
       given += 1;
-      lastCounted = dose;
+      lastCounted = i;
     } else {
       notCounted += 1;
     }
@@ -244,6 +300,8 @@ function stepDates(
     step.age === undefined ? undefined : addMonths(birthDate, step.age);
   const byGap = last === undefined ? undefined : addInterval(last, step.gap);
   const due = laterOf(...[byAge, byGap].filter((d) => d !== undefined));
+  if (last !== undefined && step.latest)
+    return { due, overdueFrom: addInterval(last, step.latest) };
   const overdueFrom = overdueAfter(due, birthDate);
   return {
     due,
@@ -297,9 +355,8 @@ function nextDose(
       basis: "age",
     };
   const preterm = isPreterm(ctx, opts);
-  const step = another
-    ? EXTRA
-    : (stepsFor(start, preterm, opts)[number - 1] ?? EXTRA);
+  const { steps, extra = EXTRA } = rowFor(start, preterm, planOf(opts));
+  const step = another ? extra : (steps[number - 1] ?? extra);
 
   let dates = stepDates(step, last, birthDate);
   let of = Math.max(number, dosesNeeded(start, preterm, opts));
@@ -361,9 +418,11 @@ export function primarySeries(
       answerFor: doses.length >= 3 ? last.v.id : null,
     };
   }
+  const { closing } = rowFor(start, preterm, planOf(opts));
   if (
     last &&
     !another &&
+    closing &&
     given >= dosesNeeded(start, preterm, opts) &&
     // Ist eine von zwei Dosen gegeben, die genügen, fehlt nur die andere.
     !secondOfTwo(doses, ctx, opts)
@@ -371,7 +430,7 @@ export function primarySeries(
     return {
       ...facts,
       state: "unclear",
-      cause: { kind: "last_gap", months: start === "older" ? 5 : 6 },
+      cause: { kind: "last_gap", months: closing.months },
       answerFor: last.v.id,
     };
   }
@@ -426,21 +485,29 @@ export function primarySource(start: Start, ctx: RuleContext): SourceRef {
     case "toddler":
       return eb4(65, "Tab. 11B");
     case "older":
+      // Bei Meningokokken B beginnt diese Zeile schon mit 2 Jahren.
+      if (ctx.today < addYears(ctx.person.birthDate, 5))
+        return eb4(65, "Tab. 11B");
       return ctx.today < addYears(ctx.person.birthDate, 11)
         ? eb4(66, "Tab. 11C")
         : eb4(67, "Tab. 11D");
   }
 }
 
+/** Wo der lange Abstand vor der letzten Dosis steht. */
+const gapSource = (s: PrimaryState, plan: SeriesPlan) =>
+  rowFor(s.start, s.preterm, plan).closing?.source ?? GAP_SOURCE;
+
 /** Die Fundstelle, die Termin und Zahl der nächsten Dosis erklärt. */
 function nextDoseSource(
   s: Extract<PrimaryState, { state: "open" }>,
   ctx: RuleContext,
+  plan: SeriesPlan,
 ): SourceRef {
   if (s.start === "birth" || s.basis === "start")
     return primarySource(s.start, ctx);
-  if (s.basis === "practice") return GAP_SOURCE;
-  return primarySource(startOf(ctx.today, ctx.person.birthDate), ctx);
+  if (s.basis === "practice") return gapSource(s, plan);
+  return primarySource(startOf(ctx.today, ctx.person.birthDate, plan), ctx);
 }
 
 /** Die nächste Dosis einer offenen Grundimmunisierung. */
@@ -449,6 +516,7 @@ export function openPrimary(
   ctx: RuleContext,
   notes: Note[],
   source: SourceRef,
+  plan: SeriesPlan = PRIMARY_PLAN,
 ): RuleResult {
   return {
     status: childStatus(s.due, s.overdueFrom, ctx),
@@ -461,7 +529,9 @@ export function openPrimary(
       s.start === "infant" && s.basis === "start"
         ? {
             kind: "schedule",
-            ages: s.preterm ? [2, 3, 4, 11] : [2, 4, 11],
+            ages: rowFor(s.start, s.preterm, plan).steps.flatMap(
+              (step) => step.age ?? [],
+            ),
             given: s.given,
             preterm: s.preterm,
           }
@@ -480,6 +550,7 @@ export function primaryResult(
   next: (closing: Dose) => RuleResult,
 ): RuleResult {
   const notes = primaryNotes(doses, ctx, s, opts);
+  const plan = planOf(opts);
   if (s.state === "complete")
     return { ...next(s.closing), ...withNotes(notes) };
 
@@ -491,9 +562,10 @@ export function primaryResult(
       return { ...expired(cause, s.given, notes), source };
   }
   if (s.state === "open")
-    return openPrimary(s, ctx, notes, nextDoseSource(s, ctx));
+    return openPrimary(s, ctx, notes, nextDoseSource(s, ctx, plan), plan);
   return {
     ...unclear(s.cause, s.answerFor, notes),
-    source: s.start === "birth" ? primarySource(s.start, ctx) : GAP_SOURCE,
+    source:
+      s.start === "birth" ? primarySource(s.start, ctx) : gapSource(s, plan),
   };
 }

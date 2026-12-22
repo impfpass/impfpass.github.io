@@ -1,5 +1,6 @@
 import { addDays, addMonths, addYears } from "../../dates";
-import type { ISODate } from "../../model";
+import type { DiseaseId, ISODate } from "../../model";
+import { doctorRecommends } from "../ageOrDoctor";
 import type {
   ExpiredCause,
   Note,
@@ -100,4 +101,32 @@ export function unclear(
     },
     ...withNotes(notes),
   };
+}
+
+/**
+ * Die Praxis empfiehlt eine Impfung, bei der die Zahl der Dosen von der
+ * Erkrankung abhängt: sofort fällig und mit der ersten Dosis, die nach der
+ * Antwort eingetragen ist, geschützt. Ohne diese Antwort null.
+ */
+export function afterDoctor(
+  ctx: RuleContext,
+  diseases: DiseaseId[],
+  base: { source: SourceRef },
+): RuleResult | null {
+  const { decision } = ctx;
+  if (decision?.kind !== "doctor_recommends") return null;
+  const answeredAt = Date.parse(decision.at);
+  const given = ctx.vaccinations.some(
+    (v) =>
+      Date.parse(v.createdAt) > answeredAt &&
+      v.diseases.some((disease) => diseases.includes(disease)),
+  );
+  const recommended = doctorRecommends(ctx, null, base.source);
+  return given
+    ? {
+        ...recommended,
+        status: "protected",
+        notes: [{ kind: "practice_open" }],
+      }
+    : { ...recommended, overdueFrom: null };
 }
