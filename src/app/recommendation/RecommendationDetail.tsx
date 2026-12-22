@@ -49,6 +49,17 @@ function ReasonSentence({ rec }: { rec: Recommendation }) {
       return <p>{R.longProtection}</p>;
     case "discuss":
       return <DiscussReason rec={rec} />;
+    // Texte für die Arten der Kinderregeln folgen.
+    case "schedule":
+    case "booster_age":
+    case "booster_range":
+    case "polio_booster":
+    case "acwy":
+    case "hpv":
+    case "rotavirus":
+    case "rsv_antibody":
+    case "expired":
+      return null;
     case "none":
       return <p>{R.none}</p>;
   }

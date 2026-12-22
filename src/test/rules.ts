@@ -21,6 +21,7 @@ export function person(
     chronicIllness?: boolean;
     fsme?: PersonAnswers["fsme"];
     job?: Partial<PersonAnswers["job"]>;
+    preterm?: boolean;
   } = {},
 ): Person {
   return {
@@ -31,6 +32,7 @@ export function person(
       chronicIllness: answers.chronicIllness ?? DEFAULT_ANSWERS.chronicIllness,
       fsme: answers.fsme ?? DEFAULT_ANSWERS.fsme,
       job: { ...DEFAULT_ANSWERS.job, ...answers.job },
+      ...(answers.preterm !== undefined && { preterm: answers.preterm }),
     },
     createdAt: "2026-11-26T10:00:00.000Z",
   };

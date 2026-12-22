@@ -19,7 +19,13 @@ export type RecommendationId =
   | "pneumococcal"
   | "zoster"
   | "rsv"
-  | "tbe";
+  | "tbe"
+  | "hib"
+  | "rotavirus"
+  | "meningococcal_b"
+  | "meningococcal_acwy"
+  | "hpv"
+  | "rsv_antibody";
 
 export type RecStatus =
   | "protected"
@@ -30,9 +36,27 @@ export type RecStatus =
   | "discuss"
   | "not_applicable"
   | "declined"
-  | "not_needed";
+  | "not_needed"
+  // Nicht mehr vorgesehen: Das Zeitfenster ist abgelaufen.
+  | "expired";
 
 export type Timing = "normal" | "season" | "follow_up";
+
+/** Warum die App eine Serie nicht selbst beurteilen kann. */
+export type UnclearCause =
+  | { kind: "last_gap"; months: 3 | 5 | 6 | 12 }
+  | { kind: "birth_dose" }
+  | { kind: "rotavirus_start" }
+  | { kind: "rotavirus_product" }
+  | { kind: "rotavirus_mixed" };
+
+export type ExpiredCause =
+  | "rotavirus"
+  | "rotarix"
+  | "rsv_antibody"
+  | "pneumococcal"
+  | "hib"
+  | "meningococcal_b";
 
 export type Reason =
   | { kind: "booster"; lastDate: ISODate; intervalYears: number }
@@ -51,8 +75,53 @@ export type Reason =
   | { kind: "complete" }
   // Vollständig; Schutz mindestens 10 bis 20 Jahre, ob aufgefrischt werden muss, ist offen (Hepatitis A)
   | { kind: "long_protection" }
-  | { kind: "discuss"; topic: "chronic" | "serology"; normalAge: number | null }
+  | {
+      kind: "discuss";
+      topic: "chronic" | "serology";
+      normalAge: number | null;
+      complete?: true;
+    }
+  | {
+      kind: "discuss";
+      topic: "unclear";
+      cause: UnclearCause;
+      /** Kennung der Impfung, zu der die Antwort gehört; null ohne Knöpfe. */
+      answerFor: string | null;
+      normalAge: null;
+    }
+  // Plan für Kinder, Alter in Monaten
+  | {
+      kind: "schedule";
+      ages: readonly number[];
+      given: number;
+      preterm: boolean;
+    }
+  | { kind: "booster_age"; from: number; to: number }
+  | { kind: "booster_range"; lastDate: ISODate }
+  | { kind: "polio_booster" }
+  | { kind: "acwy" }
+  | { kind: "hpv"; adult: boolean }
+  | { kind: "rotavirus" }
+  | { kind: "rsv_antibody" }
+  | { kind: "expired"; cause: ExpiredCause; given: number }
   | { kind: "none" };
+
+/** Hinweis auf der Detailseite, zusätzlich zur Begründung. */
+export type Note =
+  | { kind: "not_counted"; count: number }
+  | { kind: "maybe_preterm" }
+  | { kind: "imprecise" }
+  | { kind: "menb_continued" }
+  | { kind: "acwy_earlier" }
+  | { kind: "hepb_job" }
+  | { kind: "practice_open" }
+  | { kind: "mmr_varicella_gap" }
+  | { kind: "too_close"; other: "measles" | "varicella" }
+  | { kind: "measles_proof" }
+  | { kind: "early_daycare" }
+  | { kind: "mother_vaccinated" }
+  | { kind: "rsv_infection" }
+  | { kind: "spleen" };
 
 export interface SourceRef {
   edition: string;
@@ -74,6 +143,14 @@ export interface Recommendation {
   timing: Timing;
   reason: Reason;
   source: SourceRef;
+  /**
+   * Ab diesem Tag überfällig. Fehlt bei Regeln für Erwachsene; null, wenn
+   * etwas nie überfällig wird.
+   */
+  overdueFrom?: ISODate | null;
+  recommendedUntilAge?: number;
+  notes?: Note[];
+  seasonFrom?: ISODate;
 }
 
 export interface RuleContext {

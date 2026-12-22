@@ -1,0 +1,67 @@
+import { addDays, addMonths } from "../../dates";
+import type { DiseaseId, ISODate, Vaccination } from "../../model";
+import { addInterval, dosesOf, type Interval } from "../helpers";
+import type { RuleContext } from "../types";
+
+/** Eine Dosis mit dem frühesten und spätesten Tag, an dem sie gewesen sein kann. */
+export interface Dose {
+  v: Vaccination;
+  from: ISODate;
+  to: ISODate;
+}
+
+/** Letzter Tag des Monats oder Jahres, für das ein ungenaues Datum steht. */
+function periodEnd(v: Vaccination): ISODate {
+  if (v.datePrecision === "year") return `${v.date.slice(0, 4)}-12-31`;
+  if (v.datePrecision === "month") return addDays(addMonths(v.date, 1), -1);
+  return v.date;
+}
+
+function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
+  if (v.datePrecision === "day") return { v, from: v.date, to: v.date };
+  const end = periodEnd(v);
+  const to = end < today ? end : today;
+  // Liegt der ganze Zeitraum vor der Geburt, stimmt eines der Daten nicht;
+  // dann bleibt er wie eingetragen, sonst läge `from` nach `to`.
+  const from = v.date < birthDate && birthDate <= to ? birthDate : v.date;
+  return { v, from, to };
+}
+
+/** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
+export function childDoses(ctx: RuleContext, disease: DiseaseId): Dose[] {
+  return dosesOf(ctx.vaccinations, disease, { keepImprecise: true }).map((v) =>
+    toDose(v, ctx.person.birthDate, ctx.today),
+  );
+}
+
+/**
+ * Kann zwischen den beiden Dosen mindestens dieser Abstand liegen? Bei
+ * ungenauem Datum auch in umgekehrter Reihenfolge.
+ */
+export function gapPossible(a: Dose, b: Dose, min: Interval): boolean {
+  return b.to >= addInterval(a.from, min) || a.to >= addInterval(b.from, min);
+}
+
+/** Kann das Kind bei der Dosis dieses Alter schon erreicht haben? */
+export function ageReached(
+  d: Dose,
+  birthDate: ISODate,
+  age: Interval,
+): boolean {
+  return d.to >= addInterval(birthDate, age);
+}
+
+/** Eine Dosis zählt nicht, wenn sie zu früh nach der letzten zählenden kam (S. 61). */
+export function countDoses(
+  doses: Dose[],
+  min: Interval,
+): { counted: Dose[]; notCounted: Dose[] } {
+  const counted: Dose[] = [];
+  const notCounted: Dose[] = [];
+  for (const dose of doses) {
+    const last = counted.at(-1);
+    if (!last || gapPossible(last, dose, min)) counted.push(dose);
+    else notCounted.push(dose);
+  }
+  return { counted, notCounted };
+}
