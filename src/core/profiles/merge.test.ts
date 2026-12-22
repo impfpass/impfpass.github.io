@@ -307,3 +307,47 @@ it("hasChanges ist false, wenn nichts neu oder neuer ist", () => {
     true,
   );
 });
+
+it("übernimmt beim Zusammenlegen zweier Einträge die Antwort des älteren, wenn der neuere keine hat und Datum und Krankheiten gleich sind", () => {
+  const answer = { influenza: "complete" as const };
+  const merged = (local: Vaccination, incoming: Vaccination) => {
+    const plans = planProfileImport(
+      data([person("p1")], [local]),
+      data([person("p1")], [incoming]),
+    );
+    return applied([local], profileWrites(plans, everything(plans)));
+  };
+
+  // Die ältere Antwort kommt aus der Datei, der neuere Eintrag bleibt sonst.
+  expect(
+    merged(
+      vacc("a", { updatedAt: T2 }),
+      vacc("b", { updatedAt: T1, practice: answer }),
+    ),
+  ).toEqual([vacc("a", { updatedAt: T2, practice: answer })]);
+  // Die ältere Antwort steht auf dem Handy.
+  expect(
+    merged(
+      vacc("a", { updatedAt: T1, practice: answer }),
+      vacc("b", { updatedAt: T2 }),
+    ),
+  ).toEqual([vacc("a", { updatedAt: T2, practice: answer })]);
+  // Die Antwort des neueren bleibt.
+  expect(
+    merged(
+      vacc("a", { updatedAt: T1, practice: answer }),
+      vacc("b", { updatedAt: T2, practice: { influenza: "another" } }),
+    )[0].practice,
+  ).toEqual({ influenza: "another" });
+  // Anderes Datum (nur der Monat passt): keine Übernahme.
+  expect(
+    merged(
+      vacc("a", { updatedAt: T1, practice: answer }),
+      vacc("b", {
+        updatedAt: T2,
+        date: "2026-10-01",
+        datePrecision: "month",
+      }),
+    )[0],
+  ).not.toHaveProperty("practice");
+});

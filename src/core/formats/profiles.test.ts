@@ -7,7 +7,6 @@ import {
   createProfileFile,
   parseProfileSource,
   PROFILES_FORMAT,
-  PROFILES_VERSION,
   profileFileName,
   ProfileFileError,
   serializeProfileFile,
@@ -55,7 +54,7 @@ function dataWith(settings: Partial<Settings> = {}): BackupData {
 it("die Datei enthält nur die gewählten Profile mit ihren Impfungen und Entscheidungen", () => {
   const f = createProfileFile(dataWith(), ["p2"], NOW);
   expect(f.format).toBe(PROFILES_FORMAT);
-  expect(f.version).toBe(PROFILES_VERSION);
+  expect(f.version).toBe(1);
   expect(f.createdAt).toBe(NOW.toISOString());
   expect(f.persons.map((p) => p.id)).toEqual(["p2"]);
   expect(f.vaccinations.map((v) => v.id)).toEqual(["v2"]);
@@ -84,7 +83,10 @@ it("liest eine Profil-Datei wieder ein", () => {
 });
 
 it("liest auch eine Sicherung, ohne deren Einstellungen", () => {
-  const backup = createBackup(dataWith({ gtdUrl: "https://gtd.example/x" }), NOW);
+  const backup = createBackup(
+    dataWith({ gtdUrl: "https://gtd.example/x" }),
+    NOW,
+  );
   const result = parseProfileSource(serializeBackup(backup));
   expect(result).toEqual({
     persons: backup.persons,
@@ -124,9 +126,9 @@ it("meldet notProfiles für fremdes JSON und für Text, der kein JSON ist", () =
   );
 });
 
-it("meldet tooNew für eine höhere Version und für unbekannte Krankheiten", () => {
+it("meldet Version 3 als zu neu, ebenso unbekannte Krankheiten", () => {
   const f = createProfileFile(dataWith(), ["p1"], NOW);
-  expect(codeOf(JSON.stringify({ ...f, version: 2 }))).toBe("tooNew");
+  expect(codeOf(JSON.stringify({ ...f, version: 3 }))).toBe("tooNew");
   expect(
     codeOf(
       JSON.stringify({
@@ -147,5 +149,57 @@ it("meldet corrupt, wenn ein Pflichtfeld fehlt", () => {
 it("der Dateiname nennt das lokale Datum", () => {
   expect(profileFileName(new Date("2026-12-07T23:30:00Z"))).toBe(
     "impfpass-profile-2026-12-08.json",
+  );
+});
+
+const withPreterm = (preterm: boolean): BackupData => {
+  const data = dataWith();
+  data.persons[0] = {
+    ...data.persons[0],
+    answers: { ...DEFAULT_ANSWERS, preterm },
+  };
+  return data;
+};
+
+const withPractice = (practice: Vaccination["practice"]): BackupData => {
+  const data = dataWith();
+  data.vaccinations[0] = { ...data.vaccinations[0], practice };
+  return data;
+};
+
+const versionOf = (data: BackupData, ids = ["p1"]) =>
+  createProfileFile(data, ids, NOW).version;
+
+it("bleibt ohne Frühgeburt und Antwort der Praxis bei Version 1", () => {
+  expect(versionOf(dataWith())).toBe(1);
+  expect(versionOf(withPreterm(false))).toBe(1);
+  expect(versionOf(withPractice({}))).toBe(1);
+  // Was nur ein nicht gewähltes Profil betrifft, zählt nicht.
+  expect(versionOf(withPreterm(true), ["p2"])).toBe(1);
+  expect(versionOf(withPractice({ polio: "another" }), ["p2"])).toBe(1);
+});
+
+it("schreibt Version 2 bei Frühgeburt", () => {
+  expect(versionOf(withPreterm(true))).toBe(2);
+});
+
+it("schreibt Version 2 bei einer Antwort der Praxis", () => {
+  expect(versionOf(withPractice({ polio: "another" }))).toBe(2);
+});
+
+it("liest Version 1 und 2, beide Felder bleiben erhalten", () => {
+  const data = withPreterm(true);
+  data.vaccinations[0] = {
+    ...data.vaccinations[0],
+    practice: { polio: "another" },
+  };
+  const file = createProfileFile(data, ["p1"], NOW);
+  expect(file.version).toBe(2);
+  const back = parseProfileSource(serializeProfileFile(file));
+  expect(back.persons[0].answers.preterm).toBe(true);
+  expect(back.vaccinations[0].practice).toEqual({ polio: "another" });
+  const old = createProfileFile(dataWith(), ["p1"], NOW);
+  expect(parseProfileSource(serializeProfileFile(old)).persons).toEqual(
+    old.persons,
   );
 });

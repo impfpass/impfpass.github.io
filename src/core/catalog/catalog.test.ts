@@ -145,3 +145,20 @@ it("diseaseLabel nennt die Krankheiten in der Reihenfolge der Krankheitsliste", 
   expect(diseaseLabel(["smallpox"])).toBe("Pocken");
   expect(diseaseLabel([])).toBe("");
 });
+
+it("die Mittel für Kinder schützen vor diesen Krankheiten", () => {
+  const five = ["tetanus", "diphtheria", "pertussis", "polio", "hib"];
+  const expected: Record<string, string[]> = {
+    pentavac: five,
+    "infanrix-ipv-hib": five,
+    hiberix: ["hib"],
+    "imovax-polio": ["polio"],
+    synflorix: ["pneumococcal"],
+    beyfortus: ["rsv_antibody"],
+    enflonsia: ["rsv_antibody"],
+  };
+  for (const [id, diseases] of Object.entries(expected)) {
+    expect(getProduct(id)?.diseases, id).toEqual(diseases);
+  }
+  expect(diseaseLabel(["rsv_antibody"])).toBe("RSV-Schutz (Antikörper)");
+});

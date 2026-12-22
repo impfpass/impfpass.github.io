@@ -1,6 +1,7 @@
 import fixture from "@/test/fixtures/chatbot-answer.txt?raw";
 import { T } from "@/texts";
 import { ChatbotAnswerError, parseChatbotAnswer } from "./chatbot";
+import { rowFromParsed } from "./draft";
 
 const ROW = {
   date: "05.12.2016",
@@ -157,6 +158,20 @@ ${CLEAN}
       .find((l) => l.startsWith('{"impfpass"'));
     expect(line).toBeDefined();
     expect(parseChatbotAnswer(line ?? "")).toEqual([EXPECTED]);
+  });
+
+  it("die Anleitung zählt die RSV-Antikörper für Babys als Impfung", () => {
+    expect(T.pc.prompt).toContain(
+      "RSV-Antikörper für Babys (Beyfortus, Enflonsia) gehören dazu.",
+    );
+  });
+
+  it("übernimmt eine Zeile mit „Beyfortus“ als rsv_antibody", () => {
+    const [parsed] = one({ date: "05.10.2027", name: "Beyfortus" });
+    expect(rowFromParsed(parsed, "r1")).toMatchObject({
+      productId: "beyfortus",
+      diseases: ["rsv_antibody"],
+    });
   });
 
   it("parses the fixture into twelve rows", () => {

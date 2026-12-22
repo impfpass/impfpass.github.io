@@ -135,3 +135,14 @@ describe("calendarStateSchema", () => {
     ).toBe(false);
   });
 });
+
+it("der Regel-Stand behält, ob er für ein Kind berechnet wurde", () => {
+  const state = {
+    personId: "p1",
+    seenVersion: "2026-12-22.1",
+    snapshot: [],
+    notices: [],
+    child: true,
+  };
+  expect(ruleStateSchema.parse(state)).toEqual(state);
+});

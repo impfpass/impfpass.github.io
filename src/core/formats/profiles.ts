@@ -16,9 +16,11 @@ import {
   timestampSchema,
   vaccinationSchema,
 } from "./schemas";
+import { fileVersion } from "./version";
 
 export { PROFILES_FORMAT };
-export const PROFILES_VERSION = 1;
+/** Höchste lesbare Version; welche geschrieben wird, sagt `fileVersion`. */
+export const PROFILES_VERSION = 2;
 
 /** Profile mit ihren Impfungen und Entscheidungen, ohne Einstellungen. */
 export interface ProfileData {
@@ -30,7 +32,7 @@ export interface ProfileData {
 /** Datei zum Weitergeben von Profilen an ein anderes Handy (Spec Familienprofile). */
 export interface ProfileFile extends ProfileData {
   format: typeof PROFILES_FORMAT;
-  version: typeof PROFILES_VERSION;
+  version: 1 | typeof PROFILES_VERSION;
   createdAt: string;
 }
 
@@ -48,7 +50,7 @@ export class ProfileFileError extends Error {
 
 const profileFileSchema = z.object({
   format: z.literal(PROFILES_FORMAT),
-  version: z.literal(PROFILES_VERSION),
+  version: z.literal([1, PROFILES_VERSION]),
   createdAt: timestampSchema,
   persons: z.array(personSchema),
   vaccinations: z.array(vaccinationSchema),
@@ -62,12 +64,14 @@ export function createProfileFile(
   now: Date,
 ): ProfileFile {
   const chosen = new Set(personIds);
+  const persons = data.persons.filter((p) => chosen.has(p.id));
+  const vaccinations = data.vaccinations.filter((v) => chosen.has(v.personId));
   return {
     format: PROFILES_FORMAT,
-    version: PROFILES_VERSION,
+    version: fileVersion({ persons, vaccinations }),
     createdAt: now.toISOString(),
-    persons: data.persons.filter((p) => chosen.has(p.id)),
-    vaccinations: data.vaccinations.filter((v) => chosen.has(v.personId)),
+    persons,
+    vaccinations,
     decisions: data.decisions.filter((d) => chosen.has(d.personId)),
   };
 }
@@ -122,10 +126,9 @@ export function parseProfileSource(text: string): ProfileData {
       });
     } catch (error) {
       if (error instanceof BackupError) {
-        throw new ProfileFileError(
-          BACKUP_TO_PROFILE[error.code] ?? "corrupt",
-          { cause: error },
-        );
+        throw new ProfileFileError(BACKUP_TO_PROFILE[error.code] ?? "corrupt", {
+          cause: error,
+        });
       }
       throw error;
     }

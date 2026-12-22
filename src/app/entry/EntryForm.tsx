@@ -18,6 +18,7 @@ import { recognizeProduct, suggestProducts } from "@/core/catalog/recognize";
 import { normalizeToPrecision, todayISO } from "@/core/dates";
 import { suggestDoctors } from "@/core/doctors";
 import type { DatePrecision, Vaccination } from "@/core/model";
+import { keepPractice } from "@/core/practice";
 import { validateEntry, type EntryErrors } from "@/core/validation";
 import { useAppData } from "../data/AppData";
 import { T } from "@/texts";
@@ -182,11 +183,13 @@ export function EntryForm({
       if (value !== undefined) Object.assign(v, { [key]: value });
     }
 
+    const next = existing ? keepPractice(existing, v) : v;
+
     setBusy(true);
     setFailed(false);
     try {
-      await actions.saveVaccination(v);
-      setSaved(v);
+      await actions.saveVaccination(next);
+      setSaved(next);
       onSaved?.();
     } catch {
       setFailed(true);

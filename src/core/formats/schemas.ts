@@ -37,6 +37,7 @@ export const personAnswersSchema: z.ZodType<PersonAnswers> = z.object({
     bloodContact: z.boolean(),
     animalContact: z.boolean(),
   }),
+  preterm: z.boolean().optional(),
 });
 
 export const personSchema: z.ZodType<Person> = z.object({
@@ -62,6 +63,7 @@ export const vaccinationSchema: z.ZodType<Vaccination> = z.object({
   batch: z.string().optional(),
   doctor: z.string().optional(),
   note: z.string().optional(),
+  practice: z.record(z.string(), z.enum(["complete", "another"])).optional(),
   source: z.enum(["manual", "import"]),
   importId: z.string().optional(),
   createdAt: timestampSchema,
@@ -117,6 +119,7 @@ export const ruleStateSchema: z.ZodType<RuleState> = z.object({
       validSince: isoDateSchema.nullable(),
     }),
   ),
+  child: z.boolean().optional(),
 });
 
 /** Stand der GTD-Übergabe (Plan 4). */

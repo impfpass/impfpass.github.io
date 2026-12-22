@@ -17,6 +17,8 @@ export interface PersonAnswers {
     bloodContact: boolean;
     animalContact: boolean;
   };
+  /** Als Frühgeburt geboren. Nur `true` zählt. */
+  preterm?: boolean;
 }
 
 export const BLOOD_GROUPS = ["0", "A", "B", "AB"] as const;
@@ -43,6 +45,9 @@ export interface Person {
   rhesusFormula?: string;
 }
 
+/** Antwort der Praxis auf eine unklare Dosis. */
+export type PracticeAnswer = "complete" | "another";
+
 export interface Vaccination {
   id: string;
   personId: string;
@@ -55,6 +60,8 @@ export interface Vaccination {
   batch?: string;
   doctor?: string;
   note?: string;
+  /** Antworten der Praxis, Schlüssel ist die Kennung der Empfehlung. */
+  practice?: Record<string, PracticeAnswer>;
   source: "manual" | "import";
   importId?: string;
   createdAt: string;
@@ -192,6 +199,8 @@ export interface RuleState {
   seenVersion: string;
   snapshot: SnapshotEntry[];
   notices: Notice[];
+  /** Der Stand wurde für ein Kind berechnet. */
+  child?: boolean;
 }
 
 /** Eine ans GTD übergebene Erinnerung in der Fassung `contentHash` (Plan 4, Spec 9.2). */

@@ -1,4 +1,4 @@
-import { DEFAULT_ANSWERS, DEFAULT_SETTINGS } from "../model";
+import { DEFAULT_ANSWERS, DEFAULT_SETTINGS, type Vaccination } from "../model";
 import type { BackupData } from "../storage/repository";
 import {
   BackupError,
@@ -91,8 +91,11 @@ it("lehnt Nicht-JSON ab", () => {
   expect(() => parseBackup("null")).toThrow("keine ImpfPass-Sicherung");
 });
 
-it("lehnt neuere Version ab", () => {
-  const file = { ...validFile(), version: 2 };
+it("meldet Version 3 als zu neu", () => {
+  const file = { ...validFile(), version: 3 };
+  expect(() => parseBackup(JSON.stringify(file))).toThrow(
+    expect.objectContaining({ code: "tooNew" }),
+  );
   expect(() => parseBackup(JSON.stringify(file))).toThrow("neueren Version");
 });
 
@@ -236,4 +239,51 @@ it("eine Sicherung mit unbekanntem reminderTarget lässt sich lesen", () => {
   expect(
     parseBackup(JSON.stringify(file)).settings.reminderTarget,
   ).toBeUndefined();
+});
+
+const withPreterm = (preterm: boolean): BackupData => ({
+  ...data,
+  persons: [{ ...data.persons[0], answers: { ...DEFAULT_ANSWERS, preterm } }],
+});
+
+const withPractice = (practice: Vaccination["practice"]): BackupData => ({
+  ...data,
+  vaccinations: [{ ...data.vaccinations[0], practice }],
+});
+
+it("bleibt ohne Frühgeburt und Antwort der Praxis bei Version 1", () => {
+  expect(createBackup(data, now).version).toBe(1);
+  expect(createBackup(withPreterm(false), now).version).toBe(1);
+  expect(createBackup(withPractice({}), now).version).toBe(1);
+});
+
+it("schreibt Version 2 bei Frühgeburt", () => {
+  expect(createBackup(withPreterm(true), now).version).toBe(2);
+});
+
+it("schreibt Version 2 bei einer Antwort der Praxis", () => {
+  expect(createBackup(withPractice({ polio: "another" }), now).version).toBe(2);
+});
+
+it("liest Version 1 und 2, beide Felder bleiben erhalten", () => {
+  expect(parseBackup(JSON.stringify(validFile())).version).toBe(1);
+
+  const both: BackupData = {
+    ...withPreterm(true),
+    vaccinations: withPractice({ polio: "another", hib: "complete" })
+      .vaccinations,
+  };
+  const back = parseBackup(serializeBackup(createBackup(both, now)));
+  expect(back.version).toBe(2);
+  expect(back.persons[0].answers.preterm).toBe(true);
+  expect(back.vaccinations[0].practice).toEqual({
+    polio: "another",
+    hib: "complete",
+  });
+});
+
+it("eine unbekannte Antwort der Praxis ist beschädigt", () => {
+  const file = validFile();
+  file.vaccinations[0].practice = { polio: "maybe" };
+  expect(() => parseBackup(JSON.stringify(file))).toThrow("beschädigt");
 });

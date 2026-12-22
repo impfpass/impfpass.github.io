@@ -172,6 +172,20 @@ describe("resolveImport", () => {
     n = 0;
   });
 
+  it("Ersetzen behält die Antwort der Praxis bei gleichem Datum und gleichen Krankheiten", () => {
+    const old = existing({ practice: { td: "complete" } });
+    const replaced = (e: TransferEntry) =>
+      resolveImport([item(e, old)], ctx()).vaccinations[0];
+    const same = entry({ diseases: ["diphtheria", "tetanus"] });
+    expect(replaced(same).practice).toEqual({ td: "complete" });
+    // Das gröbere Datum vom PC lässt das genauere stehen.
+    const coarse = { ...same, date: "2016-12-01", datePrecision: "month" };
+    expect(replaced(coarse as TransferEntry).practice).toEqual({
+      td: "complete",
+    });
+    expect(replaced(entry())).not.toHaveProperty("practice");
+  });
+
   it("legt Einträge ohne Dublette neu an", () => {
     const { vaccinations, replaced } = resolveImport([item(entry())], ctx());
     expect(replaced).toBe(0);

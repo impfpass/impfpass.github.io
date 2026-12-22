@@ -1,4 +1,5 @@
 import type { ISODate, TransferEntry, Vaccination } from "../model";
+import { keepPractice } from "../practice";
 import { dateRangeIssue } from "../validation";
 import { isPossibleDuplicate } from "./duplicates";
 
@@ -82,7 +83,8 @@ export function replacementTargets(
  * Die zu speichernden Impfungen der gewählten Einträge. Ersetzt ein Eintrag
  * eine vorhandene Impfung, behält sie ihre ID und ihr Anlagedatum; die
  * Angaben vom PC gelten, Charge, Arzt und Notiz bleiben, wenn der PC-Eintrag
- * keine hat, ein genaueres Datum bleibt ebenso.
+ * keine hat, ein genaueres Datum bleibt ebenso. Die Antwort der Praxis bleibt
+ * bei gleichem Datum und gleichen Krankheiten.
  */
 export function resolveImport(
   chosen: readonly ImportItem[],
@@ -118,5 +120,5 @@ function replaceWith(old: Vaccination, fresh: Vaccination): Vaccination {
   for (const key of ["batch", "doctor", "note"] as const) {
     if (v[key] === undefined && old[key] !== undefined) v[key] = old[key];
   }
-  return v;
+  return keepPractice(old, v);
 }

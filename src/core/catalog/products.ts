@@ -22,6 +22,13 @@ const HEXA: DiseaseId[] = [
   "hepatitis_b",
   "hib",
 ];
+const FIVE: DiseaseId[] = [
+  "tetanus",
+  "diphtheria",
+  "pertussis",
+  "polio",
+  "hib",
+];
 const MMR: DiseaseId[] = ["measles", "mumps", "rubella"];
 const MMRV: DiseaseId[] = ["measles", "mumps", "rubella", "varicella"];
 
@@ -68,10 +75,23 @@ export const PRODUCTS: Product[] = [
   { id: "infanrix-hexa", name: "Infanrix hexa", aliases: [], diseases: HEXA },
   { id: "hexyon", name: "Hexyon", aliases: [], diseases: HEXA },
   { id: "vaxelis", name: "Vaxelis", aliases: [], diseases: HEXA },
+  { id: "pentavac", name: "Pentavac", aliases: [], diseases: FIVE },
+  {
+    id: "infanrix-ipv-hib",
+    name: "Infanrix-IPV+Hib",
+    aliases: [],
+    diseases: FIVE,
+  },
   {
     id: "ipv-merieux",
     name: "IPV Merieux",
     aliases: ["IPV Mérieux"],
+    diseases: ["polio"],
+  },
+  {
+    id: "imovax-polio",
+    name: "Imovax Polio",
+    aliases: [],
     diseases: ["polio"],
   },
   {
@@ -89,6 +109,8 @@ export const PRODUCTS: Product[] = [
     diseases: ["hib"],
     historic: true,
   },
+
+  { id: "hiberix", name: "Hiberix", aliases: [], diseases: ["hib"] },
 
   // Masern, Mumps, Röteln, Windpocken
   { id: "m-m-rvaxpro", name: "M-M-RvaxPro", aliases: [], diseases: MMR },
@@ -110,7 +132,12 @@ export const PRODUCTS: Product[] = [
     aliases: [],
     diseases: ["hepatitis_b"],
   },
-  { id: "hbvaxpro", name: "HBVaxPro", aliases: [], diseases: ["hepatitis_b"] },
+  {
+    id: "hbvaxpro",
+    name: "HBVaxPro",
+    aliases: ["HBVaxPro 5 Mikrogramm"],
+    diseases: ["hepatitis_b"],
+  },
   {
     id: "heplisav-b",
     name: "Heplisav B",
@@ -159,6 +186,13 @@ export const PRODUCTS: Product[] = [
   {
     id: "capvaxive",
     name: "Capvaxive",
+    aliases: [],
+    diseases: ["pneumococcal"],
+  },
+
+  {
+    id: "synflorix",
+    name: "Synflorix",
     aliases: [],
     diseases: ["pneumococcal"],
   },
@@ -247,6 +281,20 @@ export const PRODUCTS: Product[] = [
   { id: "arexvy", name: "Arexvy", aliases: [], diseases: ["rsv"] },
   { id: "abrysvo", name: "Abrysvo", aliases: [], diseases: ["rsv"] },
   { id: "mresvia", name: "mResvia", aliases: [], diseases: ["rsv"] },
+
+  // RSV-Antikörper für Babys, keine Impfung im engeren Sinn
+  {
+    id: "beyfortus",
+    name: "Beyfortus",
+    aliases: ["Nirsevimab"],
+    diseases: ["rsv_antibody"],
+  },
+  {
+    id: "enflonsia",
+    name: "Enflonsia",
+    aliases: ["Clesrovimab"],
+    diseases: ["rsv_antibody"],
+  },
 
   // FSME
   {

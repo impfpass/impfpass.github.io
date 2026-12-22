@@ -318,3 +318,30 @@ it("nach dem Speichern drängt die App ohne Wahl nicht zu Erinnerungen", async (
   expect(await screen.findByText("Sicherung speichern?")).toBeTruthy();
   expect(screen.queryByText("An Impfungen erinnern lassen?")).toBeNull();
 });
+
+it("Bearbeiten der Charge behält die Antwort, Bearbeiten des Datums löscht sie", async () => {
+  const practice = { polio: "another" as const };
+  const first = testVaccination({ id: "a", practice });
+  const second = testVaccination({ id: "b", practice });
+  await seed({ persons: [testPerson()], vaccinations: [first, second] });
+  const user = userEvent.setup();
+
+  const batch = await renderWithData(<EntryForm existing={first} />);
+  await user.type(screen.getByLabelText("Charge"), "AC52");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  await screen.findByRole("status");
+  const repo = await openRepository();
+  const stored = async (id: string) =>
+    (await repo.getVaccinations("p1")).find((v) => v.id === id);
+  expect(await stored("a")).toMatchObject({ batch: "AC52", practice });
+  batch.unmount();
+
+  await renderWithData(<EntryForm existing={second} />);
+  const date = screen.getByLabelText("Datum");
+  await user.clear(date);
+  await user.type(date, "2020-05-05");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  await screen.findByRole("status");
+  expect(await stored("b")).toMatchObject({ date: "2020-05-05" });
+  expect(await stored("b")).not.toHaveProperty("practice");
+});

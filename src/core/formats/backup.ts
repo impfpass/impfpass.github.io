@@ -10,9 +10,11 @@ import {
   timestampSchema,
   vaccinationSchema,
 } from "./schemas";
+import { fileVersion } from "./version";
 
 export const BACKUP_FORMAT = "impfpass-backup";
-export const BACKUP_VERSION = 1;
+/** Höchste lesbare Version; welche geschrieben wird, sagt `fileVersion`. */
+export const BACKUP_VERSION = 2;
 /**
  * Format der Profil-Datei (`profiles.ts`). Steht hier, damit `parseBackup`
  * sie erkennt, ohne dass sich die beiden Module gegenseitig importieren.
@@ -24,11 +26,12 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export interface BackupFile extends BackupData {
   format: typeof BACKUP_FORMAT;
-  version: typeof BACKUP_VERSION;
+  version: 1 | typeof BACKUP_VERSION;
   createdAt: string;
 }
 
-export type BackupErrorCode = "notBackup" | "tooNew" | "corrupt" | "profileFile";
+export type BackupErrorCode =
+  "notBackup" | "tooNew" | "corrupt" | "profileFile";
 
 /** Die Datei lässt sich nicht als Sicherung lesen. Die Meldung ist für Anwender. */
 export class BackupError extends Error {
@@ -42,7 +45,7 @@ export class BackupError extends Error {
 
 const backupFileSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
-  version: z.literal(BACKUP_VERSION),
+  version: z.literal([1, BACKUP_VERSION]),
   createdAt: timestampSchema,
   persons: z.array(personSchema),
   vaccinations: z.array(vaccinationSchema),
@@ -54,7 +57,7 @@ export function createBackup(data: BackupData, now: Date): BackupFile {
   const createdAt = now.toISOString();
   return {
     format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
+    version: fileVersion(data),
     createdAt,
     persons: data.persons,
     vaccinations: data.vaccinations,

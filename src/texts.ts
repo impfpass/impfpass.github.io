@@ -683,7 +683,7 @@ So füllst du die Felder:
 - doctor: Arzt, Praxis oder Ort aus dem Stempel, sonst "".
 - diseases: nur wenn kein Handelsname lesbar ist, die Krankheiten auf Deutsch, etwa ["Tetanus","Diphtherie"]. Sonst [].
 - unsure: die Felder, die du nicht sicher lesen konntest, etwa ["date","batch"]. Rate nicht. Schreib, was du lesen kannst, und nenn das Feld hier.
-- Lass alles weg, was keine Impfung ist, etwa Tuberkulintests, Blutgruppe oder Antikörperbefunde.`,
+- Lass alles weg, was keine Impfung ist, etwa Tuberkulintests, Blutgruppe oder Antikörperbefunde. RSV-Antikörper für Babys (Beyfortus, Enflonsia) gehören dazu.`,
     guide: {
       heading: "Alte Impfungen übernehmen",
       steps: [

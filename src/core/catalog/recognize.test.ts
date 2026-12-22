@@ -110,3 +110,23 @@ describe("recognizeDisease", () => {
     expect(recognizeDisease("")).toBeNull();
   });
 });
+
+it.each([
+  ["Beyfortus", "beyfortus"],
+  ["Nirsevimab", "beyfortus"],
+  ["Enflonsia", "enflonsia"],
+  ["Clesrovimab", "enflonsia"],
+  ["Pentavac", "pentavac"],
+  ["Infanrix-IPV+Hib", "infanrix-ipv-hib"],
+  ["Hiberix", "hiberix"],
+  ["Imovax Polio", "imovax-polio"],
+  ["Synflorix", "synflorix"],
+  ["HBVAXPRO 5 Mikrogramm", "hbvaxpro"],
+  ["Encepur Kinder", "encepur"],
+  ["FSME-IMMUN Junior", "fsme-immun"],
+])("erkennt %s", (label, id) => {
+  expect(recognizeProduct(label)).toMatchObject({
+    kind: "exact",
+    product: { id },
+  });
+});
