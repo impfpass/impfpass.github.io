@@ -1,4 +1,4 @@
-# Empfehlungen für Kinder (Entwurf, 22.12.2026)
+# Empfehlungen für Kinder (freigegeben am 22.12.2026)
 
 ## Anlass und Ziel
 
@@ -55,8 +55,9 @@ verlassen sich darauf, und ein Zeitfenster verstreicht.
     und Anzahl. Neben dem Namen im Kopf steht ein Punkt, wenn bei einem anderen
     Profil etwas fällig oder überfällig ist.
 
-Alles mit *(Festlegung Claude)* hat Claude ergänzt. Freigegeben ist es erst mit
-diesem Entwurf.
+Alles mit *(Festlegung Claude)* hat Claude ergänzt. Der User hat den Entwurf
+damit am 22.12.2026 freigegeben, auch die Erweiterungen bei Polio, HPV und der
+Frage nach der Frühgeburt.
 
 ## Nicht-Ziele und Anti-Ziele
 
