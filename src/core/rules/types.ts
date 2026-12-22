@@ -179,6 +179,11 @@ export interface Rule {
    * Grunderkrankung früher; dann nennt die Detailansicht das.
    */
   discussEarlier?: boolean;
+  /**
+   * Die Regel wertet „Noch eine Dosis nötig“ selbst aus und bekommt deshalb
+   * auch bei Erwachsenen jede Dosis.
+   */
+  readsPractice?: true;
   evaluate(ctx: RuleContext): RuleResult;
 }
 

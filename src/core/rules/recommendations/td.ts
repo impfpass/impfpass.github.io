@@ -1,5 +1,6 @@
 import type { ISODate } from "../../model";
 import { addInterval, boosterStatus, dosesOf, nextInSeries } from "../helpers";
+import { afterAnother, countingFor } from "../practiceAnswer";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -15,15 +16,17 @@ const SERIES_TOTAL = STEPS.length + 1;
 const BOOSTER_YEARS = 10;
 
 function tetanusDoses(ctx: RuleContext) {
-  // Auch die Regel für Keuchhusten rechnet hiermit, sie bekommt eine Dosis mit
-  // „Noch eine Dosis nötig“ zu Td noch mit.
-  const counting = ctx.vaccinations.filter((v) => v.practice?.td !== "another");
   // Reine Tetanus-Impfstoffe (Tetanol, historisch) zählen mit: Auslegung.
-  return dosesOf(counting, "tetanus");
+  return dosesOf(countingFor("td", ctx.vaccinations), "tetanus");
 }
 
-/** Termin der nächsten Td-Dosis; null = sofort. */
+/**
+ * Termin der nächsten Td-Dosis; null = sofort. `ctx` enthält alle Impfungen,
+ * auch die mit „Noch eine Dosis nötig“.
+ */
 export function tdNextDate(ctx: RuleContext): ISODate | null {
+  const answered = afterAnother("td", ctx);
+  if (answered) return answered.dueDate;
   const doses = tetanusDoses(ctx);
   if (doses.length === 0) return null;
   if (doses.length < SERIES_TOTAL) {

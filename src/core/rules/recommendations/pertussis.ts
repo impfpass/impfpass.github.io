@@ -1,5 +1,6 @@
 import { addYears } from "../../dates";
 import { addInterval, boosterStatus, dosesOf, startStatus } from "../helpers";
+import { afterAnother, countingFor } from "../practiceAnswer";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 import { tdNextDate } from "./td";
@@ -11,8 +12,15 @@ export const pertussisRule: Rule = {
   id: "pertussis",
   diseases: ["pertussis"],
   source: SOURCE,
+  // Den Termin für Td bestimmen auch Dosen, die hier nicht zählen.
+  readsPractice: true,
   evaluate(ctx): RuleResult {
-    const doses = dosesOf(ctx.vaccinations, "pertussis");
+    const answered = afterAnother("pertussis", ctx);
+    if (answered) return answered;
+    const doses = dosesOf(
+      countingFor("pertussis", ctx.vaccinations),
+      "pertussis",
+    );
 
     // Personal im Gesundheitsdienst und in Gemeinschaftseinrichtungen: alle 10 Jahre 1 Dosis.
     const { patients, communityFacility } = ctx.person.answers.job;

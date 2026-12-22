@@ -39,7 +39,7 @@ describe("pertussisRule", () => {
     expect(at("2026-11-26")).toBe("soon");
   });
 
-  it("Keuchhusten: eine Td-Dosis mit „Noch eine Dosis nötig“ zählt auch hier nicht für die nächste Td-Impfung (Epid Bull 4/2026, S. 16)", () => {
+  it("Keuchhusten: nach „Noch eine Dosis nötig“ an der letzten Td-Dosis ist die nächste 6 Monate später (Epid Bull 4/2026, S. 16, S. 40)", () => {
     const [first, second, third] = threeTd();
     expect(
       run(pertussisRule, {
@@ -52,8 +52,8 @@ describe("pertussisRule", () => {
         today: "2017-01-01",
       }),
     ).toMatchObject({
-      status: "due",
-      dueDate: "1991-07-01",
+      status: "soon",
+      dueDate: "2017-05-27",
       reason: { kind: "with_td" },
     });
   });

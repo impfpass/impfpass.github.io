@@ -164,6 +164,7 @@ export const hpvRule: Rule = {
   id: "hpv",
   diseases: ["hpv"],
   source: eb4(8, "Tab. 1B"),
+  readsPractice: true,
   evaluate(ctx) {
     const { birthDate } = ctx.person;
     const birthday = addYears(birthDate, ADULT_AGE);

@@ -1,0 +1,444 @@
+import { describe, expect, it } from "vitest";
+import { addDays, addYears } from "@/core/dates";
+import type {
+  Decision,
+  ISODate,
+  Person,
+  PracticeAnswer,
+  Vaccination,
+} from "@/core/model";
+import { person, run, shot } from "@/test/rules";
+import { childHepatitisBRule } from "./child/hepatitisB";
+import { childPertussisRule } from "./child/pertussis";
+import { childPolioRule } from "./child/polio";
+import { childTdRule } from "./child/td";
+import { evaluate } from "./evaluate";
+import { RULEBOOK } from "./rulebook";
+import type { RecommendationId, Rule } from "./types";
+
+type Answers = Partial<Record<RecommendationId, PracticeAnswer>>;
+
+const dose = (
+  date: ISODate,
+  productId: string,
+  practice?: Answers,
+): Vaccination => ({ ...shot(date, productId), ...(practice && { practice }) });
+const hexa = (date: ISODate, practice?: Answers) =>
+  dose(date, "infanrix-hexa", practice);
+
+const another = (...ids: RecommendationId[]): Answers =>
+  Object.fromEntries(ids.map((id) => [id, "another"]));
+
+/** Ergebnisse des echten Regelwerks nach Empfehlung. */
+function recommendations(
+  who: Person,
+  vaccinations: Vaccination[],
+  today: ISODate,
+  decisions: Decision[] = [],
+) {
+  const recs = evaluate(who, vaccinations, decisions, today, RULEBOOK, {
+    leadMonths: 6,
+    seasonDay: "09-01",
+  });
+  return (id: RecommendationId) => recs.find((r) => r.id === id);
+}
+
+const nextDose = (dueDate: ISODate, number: number, of = number) => ({
+  dueDate,
+  latestDate: null,
+  dose: { number, of },
+  timing: "follow_up",
+  reason: { kind: "catch_up", given: number - 1, total: of },
+  source: { page: 40, section: "Kap. 4.5 Impfabstände" },
+});
+
+describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „Unklare Fälle“)", () => {
+  // Dosen mit 2 und 3 Monaten und zwei in der Jugend, 3 Monate auseinander
+  const teen = person("2008-12-22");
+  const series = () => [hexa("2009-02-22"), hexa("2009-03-22")];
+  const revaxis = (date: ISODate, practice?: Answers) =>
+    dose(date, "revaxis", practice);
+
+  it("Td und Polio: Die nächste Dosis war 6 Monate nach der letzten fällig (Epid Bull 4/2026, S. 40)", () => {
+    const at = recommendations(
+      teen,
+      [
+        // Eine Impfung gegen anderes danach und die Folge der Liste ändern nichts.
+        dose("2025-01-01", "engerix-b"),
+        revaxis("2024-04-10", another("td", "polio")),
+        revaxis("2024-01-10"),
+        ...series(),
+      ],
+      "2026-12-22",
+    );
+    for (const id of ["td", "polio"] as const) {
+      expect(at(id)).toMatchObject({
+        status: "due",
+        ...nextDose("2024-10-10", 4),
+      });
+      // Regeln für Erwachsene nennen weder „überfällig ab“ noch Hinweise.
+      expect(at(id)).not.toHaveProperty("overdueFrom");
+      expect(at(id)).not.toHaveProperty("notes");
+    }
+  });
+
+  it.each([
+    ["2048-01-10", "soon"],
+    ["2048-05-31", "soon"],
+    ["2048-06-01", "due"],
+    ["2060-01-01", "due"],
+  ])(
+    "der Abstand gilt auch kurz nach dem 18. Geburtstag (Epid Bull 4/2026, S. 40): heute %s → %s",
+    (today, status) => {
+      const ids = ["td", "polio", "hepatitis_b"] as const;
+      const at = recommendations(
+        person("2030-01-10"),
+        [
+          hexa("2046-02-01"),
+          hexa("2046-03-01"),
+          hexa("2047-12-01", another(...ids)),
+        ],
+        today,
+      );
+      for (const id of ids)
+        expect(at(id)).toMatchObject({ status, ...nextDose("2048-06-01", 4) });
+      expect(at("pertussis")).toMatchObject({ status, dueDate: "2048-06-01" });
+    },
+  );
+
+  it("sie geht nicht verloren, wenn erst die 4. Dosis sie trägt (Epid Bull 4/2026, S. 40)", () => {
+    const at = recommendations(
+      person("2030-01-10"),
+      [
+        hexa("2047-07-01"),
+        hexa("2047-08-01"),
+        hexa("2047-09-01"),
+        hexa("2047-10-01", another("td", "polio")),
+      ],
+      "2048-01-10",
+    );
+    for (const id of ["td", "polio"] as const)
+      expect(at(id)).toMatchObject({
+        status: "soon",
+        ...nextDose("2048-04-01", 5),
+      });
+  });
+
+  it("mit einer weiteren Dosis zählt die Serie ohne die beantwortete (Epid Bull 4/2026, S. 68)", () => {
+    const at = recommendations(
+      teen,
+      [
+        ...series(),
+        revaxis("2024-01-10"),
+        revaxis("2024-04-10", another("td", "polio")),
+        revaxis("2024-10-10"),
+      ],
+      "2026-12-22",
+    );
+    expect(at("td")).toMatchObject({
+      status: "protected",
+      dueDate: "2034-10-10",
+      reason: { kind: "booster", lastDate: "2024-10-10" },
+    });
+    expect(at("polio")).toMatchObject({
+      status: "protected",
+      dueDate: "2034-10-10",
+      reason: { kind: "polio_booster" },
+    });
+  });
+
+  it("hatte schon eine frühere Dosis die Serie abgeschlossen, fehlt keine (Epid Bull 4/2026, S. 18)", () => {
+    const at = recommendations(
+      teen,
+      [
+        hexa("2009-02-22"),
+        hexa("2009-04-22"),
+        hexa("2009-11-22"),
+        revaxis("2024-04-10", another("polio")),
+      ],
+      "2026-12-22",
+    );
+    expect(at("polio")).toMatchObject({
+      status: "overdue",
+      dueDate: "2019-11-22",
+      dose: null,
+    });
+  });
+
+  it.each([
+    ["revaxis", "repevax"],
+    ["repevax", "revaxis"],
+  ])(
+    "sind an einem Tag zwei Impfungen eingetragen, gilt die Antwort für den Tag (Epid Bull 4/2026, S. 40): %s, %s",
+    (first, second) => {
+      const day = "2024-07-01";
+      const answer = another("td", "polio");
+      for (const sameDay of [
+        [dose(day, first, answer), dose(day, second)],
+        [dose(day, first), dose(day, second, answer)],
+      ]) {
+        const early = [...series(), revaxis("2024-04-01")];
+        const open = recommendations(
+          teen,
+          [...early, ...sameDay],
+          "2026-12-22",
+        );
+        expect(open("td")).toMatchObject(nextDose("2025-01-01", 4));
+        expect(open("polio")).toMatchObject(nextDose("2025-01-01", 4));
+        // Auch danach zählt der Tag nicht: Es sind vier Dosen, nicht fünf.
+        const later = recommendations(
+          teen,
+          [...series(), ...sameDay, revaxis("2025-01-01")],
+          "2026-12-22",
+        );
+        expect(later("polio")).toMatchObject({
+          reason: { kind: "series", given: 3, total: 4 },
+        });
+      }
+    },
+  );
+
+  it("stehen an einem Tag beide Antworten, gilt die erste in der Liste wie bei Kindern (Epid Bull 4/2026, S. 13, S. 40)", () => {
+    const early = [
+      dose("2026-01-01", "engerix-b"),
+      dose("2026-02-01", "engerix-b"),
+    ];
+    const yes = dose("2026-03-01", "engerix-b", another("hepatitis_b"));
+    const no = dose("2026-03-01", "hbvaxpro", { hepatitis_b: "complete" });
+    const at = (...sameDay: Vaccination[]) =>
+      recommendations(
+        teen,
+        [...early, ...sameDay],
+        "2026-12-22",
+      )("hepatitis_b");
+    expect(at(yes, no)).toMatchObject(nextDose("2026-09-01", 4));
+    expect(at(no, yes)).toMatchObject({
+      status: "protected",
+      reason: { kind: "complete" },
+    });
+  });
+
+  it("ein Eintrag „2024“ ist eine andere Dosis als die vom 1. Januar 2024 (Epid Bull 4/2026, S. 68)", () => {
+    const exact = (practice?: Answers) => revaxis("2024-01-01", practice);
+    const year = (practice?: Answers): Vaccination => ({
+      ...shot("2024-01-01", "repevax", "year"),
+      ...(practice && { practice }),
+    });
+    for (const pair of [
+      [exact(another("td")), year()],
+      [exact(), year(another("td"))],
+    ])
+      expect(
+        recommendations(
+          teen,
+          [hexa("2009-02-22"), ...pair, revaxis("2025-01-01")],
+          "2026-12-22",
+        )("td"),
+      ).toMatchObject({
+        dueDate: "2035-01-01",
+        reason: { kind: "booster", lastDate: "2025-01-01" },
+      });
+  });
+
+  it("Hepatitis B: Die nächste Dosis geht der Karte bei chronischer Erkrankung vor (Epid Bull 4/2026, S. 40)", () => {
+    const vaccinations = [
+      dose("2026-01-01", "engerix-b"),
+      dose("2026-02-01", "engerix-b"),
+      dose("2026-03-01", "engerix-b", another("hepatitis_b")),
+    ];
+    for (const who of [
+      teen,
+      person("2008-12-22", { chronicIllness: true }),
+      person("2008-12-22", { job: { patients: true } }),
+    ])
+      expect(
+        recommendations(who, vaccinations, "2026-12-22")("hepatitis_b"),
+      ).toMatchObject({ status: "due", ...nextDose("2026-09-01", 4) });
+  });
+
+  it("„Möchte ich nicht“ bleibt, ebenso „trifft nicht zu“ (Entwurf, „Unklare Fälle“)", () => {
+    const at = recommendations(
+      teen,
+      [
+        ...series(),
+        revaxis("2024-01-10"),
+        revaxis("2024-04-10", another("td", "polio")),
+        dose("2024-04-10", "engerix-b", another("tbe", "varicella")),
+      ],
+      "2026-12-22",
+      [
+        {
+          personId: teen.id,
+          recommendationId: "td",
+          kind: "declined",
+          at: "2026-12-22T10:00:00.000Z",
+        },
+      ],
+    );
+    expect(at("td")).toMatchObject({
+      status: "declined",
+      ...nextDose("2024-10-10", 4),
+    });
+    expect(at("tbe")?.status).toBe("not_applicable");
+    expect(at("varicella")?.status).toBe("not_applicable");
+    // Ohne die Dosis mit der Antwort gibt es hier keinen Grund für Hepatitis B.
+    expect(
+      recommendations(
+        teen,
+        [dose("2024-04-10", "engerix-b", another("hepatitis_b"))],
+        "2026-12-22",
+      )("hepatitis_b")?.status,
+    ).toBe("not_applicable");
+  });
+
+  it("nennt dieselbe Dosis wie die Regel für Kinder am Tag davor (Entwurf, „Was am 18. Geburtstag passiert“)", () => {
+    const rules: Rule[] = [
+      childTdRule,
+      childPertussisRule,
+      childPolioRule,
+      childHepatitisBRule,
+    ];
+    const birthDate = "2030-03-31";
+    const who = person(birthDate, { preterm: true });
+    const birthday = addYears(birthDate, 18);
+    // Ab 11 Jahren schließt bei Keuchhusten schon die 1. Dosis ab (S. 67).
+    for (const [open, ...dates] of [
+      [4, "2030-04-02", "2030-05-02", "2030-06-02"],
+      [4, "2030-06-01", "2030-07-01", "2030-08-01"],
+      [4, "2031-06-01", "2031-08-01", "2031-08-10"],
+      [3, "2047-09-01", "2047-10-01", "2048-03-30"],
+    ] as const) {
+      const vaccinations = dates.map((date, i) =>
+        hexa(
+          date,
+          i === 2 ? another(...rules.map((rule) => rule.id)) : undefined,
+        ),
+      );
+      const at = recommendations(who, vaccinations, birthday);
+      const results = rules.map((rule) => ({
+        id: rule.id,
+        ...run(rule, {
+          person: who,
+          vaccinations,
+          today: addDays(birthday, -1),
+        }),
+      }));
+      const next = results.filter((result) => result.dose);
+      expect(next).toHaveLength(open);
+      for (const { id, dueDate, dose, timing, reason, source } of next)
+        expect(at(id)).toMatchObject({
+          dueDate,
+          dose,
+          timing,
+          reason,
+          source,
+        });
+    }
+  });
+});
+
+describe("Keuchhusten und Td, wenn nur eine von beiden „Noch eine Dosis nötig“ trägt", () => {
+  it("nur Td: Keuchhusten kommt mit der nächsten Td-Impfung (Epid Bull 4/2026, S. 16)", () => {
+    const at = recommendations(
+      person("2008-12-22"),
+      [
+        hexa("2009-02-22"),
+        hexa("2009-03-22"),
+        dose("2024-01-10", "revaxis"),
+        dose("2026-09-10", "revaxis", another("td", "polio")),
+      ],
+      "2026-12-22",
+    );
+    expect(at("td")).toMatchObject({ status: "soon", dueDate: "2027-03-10" });
+    expect(at("pertussis")).toMatchObject({
+      status: "soon",
+      dueDate: "2027-03-10",
+      dose: null,
+      reason: { kind: "with_td" },
+    });
+  });
+
+  it("nur Keuchhusten: 6 Monate nach dieser Dosis, Td bleibt (Epid Bull 4/2026, S. 40, S. 68)", () => {
+    const at = recommendations(
+      person("2008-12-23"),
+      [
+        dose("2018-10-01", "boostrix-polio"),
+        dose("2018-11-01", "boostrix-polio"),
+        dose("2019-01-01", "boostrix-polio", another("pertussis")),
+      ],
+      "2026-12-23",
+    );
+    expect(at("pertussis")).toMatchObject({
+      status: "due",
+      ...nextDose("2019-07-01", 4),
+    });
+    expect(at("td")).toMatchObject({
+      status: "protected",
+      dueDate: "2029-01-01",
+      reason: { kind: "booster", lastDate: "2019-01-01" },
+    });
+  });
+
+  it("nach einer weiteren Dosis nennen beide denselben Termin (Epid Bull 4/2026, S. 16)", () => {
+    const at = recommendations(
+      person("2008-12-23"),
+      [
+        dose("2018-10-01", "boostrix"),
+        dose("2018-11-01", "boostrix", another("pertussis")),
+        dose("2019-06-01", "boostrix"),
+      ],
+      "2026-12-23",
+    );
+    // Für Td zählen drei Dosen, auch die mit der Antwort zu Keuchhusten.
+    expect(at("td")?.dueDate).toBe("2029-06-01");
+    expect(at("pertussis")).toMatchObject({
+      status: "future",
+      dueDate: "2029-06-01",
+      reason: { kind: "with_td" },
+    });
+  });
+
+  it("auch wenn die Antwort zu Td an einer früheren Dosis steht (Epid Bull 4/2026, S. 16)", () => {
+    const at = recommendations(
+      person("2008-12-23"),
+      [
+        dose("2018-10-01", "boostrix"),
+        dose("2018-11-01", "boostrix", another("td")),
+        dose("2019-06-01", "boostrix"),
+      ],
+      "2026-12-23",
+    );
+    // Für Td zählen zwei Dosen, die dritte fehlt.
+    for (const id of ["td", "pertussis"] as const)
+      expect(at(id)?.dueDate).toBe("2019-12-01");
+  });
+
+  it("hatte schon eine frühere Dosis den Schutz abgeschlossen, zählt die mit der Antwort nicht (Epid Bull 4/2026, S. 17, S. 67)", () => {
+    const at = recommendations(
+      person("2008-12-23", { job: { patients: true } }),
+      [
+        dose("2020-12-23", "boostrix"),
+        dose("2021-06-01", "boostrix", another("pertussis")),
+      ],
+      "2026-12-23",
+    );
+    expect(at("pertussis")).toMatchObject({
+      status: "protected",
+      dueDate: "2030-12-23",
+      dose: null,
+    });
+  });
+
+  it("bei Arbeit mit Patienten geht die Antwort den 10 Jahren vor (Epid Bull 4/2026, S. 17, S. 40)", () => {
+    const at = recommendations(
+      person("2008-12-23", { job: { patients: true } }),
+      [
+        dose("2018-10-01", "boostrix"),
+        dose("2018-11-01", "boostrix"),
+        dose("2019-01-01", "boostrix", another("pertussis")),
+      ],
+      "2026-12-23",
+    );
+    expect(at("pertussis")).toMatchObject(nextDose("2019-07-01", 4));
+  });
+});

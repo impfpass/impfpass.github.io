@@ -196,6 +196,14 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
     expect(fourth("1974-04-01", "month")).toMatchObject(open("1984-04-01"));
   });
 
+  it("„1974“ geht neben einer genauen Dosis vom 1. Januar 1974 nicht verloren (Epid Bull 4/2026, S. 18)", () => {
+    const exact = shot("1974-01-01", "ipv-merieux");
+    const year = shot("1974-01-01", "ipv-merieux", "year");
+    expect(polio([...infant(), exact])).toMatchObject(open("1984-01-01"));
+    expect(polio([...infant(), exact, year])).toMatchObject(complete);
+    expect(polio([...infant(), year, exact])).toMatchObject(complete);
+  });
+
   it("eine 3. Dosis „1990“ rechnet vom 1. Januar (Epid Bull 4/2026, S. 18)", () => {
     const series = [
       ...ipv("1989-09-01", "1989-10-01"),

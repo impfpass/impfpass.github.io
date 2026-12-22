@@ -1,6 +1,7 @@
 import type { Decision, PracticeAnswer, Vaccination } from "@/core/model";
-import { person, shot } from "@/test/rules";
+import { person, run, shot } from "@/test/rules";
 import { evaluate } from "./evaluate";
+import { hpvRule } from "./recommendations/hpv";
 import type { Rule, Rulebook, SourceRef } from "./types";
 
 const source: SourceRef = {
@@ -175,14 +176,39 @@ describe("evaluate", () => {
       ).map((r) => (r.reason.kind === "series" ? r.reason.given : 0));
 
     it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung nicht", () => {
-      const first = shot("2020-01-01", "td-immun");
-      expect(seen(first, answered("2020-02-01", { td: "another" }))).toEqual([
+      const later = shot("2020-09-01", "td-immun");
+      expect(seen(answered("2020-02-01", { td: "another" }), later)).toEqual([
         1, 2,
       ]);
-      expect(seen(answered("2020-02-01", { td: "another" }))).toEqual([0, 1]);
       expect(
-        seen(first, answered("2020-02-01", { td: "another", mmr: "another" })),
+        seen(answered("2020-02-01", { td: "another", mmr: "another" }), later),
       ).toEqual([1, 1]);
+      expect(seen(answered("2020-02-01", { mmr: "another" }))).toEqual([1, 0]);
+    });
+
+    it("eine Regel, die die Antwort selbst auswertet, bekommt jede Dosis (Fachinformation Gardasil 9)", () => {
+      const p = person("2008-12-22");
+      const vaccinations = [
+        shot("2026-06-01", "gardasil-9"),
+        shot("2026-08-01", "gardasil-9"),
+        {
+          ...shot("2026-10-15", "gardasil-9"),
+          practice: { hpv: "another" as const },
+        },
+      ];
+      const [result] = evaluate(
+        p,
+        vaccinations,
+        [],
+        "2026-12-22",
+        { ...book, rules: [hpvRule] },
+        opts,
+      );
+      expect(result).toMatchObject({
+        ...run(hpvRule, { person: p, vaccinations, today: "2026-12-22" }),
+        dueDate: "2027-01-15",
+        dose: { number: 4, of: 4 },
+      });
     });
 
     it("mit „Keine weitere Dosis nötig“ oder ohne Antwort zählt sie", () => {
