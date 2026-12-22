@@ -206,6 +206,9 @@ Der User hat in Safari mit einem leeren Testprofil geprüft:
   die App richtig.
 - Nach dem Wechsel auf „Aus“ erscheinen der Hinweis und die Liste „Noch in
   deinem Kalender“. Nach „Im Kalender gelöscht“ sind beide weg.
+- „Alle hinzufügen“ klappt auch, wenn die Vorschau länger als eine Minute
+  offen war, also nachdem ImpfPass die Adresse der Datei freigegeben hat
+  (`KEEP_FILE_MS`). Titel, Hinweis um 9 Uhr und Umlaute stimmen.
 
 ## Werkzeug-Falle
 
@@ -217,8 +220,4 @@ gemeldet. Solche Stellen schreibt ein kleines Node-Skript mit
 
 ## Offen
 
-- Vom Test am iPhone fehlt eine Rückmeldung: „Alle hinzufügen“, nachdem die
-  Vorschau länger als eine Minute offen war, und ein Blick auf Titel,
-  Hinweis und Notizen im Kalender. Nach 60 Sekunden gibt ImpfPass die
-  Adresse der Datei frei (`KEEP_FILE_MS`).
 - Release 1.3.0 mit Notizen auf Deutsch und Englisch.
