@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DEFAULT_ANSWERS } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import { seed } from "@/test/helpers";
 import { T } from "@/texts";
@@ -72,9 +73,40 @@ it("scheitert das Anlegen, bleibt die Seite mit einem Hinweis", async () => {
     screen.getByRole("button", { name: "Profil wechseln, angezeigt: Christa" }),
   ).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Profil anlegen" })).toHaveProperty(
-      "disabled",
-      false,
-    ),
+    expect(
+      screen.getByRole("button", { name: "Profil anlegen" }),
+    ).toHaveProperty("disabled", false),
   );
+});
+
+describe("Angaben zum Kind", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 22, 12, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("bei einem Baby fragt das Formular nach der Frühgeburt und speichert die Angabe", async () => {
+    await seed({});
+    const user = userEvent.setup();
+    await showAdd();
+    await user.type(screen.getByLabelText("Name"), "Anna");
+    await user.type(screen.getByLabelText("Geburtsdatum"), "2026-10-22");
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+    await user.click(
+      await screen.findByRole("switch", {
+        name: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Profil anlegen" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Übersicht" });
+    const persons = await (await openRepository()).getPersons();
+    expect(persons.find((p) => p.name === "Anna")?.answers).toEqual({
+      ...DEFAULT_ANSWERS,
+      preterm: true,
+    });
+  });
 });

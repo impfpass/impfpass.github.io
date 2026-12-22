@@ -10,7 +10,12 @@ import {
   type CalendarState,
 } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
-import { renderWithData, seed, testPerson } from "@/test/helpers";
+import {
+  renderWithData,
+  seed,
+  testPerson,
+  testVaccination,
+} from "@/test/helpers";
 import { InfoScreen } from "./InfoScreen";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -401,6 +406,170 @@ it("eine Angabe zur Person lässt einen noch nicht gespeicherten Namen stehen", 
   expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe(
     "Christa M.",
   );
+});
+
+describe("Angaben zum Kind", () => {
+  const PRETERM = "Vor der vollendeten 37. Schwangerschaftswoche geboren";
+  const preterm = () => screen.queryByRole("switch", { name: PRETERM });
+  /** 3 Jahre alt am 22.12.2026. */
+  const anna = testPerson({ name: "Anna", birthDate: "2023-12-22" });
+  const hexa = (id: string, date: string) =>
+    testVaccination({
+      id,
+      date,
+      productId: "infanrix-hexa",
+      label: "Infanrix hexa",
+      diseases: [
+        "tetanus",
+        "diphtheria",
+        "pertussis",
+        "polio",
+        "hib",
+        "hepatitis_b",
+      ],
+    });
+  // Mit 2, 3 und 11 Monaten: vollständig nur für ein Frühgeborenes.
+  const PRETERM_DOSES = [
+    hexa("a", "2024-02-22"),
+    hexa("b", "2024-03-22"),
+    hexa("c", "2024-11-22"),
+  ];
+  const show = () => renderWithData(<SettingsScreen />, "/einstellungen");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 22, 12, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("nach der Frühgeburt fragt das Formular, wenn eine Empfehlung die Note maybe_preterm trägt", async () => {
+    await seed({ persons: [anna], vaccinations: PRETERM_DOSES });
+    const user = userEvent.setup();
+    const { data } = await show();
+    const asks = () =>
+      data().recommendations.some((r) =>
+        r.notes?.some((n) => n.kind === "maybe_preterm"),
+      );
+    expect(asks()).toBe(true);
+    expect(preterm()).toBeTruthy();
+
+    // Mit der Angabe entfällt die Note, die Frage bleibt.
+    await user.click(preterm()!);
+    await waitFor(() => expect(data().person?.answers.preterm).toBe(true));
+    expect(asks()).toBe(false);
+    expect(preterm()?.getAttribute("aria-checked")).toBe("true");
+
+    await user.click(preterm()!);
+    await waitFor(() =>
+      expect("preterm" in (data().person?.answers ?? {})).toBe(false),
+    );
+    expect(preterm()?.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("ohne diese Note fragt es nach dem 1. Geburtstag nicht", async () => {
+    await seed({ persons: [anna] });
+    await show();
+    expect(
+      screen.getByRole("switch", {
+        name: "Mein Kind hat eine chronische Erkrankung",
+      }),
+    ).toBeTruthy();
+    expect(preterm()).toBeNull();
+  });
+
+  it("ein geändertes Geburtsdatum ändert die Fragen sofort, auch vor dem Speichern", async () => {
+    const answers = {
+      ...DEFAULT_ANSWERS,
+      job: { ...DEFAULT_ANSWERS.job, patients: true },
+    };
+    await seed({ persons: [testPerson({ answers })] });
+    const user = userEvent.setup();
+    const { data } = await show();
+    const birth = screen.getByLabelText("Geburtsdatum");
+    expect(preterm()).toBeNull();
+
+    await user.clear(birth);
+    await user.type(birth, "2026-10-22");
+    expect(preterm()).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Tierkontakt" })).toBeTruthy();
+    expect(data().person?.birthDate).toBe("1967-03-15");
+
+    // Eine Angabe jetzt speichert nur die Angabe, nicht das Geburtsdatum.
+    await user.click(screen.getByRole("checkbox", { name: /Geflügel/ }));
+    await waitFor(() =>
+      expect(data().person?.answers.job.animalContact).toBe(true),
+    );
+    expect(data().person?.birthDate).toBe("1967-03-15");
+    expect(data().person?.answers.job.patients).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Profil speichern" }));
+    await waitFor(() => expect(data().person?.birthDate).toBe("2026-10-22"));
+    expect(data().person?.answers.job).toEqual({
+      ...answers.job,
+      animalContact: true,
+    });
+    expect(preterm()).toBeTruthy();
+  });
+
+  it("ein leeres Geburtsdatum oder eins in der Zukunft ändert die Fragen nicht", async () => {
+    await seed({ persons: [anna] });
+    const user = userEvent.setup();
+    await show();
+    const asksForAnna = () => {
+      expect(preterm()).toBeNull();
+      expect(
+        screen.getByRole("radiogroup", { name: /Hält sich dein Kind/ }),
+      ).toBeTruthy();
+      expect(screen.getByRole("group", { name: "Tierkontakt" })).toBeTruthy();
+    };
+    const birth = screen.getByLabelText("Geburtsdatum");
+    await user.clear(birth);
+    asksForAnna();
+    await user.type(birth, "2026-12-23");
+    asksForAnna();
+  });
+});
+
+describe("Vorlauf bei Kindern", () => {
+  const LEAD =
+    "So viele Monate vor der Fälligkeit wird eine Impfung in der Übersicht gelb. Dann ist Zeit, einen Termin auszumachen.";
+  const CHILDREN =
+    "Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen.";
+  const help = () =>
+    document.getElementById(
+      screen.getByLabelText("Vorlauf").getAttribute("aria-describedby") ?? "",
+    )?.textContent;
+  const showWith = async (birthDate: string) => {
+    await seed({
+      persons: [
+        testPerson(),
+        testPerson({
+          id: "p2",
+          name: "Anna",
+          birthDate,
+          createdAt: "2026-12-01T10:00:00.000Z",
+        }),
+      ],
+    });
+    const { data } = await renderWithData(
+      <SettingsScreen />,
+      "/einstellungen",
+      { today: "2026-12-22" },
+    );
+    expect(data().person?.name).toBe("Christa");
+  };
+
+  it("mit einem Profil unter 18 nennt der Vorlauf die 4 Wochen, auch wenn ein anderes angezeigt wird", async () => {
+    await showWith("2008-12-23");
+    expect(help()).toBe(`${LEAD} ${CHILDREN}`);
+  });
+
+  it("sind alle 18 oder älter, bleibt der Text, wie er war", async () => {
+    await showWith("2008-12-22");
+    expect(help()).toBe(LEAD);
+  });
 });
 
 describe("GTD-Übergabe", () => {

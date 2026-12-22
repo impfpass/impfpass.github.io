@@ -80,7 +80,12 @@ export function AddProfileScreen() {
         <h1 className="text-2xl font-semibold">{T.answers.title}</h1>
         <p>{T.answers.intro}</p>
       </div>
-      <AnswersFields idPrefix={PREFIX} value={answers} onChange={setAnswers} />
+      <AnswersFields
+        idPrefix={PREFIX}
+        birthDate={birthDate}
+        value={answers}
+        onChange={setAnswers}
+      />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <Button type="submit" size="lg" disabled={busy}>
         {T.profiles.create}

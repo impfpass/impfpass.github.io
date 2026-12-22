@@ -100,6 +100,7 @@ export function SetupScreen() {
           </div>
           <AnswersFields
             idPrefix="setup"
+            birthDate={birthDate}
             value={answers}
             onChange={setAnswers}
           />

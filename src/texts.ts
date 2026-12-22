@@ -1,4 +1,7 @@
 // Alle Texte der Oberfläche an einer Stelle, damit Begriffe einheitlich bleiben.
+import type { Audience } from "./core/rules/audience";
+import type { ExpiredCause, UnclearCause } from "./core/rules/types";
+
 /** „Hans“, „Hans und Christa“, „Hans, Christa und Paul“ */
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
@@ -8,6 +11,24 @@ function joinNames(names: readonly string[]): string {
 /** „1 Impfung“, „2 Impfungen“ */
 function vaccinationCount(n: number): string {
   return `${n} ${n === 1 ? "Impfung" : "Impfungen"}`;
+}
+
+/** „Eingetragen ist 1 Dosis.“, „Eingetragen sind 2 Dosen.“, ohne Dosis leer. */
+function enteredDoses(n: number): string {
+  if (n === 0) return "";
+  return `Eingetragen ${n === 1 ? "ist 1 Dosis" : `sind ${n} Dosen`}.`;
+}
+
+/** Hängt die Zahl der eingetragenen Dosen an, wenn es welche gibt. */
+function withDoses(text: string, n: number): string {
+  return [text, enteredDoses(n)].filter(Boolean).join(" ");
+}
+
+/** „Eine eingetragene Dosis zählt nicht mit“, „2 eingetragene Dosen zählen nicht mit“ */
+function uncountedDoses(n: number): string {
+  return n === 1
+    ? "Eine eingetragene Dosis zählt nicht mit"
+    : `${n} eingetragene Dosen zählen nicht mit`;
 }
 
 /** Hängt einen Punkt an, wenn der Text nicht schon mit einem Satzzeichen endet. */
@@ -154,7 +175,7 @@ export const T = {
   setup: {
     title: "Willkommen",
     intro:
-      "Trag deinen Namen und dein Geburtsdatum ein. Die Angaben bleiben auf diesem Gerät.",
+      "Trag deinen Namen und dein Geburtsdatum ein. Die Angaben bleiben auf diesem Gerät. Richtest du ImpfPass für dein Kind ein, trag Name und Geburtsdatum des Kindes ein.",
     iosHint:
       "Auf dem iPhone: Füge ImpfPass zuerst zum Home-Bildschirm hinzu (Teilen, dann ‚Zum Home-Bildschirm‘) und starte es von dort. Was du hier in Safari einträgst, erscheint in der App auf dem Home-Bildschirm nicht.",
     name: "Name",
@@ -286,6 +307,18 @@ export const T = {
       hpv: "HPV",
       rsv_antibody: "RSV-Schutz (Antikörper)",
     } as Record<string, string>,
+    /** Zusammengefasste Karten; `parts` steht in der Zeile darunter. */
+    combined: {
+      six: "Sechsfach-Impfung",
+      combination: "Kombinationsimpfung",
+      parts: {
+        td: "Tetanus, Diphtherie",
+        pertussis: "Keuchhusten",
+        polio: "Polio",
+        hib: "Hib",
+        hepatitis_b: "Hepatitis B",
+      },
+    },
     status: {
       overdueSince: (d: string) => `überfällig seit ${d}`,
       dueNow: "jetzt fällig",
@@ -372,6 +405,21 @@ export const T = {
         longProtection:
           "Die Impfungen sind vollständig. Die STIKO rechnet mit einem Schutz für mindestens 10 bis 20 Jahre. Ob später eine Auffrischung nötig wird, ist derzeit offen.",
         none: "Die STIKO empfiehlt diese Impfung für dich derzeit nicht.",
+        polioBooster:
+          "Die Grundimmunisierung ist eingetragen, die einmalige Auffrischung fehlt. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
+        acwy: "Die STIKO empfiehlt die Impfung allen im Alter von 12 bis 14 Jahren. Wer sie verpasst hat, holt sie bis zum 25. Geburtstag nach.",
+        hpv: "Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3.",
+        hpvAdult:
+          "Eine begonnene HPV-Serie soll auch nach dem 18. Geburtstag vervollständigt werden. Klär vorher mit deiner Krankenkasse, ob sie die Kosten übernimmt.",
+      },
+      /** Hinweise unter der Begründung. */
+      notes: {
+        notCounted: (count: number) =>
+          `${uncountedDoses(count)}, weil der Abstand zur vorigen zu kurz war.`,
+        imprecise:
+          "Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr.",
+        acwyEarlier:
+          "Eine Meningokokken-Impfung vor dem 12. Geburtstag ersetzt diese nicht.",
       },
     },
   },
@@ -470,6 +518,9 @@ export const T = {
     leadTimeOption: (n: number) => (n === 1 ? "1 Monat" : `${n} Monate`),
     leadTimeHelp:
       "So viele Monate vor der Fälligkeit wird eine Impfung in der Übersicht gelb. Dann ist Zeit, einen Termin auszumachen.",
+    /** Steht dahinter, sobald es ein Profil unter 18 gibt. */
+    leadTimeChildren:
+      "Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen.",
     seasonDay: "Saison-Tag",
     seasonDayOptions: {
       "08-01": "1. August",
@@ -596,6 +647,12 @@ export const T = {
     shown: "angezeigt",
     add: "Profil hinzufügen",
     manage: "Profile verwalten",
+    nothingDue: "nichts fällig",
+    dueCount: (n: number) => `${n} jetzt fällig`,
+    overdueCount: (n: number) => `${n} überfällig`,
+    /** Zum Vorlesen für den Punkt neben dem Namen. */
+    otherDue: "Bei einem anderen Profil ist etwas fällig.",
+    otherOverdue: "Bei einem anderen Profil ist etwas überfällig.",
     switchFailed:
       "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
     addTitle: "Profil hinzufügen",
@@ -944,6 +1001,214 @@ So füllst du die Felder:
     },
   },
 } as const;
+
+/**
+ * Texte für Profile unter 18, sie sprechen die Eltern an. Ab 15 heißt die
+ * Kinderarztpraxis „Arztpraxis“. Alles andere kommt unverändert aus `T`.
+ */
+function childTexts(audience: Exclude<Audience, "adult">) {
+  const pediatric = audience === "pediatric";
+  const practice = pediatric ? "Kinderarztpraxis" : "Arztpraxis";
+  const { answers, overview, rec } = T;
+
+  const expiredCauses: Record<ExpiredCause, string> = {
+    rotavirus:
+      "Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein.",
+    rotarix: "Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+    rsv_antibody: `Der Schutz ist nur für die erste RSV-Saison eines Babys vorgesehen. Ist dein Kind kurz vor deren Ende geboren, frag in der ${practice} nach.`,
+    pneumococcal:
+      "Allen Kindern empfiehlt die STIKO die Impfung nur bis zum 2. Geburtstag.",
+    hib: "Die Impfung wird nur bis zum 5. Geburtstag nachgeholt.",
+    meningococcal_b: "Die Impfung wird nur bis zum 5. Geburtstag nachgeholt.",
+  };
+  const unclearCauses: Record<
+    Exclude<UnclearCause["kind"], "last_gap">,
+    string
+  > = {
+    birth_dose: `Eine Dosis kurz nach der Geburt gehört meist zu einem eigenen Impfplan. Den kennt die ${practice}.`,
+    rotavirus_start: `Die 1. Dosis soll bis zum Alter von 12 Wochen gegeben werden. Frag bald in der ${practice} nach, ob sie noch möglich ist.`,
+    rotavirus_product:
+      "Bei Rotarix reichen 2 Dosen, bei RotaTeq sind es 3. Trag bei den Impfungen den Impfstoff ein, dann rechnet ImpfPass weiter.",
+    rotavirus_mixed: `Eingetragen sind verschiedene Impfstoffe. Ob noch eine Dosis nötig ist, entscheidet die ${practice}.`,
+  };
+
+  return {
+    answers: {
+      ...answers,
+      preterm: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
+      pretermHelp:
+        "Frühgeborene bekommen im 1. Lebensjahr eine zusätzliche Dosis mit 3 Monaten.",
+      chronic: "Mein Kind hat eine chronische Erkrankung",
+      chronicHelp: `Bei bestimmten Grunderkrankungen empfiehlt die STIKO Kindern weitere Impfungen, zum Beispiel jedes Jahr gegen Grippe. Ob das für dein Kind gilt, entscheidet die ${practice}. ImpfPass zeigt dir dafür Karten „In der ${practice} besprechen“.`,
+      fsmeQuestion:
+        "Hält sich dein Kind in FSME-Risikogebieten im Freien auf, zu Hause oder im Urlaub (Garten, Wald, Wandern)?",
+      // Unter 15 fehlen die Berufsfragen.
+      jobTitle: pediatric ? "Tierkontakt" : answers.jobTitle,
+      jobPatients:
+        "Mein Kind arbeitet mit Patienten oder Pflegebedürftigen, auch in Ausbildung oder Praktikum.",
+      jobCommunity:
+        "Mein Kind arbeitet in einer Kita, Schule oder anderen Gemeinschaftseinrichtung, auch in Ausbildung oder Praktikum.",
+      jobBlood:
+        "Mein Kind hat bei der Arbeit Kontakt mit Blut oder anderen Körperflüssigkeiten.",
+      jobAnimals:
+        "Mein Kind hat regelmäßig direkten Kontakt zu Geflügel, Schweinen, Wildvögeln oder ähnlichen Tieren.",
+    },
+    overview: {
+      ...overview,
+      noVaccinations:
+        "Für dein Kind sind noch keine Impfungen eingetragen. Bis dahin steht hier vieles unter „Überfällig“ oder „Jetzt fällig“.",
+      declined: "Möchte ich für mein Kind nicht",
+      expiredTitle: (count: number) => `Nicht mehr vorgesehen (${count})`,
+      footerPractice: `Über den Impfplan deines Kindes entscheidet die ${practice}.`,
+      notice: {
+        ...overview.notice,
+        new: (text: string) => `Neu: ${sentence(text)} Betrifft dein Kind.`,
+      },
+      tbe: {
+        ...overview.tbe,
+        question:
+          "Für dein Kind sind FSME-Impfungen eingetragen. Soll ImpfPass an die Auffrischungen erinnern?",
+      },
+      /** Ab dem 1. Geburtstag, solange die FSME-Frage offen und nichts eingetragen ist. */
+      tbeRisk: {
+        question:
+          "Hält sich dein Kind in FSME-Risikogebieten im Freien auf? Dann empfiehlt die STIKO eine Impfung.",
+        yes: "Ja",
+        no: "Nein",
+      },
+      discuss: {
+        ...overview.discuss,
+        title: `In der ${practice} besprechen`,
+        doctorRecommends: "Praxis empfiehlt sie",
+      },
+      /** Karte zu einem Fall, den die App nicht beurteilen kann. */
+      unclear: {
+        title: `Mit der ${practice} klären`,
+        complete: "Keine weitere Dosis nötig",
+        another: "Noch eine Dosis nötig",
+      },
+    },
+    rec: {
+      ...rec,
+      detail: {
+        ...rec.detail,
+        doctorAnswer: `Antwort der ${practice}`,
+        declinedText:
+          "Du möchtest diese Impfung für dein Kind nicht. Sie ist ausgeblendet.",
+        /** Seite der Sechsfach-Impfung: Überschrift, und der Satz, wenn die Karte zerfallen ist. */
+        parts: "Bestandteile",
+        partsSeparate: "Diese Impfungen stehen in der Übersicht jetzt einzeln.",
+        notNeededReasons: {
+          ...rec.detail.notNeededReasons,
+          /** Nur beim RSV-Schutz, statt `illness`. */
+          motherVaccinated: "Mutter in der Schwangerschaft geimpft",
+        },
+        reason: {
+          ...rec.detail.reason,
+          schedule: (ages: readonly number[], given: number) =>
+            withDoses(
+              `Die STIKO empfiehlt die Impfung im Alter von ${joinNames(ages.map(String))} Monaten.`,
+              given,
+            ),
+          schedulePreterm: (ages: readonly number[], given: number) =>
+            withDoses(
+              `Die STIKO empfiehlt die Impfung nach einer Frühgeburt im Alter von ${joinNames(ages.map(String))} Monaten.`,
+              given,
+            ),
+          catchUp: (given: number, total: number) =>
+            `Eingetragen sind ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
+          boosterAge: (from: number, to: number) =>
+            `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
+          boosterRange: (lastDate: string) =>
+            `Letzte Impfung am ${lastDate}. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.`,
+          rotavirus:
+            "Die 1. Dosis ist ab 6 Wochen möglich und soll bis zum Alter von 12 Wochen gegeben werden.",
+          rsvAntibody:
+            "Das Baby bekommt einmal fertige Antikörper gespritzt. Sie schützen es in seiner ersten RSV-Saison, meist von Oktober bis März.",
+          expired: (cause: ExpiredCause, given: number) =>
+            [enteredDoses(given), expiredCauses[cause]]
+              .filter(Boolean)
+              .join(" "),
+          unclear: (cause: UnclearCause) =>
+            cause.kind === "last_gap"
+              ? `Zwischen den letzten beiden Dosen lagen weniger als ${cause.months} Monate. Damit der Schutz lange hält, sollen es mindestens ${cause.months} sein. Ob noch eine Dosis nötig ist, entscheidet die ${practice}.`
+              : unclearCauses[cause.kind],
+          job: "Empfohlen wegen der Tätigkeit deines Kindes.",
+          animals: "Empfohlen wegen des Kontakts zu Tieren.",
+          tbe: "Empfohlen, weil sich dein Kind in FSME-Risikogebieten aufhält.",
+          doctor: `Die ${practice} empfiehlt sie für dein Kind.`,
+          none: "Die STIKO empfiehlt diese Impfung für dein Kind derzeit nicht.",
+        },
+        notes: {
+          ...rec.detail.notes,
+          tooYoung: (count: number) =>
+            `${uncountedDoses(count)}, weil dein Kind dafür noch zu jung war.`,
+          maybePreterm:
+            "Kam dein Kind vor der vollendeten 37. Schwangerschaftswoche zur Welt? Dann trag das bei den Angaben ein, ImpfPass rechnet dann anders.",
+          menbContinued: `Die Impfung wurde im 1. Lebensjahr begonnen. Ab 2 Jahren können weniger Dosen reichen, das entscheidet die ${practice}.`,
+          hepbJob: `Wegen der Tätigkeit deines Kindes kann eine weitere Dosis mit Blutkontrolle nötig sein. Frag beim Betriebsarzt oder in der ${practice} nach.`,
+          practiceOpen: `Ob weitere Dosen nötig sind, entscheidet die ${practice}.`,
+          mmrVaricellaGap:
+            "Impfungen gegen Masern, Mumps, Röteln und gegen Windpocken werden am selben Tag gegeben oder mit mindestens 4 Wochen Abstand.",
+          /** `other`: die Impfung, zu der der Abstand zu kurz war. */
+          tooClose: (other: "measles" | "varicella") =>
+            `Zwischen dieser Impfung und der gegen ${other === "measles" ? "Masern" : "Windpocken"} lagen weniger als 4 Wochen. Frag in der ${practice} nach, ob eine davon wiederholt werden soll.`,
+          measlesProof:
+            "Für Kita, Tagespflege und Schule verlangt das Masernschutzgesetz einen Nachweis: ab dem 1. Geburtstag über eine Masernimpfung, ab dem 2. Geburtstag über zwei. Ein ärztliches Zeugnis über die Immunität gilt auch.",
+          measlesProofLink: "Mehr auf masernschutz.de",
+          measlesProofUrl: "https://www.masernschutz.de",
+          earlyDaycare: `Kommt dein Kind schon früher in eine Kita, kann die 1. Impfung ab 9 Monaten sinnvoll sein. Besprich das mit der ${practice}.`,
+          motherVaccinated: `Wurde die Mutter in dieser Schwangerschaft gegen RSV geimpft, und zwar mindestens 2 Wochen vor der Geburt, brauchen gesunde Babys den Schutz meist nicht. Wähle dann „Nicht nötig“. Frag bei Vorerkrankungen oder nach einer Frühgeburt in der ${practice} nach.`,
+          rsvInfection: `Hatte dein Kind schon eine nachgewiesene RSV-Infektion, entscheidet die ${practice}, ob es den Schutz noch braucht.`,
+          spleen: `Fehlt die Milz oder arbeitet sie nicht richtig, empfiehlt die STIKO eine Dosis auch später. Frag dann in der ${practice} nach.`,
+        },
+      },
+    },
+  };
+}
+
+/** Aus festem Wortlaut wird `string`, Funktionen behalten ihre Parameter. */
+type Wording<X> = X extends string
+  ? string
+  : X extends (...args: infer A) => string
+    ? (...args: A) => string
+    : { readonly [K in keyof X]: Wording<X[K]> };
+
+export type PersonTexts = Wording<ReturnType<typeof childTexts>>;
+
+const doctorTexts = childTexts("doctor");
+
+const PERSON_TEXTS: Record<Audience, PersonTexts> = {
+  // Erwachsene lesen `T`. Was es nur bei Kindern gibt, steht hier nur, damit
+  // alle Fassungen dieselbe Form haben.
+  adult: {
+    answers: { ...doctorTexts.answers, ...T.answers },
+    overview: { ...doctorTexts.overview, ...T.overview },
+    rec: {
+      ...T.rec,
+      detail: {
+        ...doctorTexts.rec.detail,
+        ...T.rec.detail,
+        notNeededReasons: {
+          ...doctorTexts.rec.detail.notNeededReasons,
+          ...T.rec.detail.notNeededReasons,
+        },
+        reason: { ...doctorTexts.rec.detail.reason, ...T.rec.detail.reason },
+        notes: { ...doctorTexts.rec.detail.notes, ...T.rec.detail.notes },
+      },
+    },
+  },
+  pediatric: childTexts("pediatric"),
+  doctor: doctorTexts,
+};
+
+/**
+ * `T.answers`, `T.overview` und `T.rec` in der Fassung für das Profil:
+ * Erwachsene spricht sie selbst an, bei Kindern die Eltern.
+ */
+export function personTexts(audience: Audience): PersonTexts {
+  return PERSON_TEXTS[audience];
+}
 
 /**
  * Texte, die nur die eigene Fassung zeigt. Ein eigener Export wie TG: Liest

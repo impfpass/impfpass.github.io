@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { PersonAnswers } from "@/core/model";
-import { T } from "@/texts";
+import { addYears, todayISO } from "@/core/dates";
+import type { ISODate, PersonAnswers } from "@/core/model";
+import { audienceOf } from "@/core/rules/audience";
+import { personTexts, T } from "@/texts";
 
 type Job = PersonAnswers["job"];
 
@@ -13,72 +16,134 @@ const FSME_OPTIONS: { value: PersonAnswers["fsme"]; label: string }[] = [
   { value: "open", label: T.answers.fsmeOpen },
 ];
 
-const JOBS: { key: keyof Job; label: string }[] = [
-  { key: "patients", label: T.answers.jobPatients },
-  { key: "communityFacility", label: T.answers.jobCommunity },
-  { key: "bloodContact", label: T.answers.jobBlood },
-  { key: "animalContact", label: T.answers.jobAnimals },
-];
+function withPreterm(answers: PersonAnswers, preterm: boolean): PersonAnswers {
+  const next = { ...answers };
+  if (preterm) next.preterm = true;
+  else delete next.preterm;
+  return next;
+}
 
-/** Angaben zur Person für die STIKO-Regeln (Ersteinrichtung und Einstellungen). */
+/** Schalter mit einem erklärenden Satz darunter. */
+function SwitchField(props: {
+  id: string;
+  label: string;
+  help: string;
+  checked: boolean;
+  onChange(checked: boolean): void;
+}) {
+  const { id } = props;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-11 items-center gap-3">
+        <Switch
+          id={id}
+          checked={props.checked}
+          onCheckedChange={props.onChange}
+          aria-describedby={`${id}-help`}
+        />
+        <Label htmlFor={id} className="min-h-11 flex-1">
+          {props.label}
+        </Label>
+      </div>
+      <p id={`${id}-help`} className="text-muted-foreground">
+        {props.help}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Angaben zur Person für die STIKO-Regeln (Ersteinrichtung, neues Profil und
+ * Einstellungen). Welche Fragen erscheinen, hängt vom Alter ab; verdeckte
+ * Angaben bleiben in `value` stehen.
+ */
 export function AnswersFields(props: {
   idPrefix: string;
+  birthDate: ISODate;
+  /** Nach der Frühgeburt auch nach dem 1. Geburtstag fragen. */
+  askPreterm?: boolean;
   value: PersonAnswers;
   onChange(a: PersonAnswers): void;
 }) {
-  const { idPrefix, value, onChange } = props;
-  const chronicId = `${idPrefix}-chronic`;
+  const { idPrefix, birthDate, askPreterm = false, value, onChange } = props;
+  // Nach dem Abwählen bleibt die Frage stehen, sonst verschwände sie beim Tippen.
+  const [pretermChanged, setPretermChanged] = useState(false);
+
+  const today = todayISO();
+  const audience = audienceOf(birthDate, today);
+  const A = personTexts(audience).answers;
+  const infant = today < addYears(birthDate, 1);
+  const showPreterm =
+    infant ||
+    (audience !== "adult" &&
+      (askPreterm || value.preterm === true || pretermChanged));
+  const showJobs = audience !== "pediatric";
+
+  const jobs: { key: keyof Job; label: string }[] = [
+    ...(showJobs
+      ? [
+          { key: "patients" as const, label: A.jobPatients },
+          { key: "communityFacility" as const, label: A.jobCommunity },
+          { key: "bloodContact" as const, label: A.jobBlood },
+        ]
+      : []),
+    { key: "animalContact", label: A.jobAnimals },
+  ];
+  const showJobHint = showJobs && jobs.some((j) => value.job[j.key]);
   const fsmeId = `${idPrefix}-fsme`;
-  const anyJob = JOBS.some((j) => value.job[j.key]);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex min-h-11 items-center gap-3">
-          <Switch
-            id={chronicId}
-            checked={value.chronicIllness}
-            onCheckedChange={(chronicIllness) =>
-              onChange({ ...value, chronicIllness })
-            }
-            aria-describedby={`${chronicId}-help`}
-          />
-          <Label htmlFor={chronicId} className="min-h-11 flex-1">
-            {T.answers.chronic}
-          </Label>
-        </div>
-        <p id={`${chronicId}-help`} className="text-muted-foreground">
-          {T.answers.chronicHelp}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <p id={`${fsmeId}-label`} className="font-medium">
-          {T.answers.fsmeQuestion}
-        </p>
-        <ChoiceGroup
-          aria-labelledby={`${fsmeId}-label`}
-          aria-describedby={`${fsmeId}-help`}
-          options={FSME_OPTIONS}
-          value={value.fsme}
-          onChange={(fsme) => onChange({ ...value, fsme })}
+      {showPreterm && (
+        <SwitchField
+          id={`${idPrefix}-preterm`}
+          label={A.preterm}
+          help={A.pretermHelp}
+          checked={value.preterm === true}
+          onChange={(preterm) => {
+            setPretermChanged(true);
+            onChange(withPreterm(value, preterm));
+          }}
         />
-        <p id={`${fsmeId}-help`} className="text-muted-foreground">
-          {T.answers.fsmeHelp}
-        </p>
-        <a
-          href={T.answers.fsmeLinkUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center underline"
-        >
-          {T.answers.fsmeLink}
-        </a>
-      </div>
+      )}
+
+      <SwitchField
+        id={`${idPrefix}-chronic`}
+        label={A.chronic}
+        help={A.chronicHelp}
+        checked={value.chronicIllness}
+        onChange={(chronicIllness) => onChange({ ...value, chronicIllness })}
+      />
+
+      {!infant && (
+        <div className="flex flex-col gap-3">
+          <p id={`${fsmeId}-label`} className="font-medium">
+            {A.fsmeQuestion}
+          </p>
+          <ChoiceGroup
+            aria-labelledby={`${fsmeId}-label`}
+            aria-describedby={`${fsmeId}-help`}
+            options={FSME_OPTIONS}
+            value={value.fsme}
+            onChange={(fsme) => onChange({ ...value, fsme })}
+          />
+          <p id={`${fsmeId}-help`} className="text-muted-foreground">
+            {A.fsmeHelp}
+          </p>
+          <a
+            href={A.fsmeLinkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center underline"
+          >
+            {A.fsmeLink}
+          </a>
+        </div>
+      )}
 
       <fieldset className="flex flex-col gap-1">
-        <legend className="mb-2 font-medium">{T.answers.jobTitle}</legend>
-        {JOBS.map((j) => {
+        <legend className="mb-2 font-medium">{A.jobTitle}</legend>
+        {jobs.map((j) => {
           const id = `${idPrefix}-job-${j.key}`;
           return (
             <div key={j.key} className="flex min-h-11 items-center gap-3">
@@ -101,7 +166,7 @@ export function AnswersFields(props: {
             </div>
           );
         })}
-        {anyJob && <p className="text-muted-foreground">{T.answers.jobHint}</p>}
+        {showJobHint && <p className="text-muted-foreground">{A.jobHint}</p>}
       </fieldset>
     </div>
   );

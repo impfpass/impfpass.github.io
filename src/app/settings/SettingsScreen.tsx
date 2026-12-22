@@ -4,8 +4,8 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
-import { formatLocalDay, todayISO } from "@/core/dates";
-import type { Person, PersonAnswers } from "@/core/model";
+import { formatLocalDay, isValidISODate, todayISO } from "@/core/dates";
+import type { ISODate, Person, PersonAnswers } from "@/core/model";
 import { AnswersFields } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
 import { RemindersSection } from "./RemindersSection";
@@ -19,10 +19,18 @@ import { PersonFields } from "../setup/PersonFields";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
 import { T } from "@/texts";
 
-function ProfileForm({ person }: { person: Person }) {
+function ProfileForm({
+  person,
+  birthDate,
+  onBirthDate,
+}: {
+  person: Person;
+  /** So wie im Feld, auch leer oder noch nicht gespeichert. */
+  birthDate: string;
+  onBirthDate(value: string): void;
+}) {
   const { actions } = useAppData();
   const [name, setName] = useState(person.name);
-  const [birthDate, setBirthDate] = useState(person.birthDate);
   const [bloodGroup, setBloodGroup] = useState(person.bloodGroup);
   const [rhesus, setRhesus] = useState(person.rhesus);
   const [formula, setFormula] = useState(person.rhesusFormula ?? "");
@@ -61,7 +69,7 @@ function ProfileForm({ person }: { person: Person }) {
         birthDate={birthDate}
         errors={errors}
         onName={setName}
-        onBirthDate={setBirthDate}
+        onBirthDate={onBirthDate}
       />
       <BloodFields
         idPrefix="profile"
@@ -80,10 +88,20 @@ function ProfileForm({ person }: { person: Person }) {
   );
 }
 
-function AnswersForm({ person }: { person: Person }) {
-  const { decisions, actions } = useAppData();
+function AnswersForm({
+  person,
+  birthDate,
+}: {
+  person: Person;
+  /** Bestimmt, welche Fragen erscheinen. */
+  birthDate: ISODate;
+}) {
+  const { decisions, recommendations, actions } = useAppData();
   const [answers, setAnswers] = useState<PersonAnswers>(person.answers);
   const [failed, setFailed] = useState(false);
+  const askPreterm = recommendations.some((r) =>
+    r.notes?.some((note) => note.kind === "maybe_preterm"),
+  );
 
   // Jede Änderung wird sofort gespeichert, wie Vorlauf und Saison-Tag.
   async function change(next: PersonAnswers) {
@@ -110,11 +128,39 @@ function AnswersForm({ person }: { person: Person }) {
       <p>{T.settings.answersIntro}</p>
       <AnswersFields
         idPrefix="answers"
+        birthDate={birthDate}
+        askPreterm={askPreterm}
         value={answers}
         onChange={(next) => void change(next)}
       />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
+  );
+}
+
+/**
+ * Profil und Angaben. Das Geburtsdatum im Feld steuert die Fragen schon vor dem
+ * Speichern; ist es leer oder ungültig, gilt das gespeicherte.
+ */
+function PersonSections({ person }: { person: Person }) {
+  const [birthDate, setBirthDate] = useState(person.birthDate);
+  const usable = isValidISODate(birthDate) && birthDate <= todayISO();
+  return (
+    <>
+      <Section id="settings-profile" title={T.settings.profileOf(person.name)}>
+        <ProfileForm
+          person={person}
+          birthDate={birthDate}
+          onBirthDate={setBirthDate}
+        />
+      </Section>
+      <Section id="settings-answers" title={T.settings.answersOf(person.name)}>
+        <AnswersForm
+          person={person}
+          birthDate={usable ? birthDate : person.birthDate}
+        />
+      </Section>
+    </>
   );
 }
 
@@ -147,22 +193,7 @@ export function SettingsScreen() {
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">{T.settings.title}</h1>
       <ProfilesSection />
-      {person && (
-        <>
-          <Section
-            id="settings-profile"
-            title={T.settings.profileOf(person.name)}
-          >
-            <ProfileForm key={formKey} person={person} />
-          </Section>
-          <Section
-            id="settings-answers"
-            title={T.settings.answersOf(person.name)}
-          >
-            <AnswersForm key={formKey} person={person} />
-          </Section>
-        </>
-      )}
+      {person && <PersonSections key={formKey} person={person} />}
       <Section id="settings-reminders" title={T.settings.reminders}>
         <RemindersSection ready={status === "ready"} resetKey={restoreCount} />
       </Section>

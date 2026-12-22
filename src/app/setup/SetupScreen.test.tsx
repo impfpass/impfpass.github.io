@@ -113,7 +113,9 @@ it("bei der Einrichtung führt „Zurück zur Einrichtung“ von „Profile übe
   );
   await screen.findByRole("heading", { level: 1, name: "Profile übernehmen" });
 
-  await user.click(screen.getByRole("link", { name: "Zurück zur Einrichtung" }));
+  await user.click(
+    screen.getByRole("link", { name: "Zurück zur Einrichtung" }),
+  );
 
   expect(
     await screen.findByText("Du hast Profile von einem anderen Handy?"),
@@ -159,4 +161,48 @@ it("nach der Übernahme aus der Einrichtung kommt die Tour nicht noch einmal", a
   // Die Tour öffnet sich nach dem Laden; ein kurzer Moment genügt ihr.
   await new Promise((r) => setTimeout(r, 200));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("der erste Schritt sagt am Ende, wie man ImpfPass für ein Kind einrichtet", async () => {
+  render(<App tourOnStart={false} />);
+  expect(
+    await screen.findByText(
+      "Trag deinen Namen und dein Geburtsdatum ein. Die Angaben bleiben auf diesem Gerät. Richtest du ImpfPass für dein Kind ein, trag Name und Geburtsdatum des Kindes ein.",
+    ),
+  ).toBeTruthy();
+});
+
+describe("Angaben zum Kind", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 22, 12, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("der zweite Schritt richtet sich nach dem Geburtsdatum aus dem ersten", async () => {
+    const user = userEvent.setup();
+    render(<App tourOnStart={false} />);
+    await user.type(await screen.findByLabelText("Name"), "Anna");
+    await user.type(screen.getByLabelText("Geburtsdatum"), "2026-10-22");
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(
+      await screen.findByRole("switch", {
+        name: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: /FSME/ })).toBeNull();
+
+    // Zurück und ein anderes Jahr: Die Fragen passen sich an.
+    await user.click(screen.getByRole("button", { name: "Zurück" }));
+    const birth = await screen.findByLabelText("Geburtsdatum");
+    await user.clear(birth);
+    await user.type(birth, "2010-10-22");
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(
+      await screen.findByRole("group", { name: "Beruf und Tierkontakt" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: /dein Kind/ })).toBeTruthy();
+  });
 });

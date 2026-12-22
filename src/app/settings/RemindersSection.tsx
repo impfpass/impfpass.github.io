@@ -6,6 +6,7 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Label } from "@/components/ui/label";
 import type { ReminderTarget, Settings } from "@/core/model";
+import { isChild } from "@/core/rules/audience";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { LINK_CLASS } from "./Section";
@@ -31,9 +32,11 @@ const TARGETS: readonly { value: ReminderTarget; label: string }[] = [
  * Adressformular der Übergabe weiter.
  */
 export function RemindersSection(props: { ready: boolean; resetKey: number }) {
-  const { settings, reminderTarget, calendar, actions } = useAppData();
+  const { persons, settings, today, reminderTarget, calendar, actions } =
+    useAppData();
   const [failed, setFailed] = useState(false);
   const GtdSettings = gtdFeature.SettingsSection;
+  const hasChild = persons.some((p) => isChild(p.birthDate, today));
 
   async function change(next: Settings) {
     setFailed(false);
@@ -89,6 +92,7 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
         </select>
         <p id="settings-lead-help" className="text-muted-foreground">
           {T.settings.leadTimeHelp}
+          {hasChild && ` ${T.settings.leadTimeChildren}`}
         </p>
       </div>
       <div className="flex flex-col gap-2">
