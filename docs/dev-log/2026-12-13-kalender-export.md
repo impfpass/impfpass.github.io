@@ -191,6 +191,22 @@ neu. Er und die beiden gleichen Links auf der GTD-Seite sind jetzt ein
 er im Verlauf zurück, sonst öffnet er sie oben. `BackLink` ist derselbe
 Link mit Pfeil und grauer Schrift.
 
+Vierter Test am iPhone (22.12.2026, Stand 45098c9): „Zu den Einstellungen“
+bringt die Einstellungen wieder an ihre Stelle, auch nach „Im Kalender
+gelöscht“.
+
+## Test des Kalenders unter `/mein/` (20. bis 22.12.2026)
+
+Der User hat in Safari mit einem leeren Testprofil geprüft:
+
+- Nach dem Eintragen einer Td-Impfung steht der alte Termin unter „Nicht
+  mehr nötig“. Neu ist die 2. Dosis mit dem Tag „morgen“ und nicht die
+  Auffrischung in zehn Jahren, die der Testplan nannte: Ohne frühere
+  Einträge zählt die Impfung als erste von drei. Der Testplan war falsch,
+  die App richtig.
+- Nach dem Wechsel auf „Aus“ erscheinen der Hinweis und die Liste „Noch in
+  deinem Kalender“. Nach „Im Kalender gelöscht“ sind beide weg.
+
 ## Werkzeug-Falle
 
 Das Bash-Werkzeug macht in Befehlen aus zwei Rückstrichen vor einem
@@ -201,7 +217,8 @@ gemeldet. Solche Stellen schreibt ein kleines Node-Skript mit
 
 ## Offen
 
-- Test am echten iPhone, sobald `/mein/` den Stand hat: Datei aus der App
-  vom Home-Bildschirm übernehmen, die Vorschau länger als eine Minute offen
-  lassen, danach eine Impfung eintragen und „Nicht mehr nötig“ prüfen.
+- Vom Test am iPhone fehlt eine Rückmeldung: „Alle hinzufügen“, nachdem die
+  Vorschau länger als eine Minute offen war, und ein Blick auf Titel,
+  Hinweis und Notizen im Kalender. Nach 60 Sekunden gibt ImpfPass die
+  Adresse der Datei frei (`KEEP_FILE_MS`).
 - Release 1.3.0 mit Notizen auf Deutsch und Englisch.
