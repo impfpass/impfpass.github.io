@@ -29,7 +29,7 @@ export function pcv20IntervalYears({ productId }: Vaccination): number {
 }
 
 /** Der Abstand zur letzten Dosis, null ohne Dosis. */
-export function pneumococcalAfter(
+function pneumococcalAfter(
   doses: Vaccination[],
 ): { lastDate: ISODate; intervalYears: number } | null {
   const last = doses.at(-1);

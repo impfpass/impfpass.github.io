@@ -33,10 +33,16 @@ function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
 }
 
 /** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
-export function childDoses(ctx: RuleContext, disease: DiseaseId): Dose[] {
-  return dosesOf(ctx.vaccinations, disease, { keepImprecise: true }).map((v) =>
-    toDose(v, ctx.person.birthDate, ctx.today),
-  );
+export function childDoses(
+  ctx: RuleContext,
+  disease: DiseaseId,
+  /** Impfstoffe, die nicht mitzählen. */
+  exclude: string[] = [],
+): Dose[] {
+  return dosesOf(ctx.vaccinations, disease, {
+    keepImprecise: true,
+    exclude,
+  }).map((v) => toDose(v, ctx.person.birthDate, ctx.today));
 }
 
 /**

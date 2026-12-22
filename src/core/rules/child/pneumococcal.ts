@@ -1,4 +1,4 @@
-import { addYears } from "../../dates";
+import { addDays, addYears } from "../../dates";
 import { doctorRecommends } from "../ageOrDoctor";
 import { eb4 } from "../recommendations/eb4";
 import {
@@ -16,7 +16,7 @@ import {
   type PrimaryOptions,
   type Step,
 } from "./series";
-import { complete, withNotes } from "./status";
+import { complete, earlierOf, withNotes } from "./status";
 
 const INDICATION_SOURCE = eb4(17, "Tab. 2, Pneumokokken, Kategorie I");
 
@@ -56,29 +56,38 @@ const OPTIONS: PrimaryOptions = {
 const secondBirthday = (ctx: RuleContext) =>
   addYears(ctx.person.birthDate, STANDARD_UNTIL_AGE);
 
+/** PPSV23 gehört nie zur Serie, es ist erst ab 2 Jahren zugelassen (S. 70 Tab. 12). */
+const seriesDoses = (ctx: RuleContext) =>
+  childDoses(ctx, "pneumococcal", ["pneumovax-23"]);
+
 /** Eine Dosis PCV20 genügt ab 2 Jahren, davor nur in einer vollständigen Serie. */
-function closedByPcv20(doses: Dose[], ctx: RuleContext): boolean {
+function closedByPcv20(ctx: RuleContext): boolean {
   const birthday = secondBirthday(ctx);
-  const pcv20 = doses.filter((dose) => hasPcv20([dose.v]));
-  if (pcv20.some((dose) => dose.to >= birthday)) return true;
-  const asBaby = doses.filter((dose) => dose.from < birthday);
+  const doses = seriesDoses(ctx);
+  const isPcv20 = (dose: Dose) => hasPcv20([dose.v]);
+  if (doses.some((dose) => isPcv20(dose) && dose.to >= birthday)) return true;
+  // Die Serie des Babys endet am Tag vor dem Geburtstag, auch ungenaue Einträge.
+  const lastDay = addDays(birthday, -1);
+  const asBaby = doses
+    .filter((dose) => dose.from <= lastDay)
+    .map((dose) => ({ ...dose, to: earlierOf(dose.to, lastDay) }));
   return (
-    pcv20.length > 0 && primarySeries(asBaby, ctx, OPTIONS).state === "complete"
+    asBaby.some(isPcv20) &&
+    primarySeries(asBaby, ctx, OPTIONS).state === "complete"
   );
 }
 
 /** Wie viele Jahre nach dieser Dosis PCV20 frühestens kommt. */
 function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
-  // PPSV23 ist erst ab 2 Jahren zugelassen (S. 70 Tab. 12). Ohne Impfstoff war
-  // eine frühere Dosis deshalb ein Konjugat-Impfstoff.
+  // Vor dem 2. Geburtstag kann eine Dosis ohne Impfstoff nicht PPSV23 gewesen sein.
   const conjugate =
     hasPcv20([v]) || (v.productId === null && from < secondBirthday(ctx));
   return conjugate ? 1 : pcv20IntervalYears(v);
 }
 
 /** Die Praxis empfiehlt PCV20: Jede frühere Dosis verlangt ihren Abstand (S. 17). */
-function recommendedResult(doses: Dose[], ctx: RuleContext): RuleResult {
-  const latest = doses
+function recommendedResult(ctx: RuleContext): RuleResult {
+  const latest = childDoses(ctx, "pneumococcal")
     .map((dose) => {
       const years = intervalYears(dose, ctx);
       return { dose, years, earliest: addYears(dose.from, years) };
@@ -97,10 +106,9 @@ function recommendedResult(doses: Dose[], ctx: RuleContext): RuleResult {
 }
 
 /** Bei chronischer Erkrankung ab 2 Jahren eine Dosis PCV20 (S. 17, S. 32 Tab. 4). */
-function indicationResult(doses: Dose[], ctx: RuleContext): RuleResult {
-  if (closedByPcv20(doses, ctx)) return complete(INDICATION_SOURCE);
-  if (ctx.decision?.kind === "doctor_recommends")
-    return recommendedResult(doses, ctx);
+function indicationResult(ctx: RuleContext): RuleResult {
+  if (closedByPcv20(ctx)) return complete(INDICATION_SOURCE);
+  if (ctx.decision?.kind === "doctor_recommends") return recommendedResult(ctx);
   return {
     status: "discuss",
     dueDate: null,
@@ -129,8 +137,8 @@ export const childPneumococcalRule: Rule = {
   discussTopic: pneumococcalRule.discussTopic,
   discussTargetGroup: pneumococcalRule.discussTargetGroup,
   evaluate(ctx) {
-    const doses = childDoses(ctx, "pneumococcal");
-    if (hasIndication(ctx)) return indicationResult(doses, ctx);
+    if (hasIndication(ctx)) return indicationResult(ctx);
+    const doses = seriesDoses(ctx);
     const s = primarySeries(doses, ctx, OPTIONS);
     return primaryResult(doses, s, ctx, OPTIONS, () => complete());
   },

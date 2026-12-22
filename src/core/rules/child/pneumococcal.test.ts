@@ -434,6 +434,32 @@ describe("childPneumococcalRule: bis zum 2. Geburtstag (S. 61, S. 65 Tab. 11B, A
   });
 });
 
+describe("childPneumococcalRule: PPSV23 gehört nie zur Serie (S. 70 Tab. 12: ab 2 Jahren)", () => {
+  const ppsv = (date: ISODate) => shot(date, "pneumovax-23");
+
+  it("nach dem 2. Geburtstag vervollständigt es sie nicht", () => {
+    const doses = ["2027-03-14", "2027-05-14"];
+    expect(pneumo(doses, "2029-07-14")).toMatchObject(expired(2));
+    expect(pneumo([...doses, ppsv("2029-08-01")], "2029-09-01")).toMatchObject(
+      expired(2),
+    );
+    expect(pneumo([ppsv("2029-08-01")], "2029-09-01")).toMatchObject(
+      expired(0),
+    );
+  });
+
+  it("vor dem 2. Geburtstag eingetragen ändert es die Serie nicht", () => {
+    expect(pneumo(["2028-02-01", ppsv("2028-03-28")], "2028-04-01")).toEqual(
+      pneumo(["2028-02-01"], "2028-04-01"),
+    );
+  });
+
+  it("am selben Tag verdeckt es den Konjugat-Impfstoff nicht", () => {
+    const doses = [ppsv("2028-02-01"), "2028-02-01", "2028-03-28"];
+    expect(pneumo(doses, "2028-04-01")).toMatchObject(complete);
+  });
+});
+
 describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () => {
   const card = {
     status: "discuss",
@@ -591,6 +617,37 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
     const withPpsv = [...baby, shot("2029-08-01", "pneumovax-23")];
     expect(pneumo(withPpsv, "2029-09-01", illKid)).toMatchObject(card);
     expect(recommended(withPpsv).dueDate).toBe("2035-08-01");
+  });
+
+  it.each(["year", "month"] as const)(
+    "auch PPSV23 mit ungenauem Datum gehört nicht zur Serie des Babys, Genauigkeit %s (S. 70 Tab. 12)",
+    (precision) => {
+      const doses = [
+        shot("2027-03-14", "prevenar-20"),
+        shot("2027-05-14", "prevenar-20"),
+        shot("2029-01-01", "pneumovax-23", precision),
+      ];
+      expect(pneumo(doses, "2030-02-01", illKid)).toMatchObject(card);
+      expect(recommended(doses, "2030-02-01")).toMatchObject({
+        status: "future",
+        dueDate: "2035-01-01",
+        notes: [{ kind: "imprecise" }],
+      });
+    },
+  );
+
+  it("die Serie des Babys endet am Tag vor dem 2. Geburtstag, auch bei ungenauem Datum (S. 65)", () => {
+    const juneKid = person("2027-06-10", { chronicIllness: true });
+    const at = (first: ISODate, second: Entry) =>
+      pneumo([shot(first, "prevenar-20"), second], "2029-07-01", juneKid);
+    // Vom 18.04. bis zum 09.06. sind es nur 52 Tage.
+    expect(at("2029-04-18", month("2029-06"))).toMatchObject(card);
+    expect(at("2029-04-18", "2029-06-13")).toMatchObject(card);
+    // 56 Tage passen genau bis zum 09.06., am Tag darauf nicht mehr.
+    expect(at("2029-04-14", month("2029-06"))).toMatchObject(complete);
+    expect(at("2029-04-14", "2029-06-09")).toMatchObject(complete);
+    expect(at("2029-04-15", month("2029-06"))).toMatchObject(card);
+    expect(at("2029-04-15", "2029-06-10")).toMatchObject(card);
   });
 
   it("der spätere der beiden Abstände gilt, gleich in welcher Reihenfolge (S. 17, S. 32 Tab. 4)", () => {
