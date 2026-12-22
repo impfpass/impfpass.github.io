@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ISODate, Vaccination } from "@/core/model";
+import type { DiseaseId, ISODate, Vaccination } from "@/core/model";
 import { freeShot, person, run, shot } from "@/test/rules";
 import { childVaricellaRule } from "./varicella";
 
@@ -38,29 +38,6 @@ describe("childVaricellaRule (S. 8 Tab. 1A, S. 35)", () => {
       shot("2028-04-14", "priorix-tetra"),
     ];
     expect(at(doses, "2028-05-01")).toMatchObject(complete);
-  });
-
-  it("die Grenze von 9 Monaten gibt es hier nicht (Entwurf, S. 27 nennt nur Masern)", () => {
-    for (const date of ["2027-10-13", "2027-10-14"])
-      expect(at(varicella(date), "2027-11-01")).toMatchObject({
-        dueDate: "2028-01-14",
-        overdueFrom: "2028-02-14",
-        dose: { number: 2, of: 2 },
-      });
-  });
-
-  it("ungenaues Datum: Kann der Abstand gepasst haben, lag es am Alter (Entwurf)", () => {
-    // „2027“ kann auch lange nach dem 5. Februar gewesen sein, aber nicht nach
-    // dem 1. Geburtstag.
-    const doses = [
-      shot("2027-01-01", "varivax", "year"),
-      ...varicella("2027-02-05"),
-    ];
-    expect(at(doses, "2027-06-01").notes).toContainEqual({
-      kind: "not_counted",
-      count: 1,
-      because: "age",
-    });
   });
 
   it("der gemeinsame Termin mit Masern steht immer dabei, das Masernschutzgesetz nicht (S. 8, S. 27)", () => {
@@ -127,6 +104,18 @@ describe("childVaricellaRule: eine Masernimpfung verschiebt den Termin (S. 35)",
       for (const doses of [both, alone])
         expect(at(doses, date)).toMatchObject({ dueDate, overdueFrom });
       expect(at(both, date).notes).not.toContainEqual(tooClose);
+    },
+  );
+
+  it.each<[DiseaseId]>([["mumps"], ["rubella"]])(
+    "auch eine Impfung nur gegen %s, denn Lebendimpfungen brauchen 4 Wochen Abstand (S. 40)",
+    (disease) => {
+      const result = at([freeShot("2027-12-14", [disease])], "2027-12-20");
+      expect(result).toMatchObject({
+        dueDate: "2028-01-11",
+        overdueFrom: "2028-02-11",
+        dose: { number: 1, of: 2 },
+      });
     },
   );
 

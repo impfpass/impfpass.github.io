@@ -158,6 +158,59 @@ describe.each<[string, Rule, string]>([
     );
   });
 
+  describe("vor dem Alter von 9 Monaten zählt eine Dosis nicht (S. 15, S. 27)", () => {
+    it("am Tag vor 9 Monaten: danach folgen zwei weitere", () => {
+      const result = at(shots("2027-10-13"), "2027-11-01");
+      expect(result).toMatchObject({
+        dueDate: "2027-12-14",
+        overdueFrom: "2028-01-14",
+        dose: { number: 1, of: 2 },
+        timing: "normal",
+        reason: { kind: "schedule", given: 0 },
+      });
+      expect(notCounted(result)).toEqual([tooYoung(1)]);
+    });
+
+    it("mit 9 Monaten zählt sie", () => {
+      const result = at(shots("2027-10-14"), "2027-11-01");
+      expect(result).toMatchObject({
+        dueDate: "2028-01-14",
+        overdueFrom: "2028-02-14",
+        dose: { number: 2, of: 2 },
+        reason: { given: 1 },
+      });
+      expect(notCounted(result)).toEqual([]);
+    });
+
+    it("Priorix-Tetra mit 7 Monaten: zwei weitere Dosen mit 11 und 15 Monaten", () => {
+      const tetra = (date: ISODate) => shot(date, "priorix-tetra");
+      const doses = [tetra("2027-08-14"), tetra("2027-12-14")];
+      const open = at(doses, "2028-01-01");
+      expect(open).toMatchObject({
+        dueDate: "2028-04-14",
+        dose: { number: 2, of: 2 },
+      });
+      expect(notCounted(open)).toEqual([tooYoung(1)]);
+      const closed = at([...doses, tetra("2028-04-14")], "2028-05-01");
+      expect(closed).toMatchObject(complete);
+      expect(notCounted(closed)).toEqual([tooYoung(1)]);
+    });
+
+    it("dazu eine Dosis mit zu kurzem Abstand: zwei Hinweise, erst der Abstand", () => {
+      const doses = shots("2027-09-01", "2027-12-14", "2028-01-05");
+      const open = at(doses, "2028-02-01");
+      expect(notCounted(open)).toEqual([tooSoon(1), tooYoung(1)]);
+      const closed = at([...doses, ...shots("2028-04-14")], "2028-05-01");
+      expect(closed).toMatchObject(complete);
+      expect(notCounted(closed)).toEqual([tooSoon(1), tooYoung(1)]);
+    });
+
+    it("ungenaues Datum: Es zählt, wenn das Kind 9 Monate alt gewesen sein kann", () => {
+      expect(at([month("2027-09")], "2027-11-01").dose?.number).toBe(1);
+      expect(at([month("2027-10")], "2027-11-01").dose?.number).toBe(2);
+    });
+  });
+
   describe("1. Dosis mit 9 oder 10 Monaten (S. 15, S. 27)", () => {
     it.each<[ISODate]>([["2027-10-20"], ["2027-12-13"]])(
       "1. Dosis %s → 2. Dosis ab dem 1. Geburtstag",
@@ -263,17 +316,55 @@ describe.each<[string, Rule, string]>([
       expect(notCounted(at(shots(...dates), "2028-02-01"))).toEqual(expected);
     });
 
+    it("ungenaues Datum, Serie offen: Kann der Abstand gepasst haben, lag es am Alter", () => {
+      // „2027“ kann auch 4 Wochen nach dem 12. Januar gewesen sein, aber nicht
+      // nach dem 1. Geburtstag am 10. April.
+      const result = at(
+        [year("2027"), ...shots("2027-01-12")],
+        "2027-03-05",
+        person("2026-04-10"),
+      );
+      expect(result.dose).toEqual({ number: 2, of: 2 });
+      expect(notCounted(result)).toEqual([tooYoung(1)]);
+    });
+
+    it.each<[string, ISODate[]]>([
+      // „2028“ steht als 1. Dosis davor, also höchstens 19 Tage.
+      ["die Reihenfolge steht fest", ["2028-01-20", "2028-06-20"]],
+      // Der 13. März ist der Tag vor dem 1. Geburtstag. Er schließt nur ab, wenn
+      // die 1. Dosis am 14. Februar war, mit 11 Monaten.
+      ["die 1. Dosis kam nicht früh", ["2028-02-20", "2028-03-13"]],
+    ])(
+      "ungenaues Datum, Serie vollständig: %s, es war der Abstand",
+      (_name, dates) => {
+        const result = at(
+          [year("2028"), ...shots(...dates)],
+          "2029-02-01",
+          person("2027-03-14"),
+        );
+        expect(result).toMatchObject(complete);
+        expect(notCounted(result)).toEqual([tooSoon(1)]);
+      },
+    );
+
     it("ungenaues Datum: Nach Beginn ab 11 Monaten bleibt nur der Abstand", () => {
       const doses = [
         month("2028-03"),
         month("2028-03"),
-        ...shots("2028-03-20", "2028-05-01"),
+        ...shots("2028-03-20"),
       ];
       // Das zweite Kind ist am 1. März 2028 genau 11 Monate alt.
       for (const who of [kid, person("2027-04-01")]) {
-        const result = at(doses, "2028-06-01", who);
-        expect(result).toMatchObject(complete);
-        expect(notCounted(result)).toEqual([tooSoon(2)]);
+        const open = at(doses, "2028-06-01", who);
+        expect(open.dose).toEqual({ number: 2, of: 2 });
+        expect(notCounted(open)).toEqual([tooSoon(2)]);
+        const closed = at(
+          [...doses, ...shots("2028-05-01")],
+          "2028-06-01",
+          who,
+        );
+        expect(closed).toMatchObject(complete);
+        expect(notCounted(closed)).toEqual([tooSoon(2)]);
       }
     });
   });

@@ -18,8 +18,6 @@ const complete = {
   reason: { kind: "complete" },
 };
 
-const tooYoung = { kind: "not_counted", count: 1, because: "age" };
-
 const tooClose = { kind: "too_close", other: "varicella" };
 
 describe("childMmrRule (S. 8 Tab. 1A, S. 27)", () => {
@@ -41,68 +39,6 @@ describe("childMmrRule (S. 8 Tab. 1A, S. 27)", () => {
       dose: { number: 2, of: 2 },
     });
     expect(at(doses, "2028-05-01")).toMatchObject(complete);
-  });
-});
-
-describe("childMmrRule: vor dem Alter von 9 Monaten zählt eine Dosis nicht (S. 27)", () => {
-  it("am Tag vor 9 Monaten: danach folgen zwei weitere", () => {
-    const result = at(mmr("2027-10-13"), "2027-11-01");
-    expect(result).toMatchObject({
-      dueDate: "2027-12-14",
-      overdueFrom: "2028-01-14",
-      dose: { number: 1, of: 2 },
-      timing: "normal",
-      reason: { kind: "schedule", given: 0 },
-    });
-    expect(result.notes).toContainEqual(tooYoung);
-  });
-
-  it("mit 9 Monaten zählt sie", () => {
-    const result = at(mmr("2027-10-14"), "2027-11-01");
-    expect(result).toMatchObject({
-      dueDate: "2028-01-14",
-      dose: { number: 2, of: 2 },
-      reason: { given: 1 },
-    });
-    expect(result.notes?.map((note) => note.kind)).not.toContain("not_counted");
-  });
-
-  it("zwei Dosen nach Kalender schließen die Serie ab, eine genügt nicht", () => {
-    const early = "2027-09-01";
-    const open = at(mmr(early, "2027-12-14"), "2028-01-01");
-    expect(open).toMatchObject({
-      dueDate: "2028-04-14",
-      dose: { number: 2, of: 2 },
-    });
-    expect(open.notes).toContainEqual(tooYoung);
-    const closed = at(mmr(early, "2027-12-14", "2028-04-14"), "2028-05-01");
-    expect(closed).toMatchObject(complete);
-    expect(closed.notes).toContainEqual(tooYoung);
-  });
-
-  it("dazu eine Dosis mit zu kurzem Abstand: zwei Hinweise, erst der Abstand", () => {
-    const tooSoon = { kind: "not_counted", count: 1 };
-    const doses = mmr("2027-09-01", "2027-12-14", "2028-01-05");
-    expect(at(doses, "2028-02-01").notes).toEqual([
-      { kind: "mmr_varicella_gap" },
-      tooSoon,
-      tooYoung,
-      { kind: "measles_proof" },
-    ]);
-    const closed = at([...doses, ...mmr("2028-04-14")], "2028-05-01");
-    expect(closed).toMatchObject(complete);
-    expect(closed.notes).toEqual([
-      { kind: "mmr_varicella_gap" },
-      tooSoon,
-      tooYoung,
-      { kind: "measles_proof" },
-    ]);
-  });
-
-  it("ungenaues Datum: Es zählt, wenn das Kind 9 Monate alt gewesen sein kann", () => {
-    const month = (m: string) => shot(`${m}-01`, "priorix", "month");
-    expect(at([month("2027-09")], "2027-11-01").dose?.number).toBe(1);
-    expect(at([month("2027-10")], "2027-11-01").dose?.number).toBe(2);
   });
 });
 
@@ -147,6 +83,50 @@ describe("childMmrRule: die Komponente mit den wenigsten Dosen entscheidet (S. 1
       });
     },
   );
+
+  it.each<[DiseaseId[], DiseaseId[]]>([
+    [["measles"], ["mumps", "rubella"]],
+    [["mumps", "rubella"], ["measles"]],
+  ])(
+    "bei gleichem Termin gilt der längere Zeitraum: %j früh begonnen",
+    (early, late) => {
+      const doses = [
+        freeShot("2027-11-10", early),
+        freeShot("2028-03-18", late),
+      ];
+      expect(at(doses, "2028-04-01")).toMatchObject({
+        dueDate: "2028-04-15",
+        overdueFrom: "2028-05-14",
+        dose: { number: 2, of: 2 },
+      });
+    },
+  );
+
+  it("nennt eine Dosis, die gegen eine andere Komponente nicht zählt (S. 27)", () => {
+    const mr = (date: ISODate) => freeShot(date, ["measles", "rubella"]);
+    const result = at([mr("2027-09-14"), mr("2027-12-14")], "2027-12-20");
+    // Gegen Mumps fehlt noch jede Dosis.
+    expect(result.dose).toEqual({ number: 1, of: 2 });
+    expect(result.notes).toEqual([
+      { kind: "mmr_varicella_gap" },
+      { kind: "not_counted", count: 1, because: "age" },
+      { kind: "measles_proof" },
+    ]);
+  });
+
+  it("zählt die Dosen der gewählten Komponente, wenn es dort welche gibt", () => {
+    // Masern: die Dosis mit 8 Monaten; Mumps: die 6 Tage nach der 1.
+    const doses = [
+      freeShot("2027-09-14", ["measles"]),
+      ...mmr("2027-12-14", "2027-12-20"),
+      freeShot("2028-04-14", ["measles", "rubella"]),
+    ];
+    const result = at(doses, "2028-05-01");
+    expect(result.dose).toEqual({ number: 2, of: 2 });
+    expect(result.notes?.filter((note) => note.kind === "not_counted")).toEqual(
+      [{ kind: "not_counted", count: 1 }],
+    );
+  });
 });
 
 describe("childMmrRule: Abstand zu Windpocken (S. 8, S. 35)", () => {
@@ -171,6 +151,20 @@ describe("childMmrRule: Abstand zu Windpocken (S. 8, S. 35)", () => {
       "2028-01-20",
     );
     expect(apart.notes).not.toContainEqual(tooClose);
+  });
+
+  it("Hinweis auch, wenn die Impfung nur einen Teil abdeckt und ein anderer entscheidet", () => {
+    const doses = [
+      ...varicella("2027-12-14"),
+      freeShot("2027-12-20", ["measles", "rubella"]),
+    ];
+    const result = at(doses, "2028-01-01");
+    expect(result.dose).toEqual({ number: 1, of: 2 });
+    expect(result.notes).toEqual([
+      { kind: "mmr_varicella_gap" },
+      tooClose,
+      { kind: "measles_proof" },
+    ]);
   });
 
   it("ungenaues Datum: kein Hinweis, wenn derselbe Tag möglich ist", () => {

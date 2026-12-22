@@ -17,12 +17,15 @@ import { childStatus, complete, earlierOf, laterOf } from "./status";
 export interface LiveOptions {
   /** Wogegen `other` schützt, für den Hinweis auf zu wenig Abstand. */
   other: Extract<Note, { kind: "too_close" }>["other"];
-  /** Jüngere Kinder brauchen danach noch zwei Dosen (S. 27). */
-  minAgeMonths?: number;
   /** Weitere Lebendimpfungen, von denen die nächste Dosis Abstand braucht. */
-  alsoAfter?: Dose[];
+  alsoAfter: Dose[];
 }
 
+/**
+ * Nach einer Dosis davor folgen noch zwei, und zwar „MMR/V“, also auch gegen
+ * Windpocken (S. 15 mit Anmerkung a, S. 27).
+ */
+const MIN_AGE: Interval = { months: 9 };
 /** 1. und 2. Dosis nach dem Impfkalender, Alter in Monaten (S. 8 Tab. 1A). */
 export const FIRST_AGE = 11;
 const SECOND_AGE = 15;
@@ -37,11 +40,16 @@ const EARLY_SOURCE = eb4(15, "Tab. 2, Masern");
 
 const latestFrom = (doses: Dose[]) => laterOf(...doses.map((d) => d.from));
 
+/** Kann die 1. Dosis schon vor dem Alter von 11 Monaten gegeben worden sein? */
+const startedEarly = (first: Dose, birthDate: ISODate) =>
+  first.from < addMonths(birthDate, FIRST_AGE);
+
 /** Ab diesem Tag zählt eine spätere Dosis als 2., je nach Alter bei der 1. */
 function secondCountsFrom(first: Dose, birthDate: ISODate): ISODate {
   const firstAge = addMonths(birthDate, FIRST_AGE);
   const days: ISODate[] = [];
-  if (first.from < firstAge) days.push(addMonths(birthDate, SECOND_AGE_EARLY));
+  if (startedEarly(first, birthDate))
+    days.push(addMonths(birthDate, SECOND_AGE_EARLY));
   if (first.to >= firstAge)
     days.push(addInterval(laterOf(first.from, firstAge), FOUR_WEEKS));
   return earlierOf(...days);
@@ -56,42 +64,47 @@ interface LiveCount {
   tooYoung: number;
 }
 
-function countLive(
-  own: Dose[],
-  birthDate: ISODate,
-  minAgeMonths: number | undefined,
-): LiveCount {
-  const doses =
-    minAgeMonths === undefined
-      ? own
-      : own.filter((dose) =>
-          ageReached(dose, birthDate, { months: minAgeMonths }),
-        );
+function countLive(own: Dose[], birthDate: ISODate): LiveCount {
+  const doses = own.filter((dose) => ageReached(dose, birthDate, MIN_AGE));
+  const underAge = own.length - doses.length;
   if (doses.length === 0)
-    return { counted: [], tooSoon: 0, tooYoung: own.length };
+    return { counted: [], tooSoon: 0, tooYoung: underAge };
 
-  const result = (first: Dose, skipped: Dose[], second?: Dose): LiveCount => {
-    // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
-    // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
-    const early = first.from < addMonths(birthDate, FIRST_AGE);
-    const tooSoon = skipped.filter(
-      (dose) => !early || !gapPossible(first, dose, FOUR_WEEKS),
-    ).length;
-    return {
-      counted: second ? [first, second] : [first],
-      tooSoon,
-      tooYoung: own.length - doses.length + skipped.length - tooSoon,
-    };
+  const result = (
+    counted: Dose[],
+    skipped: Dose[],
+    isTooSoon: (dose: Dose) => boolean,
+  ): LiveCount => {
+    const tooSoon = skipped.filter(isTooSoon).length;
+    return { counted, tooSoon, tooYoung: underAge + skipped.length - tooSoon };
   };
 
+  // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
+  // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
   for (const order of possibleOrders(doses)) {
     const limited = limitToOrder(order);
-    const day = secondCountsFrom(limited[0], birthDate);
+    const [first] = limited;
+    const day = secondCountsFrom(first, birthDate);
     const second = limited.findIndex((dose, i) => i > 0 && dose.to >= day);
-    if (second > 0)
-      return result(order[0], order.slice(1, second), order[second]);
+    if (second > 0) {
+      // Nach frühem Beginn schließt erst eine Dosis ab dem 1. Geburtstag ab.
+      const early =
+        startedEarly(first, birthDate) &&
+        limited[second].to >= addMonths(birthDate, SECOND_AGE_EARLY);
+      return result(
+        [order[0], order[second]],
+        limited.slice(1, second),
+        (dose) => !early || !gapAfter(first, dose, FOUR_WEEKS),
+      );
+    }
   }
-  return result(doses[0], doses.slice(1));
+  const [first, ...skipped] = doses;
+  const early = startedEarly(first, birthDate);
+  return result(
+    [first],
+    skipped,
+    (dose) => !early || !gapPossible(first, dose, FOUR_WEEKS),
+  );
 }
 
 /** Termin und Ende des Zeitraums, noch ohne Abstand zu anderen Impfungen. */
@@ -105,7 +118,7 @@ function datesByPlan(
   // Geplant wird ab der letzten eingetragenen Dosis, ob sie zählt oder nicht.
   const last = latestFrom(own);
   const earliest = addInterval(last, FOUR_WEEKS);
-  if (first.from < age(FIRST_AGE)) {
+  if (startedEarly(first, birthDate)) {
     const due = laterOf(age(SECOND_AGE_EARLY), earliest);
     return {
       due,
@@ -158,18 +171,14 @@ export function liveSeries(
   opts: LiveOptions,
 ): RuleResult {
   const { birthDate } = ctx.person;
-  const { counted, tooSoon, tooYoung } = countLive(
-    own,
-    birthDate,
-    opts.minAgeMonths,
-  );
+  const { counted, tooSoon, tooYoung } = countLive(own, birthDate);
   const first = counted.at(0);
   const next =
     counted.length === TOTAL
       ? null
       : afterOthers(
           datesByPlan(own, first, birthDate),
-          [...other, ...(opts.alsoAfter ?? [])],
+          [...other, ...opts.alsoAfter],
           !first,
         );
 
@@ -203,7 +212,7 @@ export function liveSeries(
     source: catchUp
       ? // Alle Tabellen zum Nachholen nennen dasselbe, es gilt die zum Alter heute.
         primarySource("older", ctx)
-      : first && first.from < addMonths(birthDate, FIRST_AGE)
+      : first && startedEarly(first, birthDate)
         ? EARLY_SOURCE
         : primarySource("infant", ctx),
     notes,
