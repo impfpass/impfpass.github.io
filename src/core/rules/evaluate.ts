@@ -21,7 +21,8 @@ export function evaluate(
     );
     const result = rule.evaluate({
       person,
-      vaccinations: own,
+      // „Noch eine Dosis nötig“: Für diese Empfehlung zählt die Dosis nicht.
+      vaccinations: own.filter((v) => v.practice?.[rule.id] !== "another"),
       decision,
       today,
       leadMonths: options.leadMonths,

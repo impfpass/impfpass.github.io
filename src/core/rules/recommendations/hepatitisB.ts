@@ -28,18 +28,21 @@ function seriesResult(
   const doses = dosesOf(ctx.vaccinations, "hepatitis_b", {
     keepImprecise: true,
   });
+  // „Keine weitere Dosis nötig“: Die Praxis hält die Serie für vollständig.
+  const practiceComplete = doses.some(
+    (v) => v.practice?.hepatitis_b === "complete",
+  );
   const heplisav = doses.filter((v) => v.productId === "heplisav-b");
   const heplisavDone =
     heplisav.length >= 2 &&
     heplisav[heplisav.length - 1].date >=
       addInterval(heplisav[0].date, { days: 28 });
-  const rapid = heplisavDone
-    ? null
-    : rapidFourthDose(doses, ctx.today, ctx.leadMonths);
+  const done = practiceComplete || heplisavDone;
+  const rapid = done ? null : rapidFourthDose(doses, ctx.today, ctx.leadMonths);
   if (rapid)
     return { ...rapid, reason: { kind: "rapid" }, source: RAPID_SOURCE };
   // Nach erfolgreicher Grundimmunisierung keine Auffrischung (S. 13, Anmerkungen).
-  if (heplisavDone || doses.length >= TOTAL) {
+  if (done || doses.length >= TOTAL) {
     return {
       status: "protected",
       dueDate: null,

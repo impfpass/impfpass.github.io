@@ -158,6 +158,20 @@ export function tdBoosters(
   );
 }
 
+/**
+ * Ab diesem Tag zählt eine Dosis als Auffrischung gegen Polio, auch bei
+ * Erwachsenen. `completed` ist der Tag, an dem die Grundimmunisierung fertig war.
+ */
+export function polioBoosterFrom(
+  birthDate: ISODate,
+  completed: ISODate,
+): ISODate {
+  return laterOf(
+    addYears(birthDate, BOOSTER_FROM_AGE),
+    addYears(completed, MIN_GAP_YEARS),
+  );
+}
+
 /** Die einmalige Auffrischung gegen Polio (S. 8 Tab. 1B, S. 18, S. 67). */
 export function polioBooster(
   doses: Dose[],
@@ -167,7 +181,7 @@ export function polioBooster(
   const birthday = (age: number) => addYears(ctx.person.birthDate, age);
   const given = firstFrom(
     doses,
-    laterOf(birthday(BOOSTER_FROM_AGE), addYears(closing.from, MIN_GAP_YEARS)),
+    polioBoosterFrom(ctx.person.birthDate, closing.from),
   );
   if (given) return complete(POLIO_COMPLETE);
 

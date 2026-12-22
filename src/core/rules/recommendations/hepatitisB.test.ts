@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ISODate, PracticeAnswer, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { hepatitisBRule } from "./hepatitisB";
 
@@ -197,6 +198,78 @@ describe("hepatitisBRule", () => {
         today: "2027-02-01",
       }).status,
     ).toBe("protected");
+  });
+
+  describe("Antwort der Praxis an der Dosis", () => {
+    const answered = (
+      date: ISODate,
+      answer: PracticeAnswer,
+      id = "hepatitis_b",
+    ): Vaccination => ({
+      ...shot(date, "engerix-b"),
+      practice: { [id]: answer },
+    });
+    const two = () => [
+      shot("2026-01-01", "engerix-b"),
+      shot("2026-02-01", "engerix-b"),
+    ];
+    const complete = {
+      status: "protected",
+      dueDate: null,
+      dose: null,
+      reason: { kind: "complete" },
+      source: { page: 13, section: "Tab. 2, Hepatitis B, Anmerkungen" },
+    };
+
+    it("„Keine weitere Dosis nötig“ verlangt nach dem Schnellschema keine 4. Dosis (Epid Bull 27/2026, S. 66, Tab. 7)", () => {
+      for (const p of [
+        person("1985-05-05"),
+        person("1985-05-05", { job: { bloodContact: true } }),
+      ]) {
+        const at = (vaccinations: Vaccination[], today: ISODate) =>
+          run(hepatitisBRule, { person: p, vaccinations, today });
+        const done = [...two(), answered("2026-03-01", "complete")];
+        for (const today of ["2026-03-01", "2027-01-01", "2030-01-01"])
+          expect(at(done, today)).toMatchObject(complete);
+        // Spätere Dosen ändern daran nichts.
+        expect(
+          at([...done, shot("2026-04-01", "engerix-b")], "2027-01-01"),
+        ).toMatchObject(complete);
+        // Die Antwort zu einer anderen Impfung gilt hier nicht.
+        expect(
+          at(
+            [...two(), answered("2026-03-01", "complete", "td")],
+            "2027-01-01",
+          ),
+        ).toMatchObject({ status: "due", reason: { kind: "rapid" } });
+      }
+    });
+
+    it("sie gilt auch bei weniger als drei eingetragenen Dosen (Epid Bull 4/2026, S. 13)", () => {
+      expect(
+        run(hepatitisBRule, {
+          person: person("1985-05-05"),
+          vaccinations: [
+            shot("2026-01-01", "engerix-b"),
+            answered("2026-02-01", "complete"),
+          ],
+          today: "2026-12-22",
+        }),
+      ).toMatchObject(complete);
+    });
+
+    it("bei chronischer Erkrankung bleibt danach die Karte (Epid Bull 4/2026, S. 13)", () => {
+      expect(
+        run(hepatitisBRule, {
+          person: person("1985-05-05", { chronicIllness: true }),
+          vaccinations: [...two(), answered("2026-03-01", "complete")],
+          today: "2026-12-22",
+        }),
+      ).toMatchObject({
+        status: "discuss",
+        reason: { kind: "discuss", topic: "chronic" },
+      });
+    });
   });
 
   it("Hepatitis B: chronische Erkrankung mit vollständiger Serie behält die Karte (Epid Bull 4/2026, S. 13)", () => {

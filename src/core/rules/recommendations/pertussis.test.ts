@@ -39,6 +39,25 @@ describe("pertussisRule", () => {
     expect(at("2026-11-26")).toBe("soon");
   });
 
+  it("Keuchhusten: eine Td-Dosis mit „Noch eine Dosis nötig“ zählt auch hier nicht für die nächste Td-Impfung (Epid Bull 4/2026, S. 16)", () => {
+    const [first, second, third] = threeTd();
+    expect(
+      run(pertussisRule, {
+        person: p,
+        vaccinations: [
+          first,
+          second,
+          { ...third, practice: { td: "another" } },
+        ],
+        today: "2017-01-01",
+      }),
+    ).toMatchObject({
+      status: "due",
+      dueDate: "1991-07-01",
+      reason: { kind: "with_td" },
+    });
+  });
+
   it("Keuchhusten: ohne Td-Eintrag sofort fällig (Epid Bull 4/2026, S. 16)", () => {
     expect(
       run(pertussisRule, { person: p, today: "2026-11-27" }),

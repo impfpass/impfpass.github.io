@@ -1,4 +1,4 @@
-import type { Decision } from "@/core/model";
+import type { Decision, PracticeAnswer, Vaccination } from "@/core/model";
 import { person, shot } from "@/test/rules";
 import { evaluate } from "./evaluate";
 import type { Rule, Rulebook, SourceRef } from "./types";
@@ -152,5 +152,47 @@ describe("evaluate", () => {
       opts,
     );
     expect(result[0].reason).toEqual({ kind: "series", given: 1, total: 9 });
+  });
+
+  describe("Antwort der Praxis", () => {
+    const counting: Rulebook = {
+      ...book,
+      rules: [dueRule, { ...dueRule, id: "mmr", diseases: ["measles"] }],
+    };
+    const answered = (
+      date: string,
+      practice: Record<string, PracticeAnswer>,
+    ): Vaccination => ({ ...shot(date, "td-immun"), practice });
+    /** Wie viele Impfungen jede Regel sieht. */
+    const seen = (...vaccinations: Vaccination[]) =>
+      evaluate(
+        person("1980-01-01"),
+        vaccinations,
+        [],
+        "2026-12-22",
+        counting,
+        opts,
+      ).map((r) => (r.reason.kind === "series" ? r.reason.given : 0));
+
+    it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung nicht", () => {
+      const first = shot("2020-01-01", "td-immun");
+      expect(seen(first, answered("2020-02-01", { td: "another" }))).toEqual([
+        1, 2,
+      ]);
+      expect(seen(answered("2020-02-01", { td: "another" }))).toEqual([0, 1]);
+      expect(
+        seen(first, answered("2020-02-01", { td: "another", mmr: "another" })),
+      ).toEqual([1, 1]);
+    });
+
+    it("mit „Keine weitere Dosis nötig“ oder ohne Antwort zählt sie", () => {
+      expect(
+        seen(
+          shot("2020-01-01", "td-immun"),
+          answered("2020-02-01", { td: "complete" }),
+          answered("2020-03-01", {}),
+        ),
+      ).toEqual([3, 3]);
+    });
   });
 });

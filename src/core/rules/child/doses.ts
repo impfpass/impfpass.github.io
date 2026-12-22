@@ -23,7 +23,11 @@ function periodEnd(v: Vaccination): ISODate {
   return v.date;
 }
 
-function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
+export function toDose(
+  v: Vaccination,
+  birthDate: ISODate,
+  today: ISODate,
+): Dose {
   if (v.datePrecision === "day") return { v, from: v.date, to: v.date };
   const end = periodEnd(v);
   const latest = end < today ? end : today;

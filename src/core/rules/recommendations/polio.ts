@@ -1,3 +1,5 @@
+import { polioBoosterFrom } from "../child/boosters";
+import { reaches, toDose } from "../child/doses";
 import { addInterval, boosterStatus, dosesOf, nextInSeries } from "../helpers";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
@@ -25,9 +27,20 @@ export const polioRule: Rule = {
         },
       };
     }
-    if (doses.length === PRIMARY_DOSES) {
+    // Mehr als drei Dosen können auch nur die Grundimmunisierung sein: Früher
+    // bekamen Babys vier im 1. Lebensjahr. Ob eine spätere die Auffrischung ist,
+    // entscheidet bei ungenauem Datum der späteste mögliche Tag.
+    const { birthDate } = ctx.person;
+    const boosterFrom = polioBoosterFrom(
+      birthDate,
+      doses[PRIMARY_DOSES - 1].date,
+    );
+    const boosted = doses.some((v) =>
+      reaches(toDose(v, birthDate, ctx.today), boosterFrom),
+    );
+    if (!boosted) {
       // offen: Die Stelle (Tab. 11E, A1 in der Spalte „Impfintervall alle 10 Jahre“) nennt den
-      // Abstand der einmaligen Auffrischung zur 3. Dosis nicht ausdrücklich; umgesetzt sind 10 Jahre.
+      // Abstand der einmaligen Auffrischung zur letzten Dosis nicht ausdrücklich; umgesetzt sind 10 Jahre.
       const dueDate = addInterval(doses[doses.length - 1].date, { years: 10 });
       return {
         status: boosterStatus(dueDate, ctx.today, ctx.leadMonths),
@@ -35,11 +48,14 @@ export const polioRule: Rule = {
         latestDate: null,
         dose: null,
         timing: "normal",
-        reason: {
-          kind: "series",
-          given: PRIMARY_DOSES,
-          total: PRIMARY_DOSES + 1,
-        },
+        reason:
+          doses.length === PRIMARY_DOSES
+            ? {
+                kind: "series",
+                given: PRIMARY_DOSES,
+                total: PRIMARY_DOSES + 1,
+              }
+            : { kind: "polio_booster" },
         source: BOOSTER_SOURCE,
       };
     }

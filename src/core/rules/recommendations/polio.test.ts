@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { polioRule } from "./polio";
 
@@ -118,4 +119,128 @@ describe("polioRule", () => {
       reason: { kind: "series", given: 3, total: 4 },
     });
   });
+});
+
+describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
+  const born1970 = person("1970-05-05");
+  const ipv = (...dates: ISODate[]) =>
+    dates.map((date) => shot(date, "ipv-merieux"));
+  /** Älteres Schema: vier Dosen im 1. Lebensjahr. */
+  const infant = () =>
+    ipv("1970-08-01", "1970-09-01", "1970-10-01", "1971-06-01");
+  /** Grundimmunisierung erst als Erwachsener, 3. Dosis am 01.05.1990. */
+  const late = () => ipv("1989-09-01", "1989-10-01", "1990-05-01");
+  const polio = (vaccinations: Vaccination[], today: ISODate = "2026-12-22") =>
+    run(polioRule, { person: born1970, vaccinations, today });
+
+  const complete = {
+    status: "protected",
+    dueDate: null,
+    reason: { kind: "complete" },
+  };
+  const open = (dueDate: ISODate) => ({
+    status: "overdue",
+    dueDate,
+    latestDate: null,
+    dose: null,
+    timing: "normal",
+    reason: { kind: "polio_booster" },
+    source: { page: 68, section: "Tab. 11E" },
+  });
+
+  it("vier Dosen im 1. Lebensjahr sind nur die Grundimmunisierung (Epid Bull 4/2026, S. 18)", () => {
+    expect(polio(infant())).toMatchObject(open("1981-06-01"));
+  });
+
+  it.each([
+    ["2001-10-29", "protected"],
+    ["2001-10-30", "soon"],
+    ["2002-04-29", "soon"],
+    ["2002-04-30", "overdue"],
+  ])(
+    "die Auffrischung ist 10 Jahre nach der letzten Dosis überfällig (Epid Bull 4/2026, S. 68): heute %s → %s",
+    (today, status) => {
+      expect(polio([...late(), ...ipv("1992-04-30")], today)).toMatchObject({
+        ...open("2002-04-30"),
+        status,
+      });
+    },
+  );
+
+  it("Auffrischung zählt ab dem 4. Geburtstag und 2 Jahre nach der 3. Dosis (Epid Bull 4/2026, S. 18)", () => {
+    expect(polio([...infant(), ...ipv("1974-05-04")])).toMatchObject(
+      open("1984-05-04"),
+    );
+    expect(polio([...infant(), ...ipv("1974-05-05")])).toMatchObject(complete);
+    expect(polio([...late(), ...ipv("1992-04-30")])).toMatchObject(
+      open("2002-04-30"),
+    );
+    expect(polio([...late(), ...ipv("1992-05-01")])).toMatchObject(complete);
+  });
+
+  it("nach einer zu frühen Dosis zählt die nächste, und eine weitere ändert nichts mehr (Epid Bull 4/2026, S. 18)", () => {
+    const early = [...late(), ...ipv("1992-04-30")];
+    expect(polio([...early, ...ipv("1992-05-01")])).toMatchObject(complete);
+    expect(polio([...early, ...ipv("2002-04-30")])).toMatchObject(complete);
+    expect(
+      polio([...infant(), ...ipv("1974-05-05", "1975-01-01")]),
+    ).toMatchObject(complete);
+  });
+
+  it("nur das Jahr bekannt: „1974“ kann nach dem 4. Geburtstag liegen und zählt (Epid Bull 4/2026, S. 18)", () => {
+    const fourth = (date: ISODate, precision: "month" | "year") =>
+      polio([...infant(), shot(date, "ipv-merieux", precision)]);
+    expect(fourth("1974-01-01", "year")).toMatchObject(complete);
+    expect(fourth("1973-01-01", "year")).toMatchObject(open("1983-01-01"));
+    expect(fourth("1974-05-01", "month")).toMatchObject(complete);
+    expect(fourth("1974-04-01", "month")).toMatchObject(open("1984-04-01"));
+  });
+
+  it("eine 3. Dosis „1990“ rechnet vom 1. Januar (Epid Bull 4/2026, S. 18)", () => {
+    const series = [
+      ...ipv("1989-09-01", "1989-10-01"),
+      shot("1990-01-01", "ipv-merieux", "year"),
+    ];
+    expect(polio([...series, ...ipv("1991-12-31")])).toMatchObject(
+      open("2001-12-31"),
+    );
+    expect(polio([...series, ...ipv("1992-01-01")])).toMatchObject(complete);
+  });
+
+  it("„2026“ liegt nicht nach heute und nicht nach dem Tag des Eintragens (Epid Bull 4/2026, S. 18)", () => {
+    // Als Auffrischung zählt eine Dosis hier ab dem 01.12.2026.
+    const at = (today: ISODate, savedOn: ISODate) =>
+      polio(
+        [
+          ...ipv("2024-05-01", "2024-06-01", "2024-12-01"),
+          {
+            ...shot("2026-01-01", "ipv-merieux", "year"),
+            updatedAt: `${savedOn}T12:00:00.000Z`,
+          },
+        ],
+        today,
+      );
+    const missing = {
+      status: "protected",
+      dueDate: "2036-01-01",
+      reason: { kind: "polio_booster" },
+    };
+    expect(at("2026-12-22", "2026-11-30")).toMatchObject(missing);
+    expect(at("2026-11-30", "2026-12-01")).toMatchObject(missing);
+    expect(at("2026-12-01", "2026-12-01")).toMatchObject(complete);
+  });
+
+  it.each([
+    ["1970-10-01", "1980-10-01"],
+    // auch wenn sie nach dem 4. Geburtstag und lange nach der 2. kam
+    ["1990-05-01", "2000-05-01"],
+  ])(
+    "mit genau drei Dosen bleibt alles wie bisher (Epid Bull 4/2026, S. 68): 3. Dosis %s → %s",
+    (third, dueDate) => {
+      expect(polio(ipv("1970-08-01", "1970-09-01", third))).toMatchObject({
+        ...open(dueDate),
+        reason: { kind: "series", given: 3, total: 4 },
+      });
+    },
+  );
 });

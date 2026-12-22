@@ -15,8 +15,11 @@ const SERIES_TOTAL = STEPS.length + 1;
 const BOOSTER_YEARS = 10;
 
 function tetanusDoses(ctx: RuleContext) {
+  // Auch die Regel für Keuchhusten rechnet hiermit, sie bekommt eine Dosis mit
+  // „Noch eine Dosis nötig“ zu Td noch mit.
+  const counting = ctx.vaccinations.filter((v) => v.practice?.td !== "another");
   // Reine Tetanus-Impfstoffe (Tetanol, historisch) zählen mit: Auslegung.
-  return dosesOf(ctx.vaccinations, "tetanus");
+  return dosesOf(counting, "tetanus");
 }
 
 /** Termin der nächsten Td-Dosis; null = sofort. */
