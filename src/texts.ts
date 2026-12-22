@@ -213,7 +213,8 @@ export const T = {
       "Du hast noch keine Impfungen eingetragen. Bis dahin steht hier fast alles unter „Jetzt fällig“.",
     addFirst: "Impfung eintragen",
     groups: {
-      red: "Jetzt fällig",
+      red: "Überfällig",
+      orange: "Jetzt fällig",
       yellow: "Bald fällig",
       green: "Geschützt",
       grey: "Später",
@@ -289,6 +290,11 @@ export const T = {
       overdueSince: (d: string) => `überfällig seit ${d}`,
       dueNow: "jetzt fällig",
       doseDue: (n: number | string) => `${n}. Dosis fällig`,
+      doseOverdueSince: (n: number | string, d: string) =>
+        `${n}. Dosis überfällig seit ${d}`,
+      recommendedUntil: (age: number) =>
+        `, empfohlen bis zum ${age}. Geburtstag`,
+      given: "gegeben, keine weitere Dosis vorgesehen",
       latest: (d: string) => `, spätestens ${d}`,
       seasonOpen: (label: string) => `für die Saison ${label} noch offen`,
       dueFrom: (d: string) => `fällig ab ${d}`,

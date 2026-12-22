@@ -15,7 +15,7 @@ import { otherHint } from "./otherHint";
 import { RecommendationRow } from "./RecommendationRow";
 import { TbeQuestion } from "./TbeQuestion";
 
-const LIGHTS: Light[] = ["red", "yellow", "green", "grey"];
+const LIGHTS: Light[] = ["red", "orange", "yellow", "green", "grey"];
 
 export function OverviewScreen() {
   const {

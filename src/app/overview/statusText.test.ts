@@ -31,6 +31,11 @@ it.each<[string, Partial<Recommendation>, string]>([
   ],
   ["due normal", { status: "due" }, "jetzt fällig"],
   [
+    "due ACWY bei Erwachsenen mit spätestens",
+    { status: "due", latestDate: "2030-03-09" },
+    "jetzt fällig, spätestens 03/2030",
+  ],
+  [
     "due follow_up",
     { status: "due", timing: "follow_up", dose: { number: 2, of: 3 } },
     "2. Dosis fällig",
@@ -162,4 +167,108 @@ it("im Detail mit Tag", () => {
   expect(
     statusText(rec({ status: "soon", dueDate: "2027-03-05" }), "day"),
   ).toBe("fällig ab 05.03.2027");
+});
+
+/** Ergebnisse von Kinderregeln haben `overdueFrom`, als Tag oder null. */
+const child = (p: Partial<Recommendation>) =>
+  rec({ overdueFrom: "2027-06-14", ...p });
+const dose = (number: number) => ({ number, of: 3 });
+
+it.each<[string, Partial<Recommendation>, string]>([
+  ["Dosis fällig", { status: "due", dose: dose(1) }, "1. Dosis fällig"],
+  [
+    "Dosis fällig mit spätestem Termin",
+    { status: "due", dose: dose(1), latestDate: "2027-04-08" },
+    "1. Dosis fällig, spätestens 04/2027",
+  ],
+  [
+    "Dosis fällig im langen Zeitraum",
+    { status: "due", dose: dose(1), recommendedUntilAge: 15 },
+    "1. Dosis fällig, empfohlen bis zum 15. Geburtstag",
+  ],
+  [
+    "ohne Dosis im langen Zeitraum",
+    { status: "due", recommendedUntilAge: 15 },
+    "jetzt fällig, empfohlen bis zum 15. Geburtstag",
+  ],
+  [
+    "der empfohlene Zeitraum geht dem spätesten Termin vor",
+    { status: "due", recommendedUntilAge: 15, latestDate: "2027-04-08" },
+    "jetzt fällig, empfohlen bis zum 15. Geburtstag",
+  ],
+  [
+    "ohne Dosis mit spätestem Termin (RSV-Schutz)",
+    { id: "rsv_antibody", status: "due", latestDate: "2027-03-31" },
+    "jetzt fällig, spätestens 03/2027",
+  ],
+  ["nie überfällig", { status: "due", overdueFrom: null }, "jetzt fällig"],
+  [
+    "Dosis überfällig",
+    { status: "overdue", timing: "follow_up", dose: dose(2) },
+    "2. Dosis überfällig seit 06/2027",
+  ],
+  [
+    "1. Dosis überfällig nennt das Ende des Zeitraums",
+    { status: "overdue", dose: dose(1), dueDate: "2027-05-01" },
+    "1. Dosis überfällig seit 06/2027",
+  ],
+  [
+    "Auffrischung überfällig",
+    { status: "overdue", dueDate: "2032-03-01", overdueFrom: "2034-03-01" },
+    "überfällig seit 03/2034",
+  ],
+  [
+    "RSV-Schutz gegeben",
+    {
+      id: "rsv_antibody",
+      status: "protected",
+      reason: { kind: "complete" },
+      overdueFrom: undefined,
+    },
+    "gegeben, keine weitere Dosis vorgesehen",
+  ],
+  [
+    "1. Dosis bald",
+    { status: "soon", dose: dose(1), dueDate: "2027-03-01" },
+    "1. Dosis ab 03/2027",
+  ],
+  [
+    "1. Dosis später",
+    { status: "future", dose: dose(1), dueDate: "2027-03-01" },
+    "1. Dosis ab 03/2027",
+  ],
+  [
+    "1. Dosis ab einem Alter (HPV)",
+    {
+      status: "future",
+      dose: dose(1),
+      dueDate: "2027-03-01",
+      reason: { kind: "age", age: 9 },
+    },
+    "1. Dosis ab 03/2027",
+  ],
+  [
+    "Auffrischung bald, ohne Dosis",
+    { status: "soon", dueDate: "2027-03-01" },
+    "fällig ab 03/2027",
+  ],
+  [
+    "später ohne Dosis (ACWY)",
+    { status: "future", dueDate: "2027-03-01" },
+    "ab 03/2027",
+  ],
+])("Kind: %s", (_name, p, text) => {
+  expect(statusText(child(p))).toBe(text);
+});
+
+it("Kind im Detail: spätester Termin und Ende des Zeitraums mit Tag", () => {
+  expect(
+    statusText(
+      child({ status: "due", dose: dose(1), latestDate: "2027-04-08" }),
+      "day",
+    ),
+  ).toBe("1. Dosis fällig, spätestens 08.04.2027");
+  expect(statusText(child({ status: "overdue", dose: dose(2) }), "day")).toBe(
+    "2. Dosis überfällig seit 14.06.2027",
+  );
 });

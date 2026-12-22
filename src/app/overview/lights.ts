@@ -4,13 +4,17 @@ import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { lastByDisease } from "./lastByDisease";
 
-export type Light = "red" | "yellow" | "green" | "grey";
+export type Light = "red" | "orange" | "yellow" | "green" | "grey";
 
 export function lightOf(r: Recommendation): Light | null {
   switch (r.status) {
     case "overdue":
+      return "red";
     case "due":
-      return r.timing === "season" ? "yellow" : "red";
+      // Auch die 2. Grippedosis: Jährliche Impfungen bleiben gelb.
+      return r.timing === "season" || r.reason.kind === "season"
+        ? "yellow"
+        : "orange";
     case "soon":
       return "yellow";
     case "protected":
@@ -24,12 +28,15 @@ export function lightOf(r: Recommendation): Light | null {
 
 export interface OverviewGroups {
   red: Recommendation[];
+  orange: Recommendation[];
   yellow: Recommendation[];
   green: Recommendation[];
   grey: Recommendation[];
   discuss: Recommendation[];
   /** declined, not_needed */
   hidden: Recommendation[];
+  /** Nicht mehr vorgesehen. */
+  expired: Recommendation[];
   /** Krankheiten mit Einträgen ohne angezeigte Empfehlung. */
   others: { disease: DiseaseId; last: Vaccination }[];
 }
@@ -44,11 +51,13 @@ export function groupForOverview(
 ): OverviewGroups {
   const groups: OverviewGroups = {
     red: [],
+    orange: [],
     yellow: [],
     green: [],
     grey: [],
     discuss: [],
     hidden: [],
+    expired: [],
     others: [],
   };
   const covered = new Set<DiseaseId>();
@@ -58,16 +67,19 @@ export function groupForOverview(
     else if (r.status === "discuss") groups.discuss.push(r);
     else if (r.status === "declined" || r.status === "not_needed")
       groups.hidden.push(r);
+    else if (r.status === "expired") groups.expired.push(r);
     else continue;
     for (const d of r.diseases) covered.add(d);
   }
   for (const key of [
     "red",
+    "orange",
     "yellow",
     "green",
     "grey",
     "discuss",
     "hidden",
+    "expired",
   ] as const)
     groups[key].sort(byName);
   groups.others = lastByDisease(vaccinations).filter(

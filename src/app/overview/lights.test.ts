@@ -29,8 +29,9 @@ function rec(
 
 it.each([
   ["overdue", "normal", "red"],
-  ["due", "normal", "red"],
-  ["due", "follow_up", "red"],
+  ["overdue", "follow_up", "red"],
+  ["due", "normal", "orange"],
+  ["due", "follow_up", "orange"],
   ["due", "season", "yellow"],
   ["soon", "normal", "yellow"],
   ["protected", "normal", "green"],
@@ -39,6 +40,7 @@ it.each([
   ["declined", "normal", null],
   ["not_needed", "normal", null],
   ["not_applicable", "normal", null],
+  ["expired", "normal", null],
 ] as const)("%s/%s → %s", (status, timing, light) => {
   expect(lightOf(rec("td", status, timing))).toBe(light);
 });
@@ -63,8 +65,34 @@ it("Gruppen sind alphabetisch, Reiseimpfungen landen unter „Weitere Impfungen�
       testVaccination({ id: "td", diseases: ["tetanus", "diphtheria"] }),
     ],
   );
-  expect(groups.red.map((r) => r.id)).toEqual(["covid19", "zoster", "td"]);
+  expect(groups.red.map((r) => r.id)).toEqual(["covid19"]);
+  expect(groups.orange.map((r) => r.id)).toEqual(["zoster", "td"]);
   expect(groups.discuss.map((r) => r.id)).toEqual(["mmr"]);
   expect(groups.hidden.map((r) => r.id)).toEqual(["rsv"]);
   expect(groups.others.map((o) => o.disease)).toEqual(["yellow_fever"]);
+});
+
+it("die 2. Grippedosis der ersten Saison ist gelb wie alle jährlichen Impfungen", () => {
+  const second: Recommendation = {
+    ...rec("influenza", "due", "follow_up"),
+    dose: { number: 2, of: 2 },
+    reason: { kind: "season", label: "2026/27" },
+  };
+  expect(lightOf(second)).toBe("yellow");
+});
+
+it("„Nicht mehr vorgesehen“ steht alphabetisch in `expired` und nicht zusätzlich unter „Weitere Impfungen“", () => {
+  const groups = groupForOverview(
+    [
+      rec("rotavirus", "expired", "normal", ["rotavirus"]),
+      rec("hib", "expired", "normal", ["hib"]),
+    ],
+    [
+      testVaccination({ id: "rv", diseases: ["rotavirus"] }),
+      testVaccination({ id: "hib", diseases: ["hib"] }),
+    ],
+  );
+  expect(groups.expired.map((r) => r.id)).toEqual(["hib", "rotavirus"]);
+  expect(groups.others).toEqual([]);
+  expect(groups.hidden).toEqual([]);
 });

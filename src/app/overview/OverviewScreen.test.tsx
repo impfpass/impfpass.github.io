@@ -42,15 +42,30 @@ it("ordnet nach Dringlichkeit und färbt die Zeilen", async () => {
   const headings = screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.textContent ?? "");
-  const lights = ["Jetzt fällig", "Bald fällig", "Geschützt", "Später"];
+  const lights = [
+    "Überfällig",
+    "Jetzt fällig",
+    "Bald fällig",
+    "Geschützt",
+    "Später",
+  ];
   const shown = headings.filter((h) => lights.includes(h));
   expect(shown).toEqual(lights.filter((h) => shown.includes(h)));
-  expect(shown[0]).toBe("Jetzt fällig");
+  expect(shown.slice(0, 2)).toEqual(["Überfällig", "Jetzt fällig"]);
 
   const row = screen.getByRole("link", { name: /Tetanus und Diphtherie/ });
   expect(row.getAttribute("data-light")).toBe("red");
   expect(row.textContent).toContain("überfällig seit 03/2024");
   expect(row.getAttribute("href")).toBe("#/empfehlungen/td");
+  expect(row.querySelector("svg.lucide-triangle-alert")).toBeTruthy();
+  expect(row.className).toContain("border-l-red-600");
+
+  // Nie eingetragen ist fällig, aber nicht überfällig.
+  const never = screen.getByRole("link", { name: /Kinderlähmung|Polio/ });
+  expect(never.getAttribute("data-light")).toBe("orange");
+  expect(never.querySelector("svg.lucide-circle-alert")).toBeTruthy();
+  expect(never.className).toContain("border-l-orange-600");
+  expect(never.className).toContain("dark:border-l-orange-400");
 
   const others = screen
     .getByRole("heading", { name: "Weitere Impfungen" })
@@ -76,7 +91,7 @@ it("unter der Altersgrenze nennen Grippe und COVID-19 das Alter, nicht die Saiso
   expect(covid.textContent).toContain("ab 75 Jahren, also ab 03/2071");
 });
 
-it("Karte „Mit dem Arzt besprechen“: „Arzt empfiehlt sie mir“ macht daraus eine rote Zeile", async () => {
+it("Karte „Mit dem Arzt besprechen“: „Arzt empfiehlt sie mir“ macht daraus eine orange Zeile", async () => {
   await seed({
     persons: [
       testPerson({
@@ -107,7 +122,7 @@ it("Karte „Mit dem Arzt besprechen“: „Arzt empfiehlt sie mir“ macht dara
       document
         .querySelector(`a[href="#/empfehlungen/${target.recommendationId}"]`)
         ?.getAttribute("data-light"),
-    ).toBe("red"),
+    ).toBe("orange"),
   );
 });
 
@@ -218,7 +233,7 @@ it("FSME-Nachfrage: „Ja, erinnern“ setzt die Antwort", async () => {
   expect(screen.queryByText(FSME_QUESTION)).toBeNull();
 });
 
-it("ohne Einträge erklärt ein Hinweis die vielen roten Zeilen", async () => {
+it("ohne Einträge erklärt ein Hinweis die vielen fälligen Zeilen", async () => {
   await seed({ persons: [testPerson({ birthDate: "1960-05-10" })] });
   await renderWithData(<OverviewScreen />, "/", { today: TODAY });
   expect(
@@ -237,7 +252,7 @@ describe("Profil unter 18", () => {
     });
     await renderWithData(<OverviewScreen />, "/", { today: TODAY });
     expect(screen.queryByText(/ab 18 Jahren/)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Jetzt fällig" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Überfällig" })).toBeTruthy();
     // Bei Erwachsenen gibt es HPV ohne begonnene Serie nicht.
     expect(screen.getByRole("link", { name: /HPV/ }).getAttribute("href")).toBe(
       "#/empfehlungen/hpv",
@@ -250,7 +265,7 @@ describe("Profil unter 18", () => {
     expect(
       screen.getByRole("link", { name: "Impfung eintragen" }),
     ).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Jetzt fällig" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Überfällig" })).toBeTruthy();
   });
 
   it("Karten zum Besprechen nennen die Zielgruppe der Kinderregel", async () => {

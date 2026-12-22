@@ -4,6 +4,7 @@ import {
   CircleCheck,
   CircleDashed,
   Clock,
+  TriangleAlert,
 } from "lucide-react";
 import { Link } from "wouter";
 import type { Recommendation } from "@/core/rules/types";
@@ -12,11 +13,17 @@ import { T } from "@/texts";
 import type { Light } from "./lights";
 import { statusText } from "./statusText";
 
-const STYLE = {
+// eslint-disable-next-line react-refresh/only-export-components -- Farben und Symbole je Gruppe, auch für andere Ansichten
+export const STYLE = {
   red: {
-    Icon: CircleAlert,
+    Icon: TriangleAlert,
     color: "text-red-600 dark:text-red-400",
     border: "border-l-red-600 dark:border-l-red-400",
+  },
+  orange: {
+    Icon: CircleAlert,
+    color: "text-orange-600 dark:text-orange-400",
+    border: "border-l-orange-600 dark:border-l-orange-400",
   },
   yellow: {
     Icon: Clock,
