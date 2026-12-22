@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import type { ISODate, Vaccination } from "@/core/model";
+import { person, run, shot } from "@/test/rules";
+import { childPolioRule } from "./polio";
+
+const kid = person("2027-01-14");
+
+const hexa = (...dates: ISODate[]) =>
+  dates.map((date) => shot(date, "infanrix-hexa"));
+const ipv = (...dates: ISODate[]) =>
+  dates.map((date) => shot(date, "ipv-merieux"));
+
+/** Grundimmunisierung nach Plan, vollständig am 14.12.2027. */
+const primary = () => hexa("2027-03-14", "2027-05-14", "2027-12-14");
+
+const polio = (vaccinations: Vaccination[], today: ISODate) =>
+  run(childPolioRule, { person: kid, vaccinations, today });
+
+const complete = {
+  status: "protected",
+  dueDate: null,
+  reason: { kind: "complete" },
+  source: { page: 18, section: "Tab. 2, Poliomyelitis" },
+};
+
+describe("childPolioRule", () => {
+  it("heißt wie die Regel für Erwachsene", () => {
+    expect(childPolioRule).toMatchObject({ id: "polio", diseases: ["polio"] });
+  });
+
+  it("Nachholen mit Beginn ab 12 Monaten (S. 65 Tab. 11B)", () => {
+    expect(polio(ipv("2029-04-01"), "2029-05-15")).toMatchObject({
+      status: "soon",
+      dueDate: "2029-06-01",
+      overdueFrom: "2029-09-01",
+      dose: { number: 2, of: 3 },
+      timing: "follow_up",
+      reason: { kind: "catch_up", given: 1, total: 3 },
+      source: { page: 65, section: "Tab. 11B" },
+    });
+  });
+
+  it.each([
+    ["2035-07-13", "protected"],
+    ["2035-07-14", "soon"],
+    ["2036-01-13", "soon"],
+    ["2036-01-14", "due"],
+    ["2044-01-13", "due"],
+    ["2044-01-14", "overdue"],
+  ])(
+    "Auffrischung mit 9 bis 16 Jahren (S. 8 Tab. 1B): heute %s → %s",
+    (today, status) => {
+      expect(polio(primary(), today)).toMatchObject({
+        status,
+        dueDate: "2036-01-14",
+        overdueFrom: "2044-01-14",
+        recommendedUntilAge: 17,
+        latestDate: null,
+        dose: null,
+        timing: "normal",
+        reason: { kind: "booster_age", from: 9, to: 16 },
+        source: { page: 8, section: "Tab. 1B" },
+      });
+    },
+  );
+
+  it("sie zählt ab dem 4. Geburtstag, danach kommt nichts mehr (S. 18)", () => {
+    expect(
+      polio([...primary(), ...ipv("2031-01-13")], "2031-02-01"),
+    ).toMatchObject({
+      status: "protected",
+      dueDate: "2036-01-14",
+      reason: { kind: "booster_age", from: 9, to: 16 },
+    });
+    for (const today of ["2031-02-01", "2044-12-31"]) {
+      expect(polio([...primary(), ...ipv("2031-01-14")], today)).toMatchObject(
+        complete,
+      );
+    }
+  });
+
+  it("sie zählt ab 2 Jahren nach dem Abschluss (S. 18)", () => {
+    const late = () => hexa("2030-10-01", "2030-12-01", "2031-06-01");
+    expect(
+      polio([...late(), ...ipv("2033-05-31")], "2033-07-01"),
+    ).toMatchObject({
+      status: "protected",
+      dueDate: "2038-05-31",
+      overdueFrom: "2044-01-14",
+    });
+    expect(
+      polio([...late(), ...ipv("2033-06-01")], "2033-07-01"),
+    ).toMatchObject(complete);
+  });
+
+  it.each([
+    ["2039-11-30", "protected"],
+    ["2039-12-01", "soon"],
+    ["2040-05-31", "soon"],
+    ["2040-06-01", "due"],
+    ["2045-05-31", "due"],
+    ["2045-06-01", "overdue"],
+  ])(
+    "nach spätem Abschluss 5 bis 10 Jahre danach (S. 67 Tab. 11D): heute %s → %s",
+    (today, status) => {
+      const result = polio(
+        ipv("2034-10-01", "2034-11-01", "2035-06-01"),
+        today,
+      );
+      expect(result).toMatchObject({
+        status,
+        dueDate: "2040-06-01",
+        overdueFrom: "2045-06-01",
+        reason: { kind: "booster_range", lastDate: "2035-06-01" },
+        source: { page: 67, section: "Tab. 11D" },
+      });
+      expect(result).not.toHaveProperty("recommendedUntilAge");
+    },
+  );
+
+  it.each([
+    [
+      "2034-01-14",
+      {
+        overdueFrom: "2044-01-14",
+        recommendedUntilAge: 17,
+        reason: { kind: "booster_age", from: 9, to: 16 },
+      },
+    ],
+    [
+      "2034-01-15",
+      {
+        overdueFrom: "2044-01-15",
+        reason: { kind: "booster_range", lastDate: "2034-01-15" },
+      },
+    ],
+  ])(
+    "überfällig mit 17 oder 10 Jahre nach dem Abschluss (S. 8, S. 67): Abschluss am %s → %j",
+    (closing, expected) => {
+      expect(
+        polio(ipv("2033-06-01", "2033-07-01", closing), "2034-02-01"),
+      ).toMatchObject(expected);
+    },
+  );
+
+  it("vier Dosen nach dem älteren Schema sind nur die Grundimmunisierung (S. 18)", () => {
+    expect(
+      polio(
+        hexa("2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"),
+        "2028-06-01",
+      ),
+    ).toMatchObject({
+      status: "protected",
+      dueDate: "2036-01-14",
+      notes: [{ kind: "not_counted", count: 1 }],
+    });
+  });
+});

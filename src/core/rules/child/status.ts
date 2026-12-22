@@ -67,7 +67,7 @@ export const NOT_APPLICABLE: RuleResult = {
   reason: { kind: "none" },
 };
 
-const withNotes = (notes: Note[] | undefined) =>
+export const withNotes = (notes: Note[] | undefined) =>
   notes?.length ? { notes } : {};
 
 export function expired(

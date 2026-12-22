@@ -1,14 +1,24 @@
 import { addMonths, addYears } from "../../dates";
 import type { ISODate } from "../../model";
 import { addInterval, type Interval } from "../helpers";
+import { eb4 } from "../recommendations/eb4";
 import type {
   Note,
   RecommendationId,
   RuleContext,
+  RuleResult,
+  SourceRef,
   UnclearCause,
 } from "../types";
 import { gapPossible, limitToOrder, possibleOrders, type Dose } from "./doses";
-import { earlierOf, laterOf, overdueAfter } from "./status";
+import {
+  childStatus,
+  earlierOf,
+  laterOf,
+  overdueAfter,
+  unclear,
+  withNotes,
+} from "./status";
 
 export interface PrimaryOptions {
   id: RecommendationId;
@@ -16,10 +26,15 @@ export interface PrimaryOptions {
   closeFromAge?: Interval;
   /** Fehlt der Wert, gilt die Angabe der Person. */
   preterm?: boolean;
+  /** Hepatitis B mit einer Dosis in der ersten Lebenswoche: eigener Plan (S. 24). */
+  birthDose?: boolean;
 }
 
-/** Alter bei der 1. Dosis: unter 12 Monaten, bis 4 Jahre, ab 5 Jahren. */
-type Start = "infant" | "toddler" | "older";
+/**
+ * Alter bei der 1. Dosis: unter 12 Monaten, bis 4 Jahre, ab 5 Jahren. „birth“
+ * steht für den eigenen Plan mit einer Dosis in der ersten Lebenswoche.
+ */
+type Start = "birth" | "infant" | "toddler" | "older";
 
 export type PrimaryState = {
   given: number;
@@ -31,8 +46,8 @@ export type PrimaryState = {
   | {
       state: "unclear";
       cause: UnclearCause;
-      /** Kennung der Impfung, zu der die Antwort der Praxis gehört. */
-      answerFor: string;
+      /** Kennung der Impfung, zu der die Antwort der Praxis gehört; null ohne Knöpfe. */
+      answerFor: string | null;
     }
   | {
       state: "open";
@@ -59,6 +74,9 @@ const EXTRA: Step = { gap: 6 };
 
 /** Tab. 1A (S. 8) und Tab. 11A bis 11D (S. 64 bis 67). */
 const STEPS: Record<Start | "preterm", Step[]> = {
+  // 0-1-6 oder 0-1-2-12 Monate, das weiß nur die Praxis (S. 24). Die App nennt
+  // einen Termin erst nach „Noch eine Dosis nötig“.
+  birth: [],
   infant: [FIRST, { age: 4, gap: 2 }, CLOSING],
   preterm: [FIRST, { age: 3, gap: 1 }, { age: 4, gap: 1 }, CLOSING],
   toddler: [FIRST, { gap: 2 }, { gap: 6 }],
@@ -68,6 +86,12 @@ const STEPS: Record<Start | "preterm", Step[]> = {
 /** Vier Dosen für Frühgeborene gibt es nur bei Beginn unter 12 Monaten. */
 const stepsFor = (start: Start, preterm: boolean) =>
   STEPS[start === "infant" && preterm ? "preterm" : start];
+
+/** So viele zählende Dosen gehören zur Serie. */
+function dosesNeeded(start: Start, preterm: boolean): number {
+  if (start === "birth") return preterm ? 4 : 3;
+  return stepsFor(start, preterm).length;
+}
 
 function startOf(date: ISODate, birthDate: ISODate): Start {
   if (date < addYears(birthDate, 1)) return "infant";
@@ -91,9 +115,14 @@ function walk(
 } {
   const { birthDate } = ctx.person;
   const preterm = isPreterm(ctx, opts);
-  const start = startOf(doses.at(0)?.from ?? ctx.today, birthDate);
+  const start = opts.birthDose
+    ? "birth"
+    : startOf(doses.at(0)?.from ?? ctx.today, birthDate);
   const countingGap = { days: start === "infant" && !preterm ? 56 : 28 };
-  const closingGap = { months: start === "older" ? 5 : 6 };
+  const closingGap = {
+    months: start === "older" || start === "birth" ? 5 : 6,
+  };
+  const closesFrom = start === "birth" ? dosesNeeded(start, preterm) : 3;
 
   /**
    * Die Dosis mit den Tagen, an denen sie die Serie abschließt, sonst null.
@@ -106,7 +135,7 @@ function walk(
   ): Dose | null => {
     const days: ISODate[] = [];
     if (opts.closeFromAge) days.push(addInterval(birthDate, opts.closeFromAge));
-    if (previous && number !== null && number >= 3) {
+    if (previous && number !== null && number >= closesFrom) {
       // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
       const afterGap = addInterval(previous.from, closingGap);
       // Frühgeborene brauchen vor dem Alter von 11 Monaten vier Dosen.
@@ -181,11 +210,12 @@ function nextDose(
   const last = doses.length
     ? laterOf(...doses.map((dose) => dose.from))
     : undefined;
-  const steps = stepsFor(start, isPreterm(ctx, opts));
+  const preterm = isPreterm(ctx, opts);
+  const steps = stepsFor(start, preterm);
   const step = another ? EXTRA : (steps[number - 1] ?? EXTRA);
 
   let dates = stepDates(step, last, birthDate);
-  let of = Math.max(number, steps.length);
+  let of = Math.max(number, dosesNeeded(start, preterm));
   if (steps === STEPS.preterm && number <= 3) {
     // Ab 11 Monaten schließt schon die dritte Dosis ab, mit langem Abstand.
     const closingAge = addMonths(birthDate, CLOSING_AGE);
@@ -223,7 +253,16 @@ export function primarySeries(
   // Ohne Abschluss gilt die eingetragene Reihenfolge.
   const { start, given, notCounted } = walks[0];
   const facts = { start, given, notCounted, preterm };
-  if (last && !another && given >= stepsFor(start, preterm).length) {
+  if (last && !another && start === "birth") {
+    return {
+      ...facts,
+      state: "unclear",
+      cause: { kind: "birth_dose" },
+      // Vor der dritten Dosis steht fest, dass noch welche fehlen.
+      answerFor: given >= 3 ? last.v.id : null,
+    };
+  }
+  if (last && !another && given >= dosesNeeded(start, preterm)) {
     return {
       ...facts,
       state: "unclear",
@@ -247,7 +286,8 @@ export function maybePreterm(
   ctx: RuleContext,
   opts: PrimaryOptions,
 ): boolean {
-  if (isPreterm(ctx, opts)) return false;
+  // Mit einer Dosis nach der Geburt braucht ein Frühgeborenes mehr Dosen, nicht weniger.
+  if (isPreterm(ctx, opts) || opts.birthDose) return false;
   const term = primarySeries(doses, ctx, { ...opts, preterm: false });
   const preterm = primarySeries(doses, ctx, { ...opts, preterm: true });
   if (preterm.state === "complete" && term.state !== "complete") return true;
@@ -269,4 +309,73 @@ export function primaryNotes(
   if (doses.some((dose) => dose.v.datePrecision !== "day"))
     notes.push({ kind: "imprecise" });
   return notes;
+}
+
+/** Die Tabelle, nach der die App eine Serie mit diesem Beginn weiterführt. */
+export function primarySource(start: Start, ctx: RuleContext): SourceRef {
+  switch (start) {
+    case "birth":
+      return eb4(24, "Kap. 3.2 Hepatitis B");
+    case "infant":
+      return eb4(8, "Tab. 1A");
+    case "toddler":
+      return eb4(65, "Tab. 11B");
+    case "older":
+      return ctx.today < addYears(ctx.person.birthDate, 11)
+        ? eb4(66, "Tab. 11C")
+        : eb4(67, "Tab. 11D");
+  }
+}
+
+/** Die nächste Dosis einer offenen Grundimmunisierung. */
+export function openPrimary(
+  s: Extract<PrimaryState, { state: "open" }>,
+  ctx: RuleContext,
+  notes: Note[],
+  source: SourceRef,
+): RuleResult {
+  return {
+    status: childStatus(s.due, s.overdueFrom, ctx),
+    dueDate: s.due,
+    latestDate: null,
+    overdueFrom: s.overdueFrom,
+    dose: { number: s.number, of: s.of },
+    timing: s.number === 1 ? "normal" : "follow_up",
+    reason:
+      s.start === "infant"
+        ? {
+            kind: "schedule",
+            ages: s.preterm ? [2, 3, 4, 11] : [2, 4, 11],
+            given: s.given,
+            preterm: s.preterm,
+          }
+        : { kind: "catch_up", given: s.given, total: s.of },
+    source,
+    ...withNotes(notes),
+  };
+}
+
+/** Ergebnis einer Regel; was nach der vollständigen Serie kommt, sagt `next`. */
+export function primaryResult(
+  doses: Dose[],
+  s: PrimaryState,
+  ctx: RuleContext,
+  opts: PrimaryOptions,
+  next: (closing: Dose) => RuleResult,
+): RuleResult {
+  const notes = primaryNotes(doses, ctx, s, opts);
+  switch (s.state) {
+    case "complete":
+      return { ...next(s.closing), ...withNotes(notes) };
+    case "unclear":
+      return {
+        ...unclear(s.cause, s.answerFor, notes),
+        source:
+          s.start === "birth"
+            ? primarySource(s.start, ctx)
+            : eb4(40, "Kap. 4.5 Impfabstände"),
+      };
+    case "open":
+      return openPrimary(s, ctx, notes, primarySource(s.start, ctx));
+  }
 }
