@@ -3,12 +3,17 @@ import { Link } from "wouter";
 import type { Card } from "@/core/rules/combine";
 import { cardHref, cardName, cardParts } from "./cardText";
 
-/** Name einer Karte, bei einer zusammengefassten darunter die Bestandteile. */
-export function CardName({ card }: { card: Card }) {
+/**
+ * Name einer Karte, bei einer zusammengefassten darunter die Bestandteile.
+ * `id` bekommt nur der Name.
+ */
+export function CardName({ card, id }: { card: Card; id?: string }) {
   const parts = cardParts(card);
   return (
     <>
-      <span className="font-medium">{cardName(card)}</span>
+      <span id={id} className="font-medium">
+        {cardName(card)}
+      </span>
       {parts && <span className="text-muted-foreground">{parts}</span>}
     </>
   );

@@ -246,6 +246,19 @@ const withoutDecisions = (all: Decision[], personId: string, ids: string[]) =>
     (d) => d.personId !== personId || !ids.includes(d.recommendationId),
   );
 
+/**
+ * Mit diesen Impfungen. Eine mit vorhandener ID ersetzt die alte an ihrer
+ * Stelle, die übrigen kommen hinten dazu.
+ */
+function withVaccinations(all: Vaccination[], vs: Vaccination[]) {
+  const byId = new Map(vs.map((v) => [v.id, v]));
+  const known = new Set(all.map((x) => x.id));
+  return [
+    ...all.map((x) => byId.get(x.id) ?? x),
+    ...vs.filter((v) => !known.has(v.id)),
+  ];
+}
+
 /** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
 async function loadAll(repo: Repository): Promise<Loaded> {
   const [data, settings, gtdStates, calendarStates] = await Promise.all([
@@ -683,59 +696,12 @@ export function AppDataProvider(props: {
     async (vs: Vaccination[]) => {
       if (vs.length === 0) return;
       await requireRepo().addVaccinations(vs);
-      // Eine Impfung mit vorhandener ID ersetzt die alte an ihrer Stelle
-      // (Import mit Ersetzen), die übrigen kommen hinten dazu.
-      const byId = new Map(vs.map((v) => [v.id, v]));
-      setState((s) => {
-        const known = new Set(s.allVaccinations.map((x) => x.id));
-        return {
-          ...s,
-          allVaccinations: [
-            ...s.allVaccinations.map((x) => byId.get(x.id) ?? x),
-            ...vs.filter((v) => !known.has(v.id)),
-          ],
-        };
-      });
+      setState((s) => ({
+        ...s,
+        allVaccinations: withVaccinations(s.allVaccinations, vs),
+      }));
     },
     [requireRepo],
-  );
-
-  const saveDecision = useCallback<AppData["actions"]["saveDecision"]>(
-    async ({ recommendationId, kind, reason }) => {
-      const r = requireRepo();
-      const decision: Decision = {
-        personId: requirePerson().id,
-        recommendationId,
-        kind,
-        at: new Date().toISOString(),
-      };
-      if (reason !== undefined) decision.reason = reason;
-      await r.saveDecision(decision);
-      setState((s) => ({
-        ...s,
-        allDecisions: [
-          ...withoutDecisions(s.allDecisions, decision.personId, [
-            recommendationId,
-          ]),
-          decision,
-        ],
-      }));
-    },
-    [requireRepo, requirePerson],
-  );
-
-  const deleteDecision = useCallback(
-    async (recommendationId: string) => {
-      const personId = requirePerson().id;
-      await requireRepo().deleteDecision(personId, recommendationId);
-      setState((s) => ({
-        ...s,
-        allDecisions: withoutDecisions(s.allDecisions, personId, [
-          recommendationId,
-        ]),
-      }));
-    },
-    [requireRepo, requirePerson],
   );
 
   const saveDecisions = useCallback<AppData["actions"]["saveDecisions"]>(
@@ -773,6 +739,16 @@ export function AppDataProvider(props: {
     [requireRepo, requirePerson],
   );
 
+  const saveDecision = useCallback<AppData["actions"]["saveDecision"]>(
+    ({ recommendationId, ...d }) => saveDecisions([recommendationId], d),
+    [saveDecisions],
+  );
+
+  const deleteDecision = useCallback(
+    (recommendationId: string) => deleteDecisions([recommendationId]),
+    [deleteDecisions],
+  );
+
   const answerPractice = useCallback<AppData["actions"]["answerPractice"]>(
     async (items, answer) => {
       const targets = items.map((item) => ({
@@ -781,11 +757,19 @@ export function AppDataProvider(props: {
           recommendations.find((r) => r.id === item.recommendationId)
             ?.diseases ?? [],
       }));
-      await importVaccinations(
-        withAnswer(vaccinations, targets, answer, new Date().toISOString()),
+      // Aus der Datenbank, nicht vom letzten Rendern: Zwei schnelle Antworten
+      // können zu derselben Impfung gehören.
+      const changed = await requireRepo().updateVaccinations(
+        requirePerson().id,
+        (vs) => withAnswer(vs, targets, answer, new Date().toISOString()),
       );
+      if (changed.length === 0) return;
+      setState((s) => ({
+        ...s,
+        allVaccinations: withVaccinations(s.allVaccinations, changed),
+      }));
     },
-    [importVaccinations, recommendations, vaccinations],
+    [requireRepo, requirePerson, recommendations],
   );
 
   const dismissNotices = useCallback(async () => {

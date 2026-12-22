@@ -664,8 +664,18 @@ describe("Karten mit mehreren Bestandteilen", () => {
     expect(await stored()).toEqual(data().decisions);
   });
 
-  it("scheitert saveDecisions oder deleteDecisions, ändert sich nichts", async () => {
-    await seed({ persons: [child] });
+  it("scheitert saveDecisions oder deleteDecisions, ändert sich nichts, auch für eine einzelne", async () => {
+    await seed({
+      persons: [child],
+      decisions: [
+        {
+          personId: "p1",
+          recommendationId: "td",
+          kind: "declined",
+          at: "2027-08-01T10:00:00.000Z",
+        },
+      ],
+    });
     const fail = () => Promise.reject(new Error("kaputt"));
     const { data } = await renderWithData(null, "/", {
       today: DAY,
@@ -675,18 +685,24 @@ describe("Karten mit mehreren Bestandteilen", () => {
         deleteDecisions: fail,
       }),
     });
-    await act(() =>
-      data().actions.saveDecision({
-        recommendationId: "td",
-        kind: "declined",
-      }),
-    );
     const before = data().decisions;
+    expect(before).toHaveLength(1);
     await expect(
       act(() => data().actions.saveDecisions(PARTS, { kind: "declined" })),
     ).rejects.toThrow("kaputt");
     await expect(
       act(() => data().actions.deleteDecisions(["td"])),
+    ).rejects.toThrow("kaputt");
+    await expect(
+      act(() =>
+        data().actions.saveDecision({
+          recommendationId: "hpv",
+          kind: "declined",
+        }),
+      ),
+    ).rejects.toThrow("kaputt");
+    await expect(
+      act(() => data().actions.deleteDecision("td")),
     ).rejects.toThrow("kaputt");
     expect(data().decisions).toBe(before);
     expect(await stored()).toEqual(before);
@@ -749,13 +765,45 @@ describe("Karten mit mehreren Bestandteilen", () => {
       expect(v).not.toHaveProperty("practice");
   });
 
+  it("zwei schnelle Antworten bleiben beide, im Zustand und im Speicher", async () => {
+    await seed({ persons: [child], vaccinations: unclear });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    const { answerPractice } = data().actions;
+    const item = (recommendationId: string) => [
+      { recommendationId, vaccinationId: "v3" },
+    ];
+    await act(() =>
+      Promise.all([
+        answerPractice(item("td"), "complete"),
+        answerPractice(item("pertussis"), "another"),
+      ]),
+    );
+    const practice = { td: "complete", pertussis: "another" };
+    expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual(
+      practice,
+    );
+    const inDatabase = await (await openRepository()).getVaccinations("p1");
+    expect(inDatabase.find((v) => v.id === "v3")?.practice).toEqual(practice);
+    // Auch das Zurücknehmen lässt die andere stehen.
+    await act(() =>
+      Promise.all([
+        answerPractice(item("td"), null),
+        answerPractice(item("polio"), "complete"),
+      ]),
+    );
+    expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual({
+      pertussis: "another",
+      polio: "complete",
+    });
+  });
+
   it("scheitert answerPractice, bleibt der Fall unklar", async () => {
     await seed({ persons: [child], vaccinations: unclear });
     const { data } = await renderWithData(null, "/", {
       today: DAY,
       open: async () => ({
         ...(await openRepository()),
-        addVaccinations: () => Promise.reject(new Error("kaputt")),
+        updateVaccinations: () => Promise.reject(new Error("kaputt")),
       }),
     });
     const before = data().vaccinations;

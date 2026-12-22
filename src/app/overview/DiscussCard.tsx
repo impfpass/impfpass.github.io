@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { rulesFor } from "@/core/rules/audience";
@@ -32,6 +32,7 @@ export function DiscussCard({ rec }: { rec: Recommendation }) {
   const { actions } = useAppData();
   const D = usePersonTexts().overview.discuss;
   const [failed, setFailed] = useState(false);
+  const nameId = useId();
 
   const decide = (kind: "doctor_recommends" | "doctor_not_applicable") => {
     setFailed(false);
@@ -42,10 +43,16 @@ export function DiscussCard({ rec }: { rec: Recommendation }) {
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-4">
-      <p className="font-medium">{T.rec.names[rec.id] ?? rec.id}</p>
+      <p id={nameId} className="font-medium">
+        {T.rec.names[rec.id] ?? rec.id}
+      </p>
       <DiscussReason rec={rec} />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
-      <div className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-labelledby={nameId}
+        className="flex flex-wrap gap-2"
+      >
         <Button onClick={() => decide("doctor_recommends")}>
           {D.doctorRecommends}
         </Button>

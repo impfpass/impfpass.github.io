@@ -132,6 +132,28 @@ it("Karte „Mit dem Arzt besprechen“: „Arzt empfiehlt sie mir“ macht dara
   );
 });
 
+it("die Knöpfe jeder Karte zum Besprechen gehören hörbar zu ihr", async () => {
+  await seed({
+    persons: [
+      testPerson({
+        birthDate: "1976-05-10",
+        answers: { ...DEFAULT_ANSWERS, chronicIllness: true },
+      }),
+    ],
+  });
+  await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+  const names = screen
+    .getAllByRole("group")
+    .map((group) => group.closest("li")?.querySelector("p")?.textContent ?? "");
+  expect(names.length).toBeGreaterThan(1);
+  for (const name of names)
+    expect(
+      within(screen.getByRole("group", { name })).getByRole("button", {
+        name: "Arzt empfiehlt sie mir",
+      }),
+    ).toBeTruthy();
+});
+
 it("Hinweise erscheinen und verschwinden mit „Verstanden“", async () => {
   await seed({
     persons: [testPerson({ birthDate: "1960-05-10" })],
@@ -466,6 +488,43 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
       v5: ["hib"],
       v6: ["hepatitis_b"],
     });
+  });
+
+  it("die Knöpfe mehrerer unklarer Karten gehören hörbar zu ihrer Karte", async () => {
+    const { data } = await show("2032-02-01", { shots: UNCLEAR_SHOTS });
+    expect(
+      screen.getAllByRole("button", { name: "Keine weitere Dosis nötig" }),
+    ).toHaveLength(4);
+    const group = (name: string) => within(screen.getByRole("group", { name }));
+    for (const name of [
+      "Tetanus und Diphtherie",
+      "Keuchhusten",
+      "Kinderlähmung (Polio)",
+      "Hepatitis B",
+    ])
+      expect(
+        group(name)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Keine weitere Dosis nötig", "Noch eine Dosis nötig"]);
+    await userEvent.click(
+      group("Keuchhusten").getByRole("button", {
+        name: "Noch eine Dosis nötig",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Keuchhusten" })).toBeNull(),
+    );
+    expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual({
+      pertussis: "another",
+    });
+  });
+
+  it("zusammengefasst heißt die Gruppe der Knöpfe wie die Karte, ohne die Bestandteile", async () => {
+    await show("2027-08-20", { shots: UNCLEAR_SHOTS });
+    expect(
+      screen.getByRole("group", { name: "Sechsfach-Impfung" }),
+    ).toBeTruthy();
   });
 
   it("unklarer Fall ohne answerFor hat keine Knöpfe", async () => {

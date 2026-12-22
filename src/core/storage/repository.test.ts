@@ -222,6 +222,61 @@ it("speichert, liest und löscht Entscheidungen je Person", async () => {
   expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
 });
 
+describe("updateVaccinations", () => {
+  const note = (v: Vaccination, text: string) => ({
+    ...v,
+    note: (v.note ?? "") + text,
+  });
+
+  it("ändert nur, was die Funktion zurückgibt, und liefert es", async () => {
+    await repo.addVaccinations([
+      vaccination("v1", "p1"),
+      vaccination("v2", "p1"),
+      vaccination("v3", "p2"),
+    ]);
+    const seen: string[] = [];
+    const changed = await repo.updateVaccinations("p1", (vs) => {
+      seen.push(...vs.map((v) => v.id));
+      return vs.filter((v) => v.id === "v2").map((v) => note(v, "a"));
+    });
+    expect(seen).toEqual(["v1", "v2"]);
+    expect(changed).toEqual([note(vaccination("v2", "p1"), "a")]);
+    expect(await repo.getVaccinations("p1")).toEqual([
+      vaccination("v1", "p1"),
+      ...changed,
+    ]);
+    expect(await repo.getVaccinations("p2")).toEqual([vaccination("v3", "p2")]);
+  });
+
+  it("ein zweiter Aufruf sieht schon, was der erste schreibt", async () => {
+    await repo.saveVaccination(vaccination("v1", "p1"));
+    await Promise.all(
+      ["a", "b"].map((text) =>
+        repo.updateVaccinations("p1", (vs) => vs.map((v) => note(v, text))),
+      ),
+    );
+    expect((await repo.getVaccinations("p1"))[0].note).toBe("ab");
+  });
+
+  it("schreibt keine, wenn eine scheitert", async () => {
+    await repo.addVaccinations([
+      vaccination("v1", "p1"),
+      vaccination("v2", "p1"),
+    ]);
+    const before = await repo.getVaccinations("p1");
+    await expect(
+      repo.updateVaccinations("p1", ([first, second]) => [
+        note(first, "a"),
+        {
+          ...second,
+          note: () => "nicht speicherbar",
+        } as unknown as Vaccination,
+      ]),
+    ).rejects.toThrow();
+    expect(await repo.getVaccinations("p1")).toEqual(before);
+  });
+});
+
 describe("mehrere Entscheidungen auf einmal", () => {
   const byId = (a: Decision, b: Decision) =>
     a.recommendationId.localeCompare(b.recommendationId);

@@ -65,6 +65,15 @@ export interface Repository {
    * mit vorhandener ID ersetzt die gespeicherte.
    */
   addVaccinations(vs: Vaccination[]): Promise<void>;
+  /**
+   * Liest die Impfungen der Person und speichert, was `change` daraus macht,
+   * in einer Transaktion: Ein zweiter Aufruf sieht schon, was der erste
+   * schreibt. Gibt die gespeicherten zurück.
+   */
+  updateVaccinations(
+    personId: string,
+    change: (vs: Vaccination[]) => Vaccination[],
+  ): Promise<Vaccination[]>;
   getDecisions(personId: string): Promise<Decision[]>;
   /** Eine Entscheidung je Person und Empfehlung; eine neue ersetzt die alte. */
   saveDecision(d: Decision): Promise<void>;
@@ -145,6 +154,15 @@ function createRepository(db: ImpfPassDatabase): Repository {
     return { ...settings, listSort: normalizeListSort(settings.listSort) };
   };
 
+  const saveDecisions = async (ds: Decision[]) => {
+    const tx = db.transaction("decisions", "readwrite");
+    await allOrNone(tx, ds, (d) => tx.store.put(d));
+  };
+  const deleteDecisions = async (personId: string, ids: string[]) => {
+    const tx = db.transaction("decisions", "readwrite");
+    await allOrNone(tx, ids, (id) => tx.store.delete([personId, id]));
+  };
+
   return {
     getPersons: () => db.getAll("persons"),
     savePerson: async (p) => {
@@ -210,22 +228,19 @@ function createRepository(db: ImpfPassDatabase): Repository {
       const tx = db.transaction("vaccinations", "readwrite");
       await allOrNone(tx, vs, (v) => tx.store.put(v));
     },
+    updateVaccinations: async (personId, change) => {
+      const tx = db.transaction("vaccinations", "readwrite");
+      const changed = change(await tx.store.index("byPerson").getAll(personId));
+      await allOrNone(tx, changed, (v) => tx.store.put(v));
+      return changed;
+    },
     // Wenige Einträge je Gerät, ein Index lohnt sich nicht.
     getDecisions: async (personId) =>
       (await db.getAll("decisions")).filter((d) => d.personId === personId),
-    saveDecision: async (d) => {
-      await db.put("decisions", d);
-    },
-    deleteDecision: (personId, recommendationId) =>
-      db.delete("decisions", [personId, recommendationId]),
-    saveDecisions: async (ds) => {
-      const tx = db.transaction("decisions", "readwrite");
-      await allOrNone(tx, ds, (d) => tx.store.put(d));
-    },
-    deleteDecisions: async (personId, ids) => {
-      const tx = db.transaction("decisions", "readwrite");
-      await allOrNone(tx, ids, (id) => tx.store.delete([personId, id]));
-    },
+    saveDecision: (d) => saveDecisions([d]),
+    deleteDecision: (personId, id) => deleteDecisions(personId, [id]),
+    saveDecisions,
+    deleteDecisions,
     getRuleState: async (personId) => {
       const stored: unknown = await db.get("ruleStates", personId);
       if (stored === undefined) return null;

@@ -1,12 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { AppDataProvider } from "@/app/data/AppData";
-import { DEFAULT_ANSWERS } from "@/core/model";
+import { DEFAULT_ANSWERS, DEFAULT_SETTINGS, type Person } from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import { openRepository } from "@/core/storage/repository";
-import { seed, testPerson, testVaccination } from "@/test/helpers";
+import {
+  renderWithData,
+  seed,
+  testPerson,
+  testVaccination,
+} from "@/test/helpers";
 import { shot } from "@/test/rules";
 import { OverviewScreen } from "./OverviewScreen";
 
@@ -21,8 +26,8 @@ async function renderFailing(today = "2026-11-27") {
       today={today}
       open={async (events) => ({
         ...(await openRepository(events)),
-        saveDecision: fail,
-        addVaccinations: fail,
+        saveDecisions: fail,
+        updateVaccinations: fail,
         savePerson: fail,
         saveRuleState: fail,
       })}
@@ -123,4 +128,85 @@ it("FSME-Karte ab dem 1. Geburtstag zeigt einen Fehler, wenn „Nein“ nicht ge
   await userEvent.click(await screen.findByRole("button", { name: "Nein" }));
   expect((await screen.findByRole("alert")).textContent).toBe(ALERT);
   expect(screen.getByRole("button", { name: "Nein" })).toBeTruthy();
+});
+
+describe("Wechsel des Profils", () => {
+  const kids = (over: Partial<Person>) =>
+    ["p1", "p2"].map((id) =>
+      testPerson({ id, name: id, birthDate: "2027-01-14", ...over }),
+    );
+  /** Übersicht des ersten von zwei gleichen Kindern, Speichern scheitert. */
+  async function showFirst(
+    today: string,
+    shots: [string, string][],
+    over: Partial<Person> = {},
+  ) {
+    const persons = kids(over);
+    await seed({
+      persons,
+      vaccinations: persons.flatMap(({ id: personId }) =>
+        shots.map(([date, product]) => ({
+          ...shot(date, product),
+          id: `${personId}-${date}`,
+          personId,
+        })),
+      ),
+      settings: { ...DEFAULT_SETTINGS, activePersonId: "p1" },
+    });
+    const fail = () => Promise.reject(new Error("kaputt"));
+    const { data } = await renderWithData(<OverviewScreen />, "/", {
+      today,
+      open: async () => ({
+        ...(await openRepository()),
+        saveDecisions: fail,
+        updateVaccinations: fail,
+        savePerson: fail,
+      }),
+    });
+    return async () => {
+      await act(() => data().actions.selectPerson("p2"));
+      expect(data().person?.id).toBe("p2");
+    };
+  }
+
+  it.each<[string, string, [string, string][], string, Partial<Person>]>([
+    [
+      "unklarer Fall",
+      "2027-08-20",
+      [
+        ["2027-03-14", "infanrix-hexa"],
+        ["2027-05-14", "infanrix-hexa"],
+        ["2027-07-14", "infanrix-hexa"],
+      ],
+      "Keine weitere Dosis nötig",
+      {},
+    ],
+    [
+      "Karte zum Besprechen",
+      "2030-01-14",
+      [],
+      "Praxis empfiehlt sie",
+      { answers: { ...DEFAULT_ANSWERS, chronicIllness: true, fsme: "no" } },
+    ],
+    ["FSME-Karte", "2028-01-14", [], "Nein", {}],
+  ])(
+    "die Fehlermeldung bleibt beim ersten Kind: %s",
+    async (_, today, shots, button, over) => {
+      const switchChild = await showFirst(today, shots, over);
+      await userEvent.click(screen.getAllByRole("button", { name: button })[0]);
+      expect((await screen.findByRole("alert")).textContent).toBe(ALERT);
+      await switchChild();
+      expect(screen.getAllByRole("button", { name: button })[0]).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("„Nicht mehr vorgesehen“ ist beim zweiten Kind wieder zugeklappt", async () => {
+    const switchChild = await showFirst("2027-10-01", []);
+    const summary = () => screen.getByText(/^Nicht mehr vorgesehen/);
+    await userEvent.click(summary());
+    expect(summary().closest("details")?.open).toBe(true);
+    await switchChild();
+    expect(summary().closest("details")?.open).toBe(false);
+  });
 });

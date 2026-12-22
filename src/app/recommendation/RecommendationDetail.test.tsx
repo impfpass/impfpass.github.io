@@ -545,7 +545,7 @@ it("Arzt-Antwort zeigt einen Fehler, auch wenn keine Knöpfe zum Ausblenden da s
       today={TODAY}
       open={async (events) => ({
         ...(await openRepository(events)),
-        deleteDecision: () => Promise.reject(new Error("kaputt")),
+        deleteDecisions: () => Promise.reject(new Error("kaputt")),
       })}
     >
       <Router hook={useHashLocation}>

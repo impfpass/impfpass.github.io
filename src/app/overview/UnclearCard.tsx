@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -17,6 +17,7 @@ export function UnclearCard({ card }: { card: Card }) {
   const P = usePersonTexts();
   const U = P.overview.unclear;
   const [failed, setFailed] = useState(false);
+  const nameId = useId();
   const { reason } = leading(card);
   if (reason.kind !== "discuss" || reason.topic !== "unclear") return null;
 
@@ -38,7 +39,7 @@ export function UnclearCard({ card }: { card: Card }) {
         className="flex min-h-11 items-center gap-3 rounded-md hover:bg-accent"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <CardName card={card} />
+          <CardName card={card} id={nameId} />
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
       </Link>
@@ -47,7 +48,11 @@ export function UnclearCard({ card }: { card: Card }) {
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       {items.length > 0 && (
         // Beide gleich: Die Antwort gibt die Praxis, die App legt keine nahe.
-        <div className="flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-labelledby={nameId}
+          className="flex flex-wrap gap-2"
+        >
           <Button variant="outline" onClick={() => answer("complete")}>
             {U.complete}
           </Button>
