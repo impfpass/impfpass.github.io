@@ -711,6 +711,35 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
       expect(one("2028-03-01")).toBe("open");
     });
 
+    it("eine spätere Dosis verschiebt den Abschluss nicht (Entwurf: Vollständig bleibt vollständig)", () => {
+      const at = (...later: ISODate[]) =>
+        series(
+          [year("2032"), "2032-12-07", "2033-05-08", ...later],
+          "2043-07-01",
+          born("2027-08-23"),
+        );
+      const closed = {
+        ...closedOn("2033-05-08"),
+        start: "older",
+        given: 3,
+      };
+      expect(at()).toMatchObject(closed);
+      // 6 Monate nach der 3. Dosis schlösse die Serie auch ohne die Grenze ab.
+      expect(at("2033-11-08")).toMatchObject(closed);
+      expect(at("2038-06-01")).toMatchObject(closed);
+    });
+
+    it("schließt die Serie nur bei einem Beginn davor früh ab, gilt dieser Abschluss (S. 65)", () => {
+      // Vom 01.01. an passen 8 Wochen, vom 1. Geburtstag am 28.02. keine 4.
+      expect(
+        series(
+          [ipv("2029-01-01", "year"), "2029-03-10", "2029-09-10", "2033-02-28"],
+          "2033-03-01",
+          born("2028-02-28"),
+        ),
+      ).toMatchObject({ ...closedOn("2029-09-10"), start: "infant" });
+    });
+
     it("der Termin rechnet weiter vom frühesten Tag (Entwurf, „Ungenaues Datum“)", () => {
       expect(
         series([year("2032"), "2032-12-07"], "2033-01-01", born("2027-08-23")),

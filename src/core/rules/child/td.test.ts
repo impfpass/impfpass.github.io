@@ -97,6 +97,48 @@ describe("childTdRule: Grundimmunisierung (S. 8 Tab. 1A, S. 64 bis 67)", () => {
     });
   });
 
+  it("eine Auffrischung ändert nichts daran, dass die Serie mit der 3. Dosis vollständig war (S. 8 Tab. 1B, S. 66)", () => {
+    // Ab dem 5. Geburtstag: nach der 2. Auffrischung sind es 10 Jahre statt 5.
+    for (const first of [
+      shot("2032-01-01", "repevax", "year"),
+      ...repevax("2032-08-23"),
+    ]) {
+      const at = (...boosters: ISODate[]) =>
+        td(
+          [first, ...repevax("2032-12-07", "2033-05-08", ...boosters)],
+          "2043-06-01",
+          person("2027-08-23"),
+        );
+      expect(at("2038-05-08", "2043-05-07").dueDate).toBe("2048-05-07");
+      expect(at("2038-05-08", "2043-05-08")).toMatchObject({
+        status: "protected",
+        dueDate: "2053-05-08",
+        reason: { kind: "booster", intervalYears: 10 },
+      });
+    }
+    // Ab dem 1. Geburtstag: Die 2. Auffrischung hat Zeit bis zum 17. Geburtstag.
+    for (const first of [
+      shot("2029-02-01", "infanrix-hexa", "month"),
+      ...hexa("2029-02-28"),
+    ])
+      expect(
+        td(
+          [
+            first,
+            ...hexa("2029-03-28", "2029-09-28"),
+            ...repevax("2033-02-28"),
+          ],
+          "2033-03-01",
+          person("2028-02-28"),
+        ),
+      ).toMatchObject({
+        status: "protected",
+        dueDate: "2038-02-28",
+        overdueFrom: "2045-02-28",
+        reason: { kind: "booster_age", from: 9, to: 16 },
+      });
+  });
+
   it("drei Einträge „2027“ sind eine vollständige Serie (S. 61)", () => {
     const doses = ["2027-01-01", "2027-01-01", "2027-01-01"].map((date) =>
       shot(date, "infanrix-hexa", "year"),

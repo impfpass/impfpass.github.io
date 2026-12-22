@@ -13,8 +13,8 @@ const ipv = (...dates: ISODate[]) =>
 /** Grundimmunisierung nach Plan, vollständig am 14.12.2027. */
 const primary = () => hexa("2027-03-14", "2027-05-14", "2027-12-14");
 
-const polio = (vaccinations: Vaccination[], today: ISODate) =>
-  run(childPolioRule, { person: kid, vaccinations, today });
+const polio = (vaccinations: Vaccination[], today: ISODate, who = kid) =>
+  run(childPolioRule, { person: who, vaccinations, today });
 
 const complete = {
   status: "protected",
@@ -157,6 +157,31 @@ describe("childPolioRule", () => {
         ).toMatchObject(complete);
     },
   );
+
+  it("beginnt „2032“ mit dem 5. Geburtstag, ist die Dosis 5 Jahre nach der 3. die Auffrischung (S. 18, S. 66)", () => {
+    const august = person("2027-08-23");
+    for (const first of [
+      shot("2032-01-01", "ipv-merieux", "year"),
+      shot("2032-08-23", "ipv-merieux"),
+    ]) {
+      const series = [first, ...ipv("2032-12-07", "2033-05-08")];
+      expect(polio(series, "2038-05-07", august)).toMatchObject({
+        status: "soon",
+        dueDate: "2038-05-08",
+      });
+      for (const today of ["2038-06-02", "2043-07-01"])
+        expect(
+          polio([...series, ...ipv("2038-06-01")], today, august),
+        ).toMatchObject(complete);
+      // Vor 2 Jahren nach dem Abschluss ist sie es nicht (S. 65).
+      expect(
+        polio([...series, ...ipv("2035-05-07")], "2035-06-01", august).dueDate,
+      ).toBe("2040-05-07");
+      expect(
+        polio([...series, ...ipv("2035-05-08")], "2035-06-01", august),
+      ).toMatchObject(complete);
+    }
+  });
 
   it("vier Dosen nach dem älteren Schema sind nur die Grundimmunisierung (S. 18)", () => {
     expect(

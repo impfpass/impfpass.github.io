@@ -595,6 +595,23 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
       }
     });
 
+    it("schließt eine Reihenfolge ab, in der jede Dosis zählt, fehlt der Hinweis (S. 34)", () => {
+      // „2027“ mit Rotarix kann am 31.03. oder danach gewesen sein. Auch davor
+      // wäre die Serie vollständig, eine Dosis aber zu früh.
+      const years = [year("2027", "rotateq"), year("2027", "rotarix")];
+      for (const first of [years, [...years].reverse()])
+        expect(
+          at([...first, ...rotarix("2027-03-03", "2027-04-05")], "2027-12-01"),
+        ).toMatchObject({ ...complete, notes: [{ kind: "imprecise" }] });
+      // Hier kommt in jeder Reihenfolge eine zu früh.
+      expect(
+        at(rotarix("2027-03-03", "2027-03-30", "2027-03-31"), "2027-12-01"),
+      ).toMatchObject({
+        ...complete,
+        notes: [{ kind: "not_counted", count: 1 }],
+      });
+    });
+
     it("eine ungenaue Dosis kann zwischen zwei genauen gelegen haben (S. 34)", () => {
       // 14.01., 11.02., 11.03.: Vor dem 14.01. passen keine 4 Wochen, nach dem
       // 11.03. sind sie noch nicht um.

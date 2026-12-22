@@ -690,26 +690,70 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       });
   });
 
-  it("eine Antwort der Praxis am anderen Eintrag des Tages geht dabei nicht verloren (S. 40)", () => {
-    const day = "2027-07-02";
-    const at = (free?: PracticeAnswer, pcv20?: PracticeAnswer) =>
-      pneumo(
-        [
-          {
-            ...noProduct(day),
-            ...(free && { practice: { pneumococcal: free } }),
-          },
-          {
-            ...shot(day, "prevenar-20"),
-            ...(pcv20 && { practice: { pneumococcal: pcv20 } }),
-          },
-        ],
-        "2027-08-01",
-      ).status;
-    expect(at()).toBe("soon");
-    expect(at("complete")).toBe("protected");
-    // Hat PCV20 eine eigene Antwort, gilt sie.
-    expect(at("complete", "another")).not.toBe("protected");
+  describe("PCV20 und andere Einträge am selben Tag: Antworten der Praxis gelten in jeder Reihenfolge (S. 40)", () => {
+    const orders = <T>(items: T[]): T[][] =>
+      items.length === 0
+        ? [[]]
+        : items.flatMap((item, i) =>
+            orders(items.toSpliced(i, 1)).map((rest) => [item, ...rest]),
+          );
+    const withAnswer = (entry: Vaccination, pneumococcal?: PracticeAnswer) =>
+      pneumococcal ? { ...entry, practice: { pneumococcal } } : entry;
+
+    /** Ohne Antwort offen: Am 02.07. fehlen noch Dosen. */
+    const early = (...entries: Vaccination[]) =>
+      orders(entries).map(
+        (sameDay) => pneumo(sameDay, "2027-08-01").dose?.number ?? "complete",
+      );
+    /** Ohne Antwort vollständig mit der 3. Dosis. */
+    const third = (...entries: Vaccination[]) =>
+      orders(entries).map(
+        (sameDay) =>
+          pneumo(["2027-03-14", "2027-05-14", ...sameDay], "2028-01-01").dose
+            ?.number ?? "complete",
+      );
+    const pcv20 = (date: ISODate, answer?: PracticeAnswer) =>
+      withAnswer(shot(date, "prevenar-20"), answer);
+    const free = (date: ISODate, answer?: PracticeAnswer) =>
+      withAnswer(noProduct(date), answer);
+    const [july, december] = ["2027-07-02", "2027-12-14"];
+
+    it("die Antwort am anderen Eintrag geht nicht verloren", () => {
+      expect(early(pcv20(july), free(july))).toEqual([2, 2]);
+      expect(early(pcv20(july), free(july, "complete"))).toEqual([
+        "complete",
+        "complete",
+      ]);
+      expect(third(pcv20(december), free(december))).toEqual([
+        "complete",
+        "complete",
+      ]);
+      expect(third(pcv20(december), free(december, "another"))).toEqual([4, 4]);
+    });
+
+    it("hat PCV20 eine eigene Antwort, gilt sie", () => {
+      expect(early(pcv20(july, "another"), free(july, "complete"))).toEqual([
+        2, 2,
+      ]);
+      expect(early(pcv20(july, "complete"), free(july, "another"))).toEqual([
+        "complete",
+        "complete",
+      ]);
+    });
+
+    it("bei drei Einträgen genauso; widersprechen sich zwei andere, fehlt noch eine Dosis", () => {
+      const six = <T>(value: T) => Array<T>(6).fill(value);
+      const vaxneuvance = withAnswer(pcv(july), "another");
+      expect(early(pcv20(july), free(july, "complete"), pcv(july))).toEqual(
+        six("complete"),
+      );
+      expect(early(pcv20(july), free(july, "complete"), vaxneuvance)).toEqual(
+        six(2),
+      );
+      expect(
+        early(pcv20(july, "complete"), free(july, "another"), vaxneuvance),
+      ).toEqual(six("complete"));
+    });
   });
 
   it("„2030“ schließt erst ab, wenn das Jahr begonnen hat (S. 17)", () => {

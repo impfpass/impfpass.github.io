@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ISODate, Vaccination } from "@/core/model";
+import type { ISODate, PracticeAnswer, Vaccination } from "@/core/model";
 import { freeShot, person, shot } from "@/test/rules";
 import type { RuleContext } from "../types";
 import {
@@ -115,6 +115,27 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
       first,
       month,
     ]);
+  });
+
+  it("Antworten anderer Einträge des Tages gehen nur auf einen über, für den `prefer` gilt", () => {
+    const answered = (v: Vaccination, polio: PracticeAnswer) => ({
+      ...v,
+      practice: { polio },
+    });
+    const free = () => freeShot("2027-03-14", ["polio"]);
+    const first = free();
+    const second = answered(free(), "complete");
+    const product = shot("2027-03-14", "infanrix-hexa");
+    const kept = (vaccinations: Vaccination[]) =>
+      childDoses(ctx(vaccinations, "2028-02-01"), "polio", {
+        prefer: (v) => v.productId !== null,
+      }).map((dose) => [dose.v.id, dose.v.practice?.polio]);
+    expect(kept([first, second])).toEqual([[first.id, undefined]]);
+    for (const list of [
+      [first, second, product],
+      [product, second, first],
+    ])
+      expect(kept(list)).toEqual([[product.id, "complete"]]);
   });
 
   it("`prefer` nennt, welcher Eintrag eines Tages zählt; ungenaue bleiben alle", () => {

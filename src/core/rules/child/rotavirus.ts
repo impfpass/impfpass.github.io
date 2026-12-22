@@ -87,11 +87,16 @@ function count(order: Dose[]): Count & { complete: boolean } {
   return { ...counts[0], complete: false };
 }
 
-/** Eine vollständige Reihenfolge, sonst die mit den meisten zählenden Dosen. */
+/**
+ * Eine vollständige Reihenfolge, möglichst ohne eine Dosis, die nicht zählt;
+ * sonst die mit den meisten zählenden Dosen.
+ */
 function bestCount(doses: Dose[]): ReturnType<typeof count> {
   const counts = possibleOrders(doses, { byProduct: true }).map(count);
+  const complete = counts.filter((c) => c.complete);
   return (
-    counts.find((c) => c.complete) ??
+    complete.find((c) => c.notCounted === 0) ??
+    complete.at(0) ??
     counts.reduce((a, b) => (b.counted > a.counted ? b : a))
   );
 }

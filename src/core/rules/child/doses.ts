@@ -1,5 +1,10 @@
 import { addDays, addMonths, todayISO } from "../../dates";
-import type { DiseaseId, ISODate, Vaccination } from "../../model";
+import type {
+  DiseaseId,
+  ISODate,
+  PracticeAnswer,
+  Vaccination,
+} from "../../model";
 import { addInterval, dosesOf, type Interval } from "../helpers";
 import type { Note, RuleContext } from "../types";
 import { earlierOf, laterOf } from "./status";
@@ -32,31 +37,35 @@ function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
   return { v, from, to };
 }
 
+/** Antworten der Praxis an diesen Einträgen; „Noch eine Dosis nötig“ geht vor. */
+function answersOf(vaccinations: Vaccination[]) {
+  const answers: Record<string, PracticeAnswer> = {};
+  for (const { practice = {} } of vaccinations)
+    for (const [id, answer] of Object.entries(practice))
+      if (answers[id] !== "another") answers[id] = answer;
+  return answers;
+}
+
 /**
  * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
- * `prefer` gilt, sonst der erste. Antworten der Praxis am ersten bleiben erhalten.
+ * `prefer` gilt, sonst der erste. Gilt `prefer`, bleiben die Antworten der
+ * Praxis an den anderen erhalten, gleich in welcher Folge sie in der Liste stehen.
  */
 function onePerDay(
   vaccinations: Vaccination[],
   prefer: (v: Vaccination) => boolean,
 ): Vaccination[] {
-  const chosen = new Map<ISODate, Vaccination>();
-  for (const v of vaccinations) {
-    if (v.datePrecision !== "day") continue;
-    const other = chosen.get(v.date);
-    if (!other) chosen.set(v.date, v);
-    else if (prefer(v) && !prefer(other))
-      chosen.set(
-        v.date,
-        other.practice
-          ? { ...v, practice: { ...other.practice, ...v.practice } }
-          : v,
-      );
-  }
   return vaccinations.flatMap((v) => {
     if (v.datePrecision !== "day") return [v];
-    const kept = chosen.get(v.date);
-    return kept?.id === v.id ? [kept] : [];
+    const sameDay = vaccinations.filter(
+      (other) => other.datePrecision === "day" && other.date === v.date,
+    );
+    const preferred = sameDay.filter(prefer);
+    if (v !== (preferred.at(0) ?? sameDay[0])) return [];
+    if (preferred.length === 0 || !sameDay.some((other) => other.practice))
+      return [v];
+    const practice = { ...answersOf(sameDay), ...answersOf(preferred) };
+    return [{ ...v, practice }];
   });
 }
 

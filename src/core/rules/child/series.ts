@@ -431,17 +431,13 @@ export function primarySeries(
   // Dosis fehlt, schließt auch keine andere Reihenfolge die Serie ab.
   const orders = doses.some(saysAnother) ? [doses] : possibleOrders(doses);
   const walks = orders.map((order) => walk(order, ctx, opts));
-  // Der früheste Tag der 1. Dosis bestimmt die Zeile der Tabelle. Vollständig ist
-  // die Serie aber auch, wenn sie es bei einem späteren Beginn wäre.
-  const complete =
-    earliestClosing(walks) ??
-    earliestClosing(
-      orders
-        .flatMap((order) =>
-          laterStarts(order, ctx.person.birthDate, planOf(opts)),
-        )
-        .map((order) => walk(order, ctx, opts)),
-    );
+  // Der früheste Tag der 1. Dosis bestimmt nur für den Termin die Zeile der
+  // Tabelle. Vollständig ist die Serie auch, wenn sie es bei einem späteren
+  // Beginn wäre; das gilt immer, sonst schlösse eine Auffrischung sie noch einmal ab.
+  const laterWalks = orders
+    .flatMap((order) => laterStarts(order, ctx.person.birthDate, planOf(opts)))
+    .map((order) => walk(order, ctx, opts));
+  const complete = earliestClosing([...walks, ...laterWalks]);
   if (complete) {
     const { start, given, notCounted, closing } = complete;
     return { start, given, notCounted, preterm, state: "complete", closing };
