@@ -1,0 +1,287 @@
+import { describe, expect, it } from "vitest";
+import type { ISODate, Vaccination } from "@/core/model";
+import { person, run, shot } from "@/test/rules";
+import type { Rule } from "../types";
+import { childMmrRule } from "./mmr";
+import { childVaricellaRule } from "./varicella";
+
+const kid = person("2027-01-14");
+
+const complete = {
+  status: "protected",
+  dueDate: null,
+  latestDate: null,
+  dose: null,
+  reason: { kind: "complete" },
+};
+
+const notCounted = (count: number) => ({ kind: "not_counted", count });
+
+/** Was für beide Impfungen gleich ist, jede für sich eingetragen. */
+describe.each<[string, Rule, string]>([
+  ["Masern/Mumps/Röteln", childMmrRule, "priorix"],
+  ["Windpocken", childVaricellaRule, "varivax"],
+])("%s: gemeinsame Rechnung", (_, rule, product) => {
+  const shots = (...dates: ISODate[]) => dates.map((d) => shot(d, product));
+  const year = (y: string) => shot(`${y}-01-01`, product, "year");
+  const month = (m: string) => shot(`${m}-01`, product, "month");
+  const at = (vaccinations: Vaccination[], today: ISODate, who = kid) =>
+    run(rule, { person: who, vaccinations, today });
+
+  describe("nach Kalender (S. 8 Tab. 1A)", () => {
+    it.each([
+      ["2027-11-15", "future"],
+      ["2027-11-16", "soon"],
+      ["2027-12-13", "soon"],
+      ["2027-12-14", "due"],
+      ["2028-01-13", "due"],
+    ])("1. Dosis mit 11 Monaten: heute %s → %s", (today, status) => {
+      expect(at([], today)).toMatchObject({
+        status,
+        dueDate: "2027-12-14",
+        latestDate: null,
+        overdueFrom: "2028-01-14",
+        dose: { number: 1, of: 2 },
+        timing: "normal",
+        reason: { kind: "schedule", ages: [11, 15], given: 0, preterm: false },
+        source: { page: 8, section: "Tab. 1A" },
+      });
+    });
+
+    it.each([
+      ["2028-03-16", "future"],
+      ["2028-03-17", "soon"],
+      ["2028-04-13", "soon"],
+      ["2028-04-14", "due"],
+      ["2028-05-13", "due"],
+      ["2028-05-14", "overdue"],
+    ])("2. Dosis mit 15 Monaten: heute %s → %s", (today, status) => {
+      expect(at(shots("2027-12-14"), today)).toMatchObject({
+        status,
+        dueDate: "2028-04-14",
+        latestDate: null,
+        overdueFrom: "2028-05-14",
+        dose: { number: 2, of: 2 },
+        timing: "follow_up",
+        reason: { kind: "schedule", ages: [11, 15], given: 1, preterm: false },
+        source: { page: 8, section: "Tab. 1A" },
+      });
+    });
+
+    it("vollständig mit zwei Dosen, ohne Auffrischung", () => {
+      const doses = shots("2027-12-14", "2028-04-14");
+      for (const today of ["2028-04-14", "2033-01-14", "2044-12-31"])
+        expect(at(doses, today)).toMatchObject(complete);
+    });
+
+    it("am 29. Februar geboren: der Zeitraum dauert den ganzen Monat", () => {
+      const leapKid = person("2028-02-29");
+      expect(at([], "2029-01-29", leapKid)).toMatchObject({
+        status: "due",
+        dueDate: "2029-01-29",
+        overdueFrom: "2029-02-28",
+      });
+      expect(at(shots("2029-01-28"), "2029-02-28", leapKid)).toMatchObject({
+        status: "due",
+        dueDate: "2029-02-28",
+        overdueFrom: "2029-03-29",
+      });
+    });
+  });
+
+  describe("Nachholen (S. 65 bis 67, Tab. 11B bis 11D)", () => {
+    it.each<[ISODate, number, string]>([
+      ["2028-01-14", 65, "Tab. 11B"],
+      ["2032-01-13", 65, "Tab. 11B"],
+      ["2032-01-14", 66, "Tab. 11C"],
+      ["2038-01-13", 66, "Tab. 11C"],
+      ["2038-01-14", 67, "Tab. 11D"],
+    ])("ohne Dosis: heute %s → S. %i", (today, page, section) => {
+      expect(at([], today)).toMatchObject({
+        status: "overdue",
+        dueDate: "2027-12-14",
+        overdueFrom: "2028-01-14",
+        dose: { number: 1, of: 2 },
+        reason: { kind: "catch_up", given: 0, total: 2 },
+        source: { page, section },
+      });
+    });
+
+    it.each([
+      ["2030-05-01", "soon"],
+      ["2030-05-28", "soon"],
+      ["2030-05-29", "due"],
+      ["2030-06-11", "due"],
+      ["2030-06-12", "overdue"],
+    ])(
+      "2. Dosis 4 bis 6 Wochen nach der 1. (S. 65): heute %s → %s",
+      (today, status) => {
+        expect(at(shots("2030-05-01"), today)).toMatchObject({
+          status,
+          dueDate: "2030-05-29",
+          overdueFrom: "2030-06-12",
+          dose: { number: 2, of: 2 },
+          timing: "follow_up",
+          reason: { kind: "catch_up", given: 1, total: 2 },
+          source: { page: 65, section: "Tab. 11B" },
+        });
+      },
+    );
+
+    it("Beginn vor dem 1. Geburtstag folgt dem Kalender, danach wird nachgeholt (S. 65)", () => {
+      const reason = (date: ISODate) => at(shots(date), "2028-02-01").reason;
+      expect(reason("2028-01-13").kind).toBe("schedule");
+      expect(reason("2028-01-14").kind).toBe("catch_up");
+    });
+
+    it.each<[ISODate, ISODate, ISODate]>([
+      ["2028-03-17", "2028-04-14", "2028-05-14"],
+      ["2028-03-18", "2028-04-15", "2028-05-14"],
+      ["2028-04-02", "2028-04-30", "2028-05-14"],
+      ["2028-04-03", "2028-05-01", "2028-05-15"],
+    ])(
+      "15 und 16 Monate oder 4 und 6 Wochen, das Spätere gilt (S. 65): 1. Dosis %s",
+      (date, dueDate, overdueFrom) => {
+        expect(at(shots(date), "2028-04-05")).toMatchObject({
+          dueDate,
+          overdueFrom,
+        });
+      },
+    );
+  });
+
+  describe("1. Dosis mit 9 oder 10 Monaten (S. 15, S. 27)", () => {
+    it.each<[ISODate]>([["2027-10-20"], ["2027-12-13"]])(
+      "1. Dosis %s → 2. Dosis ab dem 1. Geburtstag",
+      (date) => {
+        for (const [today, status] of [
+          ["2028-01-13", "soon"],
+          ["2028-01-14", "due"],
+          ["2028-02-13", "due"],
+          ["2028-02-14", "overdue"],
+        ])
+          expect(at(shots(date), today)).toMatchObject({
+            status,
+            dueDate: "2028-01-14",
+            overdueFrom: "2028-02-14",
+            dose: { number: 2, of: 2 },
+            reason: { kind: "schedule", ages: [11, 15], given: 1 },
+            source: { page: 15, section: "Tab. 2, Masern" },
+          });
+      },
+    );
+
+    it("eine 2. Dosis zählt ab dem 1. Geburtstag, am Tag davor nicht", () => {
+      const early = "2027-12-13";
+      expect(at(shots(early, "2028-01-14"), "2028-01-20")).toMatchObject(
+        complete,
+      );
+      const result = at(shots(early, "2028-01-13"), "2028-01-20");
+      // 4 Wochen nach der letzten eingetragenen Dosis, dann ein Monat Zeit.
+      expect(result).toMatchObject({
+        dueDate: "2028-02-10",
+        overdueFrom: "2028-03-10",
+        dose: { number: 2, of: 2 },
+        reason: { given: 1 },
+      });
+      expect(result.notes).toContainEqual(notCounted(1));
+    });
+
+    it("nach einer 1. Dosis mit 11 Monaten genügen 4 Wochen, auch vor dem 1. Geburtstag", () => {
+      expect(at(shots("2027-12-14", "2028-01-11"), "2028-01-12")).toMatchObject(
+        complete,
+      );
+      expect(at(shots("2027-12-14", "2028-01-10"), "2028-01-12").dose).toEqual({
+        number: 2,
+        of: 2,
+      });
+    });
+  });
+
+  describe("Mindestabstand von 4 Wochen (S. 27, S. 35)", () => {
+    it("27 Tage nach der 1. zählt eine Dosis nicht, 28 Tage danach schon", () => {
+      const result = at(shots("2030-05-01", "2030-05-28"), "2030-06-01");
+      expect(result).toMatchObject({
+        dueDate: "2030-06-25",
+        overdueFrom: "2030-07-09",
+        dose: { number: 2, of: 2 },
+        reason: { kind: "catch_up", given: 1, total: 2 },
+      });
+      expect(result.notes).toContainEqual(notCounted(1));
+      const closed = at(shots("2030-05-01", "2030-05-29"), "2030-06-01");
+      expect(closed).toMatchObject(complete);
+      expect(closed.notes).not.toContainEqual(notCounted(1));
+    });
+
+    it("gerechnet wird ab der letzten zählenden Dosis (S. 61)", () => {
+      const doses = shots("2030-05-01", "2030-05-20", "2030-05-29");
+      const result = at(doses, "2030-06-01");
+      expect(result).toMatchObject(complete);
+      expect(result.notes).toContainEqual(notCounted(1));
+    });
+
+    it("Dosen nach dem Abschluss ändern nichts (S. 62)", () => {
+      const doses = shots("2027-12-14", "2028-04-14", "2028-04-20");
+      const result = at(doses, "2028-05-01");
+      expect(result).toMatchObject(complete);
+      expect(result.notes).not.toContainEqual(notCounted(1));
+    });
+  });
+
+  describe("ungenaues Datum (Entwurf, „Ungenaues Datum“)", () => {
+    it("ein Eintrag „2027“ zählt, der früheste Tag entscheidet über den Termin", () => {
+      const result = at([year("2027")], "2028-01-14");
+      expect(result).toMatchObject({
+        status: "due",
+        dueDate: "2028-01-14",
+        overdueFrom: "2028-02-14",
+        dose: { number: 2, of: 2 },
+      });
+      expect(result.notes).toContainEqual({ kind: "imprecise" });
+    });
+
+    it.each<[string, () => Vaccination[]]>([
+      ["2027 und 2028", () => [year("2027"), year("2028")]],
+      ["zweimal 2028", () => [year("2028"), year("2028")]],
+      ["04/2028 und 05/2028", () => [month("2028-04"), month("2028-05")]],
+      ["2028 vor einem Tag", () => [year("2028"), ...shots("2028-12-20")]],
+      ["2028 nach einem Tag", () => [year("2028"), ...shots("2028-01-20")]],
+      [
+        "ab dem 1. Geburtstag möglich",
+        () => [...shots("2027-12-13"), month("2028-01")],
+      ],
+      [
+        "mit 11 Monaten möglich, dann genügen 4 Wochen",
+        () => [month("2027-12"), ...shots("2028-01-11")],
+      ],
+    ])("vollständig, wenn es sein kann: %s", (_name, doses) => {
+      const result = at(doses(), "2029-02-01");
+      expect(result).toMatchObject(complete);
+      expect(result.notes).toContainEqual({ kind: "imprecise" });
+    });
+
+    it.each<[string, () => Vaccination[]]>([
+      // Mit 11 Monaten am 14.12. begonnen, wäre der 11.01. der erste Tag.
+      ["zweimal 2027", () => [year("2027"), year("2027")]],
+      [
+        "ein Tag und derselbe Monat",
+        () => [month("2028-01"), ...shots("2028-01-20")],
+      ],
+      // „2027“ liegt vor dem 10.12. oder danach, begonnen wurde in jedem Fall mit
+      // 10 Monaten oder früher.
+      [
+        "2027 und ein Tag mit 10 Monaten, dann vor dem 1. Geburtstag",
+        () => [...shots("2027-12-10"), year("2027"), ...shots("2028-01-12")],
+      ],
+      ["zweimal 02/2030", () => [month("2030-02"), month("2030-02")]],
+      [
+        "am Tag vor den 4 Wochen",
+        () => [month("2027-12"), ...shots("2028-01-10")],
+      ],
+    ])("offen, wenn es nicht sein kann: %s", (_name, doses) => {
+      const result = at(doses(), "2030-04-01");
+      expect(result.dose).toEqual({ number: 2, of: 2 });
+      expect(result.notes).toContainEqual(notCounted(doses().length - 1));
+    });
+  });
+});
