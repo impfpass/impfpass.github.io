@@ -494,6 +494,17 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
+  it("im Juni eingetragen wird dreimal „2027“ nicht von allein vollständig", () => {
+    const year = () => ({
+      ...ipv("2027-01-01", "year"),
+      updatedAt: "2027-06-10T08:00:00.000Z",
+    });
+    const entries = [year(), year(), year()];
+    for (const today of ["2027-06-10", "2027-07-14", "2028-02-01"]) {
+      expect(series(entries, today)).toMatchObject({ ...lastGap(6), given: 3 });
+    }
+  });
+
   it("ein Eintrag „2027“ kann auch die letzte Dosis gewesen sein", () => {
     const exact = ["2027-03-14", "2027-05-14"];
     const withYear = [ipv("2027-01-01", "year"), ...exact];

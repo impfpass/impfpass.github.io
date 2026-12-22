@@ -46,6 +46,33 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
+  it.each([
+    ["2027-06-10T08:00:00.000Z", "2027-06-10"],
+    ["2028-01-05T08:00:00.000Z", "2027-12-31"],
+    // Am ersten möglichen Tag gilt der Stempel noch, davor stimmt er nicht.
+    ["2027-01-14T08:00:00.000Z", "2027-01-14"],
+    ["2027-01-13T08:00:00.000Z", "2027-12-31"],
+  ])(
+    "ein ungenaues Datum liegt spätestens am Tag der Eintragung: gespeichert %s → bis %s",
+    (updatedAt, to) => {
+      expect(
+        polio([{ ...ipv("2027-01-01", "year"), updatedAt }]),
+      ).toMatchObject([{ from: "2027-01-14", to }]);
+    },
+  );
+
+  it("bei einem taggenauen Datum zählt der Tag der Eintragung nicht", () => {
+    expect(
+      polio([
+        { ...ipv("2027-05-14"), updatedAt: "2027-03-01T08:00:00.000Z" },
+        { ...ipv("2027-07-14"), updatedAt: "2027-09-01T08:00:00.000Z" },
+      ]),
+    ).toMatchObject([
+      { from: "2027-05-14", to: "2027-05-14" },
+      { from: "2027-07-14", to: "2027-07-14" },
+    ]);
+  });
+
   it("ein taggenaues Datum bleibt, auch vor der Geburt", () => {
     expect(polio([ipv("2026-12-30")])).toMatchObject([
       { from: "2026-12-30", to: "2026-12-30" },
@@ -144,6 +171,17 @@ describe("countDoses (S. 61)", () => {
     const { counted, notCounted } = countDoses(doses, { days: 56 });
     expect(dates(counted)).toEqual(["2027-03-14", "2027-05-14"]);
     expect(dates(notCounted)).toEqual(["2027-04-14"]);
+  });
+
+  it("ungenaue Daten zählen nicht beide, wenn der Abstand nie passen kann", () => {
+    const count = (second: ISODate) =>
+      countDoses(polio([ipv("2027-03-01", "month"), ipv(second, "month")]), {
+        days: 56,
+      });
+    // Vom 01.03. bis zum 31.03. sind es 30 Tage, bis zum 30.04. 60.
+    expect(count("2027-03-01").counted).toHaveLength(1);
+    expect(count("2027-03-01").notCounted).toHaveLength(1);
+    expect(count("2027-04-01").counted).toHaveLength(2);
   });
 
   it("drei Einträge „2027“ sind drei Dosen, zwei gleiche Tage eine", () => {

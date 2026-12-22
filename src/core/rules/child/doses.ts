@@ -20,10 +20,15 @@ function periodEnd(v: Vaccination): ISODate {
 function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
   if (v.datePrecision === "day") return { v, from: v.date, to: v.date };
   const end = periodEnd(v);
-  const to = end < today ? end : today;
+  const latest = end < today ? end : today;
   // Liegt der ganze Zeitraum vor der Geburt, stimmt eines der Daten nicht;
   // dann bleibt er wie eingetragen, sonst läge `from` nach `to`.
-  const from = v.date < birthDate && birthDate <= to ? birthDate : v.date;
+  const from = v.date < birthDate && birthDate <= latest ? birthDate : v.date;
+  // Beim Eintragen war die Dosis schon gegeben. Der UTC-Tag reicht, auf einen
+  // Tag kommt es bei ungenauem Datum nicht an. Liegt er vor `from`, stimmt die
+  // Uhr oder ein Import nicht, dann gilt er nicht.
+  const saved = v.updatedAt.slice(0, 10);
+  const to = from <= saved && saved < latest ? saved : latest;
   return { v, from, to };
 }
 
