@@ -3,12 +3,15 @@ import type { ISODate, Vaccination } from "../../model";
 import { JOB_FROM_AGE } from "../ages";
 import { addInterval, type Interval } from "../helpers";
 import { countsFrom, seasonOf, seasonResult } from "../season";
-import type { RuleContext, RuleResult, SourceRef } from "../types";
+import type { RuleContext, RuleResult, SeasonCause, SourceRef } from "../types";
 import { doseNotes, type Dose } from "./doses";
 import { DISCUSS_CHRONIC, laterOf, NOT_APPLICABLE, withNotes } from "./status";
 
 /** Ab diesem Alter empfohlen (Grippe S. 14, COVID-19 Epid Bull 28/2026, S. 5). */
 const FROM_AGE: Interval = { months: 6 };
+
+/** In dieser Reihenfolge nennt sie die Detailseite. */
+const CAUSES: SeasonCause[] = ["job", "animals", "doctor"];
 
 /**
  * Frühester Tag der Dosis in der spätesten Saison, in die sie fallen kann. Ein
@@ -26,8 +29,8 @@ export function childSeasonResult(
   ctx: RuleContext,
   doses: Dose[],
   opts: {
-    /** Empfohlen wegen einer Angabe, die ab 6 Monaten zählt. */
-    indicated?: boolean;
+    /** Der Kontakt zu Tieren ist ein Grund; die Angabe zählt ab 6 Monaten. */
+    animals?: boolean;
     /** Fundstelle, wenn die Arbeit mit Patienten der Grund ist. */
     jobSource: SourceRef;
     minGap?: Interval;
@@ -38,9 +41,13 @@ export function childSeasonResult(
   const from = addInterval(person.birthDate, FROM_AGE);
   if (today < from) return NOT_APPLICABLE;
 
-  const byJob =
-    job.patients && today >= addYears(person.birthDate, JOB_FROM_AGE);
-  if (byJob || opts.indicated || decision?.kind === "doctor_recommends") {
+  const applies: Record<SeasonCause, boolean> = {
+    job: job.patients && today >= addYears(person.birthDate, JOB_FROM_AGE),
+    animals: opts.animals === true,
+    doctor: decision?.kind === "doctor_recommends",
+  };
+  const causes = CAUSES.filter((cause) => applies[cause]);
+  if (causes.length > 0) {
     const dated: Vaccination[] = doses.map((dose) => ({
       ...dose.v,
       date: seasonDate(dose, seasonDay),
@@ -52,7 +59,8 @@ export function childSeasonResult(
       ...result,
       dueDate: laterOf(result.dueDate, from),
       overdueFrom: null,
-      ...(byJob && { source: opts.jobSource }),
+      reason: { ...result.reason, causes },
+      ...(applies.job && { source: opts.jobSource }),
       ...withNotes(afterDose ? doseNotes(doses, 0) : []),
     };
   }

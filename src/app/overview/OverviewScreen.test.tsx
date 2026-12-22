@@ -542,6 +542,27 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
     expect(screen.getByRole("link", { name: /Kombinationsimpfung/ }));
   });
 
+  it("Hepatitis B, vollständig und mit Erkrankung: Die Karte nennt die vollständige Serie", async () => {
+    await show("2028-02-01", {
+      shots: [
+        ["2027-03-14", HEXA],
+        ["2027-05-14", HEXA],
+        ["2027-12-14", HEXA],
+      ],
+      person: { answers: { ...DEFAULT_ANSWERS, chronicIllness: true } },
+    });
+    const card = within(
+      screen.getByRole("group", { name: "Hepatitis B" }).closest("li")!,
+    );
+    expect(
+      card.getByText(
+        "Die Impfungen sind vollständig, eine Auffrischung ist nicht vorgesehen.",
+      ),
+    ).toBeTruthy();
+    expect(card.getByText(/^Die STIKO empfiehlt sie früher/)).toBeTruthy();
+    expect(card.queryByText(/Ohne besonderen Grund/)).toBeNull();
+  });
+
   it("ab 15 heißt die Praxis in Überschriften und Knöpfen „Arztpraxis“", async () => {
     await show("2042-01-14", {
       person: { answers: { ...DEFAULT_ANSWERS, chronicIllness: true } },

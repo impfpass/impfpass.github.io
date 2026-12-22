@@ -58,6 +58,9 @@ export type ExpiredCause =
   | "hib"
   | "meningococcal_b";
 
+/** Warum eine jährliche Impfung für dieses Kind empfohlen ist. */
+export type SeasonCause = "job" | "animals" | "doctor";
+
 export type Reason =
   | { kind: "booster"; lastDate: ISODate; intervalYears: number }
   // Termin frühestens so viele Jahre nach einer früheren Dosis (Pneumokokken)
@@ -70,7 +73,8 @@ export type Reason =
   // 4. Dosis nach einem Schnellschema (3 Dosen nah beieinander)
   | { kind: "rapid" }
   | { kind: "with_td" } // Keuchhusten mit der nächsten Td-Impfung
-  | { kind: "season"; label: string } // label etwa '2026/27'
+  // label etwa '2026/27'; `causes` nennen nur die Regeln für Kinder
+  | { kind: "season"; label: string; causes?: SeasonCause[] }
   | { kind: "indication"; indication: "job" | "tbe" | "doctor" }
   | { kind: "complete" }
   // Vollständig; Schutz mindestens 10 bis 20 Jahre, ob aufgefrischt werden muss, ist offen (Hepatitis A)

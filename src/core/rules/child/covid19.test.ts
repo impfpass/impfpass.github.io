@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Decision, ISODate, Vaccination } from "@/core/model";
 import { covid19Rule } from "@/core/rules/recommendations/covid19";
+import type { SeasonCause } from "@/core/rules/types";
 import { person, run, shot } from "@/test/rules";
 import { childCovid19Rule } from "./covid19";
 
@@ -25,14 +26,19 @@ const notApplicable = {
   reason: { kind: "none" },
 };
 
-const season = (status: string, dueDate: ISODate, label: string) => ({
+const season = (
+  status: string,
+  dueDate: ISODate,
+  label: string,
+  causes: SeasonCause[] = ["doctor"],
+) => ({
   status,
   dueDate,
   latestDate: null,
   overdueFrom: null,
   dose: null,
   timing: "season",
-  reason: { kind: "season", label },
+  reason: { kind: "season", label, causes },
 });
 
 describe("childCovid19Rule (Epid Bull 28/2026, S. 3 bis 5)", () => {
@@ -73,7 +79,7 @@ describe("childCovid19Rule (Epid Bull 28/2026, S. 3 bis 5)", () => {
     const patients = person(BIRTH, { job: { patients: true } });
     expect(at([], "2042-01-13", patients)).toEqual(notApplicable);
     expect(at([], "2042-01-14", patients)).toMatchObject({
-      ...season("due", "2041-09-01", "2041/42"),
+      ...season("due", "2041-09-01", "2041/42", ["job"]),
       source: { page: 5, section: "Auszug Tab. 2, Kategorie B" },
     });
   });
@@ -91,6 +97,15 @@ describe("childCovid19Rule (Epid Bull 28/2026, S. 3 bis 5)", () => {
     expect(doctor([comirnaty("2027-10-05")], "2027-11-02")).toEqual(
       season("protected", "2028-09-01", "2027/28"),
     );
+  });
+
+  it("der Grund nennt Beruf und Praxis, nicht den Kontakt zu Tieren (S. 5)", () => {
+    const both = person(BIRTH, {
+      job: { patients: true, animalContact: true },
+    });
+    expect(
+      at([], "2042-01-14", both, "doctor_recommends").reason,
+    ).toMatchObject({ causes: ["job", "doctor"] });
   });
 
   it("möglichst 6 Monate Abstand zur letzten Impfung (S. 4)", () => {

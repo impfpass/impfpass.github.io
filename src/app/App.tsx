@@ -12,6 +12,7 @@ import { OverviewScreen } from "./overview/OverviewScreen";
 import { AddProfileScreen } from "./profiles/AddProfileScreen";
 import { ExportProfilesScreen } from "./profiles/ExportProfilesScreen";
 import { ImportProfilesScreen } from "./profiles/ImportProfilesScreen";
+import { CombinedDetail } from "./recommendation/CombinedDetail";
 import { RecommendationDetail } from "./recommendation/RecommendationDetail";
 import { InfoScreen } from "./settings/InfoScreen";
 import { LicenseExplanationsScreen } from "./settings/LicenseExplanationsScreen";
@@ -122,6 +123,9 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
           </Route>
           <Route path="/impfungen/:id">
             {(params) => <EntryDetail key={params.id} id={params.id} />}
+          </Route>
+          <Route path="/empfehlungen/sechsfach">
+            <CombinedDetail />
           </Route>
           <Route path="/empfehlungen/:id">
             {(params) => (

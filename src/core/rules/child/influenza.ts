@@ -2,7 +2,13 @@ import { addYears } from "../../dates";
 import { addInterval } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import { influenzaRule } from "../recommendations/influenza";
-import { seasonEnd, seasonLabel, seasonOf, seasonStart } from "../season";
+import {
+  seasonEnd,
+  seasonLabel,
+  seasonOf,
+  seasonStart,
+  type SeasonReason,
+} from "../season";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { childDoses, countDoses, doseNotes, type Dose } from "./doses";
 import { childSeasonResult, seasonDate } from "./season";
@@ -13,7 +19,11 @@ import { childStatus, earlierOf, laterOf, withNotes } from "./status";
 const ONE_DOSE_FROM_AGE = 10;
 
 /** Die 2. Dosis in der ersten Saison; null, wenn keine nötig ist oder keine mehr passt. */
-function secondDose(ctx: RuleContext, doses: Dose[]): RuleResult | null {
+function secondDose(
+  ctx: RuleContext,
+  doses: Dose[],
+  reason: SeasonReason,
+): RuleResult | null {
   const { person, today, seasonDay } = ctx;
   if (doses.length === 0) return null;
   // Spätestens an diesem Tag war die 1. Dosis, welche der Einträge es auch ist.
@@ -33,7 +43,7 @@ function secondDose(ctx: RuleContext, doses: Dose[]): RuleResult | null {
     overdueFrom: null,
     dose: { number: 2, of: 2 },
     timing: "follow_up",
-    reason: { kind: "season", label: seasonLabel(season) },
+    reason: { ...reason, label: seasonLabel(season) },
     seasonFrom: seasonStart(season + 1, seasonDay),
     ...withNotes(doseNotes(doses, notCounted.length)),
   };
@@ -48,11 +58,11 @@ export const childInfluenzaRule: Rule = {
   evaluate(ctx) {
     const doses = childDoses(ctx, "influenza");
     const result = childSeasonResult(ctx, doses, {
-      indicated: ctx.person.answers.job.animalContact,
+      animals: ctx.person.answers.job.animalContact,
       jobSource: eb4(15, "Tab. 2, Influenza, Kategorie B"),
     });
     return result.reason.kind === "season"
-      ? (secondDose(ctx, doses) ?? result)
+      ? (secondDose(ctx, doses, result.reason) ?? result)
       : result;
   },
 };

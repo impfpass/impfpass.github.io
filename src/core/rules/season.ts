@@ -1,16 +1,18 @@
 import { addMonths } from "../dates";
 import type { ISODate, Vaccination } from "../model";
 import { addInterval, type Interval } from "./helpers";
-import type { RuleResult } from "./types";
+import type { Reason, RuleResult } from "./types";
 
 // Auslegung: Die STIKO nennt keine Monate („Herbst/Winter“ bei Grippe, EB 4/2026, S. 14;
 // „Spätsommer/Frühherbst“ bei COVID-19, EB 28/2026, S. 5). Saisonbeginn (Saison-Tag), das
 // Vorziehen um einen Monat und das Saisonende am 31. März hat Claude festgelegt.
 
+export type SeasonReason = Extract<Reason, { kind: "season" }>;
+
 type SeasonResult = Pick<
   RuleResult,
-  "status" | "latestDate" | "dose" | "timing" | "reason"
-> & { dueDate: ISODate };
+  "status" | "latestDate" | "dose" | "timing"
+> & { dueDate: ISODate; reason: SeasonReason };
 
 export function seasonLabel(year: number): string {
   return `${year}/${String((year + 1) % 100).padStart(2, "0")}`;

@@ -4,6 +4,9 @@ import { T } from "@/texts";
 const C = T.rec.combined;
 const PART_NAMES: Record<string, string> = C.parts;
 
+/** Kurzer Name eines Bestandteils der Sechsfach-Impfung. */
+export const partName = (id: string): string => PART_NAMES[id] ?? id;
+
 /** Der angezeigte Name einer Karte. */
 export const cardName = (card: Card): string =>
   card.kind === "combined"
@@ -13,7 +16,7 @@ export const cardName = (card: Card): string =>
 /** Die Zeile unter dem Namen einer zusammengefassten Karte, sonst null. */
 export const cardParts = (card: Card): string | null =>
   card.kind === "combined"
-    ? card.parts.map((r) => PART_NAMES[r.id] ?? r.id).join(", ")
+    ? card.parts.map((r) => partName(r.id)).join(", ")
     : null;
 
 /** Die Detailseite der Karte. */

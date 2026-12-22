@@ -17,6 +17,7 @@ import {
 } from "@/core/model";
 import type { Rulebook } from "@/core/rules/types";
 import { openRepository, type Repository } from "@/core/storage/repository";
+import { shot } from "./rules";
 
 export function testPerson(overrides: Partial<Person> = {}): Person {
   return {
@@ -66,6 +67,34 @@ export async function seed(data: {
   await repo.updateCalendarStates(data.calendarStates ?? [], []);
   await repo.saveSettings(data.settings ?? DEFAULT_SETTINGS);
   return repo;
+}
+
+/**
+ * Schreibt ein Kind, geboren am 14.01.2027. `shots` sind Tag, Impfstoff und
+ * Genauigkeit; die Kennung der Impfung ist `v1`, `v2` …
+ */
+export function seedChild(
+  input: {
+    person?: Partial<Person>;
+    shots?: Parameters<typeof shot>[];
+    /** Weitere Angaben zu den Impfungen, je Kennung. */
+    details?: Record<string, Partial<Vaccination>>;
+    decisions?: (Omit<Decision, "personId" | "at"> & { at?: string })[];
+  } = {},
+) {
+  return seed({
+    persons: [testPerson({ birthDate: "2027-01-14", ...input.person })],
+    vaccinations: (input.shots ?? []).map((args, i) => ({
+      ...shot(...args),
+      id: `v${i + 1}`,
+      ...input.details?.[`v${i + 1}`],
+    })),
+    decisions: (input.decisions ?? []).map((d) => ({
+      at: "2027-03-15T10:00:00.000Z",
+      ...d,
+      personId: "p1",
+    })),
+  });
 }
 
 /**

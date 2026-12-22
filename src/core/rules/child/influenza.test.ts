@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Decision, ISODate, Vaccination } from "@/core/model";
 import { influenzaRule } from "@/core/rules/recommendations/influenza";
+import type { SeasonCause } from "@/core/rules/types";
 import { person, run, shot } from "@/test/rules";
 import { childInfluenzaRule } from "./influenza";
 
@@ -39,25 +40,35 @@ const notApplicable = {
 };
 
 /** Eine Dosis je Saison; nie überfällig. */
-const season = (status: string, dueDate: ISODate, label: string) => ({
+const season = (
+  status: string,
+  dueDate: ISODate,
+  label: string,
+  causes: SeasonCause[] = ["animals"],
+) => ({
   status,
   dueDate,
   latestDate: null,
   overdueFrom: null,
   dose: null,
   timing: "season",
-  reason: { kind: "season", label },
+  reason: { kind: "season", label, causes },
 });
 
 /** 2. Dosis in der ersten Saison, die im Herbst `y` beginnt. */
-const second = (status: string, dueDate: ISODate, y: number) => ({
+const second = (
+  status: string,
+  dueDate: ISODate,
+  y: number,
+  causes: SeasonCause[] = ["animals"],
+) => ({
   status,
   dueDate,
   latestDate: `${y + 1}-03-31`,
   overdueFrom: null,
   dose: { number: 2, of: 2 },
   timing: "follow_up",
-  reason: { kind: "season", label: `${y}/${(y + 1) % 100}` },
+  reason: { kind: "season", label: `${y}/${(y + 1) % 100}`, causes },
   seasonFrom: `${y + 1}-09-01`,
 });
 
@@ -267,7 +278,7 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
     it("mit 14 wirkt die Angabe nicht, mit 15 schon", () => {
       expect(at([], "2042-01-13", patients)).toEqual(notApplicable);
       expect(at([], "2042-01-14", patients)).toMatchObject({
-        ...season("due", "2041-09-01", "2041/42"),
+        ...season("due", "2041-09-01", "2041/42", ["job"]),
         source: { page: 15, section: "Tab. 2, Influenza, Kategorie B" },
       });
     });
@@ -298,11 +309,11 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
 
     it("„Praxis empfiehlt sie“: eine je Saison, beim ersten Mal zwei", () => {
       expect(at([], "2027-10-01", ill, "doctor_recommends")).toEqual(
-        season("due", "2027-09-01", "2027/28"),
+        season("due", "2027-09-01", "2027/28", ["doctor"]),
       );
       expect(
         at(["2027-10-05"], "2027-11-02", ill, "doctor_recommends"),
-      ).toEqual(second("due", "2027-11-02", 2027));
+      ).toEqual(second("due", "2027-11-02", 2027, ["doctor"]));
       expect(at([], "2027-07-13", ill, "doctor_recommends")).toEqual(
         notApplicable,
       );
@@ -316,6 +327,25 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
       expect(at(["2027-10-05"], "2027-11-02", person(BIRTH))).toEqual(
         notApplicable,
       );
+    });
+  });
+
+  it("der Grund nennt jede Ursache, die zutrifft, den Beruf erst ab 15 Jahren (S. 14 und 15)", () => {
+    const all = person(BIRTH, {
+      chronicIllness: true,
+      job: { patients: true, animalContact: true },
+    });
+    const reason = (entries: Entry[], today: ISODate) =>
+      at(entries, today, all, "doctor_recommends").reason;
+    expect(reason([], "2042-01-13")).toEqual({
+      kind: "season",
+      label: "2041/42",
+      causes: ["animals", "doctor"],
+    });
+    expect(reason([], "2042-01-14")).toEqual({
+      kind: "season",
+      label: "2041/42",
+      causes: ["job", "animals", "doctor"],
     });
   });
 });

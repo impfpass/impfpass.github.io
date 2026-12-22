@@ -1116,7 +1116,10 @@ function childTexts(audience: Exclude<Audience, "adult">) {
               given,
             ),
           catchUp: (given: number, total: number) =>
-            `Eingetragen sind ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
+            // Hib ab dem 1. Geburtstag, Keuchhusten ab dem 11.
+            given === 0 && total === 1
+              ? "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis."
+              : `Eingetragen sind ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
           boosterAge: (from: number, to: number) =>
             `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
           boosterRange: (lastDate: string) =>

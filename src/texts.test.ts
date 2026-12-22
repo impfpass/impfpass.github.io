@@ -115,11 +115,14 @@ it("Serie nach Kalender: nennt die Alter und die Zahl der Dosen, ohne Dosis nur 
   );
 });
 
-it("Nachholen: zählt die Impfungen der Grundimmunisierung, auch wenn noch keine eingetragen ist", () => {
+it("Nachholen: zählt die Impfungen der Grundimmunisierung; reicht eine und fehlt sie, steht das da", () => {
   const rest =
     "der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.";
   expect(R.catchUp(1, 3)).toBe(`Eingetragen sind 1 von 3 Impfungen ${rest}`);
-  expect(R.catchUp(0, 1)).toBe(`Eingetragen sind 0 von 1 Impfung ${rest}`);
+  expect(R.catchUp(0, 3)).toBe(`Eingetragen sind 0 von 3 Impfungen ${rest}`);
+  expect(R.catchUp(0, 1)).toBe(
+    "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis.",
+  );
 });
 
 it("nicht mehr vorgesehen: vor dem Grund steht die Zahl der Dosen, wenn es welche gibt", () => {
