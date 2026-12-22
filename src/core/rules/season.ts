@@ -9,11 +9,32 @@ import type { RuleResult } from "./types";
 
 type SeasonResult = Pick<
   RuleResult,
-  "status" | "dueDate" | "latestDate" | "dose" | "timing" | "reason"
->;
+  "status" | "latestDate" | "dose" | "timing" | "reason"
+> & { dueDate: ISODate };
 
 export function seasonLabel(year: number): string {
   return `${year}/${String((year + 1) % 100).padStart(2, "0")}`;
+}
+
+export function seasonStart(year: number, seasonDay: string): ISODate {
+  return `${year}-${seasonDay}`;
+}
+
+/** Letzter Tag, an dem in dieser Saison noch geimpft wird. */
+export function seasonEnd(year: number): ISODate {
+  return `${year + 1}-03-31`;
+}
+
+/** Eine Dosis zählt ab einem Monat vor Saisonbeginn. */
+export function countsFrom(year: number, seasonDay: string): ISODate {
+  return addMonths(seasonStart(year, seasonDay), -1);
+}
+
+/** Die Saison, für die eine Dosis an diesem Tag zählt. */
+export function seasonOf(date: ISODate, seasonDay: string): number {
+  let year = Number(date.slice(0, 4)) + 1;
+  while (date < countsFrom(year, seasonDay)) year -= 1;
+  return year;
 }
 
 /** Status einer Saison-Impfung (je Saison eine Dosis). */
@@ -23,16 +44,11 @@ export function seasonResult(
   seasonDay: string,
   minGap?: Interval,
 ): SeasonResult {
-  const start = (y: number): ISODate => `${y}-${seasonDay}`;
+  const start = (y: number) => seasonStart(y, seasonDay);
   const year = Number(today.slice(0, 4));
   const current = today >= start(year) ? year : year - 1;
-  // Eine Dosis zählt ab einem Monat vor Saisonbeginn.
   const counts = (y: number) =>
-    doses.some(
-      (d) =>
-        d.date >= addMonths(start(y), -1) &&
-        d.date < addMonths(start(y + 1), -1),
-    );
+    doses.some((d) => seasonOf(d.date, seasonDay) === y);
   const base = { latestDate: null, dose: null, timing: "season" } as const;
 
   for (const y of [current + 1, current]) {
@@ -45,7 +61,7 @@ export function seasonResult(
       };
     }
   }
-  if (today > `${current + 1}-03-31`) {
+  if (today > seasonEnd(current)) {
     return {
       ...base,
       status: "future",

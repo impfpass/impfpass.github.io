@@ -1,7 +1,7 @@
 import { addDays, addMonths, todayISO } from "../../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { addInterval, dosesOf, type Interval } from "../helpers";
-import type { RuleContext } from "../types";
+import type { Note, RuleContext } from "../types";
 import { earlierOf, laterOf } from "./status";
 
 /** Eine Dosis mit dem frühesten und spätesten Tag, an dem sie gewesen sein kann. */
@@ -106,4 +106,13 @@ export function countDoses(
     else notCounted.push(dose);
   }
   return { counted, notCounted };
+}
+
+/** Hinweise auf Dosen, die nicht zählen, und auf ungenaue Daten. */
+export function doseNotes(doses: Dose[], notCounted: number): Note[] {
+  const notes: Note[] = [];
+  if (notCounted > 0) notes.push({ kind: "not_counted", count: notCounted });
+  if (doses.some((dose) => dose.v.datePrecision !== "day"))
+    notes.push({ kind: "imprecise" });
+  return notes;
 }

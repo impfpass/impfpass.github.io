@@ -25,12 +25,13 @@ export function OverviewScreen() {
     recommendations,
     ruleState,
     rulebook,
+    today,
   } = useAppData();
   const groups = groupForOverview(recommendations, vaccinations);
   const notices = ruleState?.notices ?? [];
   const under18 = recommendations.length === 0;
   const showTbe = person
-    ? needsTbeQuestion(person, vaccinations, decisions)
+    ? needsTbeQuestion(person, vaccinations, decisions, today)
     : false;
 
   return (

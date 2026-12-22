@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { shot } from "@/test/rules";
-import { seasonLabel, seasonResult } from "./season";
+import { seasonLabel, seasonOf, seasonResult } from "./season";
 
 describe("seasonLabel", () => {
   it("nennt die Saison mit zweistelligem Folgejahr, auch über die Jahrhundertgrenze", () => {
     expect(seasonLabel(2027)).toBe("2027/28");
     expect(seasonLabel(2099)).toBe("2099/00");
+  });
+});
+
+describe("seasonOf", () => {
+  it("eine Dosis zählt ab einem Monat vor dem Saison-Tag für die neue Saison", () => {
+    expect(seasonOf("2027-07-31", "09-01")).toBe(2026);
+    expect(seasonOf("2027-08-01", "09-01")).toBe(2027);
+    expect(seasonOf("2028-02-10", "09-01")).toBe(2027);
+    // Ein Saison-Tag im Januar kann aus einer Sicherung kommen.
+    expect(seasonOf("2027-12-20", "01-10")).toBe(2028);
   });
 });
 

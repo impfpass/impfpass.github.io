@@ -2,8 +2,14 @@ import { addDays } from "../../dates";
 import type { ISODate } from "../../model";
 import { addInterval } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
-import type { ExpiredCause, Note, Rule, UnclearCause } from "../types";
-import { childDoses, limitToOrder, possibleOrders, type Dose } from "./doses";
+import type { ExpiredCause, Rule, UnclearCause } from "../types";
+import {
+  childDoses,
+  doseNotes,
+  limitToOrder,
+  possibleOrders,
+  type Dose,
+} from "./doses";
 import { FOUR_WEEKS } from "./series";
 import {
   childStatus,
@@ -109,14 +115,6 @@ function bestCount(doses: Dose[]): Count {
   );
 }
 
-function notesFor(doses: Dose[], notCounted: number): Note[] {
-  const notes: Note[] = [];
-  if (notCounted > 0) notes.push({ kind: "not_counted", count: notCounted });
-  if (doses.some((dose) => dose.v.datePrecision !== "day"))
-    notes.push({ kind: "imprecise" });
-  return notes;
-}
-
 export const childRotavirusRule: Rule = {
   id: "rotavirus",
   diseases: ["rotavirus"],
@@ -127,7 +125,7 @@ export const childRotavirusRule: Rule = {
     const age = (weeks: number) => addDays(ctx.person.birthDate, weeks * 7);
     const doses = childDoses(ctx, "rotavirus");
     const series = bestCount(doses);
-    const notes = notesFor(doses, series.notCounted);
+    const notes = doseNotes(doses, series.notCounted);
     if (series.complete) return complete(undefined, withNotes(notes));
 
     const { counted, lastDay } = series;
