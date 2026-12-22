@@ -8,6 +8,7 @@ import {
   countDoses,
   gapAfter,
   gapPossible,
+  limitToOrder,
   possibleOrders,
   type Dose,
 } from "./doses";
@@ -60,6 +61,14 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
       ).toMatchObject([{ from: "2027-01-14", to }]);
     },
   );
+
+  it("der Tag der Eintragung ist der in Deutschland, nicht der in UTC", () => {
+    // 00:30 Uhr am 1. Juni
+    const updatedAt = "2027-05-31T22:30:00.000Z";
+    expect(polio([{ ...ipv("2027-06-01", "month"), updatedAt }])).toMatchObject(
+      [{ from: "2027-06-01", to: "2027-06-01" }],
+    );
+  });
 
   it("bei einem taggenauen Datum zählt der Tag der Eintragung nicht", () => {
     expect(
@@ -158,6 +167,58 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     expect(
       orders([ipv("2027-01-01", "year"), ipv("2027-01-01", "year")]),
     ).toHaveLength(1);
+  });
+});
+
+describe("limitToOrder (Entwurf, „Ungenaues Datum“)", () => {
+  const ranges = (doses: Dose[]) => doses.map((d) => [d.from, d.to]);
+  const year = ipv("2027-01-01", "year");
+
+  it("in jeder Reihenfolge liegt eine Dosis nicht vor den vorigen und nicht nach den folgenden", () => {
+    const [entered, byEnd] = possibleOrders(
+      polio([year, ipv("2027-03-14"), ipv("2027-05-14")]),
+    );
+    expect(ranges(limitToOrder(entered))).toEqual([
+      ["2027-01-14", "2027-03-14"],
+      ["2027-03-14", "2027-03-14"],
+      ["2027-05-14", "2027-05-14"],
+    ]);
+    expect(ranges(limitToOrder(byEnd))).toEqual([
+      ["2027-03-14", "2027-03-14"],
+      ["2027-05-14", "2027-05-14"],
+      ["2027-05-14", "2027-12-31"],
+    ]);
+  });
+
+  it("die Grenzen gelten auch über eine ungenaue Dosis hinweg", () => {
+    expect(
+      ranges(
+        limitToOrder(
+          polio([
+            year,
+            ipv("2027-03-01", "month"),
+            ipv("2027-03-01", "month"),
+            ipv("2027-03-20"),
+          ]),
+        ),
+      ),
+    ).toEqual([
+      ["2027-01-14", "2027-03-20"],
+      ["2027-03-01", "2027-03-20"],
+      ["2027-03-01", "2027-03-20"],
+      ["2027-03-20", "2027-03-20"],
+    ]);
+  });
+
+  it("genaue Daten bleiben, auch vor der Geburt neben einem ungenauen", () => {
+    const exact = polio([ipv("2027-03-14"), ipv("2027-05-14")]);
+    expect(limitToOrder(exact)).toEqual(exact);
+    // „2027“ beginnt mit der Geburt am 14.01., eingetragen ist es davor.
+    const wrong = polio([year, ipv("2027-01-05")]);
+    expect(ranges(limitToOrder(wrong))).toEqual([
+      ["2027-01-14", "2027-12-31"],
+      ["2027-01-05", "2027-01-05"],
+    ]);
   });
 });
 

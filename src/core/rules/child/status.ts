@@ -37,6 +37,10 @@ export function laterOf(...dates: ISODate[]): ISODate {
   return dates.reduce((a, b) => (b > a ? b : a));
 }
 
+export function earlierOf(...dates: ISODate[]): ISODate {
+  return dates.reduce((a, b) => (b < a ? b : a));
+}
+
 const NO_DATES = {
   dueDate: null,
   latestDate: null,

@@ -6,6 +6,7 @@ import { eb4 } from "../recommendations/eb4";
 import {
   childStatus,
   complete,
+  earlierOf,
   expired,
   laterOf,
   NOT_APPLICABLE,
@@ -71,6 +72,15 @@ describe("overdueAfter (Entwurf, „Gemeinsame Begriffe“)", () => {
       expect(overdueAfter(due, birthDate)).toBe(overdue);
     },
   );
+});
+
+describe("earlierOf", () => {
+  it("nimmt den frühesten Tag", () => {
+    expect(earlierOf("2027-03-14")).toBe("2027-03-14");
+    expect(earlierOf("2028-01-01", "2027-03-14", "2027-12-31")).toBe(
+      "2027-03-14",
+    );
+  });
 });
 
 describe("laterOf", () => {

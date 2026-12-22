@@ -7,14 +7,8 @@ import type {
   RuleContext,
   UnclearCause,
 } from "../types";
-import {
-  ageReached,
-  gapAfter,
-  gapPossible,
-  possibleOrders,
-  type Dose,
-} from "./doses";
-import { laterOf, overdueAfter } from "./status";
+import { gapPossible, limitToOrder, possibleOrders, type Dose } from "./doses";
+import { earlierOf, laterOf, overdueAfter } from "./status";
 
 export interface PrimaryOptions {
   id: RecommendationId;
@@ -55,8 +49,13 @@ interface Step {
   gap: number;
 }
 
+/** Mit 11 Monaten ist die letzte Dosis dran. */
+const CLOSING_AGE = 11;
+
 const FIRST: Step = { age: 2, gap: 0 };
-const CLOSING: Step = { age: 11, gap: 6 };
+const CLOSING: Step = { age: CLOSING_AGE, gap: 6 };
+/** Wenn die Praxis noch eine Dosis verlangt oder die Tabelle zu Ende ist. */
+const EXTRA: Step = { gap: 6 };
 
 /** Tab. 1A (S. 8) und Tab. 11A bis 11D (S. 64 bis 67). */
 const STEPS: Record<Start | "preterm", Step[]> = {
@@ -96,39 +95,55 @@ function walk(
   const countingGap = { days: start === "infant" && !preterm ? 56 : 28 };
   const closingGap = { months: start === "older" ? 5 : 6 };
 
-  // Ab 11 Monaten schließt auch bei Frühgeborenen schon die dritte Dosis ab.
-  const needed = (dose: Dose) =>
-    preterm && !ageReached(dose, birthDate, { months: 11 }) ? 4 : 3;
+  /**
+   * Die Dosis mit den Tagen, an denen sie die Serie abschließt, sonst null.
+   * `number` ist null, wenn sie nicht zählt.
+   */
+  const closingBy = (
+    dose: Dose,
+    previous: Dose | undefined,
+    number: number | null,
+  ): Dose | null => {
+    const days: ISODate[] = [];
+    if (opts.closeFromAge) days.push(addInterval(birthDate, opts.closeFromAge));
+    if (previous && number !== null && number >= 3) {
+      // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
+      const afterGap = addInterval(previous.from, closingGap);
+      // Frühgeborene brauchen vor dem Alter von 11 Monaten vier Dosen.
+      days.push(
+        preterm && number === 3
+          ? laterOf(afterGap, addMonths(birthDate, CLOSING_AGE))
+          : afterGap,
+      );
+    }
+    if (days.length === 0) return null;
+    const from = laterOf(dose.from, earlierOf(...days));
+    return from <= dose.to ? { ...dose, from } : null;
+  };
 
+  // Fürs Zählen gelten alle möglichen Tage, für den Abschluss nur die, die in
+  // dieser Reihenfolge bleiben.
+  const limited = limitToOrder(doses);
   let given = 0;
   let notCounted = 0;
   let lastCounted: Dose | undefined;
-  let previous: Dose | undefined;
-  for (const dose of doses) {
+  for (const [i, dose] of doses.entries()) {
     const answer = dose.v.practice?.[opts.id];
     const counts =
       lastCounted === undefined || gapPossible(lastCounted, dose, countingGap);
-    const closesByAge =
-      opts.closeFromAge !== undefined &&
-      ageReached(dose, birthDate, opts.closeFromAge);
-    // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
-    const closesByGap =
-      counts &&
-      previous !== undefined &&
-      given + 1 >= needed(dose) &&
-      gapAfter(previous, dose, closingGap);
-    if (
-      answer === "complete" ||
-      (answer !== "another" && (closesByAge || closesByGap))
-    )
-      return { start, given: given + 1, notCounted, closing: dose };
+    const closing =
+      answer === "complete"
+        ? limited[i]
+        : answer === "another"
+          ? null
+          : closingBy(limited[i], limited[i - 1], counts ? given + 1 : null);
+    if (closing) return { start, given: given + 1, notCounted, closing };
     if (counts) {
       given += 1;
       lastCounted = dose;
     } else {
       notCounted += 1;
     }
-    previous = dose;
   }
   return { start, given, notCounted, closing: null };
 }
@@ -156,6 +171,7 @@ function stepDates(
 function nextDose(
   number: number,
   start: Start,
+  another: boolean,
   doses: Dose[],
   ctx: RuleContext,
   opts: PrimaryOptions,
@@ -165,18 +181,19 @@ function nextDose(
   const last = doses.length
     ? laterOf(...doses.map((dose) => dose.from))
     : undefined;
-  const preterm = isPreterm(ctx, opts);
-  const steps = stepsFor(start, preterm);
+  const steps = stepsFor(start, isPreterm(ctx, opts));
+  const step = another ? EXTRA : (steps[number - 1] ?? EXTRA);
 
-  let dates = stepDates(steps[number - 1] ?? { gap: 6 }, last, birthDate);
+  let dates = stepDates(step, last, birthDate);
   let of = Math.max(number, steps.length);
-  if (
-    steps === STEPS.preterm &&
-    number === 3 &&
-    dates.due >= addMonths(birthDate, 11)
-  ) {
-    dates = stepDates(CLOSING, last, birthDate);
-    of = 3;
+  if (steps === STEPS.preterm && number <= 3) {
+    // Ab 11 Monaten schließt schon die dritte Dosis ab, mit langem Abstand.
+    const closingAge = addMonths(birthDate, CLOSING_AGE);
+    if (number === 3 && !another && dates.due >= closingAge)
+      dates = stepDates(CLOSING, last, birthDate);
+    // Bis zur dritten Dosis liegt zwischen den Dosen je ein Monat.
+    const third = addMonths(laterOf(ctx.today, dates.due), 3 - number);
+    if (third >= closingAge) of = 3;
   }
   if (
     opts.closeFromAge &&
@@ -217,7 +234,7 @@ export function primarySeries(
   return {
     ...facts,
     state: "open",
-    ...nextDose(given + 1, start, doses, ctx, opts),
+    ...nextDose(given + 1, start, another, doses, ctx, opts),
   };
 }
 

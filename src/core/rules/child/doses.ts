@@ -1,7 +1,8 @@
-import { addDays, addMonths } from "../../dates";
+import { addDays, addMonths, todayISO } from "../../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { addInterval, dosesOf, type Interval } from "../helpers";
 import type { RuleContext } from "../types";
+import { earlierOf, laterOf } from "./status";
 
 /** Eine Dosis mit dem frühesten und spätesten Tag, an dem sie gewesen sein kann. */
 export interface Dose {
@@ -24,10 +25,9 @@ function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
   // Liegt der ganze Zeitraum vor der Geburt, stimmt eines der Daten nicht;
   // dann bleibt er wie eingetragen, sonst läge `from` nach `to`.
   const from = v.date < birthDate && birthDate <= latest ? birthDate : v.date;
-  // Beim Eintragen war die Dosis schon gegeben. Der UTC-Tag reicht, auf einen
-  // Tag kommt es bei ungenauem Datum nicht an. Liegt er vor `from`, stimmt die
-  // Uhr oder ein Import nicht, dann gilt er nicht.
-  const saved = v.updatedAt.slice(0, 10);
+  // Beim Eintragen war die Dosis schon gegeben. Liegt der Tag vor `from`, stimmt
+  // die Uhr oder ein Import nicht, dann gilt er nicht.
+  const saved = todayISO(new Date(v.updatedAt));
   const to = from <= saved && saved < latest ? saved : latest;
   return { v, from, to };
 }
@@ -49,6 +49,20 @@ export function possibleOrders(doses: Dose[]): Dose[][] {
     a.to < b.to ? -1 : a.to > b.to ? 1 : 0,
   );
   return byEnd.every((dose, i) => dose === doses[i]) ? [doses] : [doses, byEnd];
+}
+
+/**
+ * Engt jede Dosis auf die Tage ein, die in dieser Reihenfolge möglich sind:
+ * nicht vor dem frühesten Tag der vorigen, nicht nach dem spätesten der
+ * folgenden. Genaue Daten bleiben, wie sie sind.
+ */
+export function limitToOrder(order: Dose[]): Dose[] {
+  return order.map((dose, i) => {
+    const from = laterOf(...order.slice(0, i + 1).map((d) => d.from));
+    const to = earlierOf(...order.slice(i).map((d) => d.to));
+    // Nur bei falschen Daten wie einer Dosis vor der Geburt passt nichts mehr.
+    return from <= to ? { ...dose, from, to } : dose;
+  });
 }
 
 /** Kann `next` mindestens diesen Abstand nach `previous` gekommen sein? */
