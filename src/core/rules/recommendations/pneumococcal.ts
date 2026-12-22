@@ -19,18 +19,22 @@ export function hasPcv20(doses: Vaccination[]): boolean {
   );
 }
 
-/** Wie viele Jahre nach der letzten Dosis PCV20 frühestens kommt, null ohne Dosis. */
+/** Wie viele Jahre nach dieser Dosis PCV20 frühestens kommt. */
+export function pcv20IntervalYears({ productId }: Vaccination): number {
+  // offen: nach PCV13/PCV15 1 Jahr gilt laut STIKO für die Indikationsgruppe,
+  // für die Standardgruppe ab 60 sagt sie nichts.
+  const conjugate = productId !== null && CONJUGATES.includes(productId);
+  // Auslegung: Eintrag ohne Impfstoff zählt wie PPSV23 (6 Jahre).
+  return conjugate ? 1 : 6;
+}
+
+/** Der Abstand zur letzten Dosis, null ohne Dosis. */
 export function pneumococcalAfter(
   doses: Vaccination[],
 ): { lastDate: ISODate; intervalYears: number } | null {
   const last = doses.at(-1);
   if (!last) return null;
-  // offen: nach PCV13/PCV15 1 Jahr gilt laut STIKO für die Indikationsgruppe,
-  // für die Standardgruppe ab 60 sagt sie nichts.
-  const conjugate =
-    last.productId !== null && CONJUGATES.includes(last.productId);
-  // Auslegung: Eintrag ohne Impfstoff zählt wie PPSV23 (6 Jahre).
-  return { lastDate: last.date, intervalYears: conjugate ? 1 : 6 };
+  return { lastDate: last.date, intervalYears: pcv20IntervalYears(last) };
 }
 
 export const pneumococcalRule: Rule = {

@@ -526,7 +526,96 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       });
   });
 
-  it("ist das Datum der letzten Dosis ungenau, sagt das ein Hinweis (Entwurf, „Ungenaues Datum“)", () => {
+  const recommended = (doses: Entry[], today: ISODate = "2029-09-01") =>
+    pneumo(doses, today, illKid, "doctor_recommends");
+  const noProduct = (date: ISODate) => freeShot(date, ["pneumococcal"]);
+
+  it("ohne Impfstoff zählt eine Dosis vor dem 2. Geburtstag als Konjugat-Impfstoff (S. 17, S. 31)", () => {
+    const doses = ["2027-03-14", "2027-05-14", noProduct("2027-12-14")];
+    expect(recommended(doses, "2029-01-14")).toMatchObject({
+      status: "due",
+      dueDate: "2028-12-14",
+      overdueFrom: null,
+    });
+    expect(recommended([noProduct("2029-01-13")]).dueDate).toBe("2030-01-13");
+    // Ab dem 2. Geburtstag kann es PPSV23 gewesen sein.
+    expect(recommended([noProduct("2029-01-14")]).dueDate).toBe("2035-01-14");
+    // „2029“ kann vor dem Geburtstag gelegen haben.
+    expect(
+      recommended([{ ...noProduct("2029-01-01"), datePrecision: "year" }]),
+    ).toMatchObject({ dueDate: "2030-01-01", notes: [{ kind: "imprecise" }] });
+  });
+
+  it("PCV20 schließt ab dem 2. Geburtstag mit einer Dosis ab, am Tag davor nicht (S. 17)", () => {
+    const at = (date: ISODate) =>
+      pneumo([shot(date, "prevenar-20")], "2029-02-01", illKid);
+    expect(at("2029-01-14")).toMatchObject({
+      ...complete,
+      source: card.source,
+    });
+    expect(at("2029-01-13")).toMatchObject(card);
+    const month20 = (m: string) => shot(`${m}-01`, "prevenar-20", "month");
+    expect(pneumo([month20("2029-01")], "2029-02-01", illKid)).toMatchObject(
+      complete,
+    );
+    expect(pneumo([month20("2028-12")], "2029-02-01", illKid)).toMatchObject(
+      card,
+    );
+  });
+
+  it("eine einzelne Dosis PCV20 als Baby zählt wie die anderen Konjugat-Impfstoffe (S. 17, S. 31)", () => {
+    const baby = [shot("2027-03-14", "prevenar-20")];
+    expect(pneumo(baby, "2029-01-14", illKid)).toMatchObject(card);
+    expect(recommended(baby, "2029-01-14")).toMatchObject({
+      status: "due",
+      dueDate: "2028-03-14",
+      overdueFrom: null,
+    });
+    expect(
+      recommended([shot("2028-12-01", "prevenar-20")], "2029-02-01"),
+    ).toMatchObject({ status: "future", dueDate: "2029-12-01" });
+  });
+
+  it("eine vollständige Serie mit PCV20 genügt (S. 17)", () => {
+    const pcv20 = (...dates: ISODate[]) =>
+      dates.map((date) => shot(date, "prevenar-20"));
+    const baby = pcv20("2027-03-14", "2027-05-14");
+    for (const doses of [
+      [...baby, ...pcv20("2027-12-14")],
+      pcv20("2028-02-01", "2028-03-28"),
+    ]) {
+      expect(pneumo(doses, "2029-01-14", illKid)).toMatchObject(complete);
+      expect(recommended(doses)).toMatchObject(complete);
+    }
+    // PPSV23 nach dem 2. Geburtstag vervollständigt die Serie des Babys nicht.
+    const withPpsv = [...baby, shot("2029-08-01", "pneumovax-23")];
+    expect(pneumo(withPpsv, "2029-09-01", illKid)).toMatchObject(card);
+    expect(recommended(withPpsv).dueDate).toBe("2035-08-01");
+  });
+
+  it("der spätere der beiden Abstände gilt, gleich in welcher Reihenfolge (S. 17, S. 32 Tab. 4)", () => {
+    expect(
+      recommended([
+        shot("2029-02-01", "pneumovax-23"),
+        shot("2029-08-01", "vaxneuvance"),
+      ]).dueDate,
+    ).toBe("2035-02-01");
+    expect(
+      recommended([
+        shot("2029-02-01", "vaxneuvance"),
+        shot("2029-08-01", "pneumovax-23"),
+      ]).dueDate,
+    ).toBe("2035-08-01");
+    // Mehr als 5 Jahre später entscheidet wieder der Konjugat-Impfstoff.
+    expect(
+      recommended(
+        [shot("2029-02-01", "pneumovax-23"), shot("2034-02-02", "vaxneuvance")],
+        "2034-03-01",
+      ).dueDate,
+    ).toBe("2035-02-02");
+  });
+
+  it("ist das Datum der entscheidenden Dosis ungenau, sagt das ein Hinweis (Entwurf, „Ungenaues Datum“)", () => {
     const at = (doses: Entry[]) =>
       pneumo(doses, "2029-02-01", illKid, "doctor_recommends");
     expect(at([month("2028-04")])).toMatchObject({
