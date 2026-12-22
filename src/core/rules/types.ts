@@ -192,6 +192,8 @@ export interface Change {
   ids: string[];
   validSince: ISODate;
   text: string;
+  /** Die Liste, deren Regel sich geändert hat; ohne Angabe beide. */
+  audience?: "adult" | "child";
 }
 
 export interface Rulebook {

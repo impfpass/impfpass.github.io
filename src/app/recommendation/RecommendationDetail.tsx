@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, formatLocalDay } from "@/core/dates";
 import type { Decision } from "@/core/model";
-import { rulesFor } from "@/core/rules/audience";
+import { changesFor, isChild, rulesFor } from "@/core/rules/audience";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -227,9 +227,11 @@ export function RecommendationDetail({ id }: { id: string }) {
     person &&
     rulesFor(rulebook, person.birthDate, today).find((r) => r.id === id);
   const decision = decisions.find((d) => d.recommendationId === id);
-  const change = rulebook.changes
-    .filter((c) => c.ids.includes(id))
-    .sort((a, b) => b.validSince.localeCompare(a.validSince))[0];
+  const change =
+    person &&
+    changesFor(rulebook, id, isChild(person.birthDate, today)).sort((a, b) =>
+      b.validSince.localeCompare(a.validSince),
+    )[0];
   const related = sortByDate(
     vaccinations.filter((v) =>
       v.diseases.some((d) => rec.diseases.includes(d)),

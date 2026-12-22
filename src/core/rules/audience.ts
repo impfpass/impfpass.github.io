@@ -1,7 +1,7 @@
 import { addYears } from "../dates";
 import type { ISODate } from "../model";
 import { ADULT_AGE, JOB_FROM_AGE } from "./ages";
-import type { Rule, Rulebook } from "./types";
+import type { Change, Rule, Rulebook } from "./types";
 
 export function isChild(birthDate: ISODate, today: ISODate): boolean {
   return today < addYears(birthDate, ADULT_AGE);
@@ -14,6 +14,18 @@ export function rulesFor(
   today: ISODate,
 ): Rule[] {
   return isChild(birthDate, today) ? rulebook.childRules : rulebook.rules;
+}
+
+/** Einträge der Änderungsliste zu dieser Empfehlung, die für die Liste gelten. */
+export function changesFor(
+  rulebook: Rulebook,
+  id: string,
+  child: boolean,
+): Change[] {
+  const other = child ? "adult" : "child";
+  return rulebook.changes.filter(
+    (c) => c.ids.includes(id) && c.audience !== other,
+  );
 }
 
 /**

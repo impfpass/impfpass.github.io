@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { openDB } from "idb";
 import { addYears } from "@/core/dates";
 import {
@@ -474,6 +474,62 @@ describe("Empfehlungen und Regel-Stand", () => {
     );
     expect(saves).toHaveLength(2);
     expect(data().ruleState).toEqual(saves[1]);
+  });
+
+  describe("ein unveränderter Stand wird nicht noch einmal gespeichert", () => {
+    const ADULT = testPerson();
+    const CHILD = testPerson({ id: "p2", birthDate: "2020-03-15" });
+
+    /** Öffnet die App auf derselben Datenbank und zählt mit, was sie speichert. */
+    async function start() {
+      cleanup();
+      const saves: RuleState[] = [];
+      const open = async (events?: DatabaseEvents) => {
+        const repo = await openRepository(events);
+        return {
+          ...repo,
+          saveRuleState: (s: RuleState) => {
+            saves.push(s);
+            return repo.saveRuleState(s);
+          },
+        };
+      };
+      const data = renderProvider({ open, rulebook: RULEBOOK, today: TODAY });
+      await waitFor(() => expect(data().ruleState).not.toBeNull());
+      return { data, saves };
+    }
+
+    it.each([
+      ["Erwachsener", ADULT],
+      ["Kind", CHILD],
+    ])("%s: beim zweiten Start", async (_name, person) => {
+      await seed({ persons: [person] });
+      expect((await start()).saves).toHaveLength(1);
+      expect((await start()).saves).toEqual([]);
+    });
+
+    it("beim Wechsel des Profils", async () => {
+      await seed({ persons: [ADULT, CHILD] });
+      const { data, saves } = await start();
+      const select = async (id: string) => {
+        await act(() => data().actions.selectPerson(id));
+        await waitFor(() => expect(data().ruleState?.personId).toBe(id));
+      };
+      await select("p2");
+      expect(saves.map((s) => s.personId)).toEqual(["p1", "p2"]);
+      await select("p1");
+      await select("p2");
+      expect(saves).toHaveLength(2);
+    });
+
+    it("ein Stand aus 1.3 wird einmal um „child“ ergänzt", async () => {
+      await seed({ persons: [ADULT] });
+      const from13 = { ...(await start()).saves[0] };
+      delete from13.child;
+      await seed({ persons: [ADULT], ruleStates: [from13] });
+      expect((await start()).saves).toEqual([{ ...from13, child: false }]);
+      expect((await start()).saves).toEqual([]);
+    });
   });
 
   it("holt ein fehlgeschlagenes Speichern beim nächsten Abgleich nach", async () => {

@@ -77,6 +77,38 @@ it("zeigt „Gilt seit“ aus der Änderungsliste", async () => {
   expect(screen.getByText("Gilt seit 15.01.2026")).toBeTruthy();
 });
 
+it("„Gilt seit“ kommt nur aus Einträgen für die Liste des Profils", async () => {
+  const child = testPerson({ birthDate: "2018-01-01" });
+  const adult = testPerson({ birthDate: "1990-05-10" });
+  const forChildren = {
+    ...RULEBOOK,
+    changes: [
+      {
+        version: "x.1",
+        ids: ["polio"],
+        validSince: "2026-02-03",
+        text: "Neu.",
+        audience: "child" as const,
+      },
+    ],
+  };
+  const since = async (person: typeof child, rulebook = RULEBOOK) => {
+    await seed({ persons: [person] });
+    const { unmount } = await renderWithData(
+      <RecommendationDetail id="polio" />,
+      "/empfehlungen/polio",
+      { today: TODAY, rulebook },
+    );
+    const text = screen.queryByText(/Gilt seit/)?.textContent ?? null;
+    unmount();
+    return text;
+  };
+  expect(await since(adult)).toBe("Gilt seit 22.01.2026");
+  expect(await since(child)).toBeNull();
+  expect(await since(adult, forChildren)).toBeNull();
+  expect(await since(child, forChildren)).toBe("Gilt seit 03.02.2026");
+});
+
 describe("Profil unter 18: Angaben aus den Kinderregeln", () => {
   const seedChild = (chronicIllness: boolean) =>
     seed({

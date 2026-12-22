@@ -1,4 +1,5 @@
 import type { Notice, RuleState, SnapshotEntry } from "../model";
+import { changesFor } from "./audience";
 import { compareVersions } from "./helpers";
 import type { Change, Recommendation, RecStatus, Rulebook } from "./types";
 
@@ -46,16 +47,13 @@ export function compareSnapshots(
   return result;
 }
 
-/** Der jüngste Eintrag zu dieser Empfehlung, den der Stand noch nicht kennt. */
+/** Der jüngste dieser Einträge, den der Stand noch nicht kennt. */
 function unseenChange(
-  id: string,
+  changes: Change[],
   seenVersion: string,
-  rulebook: Rulebook,
 ): Change | undefined {
-  return rulebook.changes
-    .filter(
-      (c) => c.ids.includes(id) && compareVersions(c.version, seenVersion) > 0,
-    )
+  return changes
+    .filter((c) => compareVersions(c.version, seenVersion) > 0)
     .reduce<Change | undefined>(
       (best, c) =>
         !best || compareVersions(c.version, best.version) > 0 ? c : best,
@@ -74,21 +72,28 @@ export function nextRuleState(
   const snapshot = snapshotOf(recs);
   const newer =
     !prev || compareVersions(rulebook.version, prev.seenVersion) > 0;
-  const state = {
+  // Reihenfolge wie in `ruleStateSchema`: Die App vergleicht den Stand als Text
+  // mit dem gespeicherten und schriebe ihn sonst bei jedem Start neu.
+  const stateWith = (notices: Notice[]): RuleState => ({
     personId,
     seenVersion: newer ? rulebook.version : prev.seenVersion,
     snapshot,
+    notices,
     child,
-  };
-  if (!prev) return { ...state, notices: [] };
+  });
+  if (!prev) return stateWith([]);
   // Nach dem 18. Geburtstag oder einem berichtigten Geburtsdatum gilt die andere
   // Liste, ungelesene Hinweise gehören noch zur alten. Bis 1.3 fehlte „child“,
   // Empfehlungen gab es nur für Erwachsene.
-  if ((prev.child ?? false) !== child) return { ...state, notices: [] };
+  if ((prev.child ?? false) !== child) return stateWith([]);
+  // Der Link eines Hinweises führt zur Empfehlung, bei „Entfällt“ gibt es keinen.
+  const ids = new Set<string>(recs.map((r) => r.id));
+  const unread = prev.notices.filter(
+    (n) => n.kind === "dropped" || ids.has(n.recommendationId),
+  );
   // Ohne früheren Schnappschuss gäbe es nur „Neu“ für alles: Stand übernehmen,
   // keine neuen Hinweise.
-  if (!newer || prev.snapshot.length === 0)
-    return { ...state, notices: prev.notices };
+  if (!newer || prev.snapshot.length === 0) return stateWith(unread);
 
   const protectedIds = new Set<string>(
     recs.filter((r) => r.status === "protected").map((r) => r.id),
@@ -96,7 +101,10 @@ export function nextRuleState(
   const fresh: Notice[] = compareSnapshots(prev.snapshot, snapshot)
     .filter(({ kind, id }) => kind !== "new" || !protectedIds.has(id))
     .map(({ kind, id }) => {
-      const change = unseenChange(id, prev.seenVersion, rulebook);
+      const change = unseenChange(
+        changesFor(rulebook, id, child),
+        prev.seenVersion,
+      );
       return {
         kind,
         recommendationId: id,
@@ -108,11 +116,8 @@ export function nextRuleState(
     // Regelwerk als Änderung steht, ist eine.
     .filter((notice) => !child || notice.text !== null);
   const replaced = new Set(fresh.map((n) => n.recommendationId));
-  return {
-    ...state,
-    notices: [
-      ...prev.notices.filter((n) => !replaced.has(n.recommendationId)),
-      ...fresh,
-    ],
-  };
+  return stateWith([
+    ...unread.filter((n) => !replaced.has(n.recommendationId)),
+    ...fresh,
+  ]);
 }

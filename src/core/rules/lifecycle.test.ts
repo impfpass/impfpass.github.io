@@ -15,68 +15,80 @@ interface Life {
   who: Person;
   /** Der 18. Geburtstag, von Hand eingetragen statt mit der App gerechnet. */
   adultFrom: ISODate;
-  /** Wann es nach Plan was gibt, von Hand nach S. 7, 8, 34 und Epid Bull 37/2026, S. 3. */
+  /** Womit die Auffrischungen gegen Tetanus, Diphtherie und Keuchhusten kommen. */
+  tdBooster: "boostrix" | "boostrix-polio";
+  /**
+   * Wann welche Empfehlungen fällig sind und was es dann gibt, von Hand nach
+   * S. 7, 8, 34 und Epid Bull 37/2026, S. 3. Die Kennungen stehen dabei, weil
+   * ein Kombinationsimpfstoff auch dann käme, wenn ein Bestandteil fehlte.
+   */
   plan: string[];
 }
+
+const SIX_IN_ONE = "td pertussis polio hib hepatitis_b";
 
 const ANNA: Life = {
   who: person("2027-01-14"),
   adultFrom: "2045-01-14",
+  tdBooster: "boostrix-polio",
   plan: [
-    "2027-01-14 beyfortus",
-    "2027-02-25 rotarix",
-    "2027-03-14 infanrix-hexa prevenar-20 bexsero",
-    "2027-03-25 rotarix",
-    "2027-05-14 infanrix-hexa prevenar-20 bexsero",
-    "2027-12-14 infanrix-hexa prevenar-20 priorix varivax",
-    "2028-01-14 bexsero",
-    "2028-04-14 priorix varivax",
-    "2032-01-14 boostrix-polio",
-    "2036-01-14 gardasil-9",
-    "2036-06-14 gardasil-9",
+    "2027-01-14 rsv_antibody: beyfortus",
+    "2027-02-25 rotavirus: rotarix",
+    `2027-03-14 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    "2027-03-25 rotavirus: rotarix",
+    `2027-05-14 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    `2027-12-14 ${SIX_IN_ONE} pneumococcal mmr varicella: infanrix-hexa prevenar-20 priorix varivax`,
+    "2028-01-14 meningococcal_b: bexsero",
+    "2028-04-14 mmr varicella: priorix varivax",
+    // zählt schon als Auffrischung gegen Polio
+    "2032-01-14 td pertussis: boostrix-polio",
+    "2036-01-14 hpv: gardasil-9",
+    "2036-06-14 hpv: gardasil-9",
     // 5 Jahre nach der 1. Auffrischung
-    "2037-01-14 boostrix-polio",
-    "2039-01-14 nimenrix",
+    "2037-01-14 td pertussis: boostrix-polio",
+    "2039-01-14 meningococcal_acwy: nimenrix",
   ],
 };
 const LEAP_DAY: Life = {
   who: person("2028-02-29"),
   adultFrom: "2046-02-28",
+  tdBooster: "boostrix",
   plan: [
-    "2028-02-29 beyfortus",
-    "2028-04-11 rotarix",
-    "2028-04-29 infanrix-hexa prevenar-20 bexsero",
-    "2028-05-09 rotarix",
-    "2028-06-29 infanrix-hexa prevenar-20 bexsero",
-    "2029-01-29 infanrix-hexa prevenar-20 priorix varivax",
-    "2029-02-28 bexsero",
-    "2029-05-29 priorix varivax",
-    "2033-02-28 boostrix-polio",
-    "2037-02-28 gardasil-9",
-    "2037-07-28 gardasil-9",
-    "2038-02-28 boostrix-polio",
-    "2040-02-29 nimenrix",
+    "2028-02-29 rsv_antibody: beyfortus",
+    "2028-04-11 rotavirus: rotarix",
+    `2028-04-29 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    "2028-05-09 rotavirus: rotarix",
+    `2028-06-29 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    `2029-01-29 ${SIX_IN_ONE} pneumococcal mmr varicella: infanrix-hexa prevenar-20 priorix varivax`,
+    "2029-02-28 meningococcal_b: bexsero",
+    "2029-05-29 mmr varicella: priorix varivax",
+    "2033-02-28 td pertussis: boostrix",
+    // zählt auch als 2. Auffrischung gegen Tetanus, Diphtherie und Keuchhusten
+    "2037-02-28 polio hpv: boostrix-polio gardasil-9",
+    "2037-07-28 hpv: gardasil-9",
+    "2040-02-29 meningococcal_acwy: nimenrix",
   ],
 };
 /** Zugleich Geburt am Monatsende und vor der RSV-Saison. */
 const PRETERM: Life = {
   who: person("2027-08-31", { preterm: true }),
   adultFrom: "2045-08-31",
+  tdBooster: "boostrix-polio",
   plan: [
-    "2027-09-01 beyfortus",
-    "2027-10-12 rotarix",
-    "2027-10-31 infanrix-hexa prevenar-20 bexsero",
-    "2027-11-09 rotarix",
-    "2027-11-30 infanrix-hexa prevenar-20",
-    "2027-12-31 infanrix-hexa prevenar-20 bexsero",
-    "2028-07-31 infanrix-hexa prevenar-20 priorix varivax",
-    "2028-08-31 bexsero",
-    "2028-11-30 priorix varivax",
-    "2032-08-31 boostrix-polio",
-    "2036-08-31 gardasil-9",
-    "2037-01-31 gardasil-9",
-    "2037-08-31 boostrix-polio",
-    "2039-08-31 nimenrix",
+    "2027-09-01 rsv_antibody: beyfortus",
+    "2027-10-12 rotavirus: rotarix",
+    `2027-10-31 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    "2027-11-09 rotavirus: rotarix",
+    `2027-11-30 ${SIX_IN_ONE} pneumococcal: infanrix-hexa prevenar-20`,
+    `2027-12-31 ${SIX_IN_ONE} pneumococcal meningococcal_b: infanrix-hexa prevenar-20 bexsero`,
+    `2028-07-31 ${SIX_IN_ONE} pneumococcal mmr varicella: infanrix-hexa prevenar-20 priorix varivax`,
+    "2028-08-31 meningococcal_b: bexsero",
+    "2028-11-30 mmr varicella: priorix varivax",
+    "2032-08-31 td pertussis: boostrix-polio",
+    "2036-08-31 hpv: gardasil-9",
+    "2037-01-31 hpv: gardasil-9",
+    "2037-08-31 td pertussis: boostrix-polio",
+    "2039-08-31 meningococcal_acwy: nimenrix",
   ],
 };
 const LIVES: [string, Life][] = [
@@ -93,10 +105,11 @@ const ADULT_IDS = RULEBOOK.rules.map((r) => r.id).join();
  * `check` bekommt den Stand danach und meldet, was nicht stimmt.
  */
 function live(
-  { who, adultFrom }: Life,
-  give: (recs: Recommendation[]) => string[],
+  life: Life,
+  give: (recs: Recommendation[], life: Life) => string[],
   check: (recs: Recommendation[], today: ISODate) => string[],
 ): { given: string[]; problems: string[] } {
+  const { who, adultFrom } = life;
   const given: string[] = [];
   const problems: string[] = [];
   const vaccinations: Vaccination[] = [];
@@ -108,9 +121,10 @@ function live(
         seasonDay: "09-01",
       });
     let recs = evaluated();
-    const products = give(recs);
+    const products = give(recs, life);
     if (products.length > 0) {
-      given.push([today, ...products].join(" "));
+      const due = recs.filter((r) => r.status === "due").map((r) => r.id);
+      given.push(`${today} ${due.join(" ")}: ${products.join(" ")}`);
       vaccinations.push(...products.map((product) => shot(today, product)));
       recs = evaluated();
     }
@@ -140,15 +154,15 @@ const PRODUCTS: Partial<Record<RecommendationId, string>> = {
 };
 
 /** Sobald etwas fällig ist, gibt es alles Fällige auf einmal. */
-function giveDue(recs: Recommendation[]): string[] {
+function giveDue(recs: Recommendation[], { tdBooster }: Life): string[] {
   const products = recs
     .filter((r) => r.status === "due")
-    .map((r) =>
-      r.reason.kind === "booster_age"
-        ? "boostrix-polio"
-        : // Ohne Impfstoff scheitert `shot` und nennt die Kennung.
-          (PRODUCTS[r.id] ?? r.id),
-    );
+    .map((r) => {
+      if (r.reason.kind === "booster_age")
+        return r.id === "polio" ? "boostrix-polio" : tdBooster;
+      // Ohne Impfstoff scheitert `shot` und nennt die Kennung.
+      return PRODUCTS[r.id] ?? r.id;
+    });
   return [...new Set(products)];
 }
 

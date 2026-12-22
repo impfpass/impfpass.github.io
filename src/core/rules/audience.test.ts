@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { audienceOf, isChild, rulesFor } from "./audience";
+import { audienceOf, changesFor, isChild, rulesFor } from "./audience";
 import { childTdRule } from "./child/td";
 import { tdRule } from "./recommendations/td";
-import type { Rulebook } from "./types";
+import type { Change, Rulebook } from "./types";
 
 const book: Rulebook = {
   version: "2026-01-01.1",
@@ -37,4 +37,28 @@ describe("Kind oder Erwachsener (Entwurf, „Alter“)", () => {
   ])("Anrede am %s: %s (unter 15 Kinderarztpraxis)", (today, audience) => {
     expect(audienceOf("2027-01-14", today)).toBe(audience);
   });
+});
+
+it("Einträge der Änderungsliste gelten für eine Liste oder, ohne Angabe, für beide", () => {
+  const change = (
+    text: string,
+    ids: string[],
+    audience?: Change["audience"],
+  ): Change => ({
+    version: "2026-01-01.1",
+    ids,
+    validSince: "2026-01-01",
+    text,
+    ...(audience && { audience }),
+  });
+  const changes = [
+    change("Erwachsene", ["td"], "adult"),
+    change("Kinder", ["polio", "td"], "child"),
+    change("beide", ["td"]),
+    change("andere Impfung", ["polio"]),
+  ];
+  const textsFor = (child: boolean) =>
+    changesFor({ ...book, changes }, "td", child).map((c) => c.text);
+  expect(textsFor(false)).toEqual(["Erwachsene", "beide"]);
+  expect(textsFor(true)).toEqual(["Kinder", "beide"]);
 });

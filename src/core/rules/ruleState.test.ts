@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { person, shot } from "@/test/rules";
-import type { Recommendation, Rulebook } from "./types";
+import type { Change, Recommendation, Rulebook } from "./types";
+import { ruleStateSchema } from "../formats/schemas";
 import type { Notice, Person, RuleState, Vaccination } from "../model";
 import { evaluate } from "./evaluate";
 import { RULEBOOK } from "./rulebook";
@@ -178,7 +179,7 @@ describe("Neu-Erkennung", () => {
     const s = nextRuleState(
       withNotice,
       "p1",
-      [rec("a", { dueDate: "2028-01-01" }), rec("b")],
+      [rec("a", { dueDate: "2028-01-01" }), rec("b"), rec("c")],
       v2,
     );
     expect(s.notices).toEqual(withNotice.notices);
@@ -362,6 +363,132 @@ describe("Hinweise bei Kindern und beim Wechsel mit 18 (Entwurf, „Hinweise auf
       snapshotOf([rec("a", { status: "expired" }), rec("b")]).map((e) => e.id),
     ).toEqual(["b"]);
   });
+});
+
+describe("Einträge der Änderungsliste für eine der beiden Listen", () => {
+  const bookFor = (...audiences: Change["audience"][]) =>
+    book(
+      "2027-03-01.1",
+      audiences.map((audience, i) => ({
+        version: `2027-0${i + 1}-01.1`,
+        ids: ["c"],
+        validSince: "2027-01-01",
+        text: audience ?? "beide",
+        ...(audience && { audience }),
+      })),
+    );
+  const textsFor = (rulebook: Rulebook, child: boolean) => {
+    const before = nextRuleState(null, "p1", recsV1, v1, child);
+    return nextRuleState(before, "p1", recsV2, rulebook, child).notices.map(
+      (n) => n.text,
+    );
+  };
+
+  it.each<[string, Rulebook, (string | null)[], (string | null)[]]>([
+    ["nur Erwachsene", bookFor("adult"), ["adult"], []],
+    // Bei Erwachsenen ist auch eine Änderung ohne Eintrag ein Hinweis.
+    ["nur Kinder", bookFor("child"), [null], ["child"]],
+    ["ohne Angabe", bookFor(undefined), ["beide"], ["beide"]],
+    [
+      "der jüngere Eintrag der anderen Liste verdeckt den eigenen nicht",
+      bookFor("child", "adult"),
+      ["adult"],
+      ["child"],
+    ],
+    ["umgekehrt ebenso", bookFor("adult", "child"), ["adult"], ["child"]],
+  ])("%s", (_name, rulebook, adult, child) => {
+    expect(textsFor(rulebook, false)).toEqual(adult);
+    expect(textsFor(rulebook, true)).toEqual(child);
+  });
+
+  it("Kind: Eine neue Dosis gegen Polio ergibt keinen Hinweis aus dem Eintrag für Erwachsene", () => {
+    const child = person("2026-01-10");
+    const recsWith = (...dates: string[]) =>
+      evaluate(
+        child,
+        dates.map((date) => shot(date, "infanrix-hexa")),
+        [],
+        "2026-12-22",
+        RULEBOOK,
+        { leadMonths: 6, seasonDay: "09-01" },
+      );
+    const before = nextRuleState(
+      null,
+      child.id,
+      recsWith("2026-03-10"),
+      { ...RULEBOOK, version: "2026-12-01.1" },
+      true,
+    );
+    const recs = recsWith("2026-03-10", "2026-05-10");
+    expect(compareSnapshots(before.snapshot, snapshotOf(recs))).toContainEqual({
+      kind: "changed",
+      id: "polio",
+    });
+    expect(
+      nextRuleState(before, child.id, recs, RULEBOOK, true).notices,
+    ).toEqual([]);
+  });
+});
+
+describe("ungelesene Hinweise", () => {
+  const notice = (kind: Notice["kind"], recommendationId: string): Notice => ({
+    kind,
+    recommendationId,
+    text: null,
+    validSince: null,
+  });
+  const recs = [...recsV1, rec("c", { status: "not_applicable" })];
+
+  it.each([
+    ["gleiches Regelwerk", v1],
+    ["neueres Regelwerk", book("2027-01-15.1")],
+  ])(
+    "%s: bleiben nur, solange es die Seite der Empfehlung gibt",
+    (_name, rulebook) => {
+      const state: RuleState = {
+        ...stateV1,
+        notices: [
+          notice("new", "weg"),
+          notice("changed", "auch_weg"),
+          // Auf „Entfällt“ folgt kein Link.
+          notice("dropped", "entfallen"),
+          notice("new", "a"),
+          notice("changed", "c"),
+        ],
+      };
+      expect(kinds(nextRuleState(state, "p1", recs, rulebook))).toEqual([
+        ["dropped", "entfallen"],
+        ["new", "a"],
+        ["changed", "c"],
+      ]);
+    },
+  );
+
+  it("ohne früheren Schnappschuss gilt dasselbe", () => {
+    const state: RuleState = {
+      ...stateV1,
+      snapshot: [],
+      notices: [notice("new", "weg"), notice("new", "a")],
+    };
+    expect(kinds(nextRuleState(state, "p1", recs, v2))).toEqual([["new", "a"]]);
+  });
+});
+
+it("die Felder stehen in der Reihenfolge, in der sie aus der Datenbank kommen", () => {
+  // Die App vergleicht den Text. Bei anderer Folge speicherte sie bei jedem Start.
+  const from13 = { ...stateV1 };
+  delete from13.child;
+  const states: [string, RuleState][] = [
+    ["erster Stand", stateV1],
+    ["gleiches Regelwerk", nextRuleState(stateV1, "p1", recsV1, v1)],
+    ["neueres Regelwerk", nextRuleState(stateV1, "p1", recsV2, v2)],
+    ["Wechsel", nextRuleState(stateV1, "p1", recsV1, v1, true)],
+    ["Stand aus 1.3", nextRuleState(from13, "p1", recsV1, v1)],
+  ];
+  for (const [name, state] of states)
+    expect(JSON.stringify(state), name).toBe(
+      JSON.stringify(ruleStateSchema.parse(state)),
+    );
 });
 
 describe("Erwachsene nach dem Update von 1.3: nur, was sie betrifft", () => {
