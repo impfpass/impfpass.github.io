@@ -1,7 +1,7 @@
 import { addDays, addYears } from "../../dates";
 import type { DiseaseId } from "../../model";
 import { ADULT_AGE } from "../ages";
-import { ageReached, childDoses } from "../child/doses";
+import { ageReached, childDoses, reaches } from "../child/doses";
 import {
   afterDoctor,
   childStatus,
@@ -84,7 +84,7 @@ export const meningococcalAcwyRule: Rule = {
   evaluate(ctx) {
     const { birthDate } = ctx.person;
     const doses = childDoses(ctx, "meningococcal_acwy");
-    if (doses.some((dose) => ageReached(dose, birthDate, { years: FROM_AGE })))
+    if (doses.some((dose) => reaches(dose, addYears(birthDate, FROM_AGE))))
       return complete(COMPLETE_SOURCE);
     if (ctx.today >= addYears(birthDate, UNTIL_AGE)) return NOT_APPLICABLE;
     const recommended =

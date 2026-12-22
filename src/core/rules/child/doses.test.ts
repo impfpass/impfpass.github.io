@@ -243,6 +243,18 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
+  it("mit `byProduct` sind nur Einträge mit gleichem Impfstoff austauschbar", () => {
+    const hexa = () => shot("2027-01-01", "infanrix-hexa", "year");
+    const doses = polio([hexa(), hexa(), ipv("2027-01-01", "year")]);
+    const [a, b, c] = doses;
+    expect(possibleOrders(doses)).toEqual([doses]);
+    expect(possibleOrders(doses, { byProduct: true })).toEqual([
+      [a, b, c],
+      [a, c, b],
+      [c, a, b],
+    ]);
+  });
+
   it("ist keine möglich, bleibt die eingetragene", () => {
     const saved = {
       ...ipv("2027-03-01", "month"),

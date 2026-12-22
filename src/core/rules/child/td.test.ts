@@ -82,6 +82,21 @@ describe("childTdRule: Grundimmunisierung (S. 8 Tab. 1A, S. 64 bis 67)", () => {
     });
   });
 
+  it("beginnt „2032“ erst mit dem 5. Geburtstag, genügen 5 Monate vor der 3. Dosis (S. 66)", () => {
+    const doses = (third: ISODate) => [
+      shot("2032-01-01", "repevax", "year"),
+      ...repevax("2032-12-07", third),
+    ];
+    const at = (third: ISODate) =>
+      td(doses(third), "2033-06-01", person("2027-08-23"));
+    expect(at("2033-05-08").status).toBe("protected");
+    expect(at("2033-05-07").status).toBe("protected");
+    expect(at("2033-05-06")).toMatchObject({
+      status: "discuss",
+      reason: { cause: { kind: "last_gap" } },
+    });
+  });
+
   it("drei Einträge „2027“ sind eine vollständige Serie (S. 61)", () => {
     const doses = ["2027-01-01", "2027-01-01", "2027-01-01"].map((date) =>
       shot(date, "infanrix-hexa", "year"),

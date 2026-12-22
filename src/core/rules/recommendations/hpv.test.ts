@@ -500,6 +500,19 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
       expect(at("2043-05-06").status).toBe("discuss");
     });
 
+    it("liegt der ganze Zeitraum nach heute, bricht nichts ab und nichts schließt ab (FI)", () => {
+      // Die Uhr des Geräts geht falsch.
+      const at = (today: ISODate) => hpv(["2037-02-01", year("2038")], today);
+      expect(at("2037-08-01")).toMatchObject({ dose: { number: 2, of: 2 } });
+      expect(at("2037-12-31")).toMatchObject({ dose: { number: 2, of: 2 } });
+      expect(at("2038-01-01")).toMatchObject(complete);
+      // Beginn erst nach dem 18. Geburtstag, heute ist das Kind noch 17.
+      expect(hpv([year("2046")], "2045-01-10")).toMatchObject({
+        dose: { number: 2, of: 3 },
+        dueDate: "2046-03-01",
+      });
+    });
+
     it("Daten vor der Geburt stören die Rechnung nicht", () => {
       // „2027“ heißt ab der Geburt; mit keinem Tag bis heute zählen alle drei.
       expect(

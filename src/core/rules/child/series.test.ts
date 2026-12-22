@@ -655,6 +655,97 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
     );
   });
 
+  describe("die 1. Dosis kann erst an der Altersgrenze gewesen sein (S. 64 bis 66)", () => {
+    const born = (date: ISODate) => person(date);
+
+    it("5. Geburtstag: Danach genügen 5 Monate vor der letzten Dosis", () => {
+      // „2032“ ab dem Geburtstag am 23.08.; vom 07.12. an sind es 5 Monate.
+      const at = (last: ISODate) =>
+        series(
+          [year("2032"), "2032-12-07", last],
+          "2033-06-01",
+          born("2027-08-23"),
+        );
+      expect(at("2033-05-07")).toMatchObject({
+        ...closedOn("2033-05-07"),
+        start: "older",
+        given: 3,
+      });
+      expect(at("2033-05-06")).toMatchObject({
+        ...lastGap(6),
+        start: "toddler",
+      });
+    });
+
+    it("1. Geburtstag: Danach genügen 4 Wochen zwischen den ersten Dosen", () => {
+      // Vom 01.02. bis zum 28.03. sind es 55 Tage, vom 28.02. an 28.
+      const at = (second: ISODate) =>
+        series(
+          [ipv("2029-02-01", "month"), second, "2029-09-28"],
+          "2029-10-01",
+          born("2028-02-28"),
+        );
+      expect(at("2029-03-28")).toMatchObject({
+        ...closedOn("2029-09-28"),
+        start: "toddler",
+      });
+      expect(at("2029-03-27")).toMatchObject({ state: "open", given: 2 });
+    });
+
+    it("einen Tag nach dem Ende des Zeitraums gilt sie nicht", () => {
+      const five = (birthDate: ISODate) =>
+        series(
+          [year("2032"), "2033-02-01", "2033-07-01"],
+          "2033-07-10",
+          born(birthDate),
+        ).state;
+      expect(five("2027-12-31")).toBe("complete");
+      expect(five("2028-01-01")).toBe("unclear");
+      const one = (birthDate: ISODate) =>
+        series(
+          [ipv("2029-02-01", "month"), "2029-03-28", "2029-09-28"],
+          "2029-10-01",
+          born(birthDate),
+        ).state;
+      expect(one("2028-02-28")).toBe("complete");
+      expect(one("2028-03-01")).toBe("open");
+    });
+
+    it("der Termin rechnet weiter vom frühesten Tag (Entwurf, „Ungenaues Datum“)", () => {
+      expect(
+        series([year("2032"), "2032-12-07"], "2033-01-01", born("2027-08-23")),
+      ).toMatchObject({
+        ...open(3, 3, "2033-06-07", "2033-09-07"),
+        start: "toddler",
+      });
+    });
+
+    it("nach „Noch eine Dosis nötig“ schließt sie auch so nicht ab (S. 40)", () => {
+      const asked = answered("2033-05-08", { polio: "another" });
+      expect(
+        series(
+          [year("2032"), "2032-12-07", asked],
+          "2033-06-01",
+          born("2027-08-23"),
+        ),
+      ).toMatchObject({ state: "open", basis: "practice" });
+      // „07/2032“ bis zum 10.07. am 5. Geburtstag, „2032“ am 30.07., dann passen
+      // 5 Monate. Umgekehrt sind es zwischen den ersten beiden keine 4 Wochen.
+      const july = {
+        ...ipv("2032-07-01", "month"),
+        updatedAt: "2032-07-10T08:00:00.000Z",
+      };
+      const at = (entry: Vaccination) =>
+        series(
+          [year("2032"), entry, "2032-12-30"],
+          "2033-01-10",
+          born("2027-07-02"),
+        ).state;
+      expect(at(july)).toBe("complete");
+      expect(at({ ...july, practice: { polio: "another" } })).toBe("unclear");
+    });
+  });
+
   it("der Abschluss liegt frühestens nach dem langen Abstand", () => {
     expect(
       series([year("2027"), "2027-03-14", "2027-05-14"], "2028-01-01"),

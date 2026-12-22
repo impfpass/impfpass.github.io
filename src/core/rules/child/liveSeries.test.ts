@@ -425,6 +425,20 @@ describe.each<[string, Rule, string]>([
       );
     });
 
+    it("liegt der ganze Zeitraum nach heute, bricht nichts ab und nichts schließt ab (S. 27)", () => {
+      // Die Uhr des Geräts geht falsch. „2028“ gilt dann als 1. Dosis …
+      expect(at([year("2028")], "2027-11-20")).toMatchObject({
+        dose: { number: 2, of: 2 },
+        dueDate: "2028-04-14",
+      });
+      // … aber keine solche Dosis als 2.
+      const second = (today: ISODate) =>
+        at([...shots("2028-02-01"), year("2029")], today);
+      expect(second("2028-06-01").dose).toEqual({ number: 2, of: 2 });
+      expect(second("2028-12-31").dose).toEqual({ number: 2, of: 2 });
+      expect(second("2029-01-01")).toMatchObject(complete);
+    });
+
     // Der Abstand ist nur dann der Grund, wenn er sicher zu kurz war.
     it.each<[string, () => Vaccination[], object]>([
       // Mit 11 Monaten am 14.12. begonnen, wäre der 11.01. der erste Tag.

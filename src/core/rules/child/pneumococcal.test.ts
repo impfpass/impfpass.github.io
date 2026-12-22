@@ -681,6 +681,44 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       expect(recommended(doses).dueDate).toBe("2035-02-01");
   });
 
+  it("PCV20 und ein Eintrag ohne Impfstoff am selben Tag: PCV20 zählt (S. 17)", () => {
+    const both = [noProduct("2029-05-01"), shot("2029-05-01", "prevenar-20")];
+    for (const doses of [both, [...both].reverse()])
+      expect(pneumo(doses, "2029-06-01", illKid)).toMatchObject({
+        ...complete,
+        source: card.source,
+      });
+  });
+
+  it("eine Antwort der Praxis am anderen Eintrag des Tages geht dabei nicht verloren (S. 40)", () => {
+    const day = "2027-07-02";
+    const at = (free?: PracticeAnswer, pcv20?: PracticeAnswer) =>
+      pneumo(
+        [
+          {
+            ...noProduct(day),
+            ...(free && { practice: { pneumococcal: free } }),
+          },
+          {
+            ...shot(day, "prevenar-20"),
+            ...(pcv20 && { practice: { pneumococcal: pcv20 } }),
+          },
+        ],
+        "2027-08-01",
+      ).status;
+    expect(at()).toBe("soon");
+    expect(at("complete")).toBe("protected");
+    // Hat PCV20 eine eigene Antwort, gilt sie.
+    expect(at("complete", "another")).not.toBe("protected");
+  });
+
+  it("„2030“ schließt erst ab, wenn das Jahr begonnen hat (S. 17)", () => {
+    const at = (today: ISODate) =>
+      pneumo([shot("2030-01-01", "prevenar-20", "year")], today, illKid);
+    expect(at("2029-12-31")).toMatchObject(card);
+    expect(at("2030-01-01")).toMatchObject(complete);
+  });
+
   it("ist das Datum der entscheidenden Dosis ungenau, sagt das ein Hinweis (Entwurf, „Ungenaues Datum“)", () => {
     const at = (doses: Entry[]) =>
       pneumo(doses, "2029-02-01", illKid, "doctor_recommends");

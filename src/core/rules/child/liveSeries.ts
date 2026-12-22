@@ -10,6 +10,7 @@ import {
   gapPossible,
   limitToOrder,
   possibleOrders,
+  reaches,
   type Dose,
 } from "./doses";
 import { FOUR_WEEKS, primarySource } from "./series";
@@ -48,12 +49,10 @@ const startedEarly = (first: Dose, birthDate: ISODate) =>
 /** Ab diesem Tag zählt eine spätere Dosis als 2., je nach Alter bei der 1. */
 function secondCountsFrom(first: Dose, birthDate: ISODate): ISODate {
   const firstAge = addMonths(birthDate, FIRST_AGE);
-  const days: ISODate[] = [];
-  if (startedEarly(first, birthDate))
-    days.push(addMonths(birthDate, SECOND_AGE_EARLY));
-  if (first.to >= firstAge)
-    days.push(addInterval(laterOf(first.from, firstAge), FOUR_WEEKS));
-  return earlierOf(...days);
+  const late = addInterval(laterOf(first.from, firstAge), FOUR_WEEKS);
+  if (!startedEarly(first, birthDate)) return late;
+  const early = addMonths(birthDate, SECOND_AGE_EARLY);
+  return first.to >= firstAge ? earlierOf(early, late) : early;
 }
 
 /** Zählende Dosen, höchstens zwei, und die bis dahin nicht zählenden je Grund. */
@@ -87,7 +86,7 @@ function countLive(own: Dose[], birthDate: ISODate): LiveCount {
     const limited = limitToOrder(order);
     const [first] = limited;
     const day = secondCountsFrom(first, birthDate);
-    const second = limited.findIndex((dose, i) => i > 0 && dose.to >= day);
+    const second = limited.findIndex((dose, i) => i > 0 && reaches(dose, day));
     if (second > 0) {
       // Nach frühem Beginn schließt erst eine Dosis ab dem 1. Geburtstag ab.
       const early =

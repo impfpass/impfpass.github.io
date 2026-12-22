@@ -146,6 +146,13 @@ describe("meningococcalAcwyRule bei Kindern (S. 8 Tab. 1B, S. 29)", () => {
   });
 });
 
+describe("meningococcalAcwyRule bei falscher Uhr", () => {
+  it("liegt der ganze Zeitraum nach heute, schützt die Dosis noch nicht (S. 29)", () => {
+    expect(acwy([year("2041")], "2040-12-31").status).toBe("due");
+    expect(acwy([year("2041")], "2041-01-01")).toMatchObject(complete);
+  });
+});
+
 describe("meningococcalAcwyRule bei chronischer Erkrankung unter 12 Jahren (S. 16 Tab. 2, S. 29)", () => {
   const INDICATION = {
     page: 16,

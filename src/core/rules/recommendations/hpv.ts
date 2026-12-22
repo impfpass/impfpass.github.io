@@ -8,6 +8,7 @@ import {
   limitToOrder,
   NO_DOSES,
   possibleOrders,
+  reaches,
   type Count,
   type Dose,
 } from "../child/doses";
@@ -53,7 +54,7 @@ function closes(count: Count, dose: Dose, twoDoses: boolean): boolean {
   if (answer) return answer === "complete";
   if (count.counted === 0 || (count.counted === 1 && !twoDoses)) return false;
   const months = count.counted === 1 ? TWO_DOSE_GAP : CLOSING_GAP;
-  return dose.to >= addMonths(count.last, months);
+  return reaches(dose, addMonths(count.last, months));
 }
 
 /** Wie die Serie in dieser Reihenfolge stehen kann. */

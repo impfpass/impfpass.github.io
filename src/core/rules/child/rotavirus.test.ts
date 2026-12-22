@@ -583,6 +583,18 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
       expect(at(doses("2027-03-26"), "2027-05-01")).toMatchObject(complete);
     });
 
+    it("zwei im selben Monat mit verschiedenem Impfstoff zählen in beiden Reihenfolgen (S. 34)", () => {
+      // Rotarix am 30.03. und RotaTeq am 31.03., umgekehrt wäre es gemischt.
+      const both = [month("2027-03", "rotateq"), month("2027-03", "rotarix")];
+      for (const march of [both, [...both].reverse()]) {
+        const doses = (first: ISODate) => [...rotarix(first), ...march];
+        expect(at(doses("2027-03-02"), "2027-05-01")).toMatchObject(complete);
+        expect(at(doses("2027-03-03"), "2027-05-01")).toMatchObject(
+          unclear("rotavirus_mixed"),
+        );
+      }
+    });
+
     it("eine ungenaue Dosis kann zwischen zwei genauen gelegen haben (S. 34)", () => {
       // 14.01., 11.02., 11.03.: Vor dem 14.01. passen keine 4 Wochen, nach dem
       // 11.03. sind sie noch nicht um.

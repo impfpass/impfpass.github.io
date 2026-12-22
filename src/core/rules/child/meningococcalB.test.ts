@@ -638,6 +638,28 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
     );
   });
 
+  it("vollständig, wenn die 1. Dosis ab dem 2. Geburtstag gewesen sein kann (S. 28)", () => {
+    const at = (born: ISODate, entries: Entry[]) =>
+      menB(entries, "2029-12-10", person(born));
+    // Geburtstag am 19.10., 4 Wochen später ist der 16.11.
+    const october = (second: ISODate) =>
+      at("2027-10-19", [month("2029-10"), second]);
+    expect(october("2029-11-24")).toMatchObject({ ...complete, notes });
+    expect(october("2029-11-16")).toMatchObject(complete);
+    expect(october("2029-11-15").status).not.toBe("protected");
+    // Der Geburtstag am letzten Tag des Zeitraums und einen Tag danach
+    const doses = () => [month("2029-10"), "2029-11-28"];
+    expect(at("2027-10-31", doses())).toMatchObject(complete);
+    expect(at("2027-11-01", doses())).toMatchObject({
+      dose: { number: 3, of: 3 },
+    });
+    // Vor dem 10.10. liegt „2029“ in jedem Fall vor dem Geburtstag, danach war
+    // der 10.10. die 1. Dosis.
+    expect(
+      at("2027-10-19", [year("2029"), "2029-10-10", "2029-11-20"]).status,
+    ).not.toBe("protected");
+  });
+
   it("geplant wird vom frühesten möglichen Tag (Entwurf, „Ungenaues Datum“)", () => {
     expect(menB(["2028-03-01", month("2028-05")], "2028-06-10")).toMatchObject({
       ...open(3, 3, "2029-05-01", "2030-05-01"),

@@ -34,7 +34,7 @@ function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
 
 /**
  * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
- * `prefer` gilt, sonst der erste.
+ * `prefer` gilt, sonst der erste. Antworten der Praxis am ersten bleiben erhalten.
  */
 function onePerDay(
   vaccinations: Vaccination[],
@@ -44,11 +44,20 @@ function onePerDay(
   for (const v of vaccinations) {
     if (v.datePrecision !== "day") continue;
     const other = chosen.get(v.date);
-    if (!other || (prefer(v) && !prefer(other))) chosen.set(v.date, v);
+    if (!other) chosen.set(v.date, v);
+    else if (prefer(v) && !prefer(other))
+      chosen.set(
+        v.date,
+        other.practice
+          ? { ...v, practice: { ...other.practice, ...v.practice } }
+          : v,
+      );
   }
-  return vaccinations.filter(
-    (v) => v.datePrecision !== "day" || chosen.get(v.date) === v,
-  );
+  return vaccinations.flatMap((v) => {
+    if (v.datePrecision !== "day") return [v];
+    const kept = chosen.get(v.date);
+    return kept?.id === v.id ? [kept] : [];
+  });
 }
 
 /** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
@@ -82,8 +91,6 @@ const MAX_ORDERS = 24;
 
 const dayAfter = (day: ISODate) => addDays(day, 1);
 
-const sameRange = (a: Dose, b: Dose) => a.from === b.from && a.to === b.to;
-
 /**
  * Die Reihenfolge, in der jede Dosis so spät wie möglich liegt. Null heißt, dass
  * in keiner Reihenfolge jede ihren eigenen Tag hat.
@@ -111,7 +118,17 @@ function latestOrder(doses: Dose[]): Dose[] | null {
  * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
  * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
  */
-export function possibleOrders(doses: Dose[]): Dose[][] {
+export function possibleOrders(
+  doses: Dose[],
+  opts: {
+    /** Bei verschiedenem Impfstoff zählt auch die Folge gleicher Zeiträume. */
+    byProduct?: boolean;
+  } = {},
+): Dose[][] {
+  const interchangeable = (a: Dose, b: Dose) =>
+    a.from === b.from &&
+    a.to === b.to &&
+    (!opts.byProduct || a.v.productId === b.v.productId);
   const latest = latestOrder(doses);
   if (!latest) return [doses];
   const orders: Dose[][] = [];
@@ -119,8 +136,8 @@ export function possibleOrders(doses: Dose[]): Dose[][] {
     if (rest.length === 0) orders.push(order);
     for (const [i, dose] of rest.entries()) {
       if (orders.length > MAX_ORDERS) return;
-      // Mit gleichem Zeitraum sind sie austauschbar.
-      if (rest.slice(0, i).some((other) => sameRange(other, dose))) continue;
+      if (rest.slice(0, i).some((other) => interchangeable(other, dose)))
+        continue;
       const others = rest.toSpliced(i, 1);
       const day = laterOf(dose.from, earliest);
       if (day <= dose.to && others.every((other) => other.to > day))
@@ -205,6 +222,14 @@ export function countNext(counts: Count[], dose: Dose, min: Interval): Count[] {
           .slice(0, i)
           .some((b) => b.last <= a.last && b.lastCounted <= a.lastCounted),
     );
+}
+
+/**
+ * Kann die Dosis an diesem Tag oder danach gewesen sein? Geht die Uhr falsch,
+ * liegt `from` nach `to`, dann nie.
+ */
+export function reaches(dose: Dose, day: ISODate): boolean {
+  return laterOf(dose.from, day) <= dose.to;
 }
 
 /** Kann `next` mindestens diesen Abstand nach `previous` gekommen sein? */

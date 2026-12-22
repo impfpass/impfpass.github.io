@@ -200,10 +200,32 @@ function dosesNeeded(
   return rowFor(start, preterm, planOf(opts)).steps.length;
 }
 
+/** Ab diesen Tagen gilt bei Beginn die Zeile „toddler“ und „older“. */
+const startLimits = (birthDate: ISODate, plan: SeriesPlan) => [
+  addYears(birthDate, 1),
+  addInterval(birthDate, plan.olderFromAge ?? { years: 5 }),
+];
+
 function startOf(date: ISODate, birthDate: ISODate, plan: SeriesPlan): Start {
-  if (date < addYears(birthDate, 1)) return "infant";
-  const older = addInterval(birthDate, plan.olderFromAge ?? { years: 5 });
+  const [toddler, older] = startLimits(birthDate, plan);
+  if (date < toddler) return "infant";
   return date < older ? "toddler" : "older";
+}
+
+/**
+ * Dieselbe Reihenfolge mit der 1. Dosis erst an einer dieser Altersgrenzen, wenn
+ * sie dort gewesen sein kann. Danach genügen weniger Dosen oder kürzere Abstände.
+ */
+function laterStarts(
+  order: Dose[],
+  birthDate: ISODate,
+  plan: SeriesPlan,
+): Dose[][] {
+  const first = limitToOrder(order).at(0);
+  if (!first) return [];
+  return startLimits(birthDate, plan)
+    .filter((day) => first.from < day && day <= first.to)
+    .map((day) => [{ ...first, from: day }, ...order.slice(1)]);
 }
 
 function isPreterm(ctx: RuleContext, opts: PrimaryOptions): boolean {
@@ -380,6 +402,20 @@ function nextDose(
   };
 }
 
+type ClosedWalk = Walk & { closing: Dose };
+
+/**
+ * Der früheste Abschluss, sonst schlösse bei einem ungenauen Datum erst die
+ * Auffrischung Jahre später ab.
+ */
+function earliestClosing(walks: Walk[]): ClosedWalk | null {
+  let earliest: ClosedWalk | null = null;
+  for (const { closing, ...walked } of walks)
+    if (closing && (!earliest || closing.from < earliest.closing.from))
+      earliest = { ...walked, closing };
+  return earliest;
+}
+
 /** Grundimmunisierung: Welche Dosen zählen, welche schließt ab, was fehlt? */
 export function primarySeries(
   doses: Dose[],
@@ -395,21 +431,21 @@ export function primarySeries(
   // Dosis fehlt, schließt auch keine andere Reihenfolge die Serie ab.
   const orders = doses.some(saysAnother) ? [doses] : possibleOrders(doses);
   const walks = orders.map((order) => walk(order, ctx, opts));
-  // Es gilt der früheste Abschluss, sonst schlösse bei einem ungenauen Datum
-  // erst die Auffrischung Jahre später ab.
-  let complete: Extract<PrimaryState, { state: "complete" }> | null = null;
-  for (const { closing, start, given, notCounted } of walks) {
-    if (closing && (!complete || closing.from < complete.closing.from))
-      complete = {
-        start,
-        given,
-        notCounted,
-        preterm,
-        state: "complete",
-        closing,
-      };
+  // Der früheste Tag der 1. Dosis bestimmt die Zeile der Tabelle. Vollständig ist
+  // die Serie aber auch, wenn sie es bei einem späteren Beginn wäre.
+  const complete =
+    earliestClosing(walks) ??
+    earliestClosing(
+      orders
+        .flatMap((order) =>
+          laterStarts(order, ctx.person.birthDate, planOf(opts)),
+        )
+        .map((order) => walk(order, ctx, opts)),
+    );
+  if (complete) {
+    const { start, given, notCounted, closing } = complete;
+    return { start, given, notCounted, preterm, state: "complete", closing };
   }
-  if (complete) return complete;
 
   // Ohne Abschluss gilt die Reihenfolge, in der die meisten Dosen zählen, bei
   // gleich vielen die eingetragene.

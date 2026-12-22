@@ -7,7 +7,7 @@ import {
   pneumococcalRule,
 } from "../recommendations/pneumococcal";
 import type { Rule, RuleContext, RuleResult } from "../types";
-import { childDoses, doseNotes, type Dose } from "./doses";
+import { childDoses, doseNotes, reaches, type Dose } from "./doses";
 import {
   CLOSING,
   EIGHT_WEEKS,
@@ -72,14 +72,19 @@ const PPSV23 = "pneumovax-23";
 
 /** PPSV23 gehört nie zur Serie, es ist erst ab 2 Jahren zugelassen (S. 70 Tab. 12). */
 const seriesDoses = (ctx: RuleContext) =>
-  childDoses(ctx, "pneumococcal", { exclude: [PPSV23] });
+  childDoses(ctx, "pneumococcal", {
+    exclude: [PPSV23],
+    // Ab 2 Jahren genügt PCV20, ein Eintrag ohne Impfstoff nicht.
+    prefer: (v) => hasPcv20([v]),
+  });
 
 /** Eine Dosis PCV20 genügt ab 2 Jahren, davor nur in einer vollständigen Serie. */
 function closedByPcv20(ctx: RuleContext): boolean {
   const birthday = secondBirthday(ctx);
   const doses = seriesDoses(ctx);
   const isPcv20 = (dose: Dose) => hasPcv20([dose.v]);
-  if (doses.some((dose) => isPcv20(dose) && dose.to >= birthday)) return true;
+  if (doses.some((dose) => isPcv20(dose) && reaches(dose, birthday)))
+    return true;
   // Die Serie des Babys endet am Tag vor dem Geburtstag, auch ungenaue Einträge.
   const lastDay = addDays(birthday, -1);
   const asBaby = doses
