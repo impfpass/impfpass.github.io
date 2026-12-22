@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, Vaccination } from "@/core/model";
 import { tbeRule } from "@/core/rules/recommendations/tbe";
+import type { Note } from "@/core/rules/types";
 import { freeShot, person, run, shot } from "@/test/rules";
 import { childTbeRule } from "./tbe";
 
@@ -16,6 +17,8 @@ const at = (
 
 const fsmeImmun = (...dates: ISODate[]) =>
   dates.map((d) => shot(d, "fsme-immun"));
+const year = (y: string) => shot(`${y}-01-01`, "fsme-immun", "year");
+const month = (m: string) => shot(`${m}-01`, "fsme-immun", "month");
 const encepur = (...dates: ISODate[]) => dates.map((d) => shot(d, "encepur"));
 
 const JUNIOR = {
@@ -32,6 +35,7 @@ const ENCEPUR_KINDER = {
   page: null,
   url: "https://www.fachinfo.de/fi/pdf/005372/encepur-kinder",
 };
+const imprecise: Note[] = [{ kind: "imprecise" }];
 const ADULT_FSME_IMMUN = "Fachinformation FSME-IMMUN 0,5 ml Erwachsene";
 const ADULT_ENCEPUR = "Fachinformation Encepur Erwachsene";
 
@@ -170,28 +174,41 @@ describe("childTbeRule (S. 11 Tab. 2, S. 22, S. 69 Tab. 12: ab 1 Jahr)", () => {
   });
 
   it("dieselben Termine wie bei Erwachsenen, auch mit ungenauem Datum", () => {
-    const histories: Vaccination[][] = [
-      fsmeImmun("2031-03-01"),
-      fsmeImmun("2031-03-01", "2031-04-15", "2032-02-01", "2035-02-01"),
-      encepur("2038-03-01", "2039-03-15"),
-      [...encepur("2031-03-01"), ...fsmeImmun("2031-04-01")],
-      [shot("2031-01-01", "fsme-immun", "year")],
-      [shot("2031-01-01", "encepur", "year"), ...encepur("2032-05-01")],
-      [shot("2031-03-01", "fsme-immun", "month"), ...fsmeImmun("2031-05-01")],
+    const histories: [Vaccination[], Note[]?][] = [
+      [fsmeImmun("2031-03-01")],
+      [fsmeImmun("2031-03-01", "2031-04-15", "2032-02-01", "2035-02-01")],
+      [encepur("2038-03-01", "2039-03-15")],
+      [[...encepur("2031-03-01"), ...fsmeImmun("2031-04-01")]],
+      [[year("2031")], imprecise],
+      [[shot("2031-01-01", "encepur", "year"), ...encepur("2032-05-01")]],
+      [[month("2031-03"), ...fsmeImmun("2031-05-01")]],
     ];
-    for (const vaccinations of histories)
+    for (const [vaccinations, notes] of histories)
       for (const today of ["2039-03-20", "2043-02-01", "2045-01-13"]) {
         const adult = run(tbeRule, { person: kid, vaccinations, today });
         const child = at(vaccinations, today);
-        const { status, dueDate, latestDate, dose, timing, reason } = adult;
-        expect(child).toMatchObject({
-          status,
-          dueDate,
-          latestDate,
-          dose,
-          timing,
-          reason,
-        });
+        // Eigene Tests haben nur die Quelle und der Tag, ab dem es überfällig ist.
+        const { source, overdueFrom } = child;
+        expect(child).toEqual({ ...adult, source, overdueFrom, notes });
       }
+  });
+
+  it("hängt der Termin an einem ungenauen Datum, steht ein Hinweis dabei (Entwurf, Ungenaues Datum)", () => {
+    expect(at([year("2031")], "2031-04-02")).toEqual({
+      status: "overdue",
+      ...next(2, "2031-02-01", "2031-04-01"),
+      overdueFrom: "2031-04-02",
+      source: JUNIOR,
+      notes: imprecise,
+    });
+    // „03/2031“ kann die letzte Dosis sein, solange die genaue nicht später war.
+    const notes = (...v: Vaccination[]) => at(v, "2032-06-01").notes;
+    expect(notes(month("2031-03"), ...fsmeImmun("2031-03-31"))).toEqual(
+      imprecise,
+    );
+    expect(notes(month("2031-03"), ...fsmeImmun("2031-04-01"))).toBeUndefined();
+    expect(notes(...fsmeImmun("2031-03-01"), month("2031-04"))).toEqual(
+      imprecise,
+    );
   });
 });

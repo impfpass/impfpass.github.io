@@ -1,6 +1,5 @@
 import { addDays, addYears } from "../../dates";
 import type { ISODate } from "../../model";
-import { dosesOf } from "../helpers";
 import {
   FI_ENCEPUR,
   FI_ENCEPUR_KINDER,
@@ -9,7 +8,8 @@ import {
 } from "../recommendations/fachinfo";
 import { tbeRule } from "../recommendations/tbe";
 import type { Rule, RuleContext, RuleResult, SourceRef } from "../types";
-import { childStatus, NOT_APPLICABLE } from "./status";
+import { childDoses, doseNotes } from "./doses";
+import { childStatus, NOT_APPLICABLE, withNotes } from "./status";
 
 /** Zugelassen ab diesem Alter (S. 69, Tab. 12). */
 const FROM_AGE = 1;
@@ -52,11 +52,15 @@ export const childTbeRule: Rule = {
     if (ctx.today < addYears(birthDate, FROM_AGE)) return NOT_APPLICABLE;
     const result = tbeRule.evaluate(ctx);
     if (result.status === "not_applicable") return result;
-    const last = dosesOf(ctx.vaccinations, "tbe").at(-1);
+    const doses = childDoses(ctx, "tbe");
+    const lastDate = doses.at(-1)?.v.date;
+    // Der Termin zählt ab der letzten Dosis. Kann es eine ungenaue gewesen sein?
+    const deciding = doses.filter((dose) => lastDate && dose.to >= lastDate);
     return {
       ...result,
       ...childDates(result, ctx),
-      source: childSource(result.source, last?.date, birthDate),
+      source: childSource(result.source, lastDate, birthDate),
+      ...withNotes(doseNotes(deciding, 0)),
     };
   },
 };

@@ -228,6 +228,37 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
         notes,
       });
     });
+
+    it("war das Kind bei einer Dosis sicher 9, dann auch bei der ersten (S. 14)", () => {
+      const twice = [{ kind: "not_counted", count: 1 }, ...notes];
+      expect(at(["2037-01-05", month("2037-01")], "2037-02-10")).toEqual({
+        ...second("due", "2037-02-02", 2036),
+        notes: twice,
+      });
+      expect(at(["2037-01-05", year("2037")], "2037-01-25")).toEqual({
+        ...second("soon", "2037-02-02", 2036),
+        notes: twice,
+      });
+      // Am 13.01.2037 noch 9, am 14.01.2037 kann es bei beiden schon 10 sein.
+      expect(at(["2037-01-13", month("2037-01")], "2037-02-10")).toEqual({
+        ...second("due", "2037-02-10", 2036),
+        notes: twice,
+      });
+      expect(at(["2037-01-14", month("2037-01")], "2037-02-10")).toEqual(
+        season("protected", "2037-09-01", "2036/37"),
+      );
+    });
+
+    it("die erste Saison richtet sich nach der Dosis, die sicher früher war", () => {
+      // Am 10.07. lief noch die alte Saison, ab 15.07. zählt es für die neue.
+      const result = run(childInfluenzaRule, {
+        person: withAnimals,
+        vaccinations: [flu("2036-07-10"), month("2036-07")],
+        today: "2036-08-12",
+        seasonDay: "08-15",
+      });
+      expect(result).toEqual(season("protected", "2037-08-15", "2036/37"));
+    });
   });
 
   describe("Arbeit mit Patienten zählt ab 15 Jahren (S. 15; Entwurf)", () => {
