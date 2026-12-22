@@ -1,5 +1,6 @@
 import { addDays, addYears } from "../../dates";
 import type { DiseaseId } from "../../model";
+import { ADULT_AGE } from "../ages";
 import { ageReached, childDoses } from "../child/doses";
 import {
   afterDoctor,
@@ -25,7 +26,6 @@ export const MENINGOCOCCAL_INDICATION = eb4(
 const FROM_AGE = 12;
 const OVERDUE_AGE = 15;
 const UNTIL_AGE = 25;
-const ADULT_AGE = 18;
 
 /** Nur eine Dosis ab dem 12. Geburtstag zählt, „unabhängig vom Impfstatus“ (S. 29). */
 function openResult(ctx: RuleContext): RuleResult {

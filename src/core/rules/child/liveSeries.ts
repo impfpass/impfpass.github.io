@@ -5,6 +5,7 @@ import { eb4 } from "../recommendations/eb4";
 import type { Note, RuleContext, RuleResult } from "../types";
 import {
   ageReached,
+  doseNotes,
   gapAfter,
   gapPossible,
   limitToOrder,
@@ -131,25 +132,26 @@ function datesByPlan(
   };
 }
 
-const isImprecise = (dose: Dose) => dose.v.datePrecision !== "day";
-
-/** Verschiebt den Termin, bis 4 Wochen seit den anderen Lebendimpfungen um sind (S. 40). */
+/**
+ * Verschiebt den Termin, bis 4 Wochen seit den anderen Lebendimpfungen um sind
+ * (S. 40). `after` sind die Dosen, von denen er dann abhängt.
+ */
 function afterOthers(
   dates: { due: ISODate; overdueFrom: ISODate },
   others: Dose[],
   isFirst: boolean,
-): { due: ISODate; overdueFrom: ISODate; imprecise: boolean } {
-  if (others.length === 0) return { ...dates, imprecise: false };
+): { due: ISODate; overdueFrom: ISODate; after: Dose[] } {
+  if (others.length === 0) return { ...dates, after: [] };
   const last = latestFrom(others);
   const due = addInterval(last, FOUR_WEEKS);
-  if (due <= dates.due) return { ...dates, imprecise: false };
+  if (due <= dates.due) return { ...dates, after: [] };
   return {
     due,
     overdueFrom: laterOf(
       dates.overdueFrom,
       isFirst ? addMonths(due, 1) : addDays(due, 14),
     ),
-    imprecise: others.some((dose) => dose.from === last && isImprecise(dose)),
+    after: others.filter((dose) => dose.from === last),
   };
 }
 
@@ -182,14 +184,16 @@ export function liveSeries(
           !first,
         );
 
-  const notes: Note[] = [{ kind: "mmr_varicella_gap" }];
-  if (tooSoon > 0) notes.push({ kind: "not_counted", count: tooSoon });
-  if (tooYoung > 0)
-    notes.push({ kind: "not_counted", count: tooYoung, because: "age" });
-  if (counted.some((dose) => other.some((o) => isTooClose(o, dose))))
-    notes.push({ kind: "too_close", other: opts.other });
-  if (own.some(isImprecise) || next?.imprecise)
-    notes.push({ kind: "imprecise" });
+  const tooClose = counted.some((dose) =>
+    other.some((o) => isTooClose(o, dose)),
+  );
+  const notes: Note[] = [
+    { kind: "mmr_varicella_gap" },
+    ...doseNotes([...own, ...(next?.after ?? [])], tooSoon, {
+      tooYoung,
+      others: tooClose ? [{ kind: "too_close", other: opts.other }] : [],
+    }),
+  ];
   if (!next) return complete(undefined, { notes });
 
   const given = counted.length;

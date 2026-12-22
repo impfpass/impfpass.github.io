@@ -15,6 +15,11 @@ const year = (y: string) => shot(`${y}-01-01`, "nimenrix", "year");
 const month = (m: string) => shot(`${m}-01`, "nimenrix", "month");
 const menC = (date: ISODate) => shot(date, "menjugate");
 
+const pick = ({ productId, diseases }: Vaccination) => ({
+  productId,
+  diseases,
+});
+
 const acwy = (
   entries: Entry[],
   today: ISODate,
@@ -235,11 +240,6 @@ describe("meningococcalAcwyRule bei chronischer Erkrankung unter 12 Jahren (S. 1
         ).status,
       ).toBe("due");
   });
-});
-
-const pick = ({ productId, diseases }: Vaccination) => ({
-  productId,
-  diseases,
 });
 
 describe("meningococcalAcwyRule bei Erwachsenen (S. 16 Tab. 2, S. 29)", () => {

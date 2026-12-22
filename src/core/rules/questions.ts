@@ -1,10 +1,10 @@
 import { addYears } from "../dates";
 import type { Decision, ISODate, Person, Vaccination } from "../model";
+import { ADULT_AGE } from "./ages";
 import { dosesOf } from "./helpers";
 
 /** Kinder-Impfstoffe gibt es ab 1 Jahr (S. 69, Tab. 12); vorher fragt niemand danach. */
 const ASK_FROM_AGE = 1;
-const ADULT_AGE = 18;
 
 /**
  * Einmal nachfragen, wenn FSME-Impfungen eingetragen sind, die Frage aber nicht

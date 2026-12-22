@@ -11,7 +11,13 @@ import type {
   SourceRef,
   UnclearCause,
 } from "../types";
-import { gapPossible, limitToOrder, possibleOrders, type Dose } from "./doses";
+import {
+  doseNotes,
+  gapPossible,
+  limitToOrder,
+  possibleOrders,
+  type Dose,
+} from "./doses";
 import {
   childStatus,
   earlierOf,
@@ -132,7 +138,7 @@ export const SIX_MONTHS: ClosingGap = { months: 6, source: GAP_SOURCE };
 const FIVE_MONTHS: ClosingGap = { months: 5, source: GAP_SOURCE };
 
 /** Tab. 1A (S. 8) und Tab. 11A bis 11D (S. 64 bis 67). */
-const PRIMARY_PLAN: SeriesPlan = {
+export const PRIMARY_PLAN: SeriesPlan = {
   rows: {
     infant: {
       steps: [FIRST, { age: 4, gap: { months: 2 } }, CLOSING],
@@ -466,13 +472,9 @@ export function primaryNotes(
   s: PrimaryState,
   opts: PrimaryOptions,
 ): Note[] {
-  const notes: Note[] = [];
-  if (s.notCounted > 0)
-    notes.push({ kind: "not_counted", count: s.notCounted });
-  if (maybePreterm(doses, ctx, opts)) notes.push({ kind: "maybe_preterm" });
-  if (doses.some((dose) => dose.v.datePrecision !== "day"))
-    notes.push({ kind: "imprecise" });
-  return notes;
+  return doseNotes(doses, s.notCounted, {
+    others: maybePreterm(doses, ctx, opts) ? [{ kind: "maybe_preterm" }] : [],
+  });
 }
 
 /** Die Tabelle, nach der die App eine Serie mit diesem Beginn weiterführt. */
@@ -516,7 +518,7 @@ export function openPrimary(
   ctx: RuleContext,
   notes: Note[],
   source: SourceRef,
-  plan: SeriesPlan = PRIMARY_PLAN,
+  plan: SeriesPlan,
 ): RuleResult {
   return {
     status: childStatus(s.due, s.overdueFrom, ctx),

@@ -6,6 +6,7 @@ import {
   ageReached,
   childDoses,
   countDoses,
+  doseNotes,
   gapAfter,
   gapPossible,
   limitToOrder,
@@ -255,5 +256,26 @@ describe("countDoses (S. 61)", () => {
     const same = polio([ipv("2027-03-14"), ipv("2027-03-14")]);
     expect(countDoses(same, { days: 56 }).counted).toHaveLength(1);
     expect(countDoses(same, { days: 56 }).notCounted).toHaveLength(0);
+  });
+});
+
+describe("doseNotes (Entwurf, „Welche Dosen zählen“ und „Ungenaues Datum“)", () => {
+  const exact = polio([ipv("2027-03-14")]);
+
+  it("ohne Anlass gibt es keinen Hinweis", () => {
+    expect(doseNotes([], 0)).toEqual([]);
+    expect(doseNotes(exact, 0)).toEqual([]);
+  });
+
+  it("erst die nicht zählenden je Grund, dann die übrigen, zuletzt die ungenauen Daten", () => {
+    const doses = [...exact, ...polio([ipv("2027-05-01", "month")])];
+    expect(
+      doseNotes(doses, 2, { tooYoung: 1, others: [{ kind: "spleen" }] }),
+    ).toEqual([
+      { kind: "not_counted", count: 2 },
+      { kind: "not_counted", count: 1, because: "age" },
+      { kind: "spleen" },
+      { kind: "imprecise" },
+    ]);
   });
 });

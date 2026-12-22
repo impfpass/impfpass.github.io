@@ -7,7 +7,7 @@ import {
   pneumococcalRule,
 } from "../recommendations/pneumococcal";
 import type { Rule, RuleContext, RuleResult } from "../types";
-import { childDoses, type Dose } from "./doses";
+import { childDoses, doseNotes, type Dose } from "./doses";
 import {
   CLOSING,
   EIGHT_WEEKS,
@@ -19,7 +19,7 @@ import {
   type PlanRow,
   type PrimaryOptions,
 } from "./series";
-import { complete, earlierOf, withNotes } from "./status";
+import { complete, DISCUSS_CHRONIC, earlierOf, withNotes } from "./status";
 
 const INDICATION_SOURCE = eb4(17, "Tab. 2, Pneumokokken, Kategorie I");
 
@@ -109,11 +109,10 @@ function recommendedResult(ctx: RuleContext): RuleResult {
   const after = latest
     ? { lastDate: latest.dose.from, intervalYears: latest.years }
     : null;
-  const imprecise = latest && latest.dose.v.datePrecision !== "day";
   return {
     ...doctorRecommends(ctx, after, INDICATION_SOURCE),
     overdueFrom: null,
-    ...withNotes(imprecise ? [{ kind: "imprecise" }] : []),
+    ...withNotes(doseNotes(latest ? [latest.dose] : [], 0)),
   };
 }
 
@@ -121,15 +120,7 @@ function recommendedResult(ctx: RuleContext): RuleResult {
 function indicationResult(ctx: RuleContext): RuleResult {
   if (closedByPcv20(ctx)) return complete(INDICATION_SOURCE);
   if (ctx.decision?.kind === "doctor_recommends") return recommendedResult(ctx);
-  return {
-    status: "discuss",
-    dueDate: null,
-    latestDate: null,
-    dose: null,
-    timing: "normal",
-    reason: { kind: "discuss", topic: "chronic", normalAge: null },
-    source: INDICATION_SOURCE,
-  };
+  return { ...DISCUSS_CHRONIC, source: INDICATION_SOURCE };
 }
 
 function hasIndication(ctx: RuleContext): boolean {

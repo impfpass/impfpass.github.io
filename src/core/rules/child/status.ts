@@ -104,11 +104,11 @@ export function unclear(
 }
 
 /** Karte bei chronischer Erkrankung, wenn es kein Regelalter gibt. */
-export const DISCUSS_CHRONIC: RuleResult = {
+export const DISCUSS_CHRONIC = {
   ...NO_DATES,
   status: "discuss",
   reason: { kind: "discuss", topic: "chronic", normalAge: null },
-};
+} as const satisfies RuleResult;
 
 /**
  * Die Praxis empfiehlt eine Impfung, bei der die Zahl der Dosen von der

@@ -1,4 +1,6 @@
+import { addYears } from "../../dates";
 import type { ISODate, Vaccination } from "../../model";
+import { JOB_FROM_AGE } from "../ages";
 import { addInterval, type Interval } from "../helpers";
 import { countsFrom, seasonOf, seasonResult } from "../season";
 import type { RuleContext, RuleResult, SourceRef } from "../types";
@@ -7,8 +9,6 @@ import { DISCUSS_CHRONIC, laterOf, NOT_APPLICABLE, withNotes } from "./status";
 
 /** Ab diesem Alter empfohlen (Grippe S. 14, COVID-19 Epid Bull 28/2026, S. 5). */
 const FROM_AGE: Interval = { months: 6 };
-/** Vorher zählen Angaben zum Beruf nicht, auch wenn sie gespeichert sind. */
-const JOB_FROM_AGE: Interval = { years: 15 };
 
 /**
  * Frühester Tag der Dosis in der spätesten Saison, in die sie fallen kann. Ein
@@ -39,7 +39,7 @@ export function childSeasonResult(
   if (today < from) return NOT_APPLICABLE;
 
   const byJob =
-    job.patients && today >= addInterval(person.birthDate, JOB_FROM_AGE);
+    job.patients && today >= addYears(person.birthDate, JOB_FROM_AGE);
   if (byJob || opts.indicated || decision?.kind === "doctor_recommends") {
     const dated: Vaccination[] = doses.map((dose) => ({
       ...dose.v,

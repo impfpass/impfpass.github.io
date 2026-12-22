@@ -7,11 +7,12 @@ import type {
 } from "@/core/model";
 import { person, shot } from "@/test/rules";
 import { eb4 } from "../recommendations/eb4";
-import type { RuleContext } from "../types";
+import type { Note, RuleContext } from "../types";
 import { childDoses } from "./doses";
 import {
   maybePreterm,
   openPrimary,
+  PRIMARY_PLAN,
   primaryNotes,
   primaryResult,
   primarySeries,
@@ -964,7 +965,7 @@ describe("openPrimary (S. 8 Tab. 1A, S. 64 bis 67)", () => {
   };
   const result = (entries: Entry[], today: ISODate, who = kid) => {
     const { s, ctx } = openState(entries, today, who);
-    return openPrimary(s, ctx, [], SOURCE);
+    return openPrimary(s, ctx, [], SOURCE, PRIMARY_PLAN);
   };
 
   it("nennt Termin, Dosis und Plan", () => {
@@ -1018,8 +1019,10 @@ describe("openPrimary (S. 8 Tab. 1A, S. 64 bis 67)", () => {
 
   it("Hinweise stehen nur da, wenn es welche gibt", () => {
     const { s, ctx } = openState(["2027-03-14"], "2027-04-01");
-    expect(openPrimary(s, ctx, [], SOURCE)).not.toHaveProperty("notes");
-    expect(openPrimary(s, ctx, [{ kind: "imprecise" }], SOURCE).notes).toEqual([
+    const notesOf = (notes: Note[]) =>
+      openPrimary(s, ctx, notes, SOURCE, PRIMARY_PLAN);
+    expect(notesOf([])).not.toHaveProperty("notes");
+    expect(notesOf([{ kind: "imprecise" }]).notes).toEqual([
       { kind: "imprecise" },
     ]);
   });

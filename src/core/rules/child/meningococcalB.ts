@@ -17,7 +17,7 @@ import {
   type PrimaryState,
   type Step,
 } from "./series";
-import { afterDoctor, complete, withNotes } from "./status";
+import { afterDoctor, complete, DISCUSS_CHRONIC, withNotes } from "./status";
 
 const DISEASES: DiseaseId[] = ["meningococcal_b"];
 
@@ -87,15 +87,7 @@ function afterWindow(ctx: RuleContext, result: RuleResult): RuleResult {
     ctx.decision?.kind === "doctor_not_applicable"
   )
     return result;
-  return {
-    status: "discuss",
-    dueDate: null,
-    latestDate: null,
-    dose: null,
-    timing: "normal",
-    reason: { kind: "discuss", topic: "chronic", normalAge: null },
-    source: MENINGOCOCCAL_INDICATION,
-  };
+  return { ...DISCUSS_CHRONIC, source: MENINGOCOCCAL_INDICATION };
 }
 
 export const childMeningococcalBRule: Rule = {

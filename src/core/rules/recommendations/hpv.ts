@@ -1,5 +1,6 @@
 import { addMonths, addYears } from "../../dates";
 import type { ISODate } from "../../model";
+import { ADULT_AGE } from "../ages";
 import {
   childDoses,
   doseNotes,
@@ -26,7 +27,6 @@ import { FI_GARDASIL_9 } from "./fachinfo";
 const FROM_AGE = 9;
 /** Beginnt die Serie ab diesem Alter, sind drei Dosen nötig (S. 8, Anm. g). */
 const THREE_DOSES_FROM_AGE = 15;
-const ADULT_AGE = 18;
 
 // Abstände in Monaten (FI Gardasil 9, 4.2).
 /** Mit diesem Abstand genügen zwei Dosen (auch S. 8, Anm. g). */

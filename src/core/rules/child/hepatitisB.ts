@@ -1,17 +1,15 @@
 import { addDays, addYears } from "../../dates";
 import type { ISODate } from "../../model";
+import { JOB_FROM_AGE } from "../ages";
 import { eb4 } from "../recommendations/eb4";
 import { hepatitisBRule } from "../recommendations/hepatitisB";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { childDoses, type Dose } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
-import { complete } from "./status";
+import { complete, DISCUSS_CHRONIC } from "./status";
 
 const COMPLETE_SOURCE = eb4(13, "Tab. 2, Hepatitis B, Anmerkungen");
 const DISCUSS_SOURCE = eb4(13, "Tab. 2, Hepatitis B, Nr. 1");
-
-/** Berufsangaben zählen erst ab diesem Alter. */
-const JOB_FROM_AGE = 15;
 
 /**
  * Liegt eine Dosis in der ersten Lebenswoche? Nur ein taggenaues Datum zählt,
@@ -35,17 +33,8 @@ function afterSeries(ctx: RuleContext): RuleResult {
   )
     return complete(COMPLETE_SOURCE);
   return {
-    status: "discuss",
-    dueDate: null,
-    latestDate: null,
-    dose: null,
-    timing: "normal",
-    reason: {
-      kind: "discuss",
-      topic: "chronic",
-      normalAge: null,
-      complete: true,
-    },
+    ...DISCUSS_CHRONIC,
+    reason: { ...DISCUSS_CHRONIC.reason, complete: true },
     source: DISCUSS_SOURCE,
   };
 }
