@@ -295,6 +295,7 @@ export const T = {
       recommendedUntil: (age: number) =>
         `, empfohlen bis zum ${age}. Geburtstag`,
       given: "gegeben, keine weitere Dosis vorgesehen",
+      practiceOpen: "geimpft, weitere Dosen klärt die Praxis",
       latest: (d: string) => `, spätestens ${d}`,
       seasonOpen: (label: string) => `für die Saison ${label} noch offen`,
       dueFrom: (d: string) => `fällig ab ${d}`,

@@ -42,6 +42,8 @@ export function statusText(
       return S.dueFrom(due);
     case "protected":
       if (r.id === "rsv_antibody") return S.given;
+      if (r.notes?.some((note) => note.kind === "practice_open"))
+        return S.practiceOpen;
       if (r.timing === "season") return S.seasonDone(label);
       if (r.dueDate) return S.protectedUntil(due);
       return r.reason.kind === "long_protection"

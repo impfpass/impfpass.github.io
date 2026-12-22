@@ -1,4 +1,9 @@
+import { DEFAULT_ANSWERS, type DiseaseId, type ISODate } from "@/core/model";
+import { evaluate } from "@/core/rules/evaluate";
+import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
+import { testPerson, testVaccination } from "@/test/helpers";
+import { lightOf } from "./lights";
 import { statusText } from "./statusText";
 
 function rec(p: Partial<Recommendation>): Recommendation {
@@ -271,4 +276,64 @@ it("Kind im Detail: spätester Termin und Ende des Zeitraums mit Tag", () => {
   expect(statusText(child({ status: "overdue", dose: dose(2) }), "day")).toBe(
     "2. Dosis überfällig seit 14.06.2027",
   );
+});
+
+/** Die Praxis hat empfohlen, danach ist eine Dosis eingetragen. */
+function afterPractice(
+  id: "meningococcal_b" | "meningococcal_acwy",
+  birthDate: ISODate,
+  today: ISODate,
+) {
+  const disease: DiseaseId = id;
+  return evaluate(
+    testPerson({
+      birthDate,
+      answers: { ...DEFAULT_ANSWERS, chronicIllness: true },
+    }),
+    [
+      testVaccination({
+        date: "2026-12-01",
+        productId: null,
+        diseases: [disease],
+        createdAt: "2026-12-01T10:00:00.000Z",
+      }),
+    ],
+    [
+      {
+        personId: "p1",
+        recommendationId: id,
+        kind: "doctor_recommends",
+        at: "2026-11-01T10:00:00.000Z",
+      },
+    ],
+    today,
+    RULEBOOK,
+    { leadMonths: 6, seasonDay: "09-01" },
+  );
+}
+
+it.each([
+  ["meningococcal_b", "2020-01-01"],
+  ["meningococcal_acwy", "2018-01-01"],
+] as const)(
+  "%s nach „Praxis empfiehlt“: geimpft, die Zahl der Dosen bleibt offen",
+  (id, birthDate) => {
+    const result = afterPractice(id, birthDate, "2026-12-22").find(
+      (r) => r.id === id,
+    )!;
+    expect(lightOf(result)).toBe("green");
+    for (const precision of ["month", "day"] as const)
+      expect(statusText(result, precision)).toBe(
+        "geimpft, weitere Dosen klärt die Praxis",
+      );
+  },
+);
+
+it("bei Erwachsenen bleibt nach „Praxis empfiehlt“ keine Dosenzahl offen", () => {
+  for (const id of ["meningococcal_b", "meningococcal_acwy"] as const) {
+    const results = afterPractice(id, "2000-01-01", "2026-12-22");
+    expect(results.flatMap((r) => r.notes ?? [])).not.toContainEqual({
+      kind: "practice_open",
+    });
+  }
 });
