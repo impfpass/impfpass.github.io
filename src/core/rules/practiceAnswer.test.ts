@@ -7,6 +7,7 @@ import type {
   PracticeAnswer,
   Vaccination,
 } from "@/core/model";
+import { withAnswer } from "@/core/practice";
 import { person, run, shot } from "@/test/rules";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
@@ -440,5 +441,65 @@ describe("Keuchhusten und Td, wenn nur eine von beiden „Noch eine Dosis nötig
       "2026-12-23",
     );
     expect(at("pertussis")).toMatchObject(nextDose("2019-07-01", 4));
+  });
+});
+
+describe("Antwort bei ungenauem Datum (Entwurf, „Unklare Fälle“)", () => {
+  // Am 20.05.2028 eingetragen: Drei Dosen „2028“ passen bis dahin, der lange
+  // Abstand vor der letzten nicht. Bis Dezember passt auch er.
+  const today = "2028-12-01";
+  const later = "2028-12-01T10:00:00.000Z";
+  const parts = ["td", "pertussis", "polio", "hepatitis_b"] as const;
+  const entries = [1, 2, 3].map((i) => ({
+    ...shot("2028-01-01", "infanrix-hexa", "year"),
+    id: `v${i}`,
+    createdAt: "2028-05-20T10:00:00.000Z",
+    updatedAt: "2028-05-20T10:00:00.000Z",
+  }));
+  const results = (vaccinations: Vaccination[]) => {
+    const rec = recommendations(person("2027-01-14"), vaccinations, today);
+    return parts.map((id) => rec(id));
+  };
+  const unclear = parts.map((id) => ({
+    id,
+    status: "discuss",
+    reason: { topic: "unclear" },
+  }));
+  const answer = (
+    vaccinations: Vaccination[],
+    value: PracticeAnswer | null,
+  ) => {
+    const targets = results(entries).flatMap((rec) =>
+      rec?.reason.kind === "discuss" &&
+      rec.reason.topic === "unclear" &&
+      rec.reason.answerFor !== null
+        ? [
+            {
+              recommendationId: rec.id,
+              vaccinationId: rec.reason.answerFor,
+              diseases: rec.diseases,
+            },
+          ]
+        : [],
+    );
+    const changed = withAnswer(vaccinations, targets, value, later);
+    expect(changed).toHaveLength(1);
+    return vaccinations.map((v) => changed.find((c) => c.id === v.id) ?? v);
+  };
+
+  it("zurückgenommen ist es wieder unklar, nicht geschützt", () => {
+    expect(results(entries)).toMatchObject(unclear);
+    const asked = answer(entries, "another");
+    expect(results(asked)).toMatchObject(
+      parts.map((id) => ({ id, status: "overdue" })),
+    );
+    expect(results(answer(asked, null))).toEqual(results(entries));
+  });
+
+  it("eine geänderte Charge ändert nichts", () => {
+    const edited = entries.map((v, i) =>
+      i === 2 ? { ...v, batch: "AB12", updatedAt: later } : v,
+    );
+    expect(results(edited)).toEqual(results(entries));
   });
 });

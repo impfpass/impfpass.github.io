@@ -798,7 +798,7 @@ describe("childPneumococcalRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues D
       ...open(3, 3, "2028-03-10", "2028-04-10"),
       notes,
     });
-    const saved = { ...year("2028"), updatedAt: "2028-02-01T08:00:00.000Z" };
+    const saved = { ...year("2028"), createdAt: "2028-02-01T08:00:00.000Z" };
     const at = (third: ISODate) =>
       pneumo(["2027-06-14", saved, third], "2028-03-10");
     expect(at("2028-03-10")).toMatchObject(complete);

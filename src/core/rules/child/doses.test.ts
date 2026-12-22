@@ -57,27 +57,42 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     ["2027-01-14T08:00:00.000Z", "2027-01-14"],
     ["2027-01-13T08:00:00.000Z", "2027-12-31"],
   ])(
-    "ein ungenaues Datum liegt spätestens am Tag der Eintragung: gespeichert %s → bis %s",
-    (updatedAt, to) => {
+    "ein ungenaues Datum liegt spätestens am Tag der Eintragung: eingetragen %s → bis %s",
+    (createdAt, to) => {
       expect(
-        polio([{ ...ipv("2027-01-01", "year"), updatedAt }]),
+        polio([{ ...ipv("2027-01-01", "year"), createdAt }]),
       ).toMatchObject([{ from: "2027-01-14", to }]);
     },
   );
 
   it("der Tag der Eintragung ist der in Deutschland, nicht der in UTC", () => {
     // 00:30 Uhr am 1. Juni
-    const updatedAt = "2027-05-31T22:30:00.000Z";
-    expect(polio([{ ...ipv("2027-06-01", "month"), updatedAt }])).toMatchObject(
+    const createdAt = "2027-05-31T22:30:00.000Z";
+    expect(polio([{ ...ipv("2027-06-01", "month"), createdAt }])).toMatchObject(
       [{ from: "2027-06-01", to: "2027-06-01" }],
     );
+  });
+
+  it("spätere Änderungen verschieben den Tag der Eintragung nicht", () => {
+    const entry = (createdAt: string) => ({
+      ...ipv("2027-01-01", "year"),
+      createdAt,
+      updatedAt: "2027-08-10T08:00:00.000Z",
+    });
+    expect(polio([entry("2027-06-10T08:00:00.000Z")])).toMatchObject([
+      { from: "2027-01-14", to: "2027-06-10" },
+    ]);
+    // 2026 angelegt, das Datum später auf „2027“ berichtigt
+    expect(polio([entry("2026-11-26T10:00:00.000Z")])).toMatchObject([
+      { from: "2027-01-14", to: "2027-12-31" },
+    ]);
   });
 
   it("bei einem taggenauen Datum zählt der Tag der Eintragung nicht", () => {
     expect(
       polio([
-        { ...ipv("2027-05-14"), updatedAt: "2027-03-01T08:00:00.000Z" },
-        { ...ipv("2027-07-14"), updatedAt: "2027-09-01T08:00:00.000Z" },
+        { ...ipv("2027-05-14"), createdAt: "2027-03-01T08:00:00.000Z" },
+        { ...ipv("2027-07-14"), createdAt: "2027-09-01T08:00:00.000Z" },
       ]),
     ).toMatchObject([
       { from: "2027-05-14", to: "2027-05-14" },
@@ -279,7 +294,7 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
   it("ist keine möglich, bleibt die eingetragene", () => {
     const saved = {
       ...ipv("2027-03-01", "month"),
-      updatedAt: "2027-03-01T08:00:00.000Z",
+      createdAt: "2027-03-01T08:00:00.000Z",
     };
     const doses = polio([saved, { ...saved }]);
     expect(possibleOrders(doses)).toEqual([doses]);
@@ -289,7 +304,7 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
   it("das steht auch bei vielen Einträgen schnell fest", () => {
     const saved = (v: Vaccination, day: string) => ({
       ...v,
-      updatedAt: `2027-${day}T08:00:00.000Z`,
+      createdAt: `2027-${day}T08:00:00.000Z`,
     });
     // Zwei Einträge „12/2027“ vom 1. Dezember, davor zehnmal „2027“
     const doses = polio([
@@ -303,10 +318,10 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
   });
 
   it("höchstens 24, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
-    // Sechs Einträge „2027“, an verschiedenen Tagen gespeichert, und drei genaue
+    // Sechs Einträge „2027“, an verschiedenen Tagen eingetragen, und drei genaue
     const years = [9, 10, 11, 12, 7, 8].map((month) => ({
       ...ipv("2027-01-01", "year"),
-      updatedAt: `2027-${String(month).padStart(2, "0")}-20T08:00:00.000Z`,
+      createdAt: `2027-${String(month).padStart(2, "0")}-20T08:00:00.000Z`,
     }));
     const doses = polio([
       ...years,

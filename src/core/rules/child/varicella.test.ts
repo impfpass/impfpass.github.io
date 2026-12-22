@@ -205,9 +205,9 @@ describe("childVaricellaRule: zu dicht nach der Masernimpfung (S. 35)", () => {
   });
 
   it("ungenaues Datum: nur, wenn weder 4 Wochen noch derselbe Tag möglich sind", () => {
-    const march = (updatedAt: string) => ({
+    const march = (createdAt: string) => ({
       ...shot("2028-03-01", "varivax", "month"),
-      updatedAt,
+      createdAt,
     });
     const before = mmr("2028-02-28");
     // Eingetragen am 26. März, also höchstens 27 Tage danach gegeben

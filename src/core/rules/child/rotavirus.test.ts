@@ -478,9 +478,9 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
         at([february, ...rotarix(date)], "2027-04-01").status;
       expect(second("2027-03-25")).toBe("protected");
       expect(second("2027-03-24")).not.toBe("protected");
-      // Am 25.02. gespeichert reicht er bis zu den 6 Wochen, am 24. nicht.
+      // Am 25.02. eingetragen reicht er bis zu den 6 Wochen, am 24. nicht.
       const saved = (day: ISODate) =>
-        at([{ ...february, updatedAt: `${day}T08:00:00.000Z` }], "2027-03-01");
+        at([{ ...february, createdAt: `${day}T08:00:00.000Z` }], "2027-03-01");
       expect(saved("2027-02-25").dueDate).toBe("2027-03-25");
       expect(saved("2027-02-24").dueDate).toBe("2027-03-01");
       expect(at([month("2027-01", "rotarix")], "2027-03-01")).toMatchObject(

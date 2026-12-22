@@ -223,7 +223,7 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
           ...ipv("2024-05-01", "2024-06-01", "2024-12-01"),
           {
             ...shot("2026-01-01", "ipv-merieux", "year"),
-            updatedAt: `${savedOn}T12:00:00.000Z`,
+            createdAt: `${savedOn}T12:00:00.000Z`,
           },
         ],
         today,

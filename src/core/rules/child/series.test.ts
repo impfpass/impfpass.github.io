@@ -555,7 +555,7 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
   it("im Juni eingetragen wird dreimal „2027“ nicht von allein vollständig", () => {
     const entry = () => ({
       ...year("2027"),
-      updatedAt: "2027-06-10T08:00:00.000Z",
+      createdAt: "2027-06-10T08:00:00.000Z",
     });
     const entries = [entry(), entry(), entry()];
     for (const today of ["2027-06-10", "2027-07-14", "2028-02-01"]) {
@@ -762,7 +762,7 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
       // 5 Monate. Umgekehrt sind es zwischen den ersten beiden keine 4 Wochen.
       const july = {
         ...ipv("2032-07-01", "month"),
-        updatedAt: "2032-07-10T08:00:00.000Z",
+        createdAt: "2032-07-10T08:00:00.000Z",
       };
       const at = (entry: Vaccination) =>
         series(

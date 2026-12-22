@@ -131,7 +131,7 @@ describe("meningococcalAcwyRule bei Kindern (S. 8 Tab. 1B, S. 29)", () => {
         notes: earlier,
       });
     // Beim Eintragen war sie schon gegeben.
-    const saved = { ...year("2039"), updatedAt: "2039-01-13T12:00:00.000Z" };
+    const saved = { ...year("2039"), createdAt: "2039-01-13T12:00:00.000Z" };
     expect(acwy([saved], "2039-03-01").status).toBe("due");
   });
 
