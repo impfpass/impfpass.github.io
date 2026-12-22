@@ -69,6 +69,10 @@ export interface Repository {
   /** Eine Entscheidung je Person und Empfehlung; eine neue ersetzt die alte. */
   saveDecision(d: Decision): Promise<void>;
   deleteDecision(personId: string, recommendationId: string): Promise<void>;
+  /** Wie saveDecision für mehrere: alle oder keine, in einer Transaktion. */
+  saveDecisions(ds: Decision[]): Promise<void>;
+  /** Wie deleteDecision für mehrere: alle oder keine, in einer Transaktion. */
+  deleteDecisions(personId: string, ids: string[]): Promise<void>;
   /** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
   getRuleState(personId: string): Promise<RuleState | null>;
   /** Startet die Transaktion beim Aufruf, also in Aufrufreihenfolge. */
@@ -109,6 +113,29 @@ export async function openRepository(
     throw new StorageUnavailableError({ cause });
   }
   return createRepository(db);
+}
+
+/**
+ * Stellt für jeden Wert eine Anfrage in derselben Transaktion: Alle gelten oder
+ * keine.
+ */
+async function allOrNone<V>(
+  tx: { abort(): void; done: Promise<void> },
+  values: V[],
+  request: (value: V) => Promise<unknown>,
+): Promise<void> {
+  const requests: Promise<unknown>[] = [];
+  try {
+    for (const value of values) requests.push(request(value));
+  } catch (error) {
+    // Ein synchron geworfener Fehler (etwa DataCloneError) bricht die
+    // Transaktion nicht von selbst ab; die schon gestellten Anfragen würden
+    // sonst gelten.
+    tx.abort();
+    await Promise.allSettled([...requests, tx.done]);
+    throw error;
+  }
+  await Promise.all([...requests, tx.done]);
 }
 
 function createRepository(db: ImpfPassDatabase): Repository {
@@ -164,7 +191,7 @@ function createRepository(db: ImpfPassDatabase): Repository {
           requests.push(tx.objectStore("decisions").put(d));
         }
       } catch (error) {
-        // Wie bei addVaccinations: Ein synchron geworfener Fehler bricht die
+        // Wie in allOrNone: Ein synchron geworfener Fehler bricht die
         // Transaktion nicht von selbst ab.
         tx.abort();
         await Promise.allSettled([...requests, tx.done]);
@@ -181,18 +208,7 @@ function createRepository(db: ImpfPassDatabase): Repository {
     addVaccinations: async (vs) => {
       if (vs.length === 0) return;
       const tx = db.transaction("vaccinations", "readwrite");
-      const requests: Promise<unknown>[] = [];
-      try {
-        for (const v of vs) requests.push(tx.store.put(v));
-      } catch (error) {
-        // Ein synchron geworfener Fehler (etwa DataCloneError) bricht die
-        // Transaktion nicht von selbst ab; die schon gestellten Einträge
-        // würden sonst gespeichert.
-        tx.abort();
-        await Promise.allSettled([...requests, tx.done]);
-        throw error;
-      }
-      await Promise.all([...requests, tx.done]);
+      await allOrNone(tx, vs, (v) => tx.store.put(v));
     },
     // Wenige Einträge je Gerät, ein Index lohnt sich nicht.
     getDecisions: async (personId) =>
@@ -202,6 +218,14 @@ function createRepository(db: ImpfPassDatabase): Repository {
     },
     deleteDecision: (personId, recommendationId) =>
       db.delete("decisions", [personId, recommendationId]),
+    saveDecisions: async (ds) => {
+      const tx = db.transaction("decisions", "readwrite");
+      await allOrNone(tx, ds, (d) => tx.store.put(d));
+    },
+    deleteDecisions: async (personId, ids) => {
+      const tx = db.transaction("decisions", "readwrite");
+      await allOrNone(tx, ids, (id) => tx.store.delete([personId, id]));
+    },
     getRuleState: async (personId) => {
       const stored: unknown = await db.get("ruleStates", personId);
       if (stored === undefined) return null;

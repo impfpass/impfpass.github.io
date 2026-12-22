@@ -1,22 +1,27 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
-import type { Recommendation } from "@/core/rules/types";
+import { leading, type Card } from "@/core/rules/combine";
 import { cn } from "@/lib/utils";
 import { T } from "@/texts";
+import { CardName } from "./CardRow";
+import { cardHref } from "./cardText";
 import type { Light } from "./lights";
 import { STYLE } from "./lightStyle";
 import { statusText } from "./statusText";
 
-export function RecommendationRow(props: {
-  rec: Recommendation;
+export function RecommendationRow({
+  card,
+  light,
+}: {
+  card: Card;
   light: Light;
 }) {
-  const { rec, light } = props;
+  const rec = leading(card);
   const { Icon, color, border } = STYLE[light];
   return (
     <li>
       <Link
-        href={`/empfehlungen/${rec.id}`}
+        href={cardHref(card)}
         data-light={light}
         className={cn(
           "flex min-h-14 items-center gap-3 rounded-md border-l-4 px-3 py-2 hover:bg-accent",
@@ -25,7 +30,7 @@ export function RecommendationRow(props: {
       >
         <Icon aria-hidden="true" className={cn("size-6 shrink-0", color)} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium">{T.rec.names[rec.id] ?? rec.id}</span>
+          <CardName card={card} />
           <span className="text-muted-foreground">{statusText(rec)}</span>
           {light === "yellow" && rec.timing !== "season" && (
             <span className="text-muted-foreground">

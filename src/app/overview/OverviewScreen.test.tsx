@@ -1,6 +1,11 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DEFAULT_ANSWERS, type Vaccination } from "@/core/model";
+import {
+  DEFAULT_ANSWERS,
+  type Decision,
+  type Person,
+  type Vaccination,
+} from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import {
   renderWithData,
@@ -8,7 +13,8 @@ import {
   testPerson,
   testVaccination,
 } from "@/test/helpers";
-import { T } from "@/texts";
+import { shot } from "@/test/rules";
+import { personTexts, T } from "@/texts";
 import { OverviewScreen } from "./OverviewScreen";
 
 const TODAY = "2026-11-27";
@@ -282,6 +288,416 @@ describe("Profil unter 18", () => {
     expect(
       within(card).getByText(
         "Die STIKO empfiehlt sie früher oder zusätzlich für: Gesundheitlich gefährdete Personen mit angeborener oder erworbener Immundefizienz",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
+  const ALL_PARTS = "Tetanus, Diphtherie, Keuchhusten, Polio, Hib, Hepatitis B";
+  const HEXA = "infanrix-hexa";
+
+  /** `shots`: Tag und Impfstoff; die Kennung der Impfung ist `v1`, `v2` … */
+  async function show(
+    today: string,
+    input: {
+      shots?: [string, string][];
+      decisions?: Omit<Decision, "personId" | "at">[];
+      person?: Partial<Person>;
+    } = {},
+  ) {
+    await seed({
+      persons: [testPerson({ birthDate: "2027-01-14", ...input.person })],
+      vaccinations: (input.shots ?? []).map(([date, product], i) => ({
+        ...shot(date, product),
+        id: `v${i + 1}`,
+      })),
+      decisions: (input.decisions ?? []).map((d) => ({
+        ...d,
+        personId: "p1",
+        at: "2027-03-15T10:00:00.000Z",
+      })),
+    });
+    return renderWithData(<OverviewScreen />, "/", { today });
+  }
+  const section = (name: string) =>
+    within(screen.getByRole("heading", { name }).closest("section")!);
+  const linkTo = (id: string) =>
+    document.querySelector(`a[href="#/empfehlungen/${id}"]`);
+
+  it("zeigt eine Karte „Sechsfach-Impfung“ mit der Zeile der Bestandteile und Link auf /empfehlungen/sechsfach", async () => {
+    await show("2027-03-20");
+    const row = section("Jetzt fällig").getByRole("link", {
+      name: /Sechsfach-Impfung/,
+    });
+    expect(row.getAttribute("href")).toBe("#/empfehlungen/sechsfach");
+    expect(row.getAttribute("data-light")).toBe("orange");
+    expect(within(row).getByText(ALL_PARTS)).toBeTruthy();
+    expect(within(row).getByText("1. Dosis fällig")).toBeTruthy();
+    for (const id of ["td", "pertussis", "polio", "hib", "hepatitis_b"])
+      expect(linkTo(id)).toBeNull();
+  });
+
+  it("sortiert jede Gruppe nach dem angezeigten Namen", async () => {
+    await show("2027-03-20");
+    expect(
+      section("Jetzt fällig")
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href")),
+    ).toEqual(
+      ["meningococcal_b", "pneumococcal", "rotavirus", "sechsfach"].map(
+        (id) => `#/empfehlungen/${id}`,
+      ),
+    );
+  });
+
+  it("„Kombinationsimpfung“ nennt nur ihre vier Bestandteile", async () => {
+    await show("2028-03-20", { shots: [["2028-03-14", HEXA]] });
+    const row = screen.getByRole("link", { name: /Kombinationsimpfung/ });
+    expect(
+      within(row).getByText(
+        "Tetanus, Diphtherie, Keuchhusten, Polio, Hepatitis B",
+      ),
+    ).toBeTruthy();
+    expect(row.getAttribute("href")).toBe("#/empfehlungen/sechsfach");
+    expect(
+      section("Geschützt").getByRole("link", { name: /^Hib/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Sechsfach-Impfung")).toBeNull();
+  });
+
+  it("eine geschützte Karte nennt das früheste Ende der Bestandteile", async () => {
+    await show("2028-01-20", {
+      shots: [
+        ["2027-03-14", HEXA],
+        ["2027-05-14", HEXA],
+        ["2027-12-14", HEXA],
+      ],
+    });
+    const row = section("Geschützt").getByRole("link", {
+      name: /Sechsfach-Impfung/,
+    });
+    // Tetanus, Diphtherie und Keuchhusten mit 5 Jahren, Polio erst mit 9.
+    expect(within(row).getByText("geschützt bis 01/2032")).toBeTruthy();
+  });
+
+  const UNCLEAR_SHOTS: [string, string][] = [
+    ["2027-03-14", HEXA],
+    ["2027-05-14", HEXA],
+    ["2027-07-14", HEXA],
+  ];
+
+  it("unklarer Fall: Grund und zwei Knöpfe; ein Tippen speichert bei allen Bestandteilen und die Karte verschwindet", async () => {
+    const { data } = await show("2027-08-20", { shots: UNCLEAR_SHOTS });
+    const discuss = section("In der Kinderarztpraxis besprechen");
+    const card = within(
+      discuss.getByText("Mit der Kinderarztpraxis klären").closest("li")!,
+    );
+    const link = card.getByRole("link", { name: /Sechsfach-Impfung/ });
+    expect(link.getAttribute("href")).toBe("#/empfehlungen/sechsfach");
+    expect(within(link).getByText(ALL_PARTS)).toBeTruthy();
+    expect(
+      card.getByText(
+        /^Zwischen den letzten beiden Dosen lagen weniger als 6 Monate\./,
+      ),
+    ).toBeTruthy();
+    expect(
+      card.getByRole("button", { name: "Noch eine Dosis nötig" }),
+    ).toBeTruthy();
+
+    await userEvent.click(
+      card.getByRole("button", { name: "Keine weitere Dosis nötig" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Mit der Kinderarztpraxis klären")).toBeNull(),
+    );
+    expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual({
+      td: "complete",
+      pertussis: "complete",
+      polio: "complete",
+      hib: "complete",
+      hepatitis_b: "complete",
+    });
+    expect(
+      section("Geschützt").getByRole("link", { name: /Sechsfach-Impfung/ }),
+    ).toBeTruthy();
+  });
+
+  it("„Noch eine Dosis nötig“: Die nächste steht 6 Monate nach der letzten an", async () => {
+    await show("2027-08-20", { shots: UNCLEAR_SHOTS });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Noch eine Dosis nötig" }),
+    );
+    const row = await screen.findByRole("link", { name: /4\. Dosis/ });
+    expect(row.textContent).toContain("Sechsfach-Impfung");
+    expect(row.textContent).toContain("4. Dosis ab 01/2028");
+  });
+
+  it("die Antwort gilt je Bestandteil für seine eigene letzte Dosis", async () => {
+    // Die letzte Dosis gegen Hib und Hepatitis B ist eine andere als bei den übrigen.
+    const { data } = await show("2027-08-20", {
+      shots: [
+        ["2027-03-14", HEXA],
+        ["2027-05-14", HEXA],
+        ["2027-07-14", "infanrix"],
+        ["2027-07-14", "imovax-polio"],
+        ["2027-07-15", "act-hib"],
+        ["2027-07-15", "engerix-b"],
+      ],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Keine weitere Dosis nötig" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Mit der Kinderarztpraxis klären")).toBeNull(),
+    );
+    expect(
+      Object.fromEntries(
+        data().vaccinations.map((v) => [
+          v.id,
+          Object.keys(v.practice ?? {}).sort(),
+        ]),
+      ),
+    ).toEqual({
+      v1: [],
+      v2: [],
+      v3: ["pertussis", "td"],
+      v4: ["polio"],
+      v5: ["hib"],
+      v6: ["hepatitis_b"],
+    });
+  });
+
+  it("unklarer Fall ohne answerFor hat keine Knöpfe", async () => {
+    // Die einzige Karte in dem Bereich; seine Überschrift stimmt trotzdem.
+    await show("2027-01-20", { shots: [["2027-01-14", "hbvaxpro"]] });
+    const discuss = section("In der Kinderarztpraxis besprechen");
+    const link = discuss.getByRole("link", { name: "Hepatitis B" });
+    expect(link.getAttribute("href")).toBe("#/empfehlungen/hepatitis_b");
+    expect(
+      discuss.getByText(
+        "Eine Dosis kurz nach der Geburt gehört meist zu einem eigenen Impfplan. Den kennt die Kinderarztpraxis.",
+      ),
+    ).toBeTruthy();
+    expect(discuss.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: /Kombinationsimpfung/ }));
+  });
+
+  it("ab 15 heißt die Praxis in Überschriften und Knöpfen „Arztpraxis“", async () => {
+    await show("2042-01-14", {
+      person: { answers: { ...DEFAULT_ANSWERS, chronicIllness: true } },
+    });
+    const discuss = section("In der Arztpraxis besprechen");
+    expect(
+      discuss.getAllByRole("button", { name: "Praxis empfiehlt sie" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(
+        "Über den Impfplan deines Kindes entscheidet die Arztpraxis.",
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Kinderarztpraxis");
+  });
+
+  it("„Nicht mehr vorgesehen (1)“ ist zugeklappt, zeigt Grund und Link, und fehlt ab 18", async () => {
+    // Die 2. Dosis kam zu früh und zählt nicht, eingetragen ist sie trotzdem.
+    const shots: [string, string][] = [
+      ["2027-01-16", "beyfortus"],
+      ["2027-03-14", "rotarix"],
+      ["2027-03-28", "rotarix"],
+    ];
+    const first = await show("2027-10-01", { shots });
+    const details = screen
+      .getByText("Nicht mehr vorgesehen (1)")
+      .closest("details")!;
+    expect(details.open).toBe(false);
+    const link = details.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("#/empfehlungen/rotavirus");
+    expect(within(link).getByText("Rotaviren")).toBeTruthy();
+    expect(
+      within(link).getByText(
+        "Eingetragen sind 2 Dosen. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+      ),
+    ).toBeTruthy();
+    // Ganz unten, über der Fußzeile.
+    expect(details.closest("section")?.nextElementSibling?.tagName).toBe(
+      "FOOTER",
+    );
+    expect(
+      within(
+        screen.getByRole("heading", { name: "Weitere Impfungen" })
+          .parentElement!,
+      ).queryByText(/Rota/),
+    ).toBeNull();
+    first.unmount();
+
+    const at17 = await show("2045-01-13", { shots });
+    expect(screen.getByText(/^Nicht mehr vorgesehen/)).toBeTruthy();
+    at17.unmount();
+    await show("2045-01-14", { shots });
+    expect(screen.queryByText(/Nicht mehr vorgesehen/)).toBeNull();
+    expect(document.querySelector("details")).toBeNull();
+  });
+
+  it("bei chronischer Erkrankung nennt Hib unter „Nicht mehr vorgesehen“ auch die Milz", async () => {
+    await show("2033-01-14", {
+      person: { answers: { ...DEFAULT_ANSWERS, chronicIllness: true } },
+    });
+    expect(
+      within(linkTo("hib") as HTMLElement).getByText(
+        "Die Impfung wird nur bis zum 5. Geburtstag nachgeholt. Fehlt die Milz oder arbeitet sie nicht richtig, empfiehlt die STIKO eine Dosis auch später. Frag dann in der Kinderarztpraxis nach.",
+      ),
+    ).toBeTruthy();
+  });
+
+  describe("„Ausgeblendet“", () => {
+    const PARTS = ["td", "pertussis", "polio", "hib", "hepatitis_b"];
+    const hidden = () => section("Ausgeblendet");
+
+    it("zeigt die abgelehnte Sechsfach-Impfung als eine Zeile", async () => {
+      await show("2027-03-20", {
+        decisions: PARTS.map((recommendationId) => ({
+          recommendationId,
+          kind: "declined",
+        })),
+      });
+      const link = hidden().getByRole("link");
+      expect(link.getAttribute("href")).toBe("#/empfehlungen/sechsfach");
+      expect(within(link).getByText("Sechsfach-Impfung")).toBeTruthy();
+      expect(within(link).getByText(ALL_PARTS)).toBeTruthy();
+      expect(
+        within(link).getByText("Möchte ich für mein Kind nicht"),
+      ).toBeTruthy();
+    });
+
+    it.each([
+      ["denselben Grund", "Erkrankung durchgemacht"],
+      ["verschiedene Gründe", "Immunität per Bluttest belegt"],
+      ["einmal keinen Grund", undefined],
+    ])("„Nicht nötig“ mit einem Teil: %s", async (_, last) => {
+      const illness = "Erkrankung durchgemacht";
+      await show("2027-03-20", {
+        decisions: PARTS.map((recommendationId, i) => ({
+          recommendationId,
+          kind: "not_needed",
+          reason: i < 4 ? illness : last,
+        })),
+      });
+      expect(hidden().getAllByRole("link")).toHaveLength(1);
+      expect(
+        hidden().getByText(
+          last === illness
+            ? "Nicht nötig: Erkrankung durchgemacht"
+            : "Nicht nötig",
+        ),
+      ).toBeTruthy();
+    });
+
+    it("RSV-Schutz nennt den eigenen Grund der Kinderprofile", async () => {
+      await show("2027-01-20", {
+        decisions: [
+          {
+            recommendationId: "rsv_antibody",
+            kind: "not_needed",
+            reason:
+              personTexts("pediatric").rec.detail.notNeededReasons
+                .motherVaccinated,
+          },
+        ],
+      });
+      expect(
+        hidden().getByText(
+          "Nicht nötig: Mutter in der Schwangerschaft geimpft",
+        ),
+      ).toBeTruthy();
+    });
+  });
+
+  describe("FSME", () => {
+    const RISK =
+      "Hält sich dein Kind in FSME-Risikogebieten im Freien auf? Dann empfiehlt die STIKO eine Impfung.";
+
+    it("FSME-Karte ab dem 1. Geburtstag; „Nein“ speichert fsme no und die Karte verschwindet", async () => {
+      const before = await show("2028-01-13");
+      expect(screen.queryByText(RISK)).toBeNull();
+      before.unmount();
+      const { data } = await show("2028-01-14");
+      expect(screen.getByText(RISK)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Nein" }));
+      await waitFor(() => expect(data().person?.answers.fsme).toBe("no"));
+      expect(screen.queryByText(RISK)).toBeNull();
+      expect(data().decisions).toEqual([]);
+    });
+
+    it("„Ja“ speichert fsme yes, FSME ist dann fällig", async () => {
+      const { data } = await show("2028-01-14");
+      await userEvent.click(screen.getByRole("button", { name: "Ja" }));
+      await waitFor(() => expect(data().person?.answers.fsme).toBe("yes"));
+      expect(screen.queryByText(RISK)).toBeNull();
+      expect(
+        section("Jetzt fällig").getByRole("link", { name: /FSME/ }),
+      ).toBeTruthy();
+    });
+
+    it("mit eingetragener FSME-Impfung geht es um die Auffrischungen; „Nein“ blendet sie aus", async () => {
+      const { data } = await show("2029-01-14", {
+        shots: [["2028-05-01", "encepur"]],
+      });
+      const question =
+        "Für dein Kind sind FSME-Impfungen eingetragen. Soll ImpfPass an die Auffrischungen erinnern?";
+      expect(screen.getByText(question)).toBeTruthy();
+      expect(screen.queryByText(RISK)).toBeNull();
+      expect(screen.getByRole("button", { name: "Ja, erinnern" })).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Nein" }));
+      await waitFor(() =>
+        expect(
+          data().decisions.map((d) => [d.recommendationId, d.kind]),
+        ).toEqual([["tbe", "declined"]]),
+      );
+      expect(data().person?.answers.fsme).toBe("open");
+      expect(screen.queryByText(question)).toBeNull();
+    });
+  });
+
+  it("Fußzeile nennt die Kinderarztpraxis, bei Erwachsenen nicht", async () => {
+    const child = await show("2027-03-20");
+    const footer = () => document.querySelector("footer")!.textContent;
+    expect(footer()).toContain(
+      "Über den Impfplan deines Kindes entscheidet die Kinderarztpraxis.",
+    );
+    child.unmount();
+    await show("2045-01-14");
+    expect(footer()).toContain("ImpfPass ersetzt keine ärztliche Beratung.");
+    expect(footer()).not.toContain("Impfplan");
+  });
+
+  it("ohne Einträge und bei einer neuen Regel sprechen die Texte die Eltern an", async () => {
+    await seed({
+      persons: [testPerson({ birthDate: "2027-01-14" })],
+      ruleStates: [
+        {
+          personId: "p1",
+          seenVersion: RULEBOOK.version,
+          child: true,
+          snapshot: [],
+          notices: [
+            {
+              kind: "new",
+              recommendationId: "rotavirus",
+              text: null,
+              validSince: null,
+            },
+          ],
+        },
+      ],
+    });
+    await renderWithData(<OverviewScreen />, "/", { today: "2027-03-20" });
+    expect(
+      screen.getByText("Neu: Rotaviren. Betrifft dein Kind."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Für dein Kind sind noch keine Impfungen eingetragen. Bis dahin steht hier vieles unter „Überfällig“ oder „Jetzt fällig“.",
       ),
     ).toBeTruthy();
   });

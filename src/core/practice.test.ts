@@ -1,5 +1,5 @@
 import type { Vaccination } from "./model";
-import { keepPractice } from "./practice";
+import { keepPractice, withAnswer, type AnswerTarget } from "./practice";
 
 const vacc = (over: Partial<Vaccination> = {}): Vaccination => ({
   id: "v1",
@@ -51,4 +51,83 @@ it("die Reihenfolge der Krankheiten spielt keine Rolle", () => {
 
 it("ohne frühere Antwort kommt keine dazu", () => {
   expect(keepPractice(vacc(), vacc())).not.toHaveProperty("practice");
+});
+
+describe("withAnswer", () => {
+  const NOW = "2027-08-01T09:00:00.000Z";
+  const polio: AnswerTarget = {
+    recommendationId: "polio",
+    vaccinationId: "v1",
+    diseases: ["polio"],
+  };
+  const td: AnswerTarget = {
+    recommendationId: "td",
+    vaccinationId: "v1",
+    diseases: ["tetanus", "diphtheria"],
+  };
+
+  it("schreibt mehrere Antworten an eine Impfung und setzt updatedAt", () => {
+    const earlier = vacc({ practice: { hib: "another" } });
+    expect(withAnswer([earlier], [polio, td], "complete", NOW)).toEqual([
+      {
+        ...earlier,
+        practice: { hib: "another", polio: "complete", td: "complete" },
+        updatedAt: NOW,
+      },
+    ]);
+  });
+
+  it("gilt für jeden Eintrag des Tages gegen eine der Krankheiten, sonst für keinen", () => {
+    const changed = withAnswer(
+      [
+        vacc({ id: "gleicher Tag", diseases: ["diphtheria"] }),
+        vacc(),
+        vacc({ id: "andere Krankheit", diseases: ["polio"] }),
+        vacc({ id: "anderer Tag", date: "2027-03-02" }),
+        vacc({ id: "nur der Monat", datePrecision: "month" }),
+        vacc({ id: "andere Person", personId: "p2" }),
+      ],
+      [td],
+      "another",
+      NOW,
+    );
+    expect(changed.map((v) => [v.id, v.practice])).toEqual([
+      ["gleicher Tag", { td: "another" }],
+      ["v1", { td: "another" }],
+    ]);
+  });
+
+  it("bei ungenauem Datum gilt sie nur für den Eintrag selbst", () => {
+    const month = { datePrecision: "month" as const };
+    const changed = withAnswer(
+      [vacc(month), vacc({ ...month, id: "v2" }), vacc({ id: "v3" })],
+      [polio],
+      "complete",
+      NOW,
+    );
+    expect(changed.map((v) => v.id)).toEqual(["v1"]);
+  });
+
+  it("null nimmt nur diese Antwort zurück, die letzte nimmt `practice` mit", () => {
+    const both = vacc({ practice: { polio: "another", td: "complete" } });
+    const [one] = withAnswer([both], [polio], null, NOW);
+    expect(one).toEqual({
+      ...both,
+      practice: { td: "complete" },
+      updatedAt: NOW,
+    });
+    const [none] = withAnswer([one], [td], null, NOW);
+    expect(none).not.toHaveProperty("practice");
+  });
+
+  it("nennt nur Impfungen, an denen sich etwas ändert", () => {
+    const list = [
+      vacc({ practice: { polio: "complete" } }),
+      vacc({ id: "v2" }),
+    ];
+    expect(withAnswer(list, [polio], "complete", NOW).map((v) => v.id)).toEqual(
+      ["v2"],
+    );
+    expect(withAnswer([vacc()], [polio], null, NOW)).toEqual([]);
+  });
 });

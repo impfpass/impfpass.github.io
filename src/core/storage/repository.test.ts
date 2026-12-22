@@ -222,6 +222,50 @@ it("speichert, liest und löscht Entscheidungen je Person", async () => {
   expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
 });
 
+describe("mehrere Entscheidungen auf einmal", () => {
+  const byId = (a: Decision, b: Decision) =>
+    a.recommendationId.localeCompare(b.recommendationId);
+
+  it("saveDecisions schreibt alle und ersetzt vorhandene", async () => {
+    await repo.saveDecision(decision("p1", "td", "not_needed"));
+    await repo.saveDecisions([decision("p1", "td"), decision("p1", "polio")]);
+    expect((await repo.getDecisions("p1")).sort(byId)).toEqual([
+      decision("p1", "polio"),
+      decision("p1", "td"),
+    ]);
+  });
+
+  it("saveDecisions schreibt keine, wenn eine scheitert", async () => {
+    const broken = {
+      ...decision("p1", "polio"),
+      reason: () => "nicht speicherbar",
+    } as unknown as Decision;
+    await expect(
+      repo.saveDecisions([decision("p1", "td"), broken]),
+    ).rejects.toThrow();
+    expect(await repo.getDecisions("p1")).toEqual([]);
+  });
+
+  it("deleteDecisions löscht genau die genannten dieser Person", async () => {
+    await repo.saveDecisions([
+      decision("p1", "td"),
+      decision("p1", "polio"),
+      decision("p1", "zoster"),
+      decision("p2", "td"),
+    ]);
+    await repo.deleteDecisions("p1", ["td", "polio"]);
+    expect(await repo.getDecisions("p1")).toEqual([decision("p1", "zoster")]);
+    expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
+  });
+
+  it("deleteDecisions löscht keine, wenn eine scheitert", async () => {
+    await repo.saveDecision(decision("p1", "td"));
+    const noKey = {} as unknown as string;
+    await expect(repo.deleteDecisions("p1", ["td", noKey])).rejects.toThrow();
+    expect(await repo.getDecisions("p1")).toEqual([decision("p1", "td")]);
+  });
+});
+
 it("Regel-Stand: Hin- und Rückweg", async () => {
   const state: RuleState = {
     personId: "p1",

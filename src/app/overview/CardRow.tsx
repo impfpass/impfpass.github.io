@@ -1,0 +1,33 @@
+import { ChevronRight } from "lucide-react";
+import { Link } from "wouter";
+import type { Card } from "@/core/rules/combine";
+import { cardHref, cardName, cardParts } from "./cardText";
+
+/** Name einer Karte, bei einer zusammengefassten darunter die Bestandteile. */
+export function CardName({ card }: { card: Card }) {
+  const parts = cardParts(card);
+  return (
+    <>
+      <span className="font-medium">{cardName(card)}</span>
+      {parts && <span className="text-muted-foreground">{parts}</span>}
+    </>
+  );
+}
+
+/** Zeile ohne Farbe mit Link auf die Detailseite. */
+export function CardRow({ card, text }: { card: Card; text: string }) {
+  return (
+    <li>
+      <Link
+        href={cardHref(card)}
+        className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <CardName card={card} />
+          <span className="text-muted-foreground">{text}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+      </Link>
+    </li>
+  );
+}

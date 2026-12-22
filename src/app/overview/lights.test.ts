@@ -1,4 +1,10 @@
 import { testVaccination } from "@/test/helpers";
+import {
+  combine,
+  COMBINED_IDS,
+  partsOf,
+  type Card,
+} from "@/core/rules/combine";
 import type { Recommendation } from "@/core/rules/types";
 import { groupForOverview, lightOf } from "./lights";
 
@@ -27,6 +33,13 @@ function rec(
   };
 }
 
+const idsOf = (cards: Card[]) =>
+  cards.map((card) =>
+    partsOf(card)
+      .map((r) => r.id)
+      .join("+"),
+  );
+
 it.each([
   ["overdue", "normal", "red"],
   ["overdue", "follow_up", "red"],
@@ -47,14 +60,14 @@ it.each([
 
 it("Gruppen sind alphabetisch, Reiseimpfungen landen unter „Weitere Impfungen“", () => {
   const groups = groupForOverview(
-    [
+    combine([
       rec("zoster", "due"),
       rec("covid19", "overdue"),
       rec("td", "due", "normal", ["tetanus", "diphtheria"]),
       rec("mmr", "discuss"),
       rec("rsv", "declined"),
       rec("tbe", "not_applicable", "normal", ["tbe"]),
-    ],
+    ]),
     [
       testVaccination({
         id: "gf",
@@ -65,10 +78,10 @@ it("Gruppen sind alphabetisch, Reiseimpfungen landen unter „Weitere Impfungen�
       testVaccination({ id: "td", diseases: ["tetanus", "diphtheria"] }),
     ],
   );
-  expect(groups.red.map((r) => r.id)).toEqual(["covid19"]);
-  expect(groups.orange.map((r) => r.id)).toEqual(["zoster", "td"]);
-  expect(groups.discuss.map((r) => r.id)).toEqual(["mmr"]);
-  expect(groups.hidden.map((r) => r.id)).toEqual(["rsv"]);
+  expect(idsOf(groups.red)).toEqual(["covid19"]);
+  expect(idsOf(groups.orange)).toEqual(["zoster", "td"]);
+  expect(idsOf(groups.discuss)).toEqual(["mmr"]);
+  expect(idsOf(groups.hidden)).toEqual(["rsv"]);
   expect(groups.others.map((o) => o.disease)).toEqual(["yellow_fever"]);
 });
 
@@ -83,16 +96,48 @@ it("die 2. Grippedosis der ersten Saison ist gelb wie alle jährlichen Impfungen
 
 it("„Nicht mehr vorgesehen“ steht alphabetisch in `expired` und nicht zusätzlich unter „Weitere Impfungen“", () => {
   const groups = groupForOverview(
-    [
+    combine([
       rec("rotavirus", "expired", "normal", ["rotavirus"]),
       rec("hib", "expired", "normal", ["hib"]),
-    ],
+    ]),
     [
       testVaccination({ id: "rv", diseases: ["rotavirus"] }),
       testVaccination({ id: "hib", diseases: ["hib"] }),
     ],
   );
-  expect(groups.expired.map((r) => r.id)).toEqual(["hib", "rotavirus"]);
+  expect(idsOf(groups.expired)).toEqual(["hib", "rotavirus"]);
   expect(groups.others).toEqual([]);
   expect(groups.hidden).toEqual([]);
+});
+
+describe("zusammengefasste Karten", () => {
+  const five = (status: Recommendation["status"]) =>
+    COMBINED_IDS.map((id) =>
+      rec(id, status, "normal", id === "hib" ? ["hib"] : ["polio"]),
+    );
+
+  it("stehen nach ihrem angezeigten Namen in der Gruppe ihres Status", () => {
+    const groups = groupForOverview(
+      combine([
+        rec("varicella", "due"),
+        ...five("due"),
+        rec("rotavirus", "due"),
+      ]),
+      [],
+    );
+    // Rotaviren, Sechsfach-Impfung, Windpocken
+    expect(idsOf(groups.orange)).toEqual([
+      "rotavirus",
+      COMBINED_IDS.join("+"),
+      "varicella",
+    ]);
+  });
+
+  it("decken die Krankheiten aller Bestandteile ab", () => {
+    const groups = groupForOverview(combine(five("declined")), [
+      testVaccination({ id: "hib", diseases: ["hib", "polio"] }),
+    ]);
+    expect(idsOf(groups.hidden)).toEqual([COMBINED_IDS.join("+")]);
+    expect(groups.others).toEqual([]);
+  });
 });

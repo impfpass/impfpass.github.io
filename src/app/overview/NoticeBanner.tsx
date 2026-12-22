@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import type { Notice } from "@/core/model";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { usePersonTexts } from "../usePersonTexts";
 
 export function NoticeBanner({ notices }: { notices: Notice[] }) {
   const { actions } = useAppData();
-  const N = T.overview.notice;
+  const N = usePersonTexts().overview.notice;
   const [failed, setFailed] = useState(false);
   if (notices.length === 0 && !failed) return null;
   return (

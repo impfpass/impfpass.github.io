@@ -594,6 +594,179 @@ describe("Empfehlungen und Regel-Stand", () => {
   });
 });
 
+describe("Karten mit mehreren Bestandteilen", () => {
+  const PARTS = ["td", "pertussis", "polio", "hib", "hepatitis_b"];
+  const DAY = "2027-08-20";
+  const HEXA: Vaccination["diseases"] = [
+    "tetanus",
+    "diphtheria",
+    "pertussis",
+    "polio",
+    "hib",
+    "hepatitis_b",
+  ];
+  const child = testPerson({ birthDate: "2027-01-14" });
+  const hexa = (id: string, date: string, over: Partial<Vaccination> = {}) =>
+    testVaccination({
+      id,
+      date,
+      productId: "infanrix-hexa",
+      label: "Infanrix hexa",
+      diseases: HEXA,
+      ...over,
+    });
+  // Vor der letzten Dosis fehlt der lange Abstand: Alle fünf sind unklar.
+  const unclear = [
+    hexa("v1", "2027-03-14"),
+    hexa("v2", "2027-05-14"),
+    hexa("v3", "2027-07-14"),
+  ];
+  const statuses = (data: AppData) => PARTS.map((id) => statusOf(data, id));
+  const all = (status: string) => PARTS.map(() => status);
+  const stored = async () => (await openRepository()).getDecisions("p1");
+  const itemsFor = (vaccinationId: string) =>
+    PARTS.map((recommendationId) => ({ recommendationId, vaccinationId }));
+
+  it("saveDecisions gilt für alle genannten, deleteDecisions hebt sie wieder auf", async () => {
+    await seed({ persons: [child] });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    await act(() =>
+      data().actions.saveDecisions(["polio", "hpv"], { kind: "declined" }),
+    );
+
+    await act(() =>
+      data().actions.saveDecisions(PARTS, {
+        kind: "not_needed",
+        reason: "Erkrankung durchgemacht",
+      }),
+    );
+    expect(statuses(data())).toEqual(all("not_needed"));
+    expect(statusOf(data(), "hpv")).toBe("declined");
+    expect(data().decisions).toHaveLength(6);
+    const at = new Set(
+      data()
+        .decisions.filter((d) => d.kind === "not_needed")
+        .map((d) => d.at),
+    );
+    expect(at.size).toBe(1);
+    expect(data().decisions).toContainEqual({
+      personId: "p1",
+      recommendationId: "polio",
+      kind: "not_needed",
+      reason: "Erkrankung durchgemacht",
+      at: [...at][0],
+    });
+    expect(await stored()).toHaveLength(6);
+
+    await act(() => data().actions.deleteDecisions(PARTS));
+    expect(statuses(data())).toEqual(all("overdue"));
+    expect(data().decisions.map((d) => d.recommendationId)).toEqual(["hpv"]);
+    expect(await stored()).toEqual(data().decisions);
+  });
+
+  it("scheitert saveDecisions oder deleteDecisions, ändert sich nichts", async () => {
+    await seed({ persons: [child] });
+    const fail = () => Promise.reject(new Error("kaputt"));
+    const { data } = await renderWithData(null, "/", {
+      today: DAY,
+      open: async () => ({
+        ...(await openRepository()),
+        saveDecisions: fail,
+        deleteDecisions: fail,
+      }),
+    });
+    await act(() =>
+      data().actions.saveDecision({
+        recommendationId: "td",
+        kind: "declined",
+      }),
+    );
+    const before = data().decisions;
+    await expect(
+      act(() => data().actions.saveDecisions(PARTS, { kind: "declined" })),
+    ).rejects.toThrow("kaputt");
+    await expect(
+      act(() => data().actions.deleteDecisions(["td"])),
+    ).rejects.toThrow("kaputt");
+    expect(data().decisions).toBe(before);
+    expect(await stored()).toEqual(before);
+  });
+
+  it("answerPractice speichert an jedem Eintrag des Tages und rechnet neu, auch Termine und Regel-Stand", async () => {
+    await seed({
+      persons: [child],
+      vaccinations: [
+        ...unclear,
+        testVaccination({
+          id: "a-hib",
+          date: "2027-07-14",
+          productId: "act-hib",
+          label: "Act-HIB",
+          diseases: ["hib"],
+        }),
+      ],
+      settings: { ...DEFAULT_SETTINGS, reminderTarget: "calendar" },
+    });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    expect(statuses(data())).toEqual(all("discuss"));
+    const titles = () =>
+      data()
+        .calendar.events.map((e) => e.title)
+        .join("\n");
+    expect(titles()).not.toMatch(/Tetanus/);
+
+    await act(() => data().actions.answerPractice(itemsFor("v3"), "complete"));
+    expect(statuses(data())).toEqual(all("protected"));
+    // Bekannt ist jetzt die Auffrischung mit 5 Jahren.
+    expect(titles()).toMatch(/Tetanus/);
+    await waitFor(() =>
+      expect(
+        data().ruleState?.snapshot.find((entry) => entry.id === "td")?.dueDate,
+      ).toBe("2032-01-14"),
+    );
+
+    const byId = (vs: Vaccination[]) => new Map(vs.map((v) => [v.id, v]));
+    const now = byId(data().vaccinations);
+    expect(now.get("v3")?.practice).toEqual(
+      Object.fromEntries(PARTS.map((id) => [id, "complete"])),
+    );
+    expect(now.get("a-hib")?.practice).toEqual({ hib: "complete" });
+    for (const id of ["v3", "a-hib"])
+      expect(now.get(id)!.updatedAt > unclear[0].updatedAt).toBe(true);
+    expect(now.get("v2")).toEqual(unclear[1]);
+    const inDatabase = await (await openRepository()).getVaccinations("p1");
+    expect(byId(inDatabase)).toEqual(now);
+  });
+
+  it("answerPractice mit null nimmt die Antwort zurück, der Fall ist wieder unklar", async () => {
+    await seed({ persons: [child], vaccinations: unclear });
+    const { data } = await renderWithData(null, "/", { today: DAY });
+    await act(() => data().actions.answerPractice(itemsFor("v3"), "another"));
+    expect(statuses(data())).toEqual(all("future"));
+    await act(() => data().actions.answerPractice(itemsFor("v3"), null));
+    expect(statuses(data())).toEqual(all("discuss"));
+    for (const v of data().vaccinations)
+      expect(v).not.toHaveProperty("practice");
+  });
+
+  it("scheitert answerPractice, bleibt der Fall unklar", async () => {
+    await seed({ persons: [child], vaccinations: unclear });
+    const { data } = await renderWithData(null, "/", {
+      today: DAY,
+      open: async () => ({
+        ...(await openRepository()),
+        addVaccinations: () => Promise.reject(new Error("kaputt")),
+      }),
+    });
+    const before = data().vaccinations;
+    await expect(
+      act(() => data().actions.answerPractice(itemsFor("v3"), "complete")),
+    ).rejects.toThrow("kaputt");
+    expect(data().vaccinations).toBe(before);
+    expect(statuses(data())).toEqual(all("discuss"));
+  });
+});
+
 describe("importVaccinations", () => {
   it("ergänzt die Impfungen und berechnet die Empfehlungen neu", async () => {
     await seed({});

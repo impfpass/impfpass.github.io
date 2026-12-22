@@ -32,6 +32,7 @@ import {
   type ISODate,
   type Person,
   type PersonAnswers,
+  type PracticeAnswer,
   type ReminderTarget,
   type RuleState,
   type Settings,
@@ -41,6 +42,7 @@ import { remindersFor } from "@/core/reminders/reminders";
 import { reminderTarget as targetOf } from "@/core/reminders/target";
 import { isChild } from "@/core/rules/audience";
 import { evaluate } from "@/core/rules/evaluate";
+import { withAnswer } from "@/core/practice";
 import { activePerson } from "@/core/profiles/active";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import { nextRuleState } from "@/core/rules/ruleState";
@@ -149,6 +151,22 @@ export interface AppData {
       reason?: string;
     }): Promise<void>;
     deleteDecision(recommendationId: string): Promise<void>;
+    /** Dieselbe Entscheidung für mehrere Empfehlungen, für alle oder keine. */
+    saveDecisions(
+      ids: string[],
+      d: { kind: Decision["kind"]; reason?: string },
+    ): Promise<void>;
+    /** Hebt die Entscheidungen auf, alle oder keine. */
+    deleteDecisions(ids: string[]): Promise<void>;
+    /**
+     * Speichert die Antwort der Praxis zu diesen Dosen, für alle oder keine;
+     * `null` nimmt sie zurück. Sie steht danach an jedem Eintrag des Tages, der
+     * gegen eine Krankheit der Empfehlung ist.
+     */
+    answerPractice(
+      items: { recommendationId: string; vaccinationId: string }[],
+      answer: PracticeAnswer | null,
+    ): Promise<void>;
     /** Leert die Hinweise im Regel-Stand. */
     dismissNotices(): Promise<void>;
     saveSettings(s: Settings): Promise<void>;
@@ -221,6 +239,12 @@ function withActive(settings: Settings, id: string | undefined): Settings {
   else next.activePersonId = id;
   return next;
 }
+
+/** Ohne die Entscheidungen der Person zu diesen Empfehlungen. */
+const withoutDecisions = (all: Decision[], personId: string, ids: string[]) =>
+  all.filter(
+    (d) => d.personId !== personId || !ids.includes(d.recommendationId),
+  );
 
 /** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
 async function loadAll(repo: Repository): Promise<Loaded> {
@@ -690,11 +714,9 @@ export function AppDataProvider(props: {
       setState((s) => ({
         ...s,
         allDecisions: [
-          ...s.allDecisions.filter(
-            (d) =>
-              d.personId !== decision.personId ||
-              d.recommendationId !== recommendationId,
-          ),
+          ...withoutDecisions(s.allDecisions, decision.personId, [
+            recommendationId,
+          ]),
           decision,
         ],
       }));
@@ -708,13 +730,62 @@ export function AppDataProvider(props: {
       await requireRepo().deleteDecision(personId, recommendationId);
       setState((s) => ({
         ...s,
-        allDecisions: s.allDecisions.filter(
-          (d) =>
-            d.personId !== personId || d.recommendationId !== recommendationId,
-        ),
+        allDecisions: withoutDecisions(s.allDecisions, personId, [
+          recommendationId,
+        ]),
       }));
     },
     [requireRepo, requirePerson],
+  );
+
+  const saveDecisions = useCallback<AppData["actions"]["saveDecisions"]>(
+    async (ids, { kind, reason }) => {
+      const personId = requirePerson().id;
+      const at = new Date().toISOString();
+      const added = ids.map((recommendationId): Decision => ({
+        personId,
+        recommendationId,
+        kind,
+        at,
+        ...(reason !== undefined && { reason }),
+      }));
+      await requireRepo().saveDecisions(added);
+      setState((s) => ({
+        ...s,
+        allDecisions: [
+          ...withoutDecisions(s.allDecisions, personId, ids),
+          ...added,
+        ],
+      }));
+    },
+    [requireRepo, requirePerson],
+  );
+
+  const deleteDecisions = useCallback(
+    async (ids: string[]) => {
+      const personId = requirePerson().id;
+      await requireRepo().deleteDecisions(personId, ids);
+      setState((s) => ({
+        ...s,
+        allDecisions: withoutDecisions(s.allDecisions, personId, ids),
+      }));
+    },
+    [requireRepo, requirePerson],
+  );
+
+  const answerPractice = useCallback<AppData["actions"]["answerPractice"]>(
+    async (items, answer) => {
+      const targets = items.map((item) => ({
+        ...item,
+        diseases:
+          recommendations.find((r) => r.id === item.recommendationId)
+            ?.diseases ?? [],
+      }));
+      await importVaccinations(
+        withAnswer(vaccinations, targets, answer, new Date().toISOString()),
+      );
+    },
+    [importVaccinations, recommendations, vaccinations],
   );
 
   const dismissNotices = useCallback(async () => {
@@ -857,6 +928,9 @@ export function AppDataProvider(props: {
         importVaccinations,
         saveDecision,
         deleteDecision,
+        saveDecisions,
+        deleteDecisions,
+        answerPractice,
         dismissNotices,
         saveSettings,
         restore,
@@ -892,6 +966,9 @@ export function AppDataProvider(props: {
       importVaccinations,
       saveDecision,
       deleteDecision,
+      saveDecisions,
+      deleteDecisions,
+      answerPractice,
       dismissNotices,
       saveSettings,
       restore,

@@ -5,6 +5,7 @@ import { rulesFor } from "@/core/rules/audience";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { usePersonTexts } from "../usePersonTexts";
 
 /** Begründung einer „Mit dem Arzt besprechen“-Empfehlung, auch im Detail. */
 export function DiscussReason({ rec }: { rec: Recommendation }) {
@@ -15,7 +16,7 @@ export function DiscussReason({ rec }: { rec: Recommendation }) {
   const normalAge = rec.reason.kind === "discuss" ? rec.reason.normalAge : null;
   const serology =
     rec.reason.kind === "discuss" && rec.reason.topic === "serology";
-  const D = T.overview.discuss;
+  const D = usePersonTexts().overview.discuss;
   return (
     <>
       <p>{normalAge === null ? D.noNormal : D.normalAge(normalAge)}</p>
@@ -29,7 +30,7 @@ export function DiscussReason({ rec }: { rec: Recommendation }) {
 
 export function DiscussCard({ rec }: { rec: Recommendation }) {
   const { actions } = useAppData();
-  const D = T.overview.discuss;
+  const D = usePersonTexts().overview.discuss;
   const [failed, setFailed] = useState(false);
 
   const decide = (kind: "doctor_recommends" | "doctor_not_applicable") => {

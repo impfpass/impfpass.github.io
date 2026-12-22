@@ -1,7 +1,8 @@
 import type { DiseaseId } from "@/core/catalog/diseases";
 import type { Vaccination } from "@/core/model";
+import { leading, partsOf, type Card } from "@/core/rules/combine";
 import type { Recommendation } from "@/core/rules/types";
-import { T } from "@/texts";
+import { cardName } from "./cardText";
 import { lastByDisease } from "./lastByDisease";
 
 export type Light = "red" | "orange" | "yellow" | "green" | "grey";
@@ -27,26 +28,25 @@ export function lightOf(r: Recommendation): Light | null {
 }
 
 export interface OverviewGroups {
-  red: Recommendation[];
-  orange: Recommendation[];
-  yellow: Recommendation[];
-  green: Recommendation[];
-  grey: Recommendation[];
-  discuss: Recommendation[];
+  red: Card[];
+  orange: Card[];
+  yellow: Card[];
+  green: Card[];
+  grey: Card[];
+  discuss: Card[];
   /** declined, not_needed */
-  hidden: Recommendation[];
+  hidden: Card[];
   /** Nicht mehr vorgesehen. */
-  expired: Recommendation[];
+  expired: Card[];
   /** Krankheiten mit Einträgen ohne angezeigte Empfehlung. */
   others: { disease: DiseaseId; last: Vaccination }[];
 }
 
-const nameOf = (r: Recommendation) => T.rec.names[r.id] ?? r.id;
-const byName = (a: Recommendation, b: Recommendation) =>
-  nameOf(a).localeCompare(nameOf(b), "de");
+const byName = (a: Card, b: Card) =>
+  cardName(a).localeCompare(cardName(b), "de");
 
 export function groupForOverview(
-  recs: Recommendation[],
+  cards: Card[],
   vaccinations: Vaccination[],
 ): OverviewGroups {
   const groups: OverviewGroups = {
@@ -61,15 +61,17 @@ export function groupForOverview(
     others: [],
   };
   const covered = new Set<DiseaseId>();
-  for (const r of recs) {
-    const light = lightOf(r);
-    if (light) groups[light].push(r);
-    else if (r.status === "discuss") groups.discuss.push(r);
-    else if (r.status === "declined" || r.status === "not_needed")
-      groups.hidden.push(r);
-    else if (r.status === "expired") groups.expired.push(r);
+  for (const card of cards) {
+    const rec = leading(card);
+    const light = lightOf(rec);
+    if (light) groups[light].push(card);
+    else if (rec.status === "discuss") groups.discuss.push(card);
+    else if (rec.status === "declined" || rec.status === "not_needed")
+      groups.hidden.push(card);
+    else if (rec.status === "expired") groups.expired.push(card);
     else continue;
-    for (const d of r.diseases) covered.add(d);
+    for (const part of partsOf(card))
+      for (const d of part.diseases) covered.add(d);
   }
   for (const key of [
     "red",
