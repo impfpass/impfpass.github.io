@@ -391,6 +391,27 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
     });
   });
 
+  describe("zwei Einträge am selben Tag (S. 34)", () => {
+    it.each<[string, (known: Vaccination, free: Vaccination) => Vaccination[]]>(
+      [
+        ["zuerst", (known, free) => [known, free]],
+        ["danach", (known, free) => [free, known]],
+      ],
+    )(
+      "der Eintrag mit Impfstoff zählt, auch wenn er %s eingetragen ist",
+      (_name, both) => {
+        const [first] = rotarix("2027-02-25");
+        const doses = [
+          ...both(first, unknown("2027-02-25")[0]),
+          ...both(rotarix("2027-03-25")[0], unknown("2027-03-25")[0]),
+        ];
+        const result = at(doses, "2027-04-01");
+        expect(result).toMatchObject(complete);
+        expect(result).not.toHaveProperty("notes");
+      },
+    );
+  });
+
   it("Frühgeborene: Es zählt das Alter seit der Geburt (S. 34)", () => {
     const pretermKid = person("2027-01-14", { preterm: true });
     const histories = [
@@ -435,12 +456,42 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
       });
     });
 
-    it("nur das Jahr: frühestens ab der Geburt, die nächste aber nicht vor 6 Wochen", () => {
+    it("nur das Jahr: gerechnet wird ab dem Alter von 6 Wochen (S. 34, S. 70)", () => {
       expect(at([year("2027", "rotateq")], "2027-03-01")).toMatchObject({
-        status: "due",
-        ...open(2, 3, "2027-02-25", "2027-07-29"),
+        status: "soon",
+        ...open(2, 3, "2027-03-25", "2027-07-29"),
+        overdueFrom: "2027-04-08",
         notes: imprecise,
       });
+    });
+
+    it("auch ein Monat beginnt frühestens mit 6 Wochen, wenn er so weit reicht (S. 34, S. 70)", () => {
+      const february = month("2027-02", "rotarix");
+      expect(at([february], "2027-03-25")).toMatchObject({
+        status: "due",
+        ...open(2, 2, "2027-03-25", "2027-07-01"),
+        overdueFrom: "2027-04-08",
+        notes: imprecise,
+      });
+      // 28 Tage nach dem 25.02., am Tag davor nicht
+      const second = (date: ISODate) =>
+        at([february, ...rotarix(date)], "2027-04-01").status;
+      expect(second("2027-03-25")).toBe("protected");
+      expect(second("2027-03-24")).not.toBe("protected");
+      // Am 25.02. gespeichert reicht er bis zu den 6 Wochen, am 24. nicht.
+      const saved = (day: ISODate) =>
+        at([{ ...february, updatedAt: `${day}T08:00:00.000Z` }], "2027-03-01");
+      expect(saved("2027-02-25").dueDate).toBe("2027-03-25");
+      expect(saved("2027-02-24").dueDate).toBe("2027-03-01");
+      expect(at([month("2027-01", "rotarix")], "2027-03-01")).toMatchObject(
+        open(2, 2, "2027-02-25", "2027-07-01"),
+      );
+    });
+
+    it("ein taggenaues Datum vor 6 Wochen bleibt, wie es ist", () => {
+      expect(at(rotarix("2027-02-20"), "2027-03-01").dueDate).toBe(
+        "2027-03-20",
+      );
     });
 
     it("das Zeitfenster gilt als offen, wenn der erste Tag noch passt", () => {
@@ -474,9 +525,10 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
     it("zwei Dosen in einem Monat zählen beide, wenn er lang genug ist", () => {
       const doses = (m: string) => [month(m, "rotarix"), month(m, "rotarix")];
       expect(at(doses("2027-03"), "2027-05-01")).toMatchObject(complete);
-      // Vom 01.02. bis zum 28.02. sind es nur 27 Tage.
+      // Mit 6 Wochen am 25.02. bleiben bis zum 28.02. nur 3 Tage. Gerechnet wird
+      // ab der zweiten, sie war frühestens am 26.02.
       expect(at(doses("2027-02"), "2027-05-01")).toMatchObject({
-        ...open(2, 2, "2027-03-01", "2027-07-01"),
+        ...open(2, 2, "2027-03-26", "2027-07-01"),
         notes: [{ kind: "not_counted", count: 1 }, ...imprecise],
       });
     });
@@ -516,6 +568,36 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
         ...rotateq("2027-03-10"),
       ];
       expect(at(doses, "2027-05-01")).toMatchObject(unclear("rotavirus_mixed"));
+    });
+
+    it("sie liegt nie am Tag einer anderen Dosis (S. 34)", () => {
+      // „03/2027“ zählt ab dem 25.03., da war schon RotaTeq.
+      const doses = (other: ISODate) => [
+        ...rotarix("2027-02-25"),
+        ...rotateq(other),
+        month("2027-03", "rotarix"),
+      ];
+      expect(at(doses("2027-03-25"), "2027-05-01")).toMatchObject(
+        unclear("rotavirus_mixed"),
+      );
+      expect(at(doses("2027-03-26"), "2027-05-01")).toMatchObject(complete);
+    });
+
+    it("eine ungenaue Dosis kann zwischen zwei genauen gelegen haben (S. 34)", () => {
+      // 14.01., 11.02., 11.03.: Vor dem 14.01. passen keine 4 Wochen, nach dem
+      // 11.03. sind sie noch nicht um.
+      const december = person("2026-12-01");
+      const doses = (last: ISODate) => [
+        year("2027", "rotateq"),
+        ...rotateq("2027-01-14", last),
+      ];
+      expect(at(doses("2027-03-11"), "2027-03-20", december)).toMatchObject(
+        complete,
+      );
+      expect(at(doses("2027-03-10"), "2027-03-20", december)).toMatchObject({
+        dose: { number: 3, of: 3 },
+        dueDate: "2027-04-07",
+      });
     });
 
     it("eine Dosis mit anderem Impfstoff kann nach der Serie gekommen sein (S. 62)", () => {

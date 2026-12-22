@@ -538,6 +538,40 @@ describe("childMeningococcalBRule: chronische Erkrankung ab 5 Jahren (S. 16 Tab.
       open(2, 2, "2029-03-01", "2029-06-01"),
     );
   });
+
+  it("auch vor dem 5. Geburtstag, wenn der Kalender ohne sie schon abgelaufen war", () => {
+    const at = (entries: Entry[], today: ISODate) =>
+      menB(entries, today, illKid, "doctor_recommends");
+    const practiceOpen = {
+      ...recommended,
+      status: "protected",
+      notes: [{ kind: "practice_open" }],
+    };
+    // Die 2. Dosis läge am 14.01.2032. Nach 4 Wochen zählt sie schon am 11.01.
+    const older = ["2031-12-14", later("2032-01-11")];
+    // Beginn mit 13 Monaten: Die 3. Dosis läge 12 Monate nach der 2.
+    const toddler = ["2028-03-01", "2031-12-01", later("2032-01-11")];
+    for (const doses of [older, toddler])
+      for (const today of ["2032-01-11", "2032-01-13", "2032-01-14"])
+        expect(at(doses, today)).toMatchObject(practiceOpen);
+    // Auch nach einer weiteren Dosis und wenn eine ältere nachgetragen wird
+    const second = {
+      ...later("2032-01-12"),
+      createdAt: "2026-11-26T10:00:00.002Z",
+    };
+    expect(at([later("2031-12-15"), second], "2032-01-13")).toMatchObject(
+      practiceOpen,
+    );
+    expect(at(["2031-12-14", later("2031-06-01")], "2032-01-13")).toMatchObject(
+      practiceOpen,
+    );
+    // Ohne die Antwort der Praxis bleibt es beim Kalender.
+    expect(menB(older, "2032-01-13", illKid)).toMatchObject(complete);
+    // Hätte die 2. Dosis noch am 13.01. gepasst, entscheidet bis dahin er.
+    const inTime = ["2031-12-13", later("2032-01-11")];
+    expect(at(inTime, "2032-01-13")).toMatchObject(complete);
+    expect(at(inTime, "2032-01-13")).not.toHaveProperty("notes");
+  });
 });
 
 describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
@@ -630,8 +664,9 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
     };
     // Ab dem 1. Januar gerechnet liegen 4 Wochen erst am 29. dazwischen.
     expect(menB([entry, "2030-01-29"], "2031-02-01")).toMatchObject(complete);
+    // Mit 27 Tagen kam die 2. zu früh und zählt nicht.
     expect(menB([entry, "2030-01-28"], "2031-02-01")).toMatchObject(
-      open(3, 3, "2030-07-28", "2030-10-28"),
+      open(2, 2, "2030-02-28", "2030-05-28"),
     );
   });
 });

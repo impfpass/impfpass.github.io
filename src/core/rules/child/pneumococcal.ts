@@ -68,9 +68,11 @@ const OPTIONS: PrimaryOptions = {
 const secondBirthday = (ctx: RuleContext) =>
   addYears(ctx.person.birthDate, STANDARD_UNTIL_AGE);
 
+const PPSV23 = "pneumovax-23";
+
 /** PPSV23 gehört nie zur Serie, es ist erst ab 2 Jahren zugelassen (S. 70 Tab. 12). */
 const seriesDoses = (ctx: RuleContext) =>
-  childDoses(ctx, "pneumococcal", ["pneumovax-23"]);
+  childDoses(ctx, "pneumococcal", { exclude: [PPSV23] });
 
 /** Eine Dosis PCV20 genügt ab 2 Jahren, davor nur in einer vollständigen Serie. */
 function closedByPcv20(ctx: RuleContext): boolean {
@@ -99,7 +101,10 @@ function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
 
 /** Die Praxis empfiehlt PCV20: Jede frühere Dosis verlangt ihren Abstand (S. 17). */
 function recommendedResult(ctx: RuleContext): RuleResult {
-  const latest = childDoses(ctx, "pneumococcal")
+  const latest = childDoses(ctx, "pneumococcal", {
+    // Am selben Tag entscheidet PPSV23 mit dem längeren Abstand.
+    prefer: (v) => v.productId === PPSV23,
+  })
     .map((dose) => {
       const years = intervalYears(dose, ctx);
       return { dose, years, earliest: addYears(dose.from, years) };

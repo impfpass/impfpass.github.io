@@ -6,7 +6,7 @@ import {
   meningococcalAcwyRule,
 } from "../recommendations/meningococcalAcwy";
 import type { Rule, RuleContext, RuleResult } from "../types";
-import { childDoses } from "./doses";
+import { childDoses, type Dose } from "./doses";
 import {
   EIGHT_WEEKS,
   FIRST,
@@ -17,7 +17,13 @@ import {
   type PrimaryState,
   type Step,
 } from "./series";
-import { afterDoctor, complete, DISCUSS_CHRONIC, withNotes } from "./status";
+import {
+  afterDoctor,
+  complete,
+  DISCUSS_CHRONIC,
+  enteredAfter,
+  withNotes,
+} from "./status";
 
 const DISEASES: DiseaseId[] = ["meningococcal_b"];
 
@@ -73,6 +79,26 @@ const isContinued = (s: PrimaryState, ctx: RuleContext) =>
   s.basis === "start" &&
   ctx.today >= addYears(ctx.person.birthDate, TWO_DOSES_FROM_AGE);
 
+/** Was der Kalender zu diesen Dosen sagt. */
+function byCalendar(doses: Dose[], ctx: RuleContext) {
+  const s = primarySeries(doses, ctx, OPTIONS);
+  return { s, result: primaryResult(doses, s, ctx, OPTIONS, () => complete()) };
+}
+
+/**
+ * War der Kalender schon abgelaufen, bevor eine der Dosen seit der Empfehlung
+ * der Praxis eingetragen wurde? Dann gab es diese nur wegen der Empfehlung.
+ */
+function onlyRecommended(doses: Dose[], ctx: RuleContext): boolean {
+  const { decision } = ctx;
+  if (decision?.kind !== "doctor_recommends") return false;
+  return doses.some(({ v }) => {
+    if (!enteredAfter(v, decision.at)) return false;
+    const before = doses.filter((dose) => enteredAfter(v, dose.v.createdAt));
+    return byCalendar(before, ctx).result.status === "expired";
+  });
+}
+
 /** Nach dem Zeitfenster geht es nur bei einer Erkrankung weiter (S. 16, S. 29). */
 function afterWindow(ctx: RuleContext, result: RuleResult): RuleResult {
   const recommended = afterDoctor(ctx, DISEASES, {
@@ -98,11 +124,11 @@ export const childMeningococcalBRule: Rule = {
   discussTargetGroup: meningococcalAcwyRule.discussTargetGroup,
   evaluate(ctx) {
     const doses = childDoses(ctx, "meningococcal_b");
-    const s = primarySeries(doses, ctx, OPTIONS);
-    const result = primaryResult(doses, s, ctx, OPTIONS, () => complete());
+    const { s, result } = byCalendar(doses, ctx);
     if (
       result.status === "expired" ||
-      ctx.today >= addYears(ctx.person.birthDate, UNTIL_AGE)
+      ctx.today >= addYears(ctx.person.birthDate, UNTIL_AGE) ||
+      onlyRecommended(doses, ctx)
     )
       return afterWindow(ctx, result);
     if (!isContinued(s, ctx)) return result;

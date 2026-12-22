@@ -6,10 +6,12 @@ import {
   ageReached,
   childDoses,
   countDoses,
+  countNext,
   doseNotes,
   gapAfter,
   gapPossible,
   limitToOrder,
+  NO_DOSES,
   possibleOrders,
   type Dose,
 } from "./doses";
@@ -103,6 +105,40 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     ]);
     expect(dates(doses)).toEqual(["2027-03-14", "2027-05-14"]);
   });
+
+  it("zwei taggenaue Einträge am selben Tag sind eine Dosis, der erste zählt", () => {
+    const [first, second] = [ipv("2027-03-01"), ipv("2027-03-01")];
+    expect(polio([first, second])).toMatchObject([{ v: { id: first.id } }]);
+    // Auch wenn ein Eintrag „03/2027“ dazwischen steht
+    const month = ipv("2027-03-01", "month");
+    expect(polio([first, month, second]).map((d) => d.v)).toEqual([
+      first,
+      month,
+    ]);
+  });
+
+  it("`prefer` nennt, welcher Eintrag eines Tages zählt; ungenaue bleiben alle", () => {
+    const free = (date: ISODate) => freeShot(date, ["polio"]);
+    const preferred = (vaccinations: Vaccination[]) =>
+      childDoses(ctx(vaccinations, "2028-02-01"), "polio", {
+        prefer: (v) => v.productId !== null,
+      }).map((d) => d.v);
+    const [a, b, c] = [
+      free("2027-03-14"),
+      ipv("2027-03-14"),
+      ipv("2027-03-14"),
+    ];
+    expect(preferred([a, b, c])).toEqual([b]);
+    expect(preferred([b, a])).toEqual([b]);
+    expect(preferred([a, free("2027-03-14")])).toEqual([a]);
+    // Eine andere Krankheit am selben Tag ändert nichts.
+    expect(preferred([a, shot("2027-03-14", "priorix")])).toEqual([a]);
+    const years = [
+      ipv("2027-01-01", "year"),
+      { ...free("2027-01-01"), datePrecision: "year" as const },
+    ];
+    expect(preferred(years)).toEqual(years);
+  });
 });
 
 describe("Abstände und Alter (Entwurf, „Ungenaues Datum“)", () => {
@@ -151,13 +187,110 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
-  it("ein ungenaues Datum kann auch hinter den genauen liegen", () => {
+  it("ein ungenaues Datum kann vor, zwischen und hinter den genauen liegen", () => {
     expect(
       orders([ipv("2027-01-01", "year"), ipv("2027-03-14"), ipv("2027-05-14")]),
     ).toEqual([
       ["2027-01-01", "2027-03-14", "2027-05-14"],
+      ["2027-03-14", "2027-01-01", "2027-05-14"],
       ["2027-03-14", "2027-05-14", "2027-01-01"],
     ]);
+  });
+
+  it("zwei ungenaue mit verschiedenem Zeitraum kommen in beiden Reihenfolgen vor", () => {
+    expect(
+      orders([
+        ipv("2027-01-01", "year"),
+        ipv("2027-03-01", "month"),
+        ipv("2027-03-14"),
+      ]),
+    ).toEqual([
+      ["2027-01-01", "2027-03-01", "2027-03-14"],
+      ["2027-01-01", "2027-03-14", "2027-03-01"],
+      ["2027-03-01", "2027-01-01", "2027-03-14"],
+      ["2027-03-01", "2027-03-14", "2027-01-01"],
+      ["2027-03-14", "2027-01-01", "2027-03-01"],
+      ["2027-03-14", "2027-03-01", "2027-01-01"],
+    ]);
+  });
+
+  const precisions = (vaccinations: Vaccination[]) =>
+    possibleOrders(polio(vaccinations)).map((order) =>
+      order.map((d) => d.v.datePrecision),
+    );
+
+  it("jede Dosis braucht einen eigenen Tag, sonst gibt es die Reihenfolge nicht", () => {
+    // Vor dem 1. März liegt kein Tag von „03/2027“, vor dem 2. genau einer.
+    expect(precisions([ipv("2027-03-01", "month"), ipv("2027-03-01")])).toEqual(
+      [["day", "month"]],
+    );
+    expect(precisions([ipv("2027-03-01", "month"), ipv("2027-03-02")])).toEqual(
+      [
+        ["month", "day"],
+        ["day", "month"],
+      ],
+    );
+    // Zwischen zwei Tagen hintereinander ist kein Platz.
+    expect(
+      precisions([
+        ipv("2027-01-01", "year"),
+        ipv("2027-03-14"),
+        ipv("2027-03-15"),
+      ]),
+    ).toEqual([
+      ["year", "day", "day"],
+      ["day", "day", "year"],
+    ]);
+  });
+
+  it("ist keine möglich, bleibt die eingetragene", () => {
+    const saved = {
+      ...ipv("2027-03-01", "month"),
+      updatedAt: "2027-03-01T08:00:00.000Z",
+    };
+    const doses = polio([saved, { ...saved }]);
+    expect(possibleOrders(doses)).toEqual([doses]);
+    expect(limitToOrder(doses)).toEqual(doses);
+  });
+
+  it("das steht auch bei vielen Einträgen schnell fest", () => {
+    const saved = (v: Vaccination, day: string) => ({
+      ...v,
+      updatedAt: `2027-${day}T08:00:00.000Z`,
+    });
+    // Zwei Einträge „12/2027“ vom 1. Dezember, davor zehnmal „2027“
+    const doses = polio([
+      ...Array.from({ length: 10 }, (_, i) =>
+        saved(ipv("2027-01-01", "year"), `12-${20 + i}`),
+      ),
+      saved(ipv("2027-12-01", "month"), "12-01"),
+      saved(ipv("2027-12-01", "month"), "12-01"),
+    ]);
+    expect(possibleOrders(doses)).toEqual([doses]);
+  });
+
+  it("höchstens 24, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
+    // Sechs Einträge „2027“, an verschiedenen Tagen gespeichert, und drei genaue
+    const years = [9, 10, 11, 12, 7, 8].map((month) => ({
+      ...ipv("2027-01-01", "year"),
+      updatedAt: `2027-${String(month).padStart(2, "0")}-20T08:00:00.000Z`,
+    }));
+    const doses = polio([
+      ...years,
+      ipv("2027-03-14"),
+      ipv("2027-05-14"),
+      ipv("2027-06-14"),
+    ]);
+    const all = possibleOrders(doses);
+    expect(all).toHaveLength(24);
+    expect(all[0]).toEqual(doses);
+    expect(all.at(-1)?.map((d) => d.to)).toEqual(doses.map((d) => d.to).sort());
+    for (const order of all) {
+      const exact = order.filter((d) => d.v.datePrecision === "day");
+      expect(dates(exact)).toEqual(["2027-03-14", "2027-05-14", "2027-06-14"]);
+      expect(new Set(order).size).toBe(9);
+      expect(limitToOrder(order).every((d) => d.from <= d.to)).toBe(true);
+    }
   });
 
   it("ändert das ungenaue Datum nichts, bleibt es bei einer Reihenfolge", () => {
@@ -175,19 +308,24 @@ describe("limitToOrder (Entwurf, „Ungenaues Datum“)", () => {
   const ranges = (doses: Dose[]) => doses.map((d) => [d.from, d.to]);
   const year = ipv("2027-01-01", "year");
 
-  it("in jeder Reihenfolge liegt eine Dosis nicht vor den vorigen und nicht nach den folgenden", () => {
-    const [entered, byEnd] = possibleOrders(
+  it("in jeder Reihenfolge liegt eine Dosis mindestens einen Tag nach der vorigen und vor der folgenden", () => {
+    const [entered, between, last] = possibleOrders(
       polio([year, ipv("2027-03-14"), ipv("2027-05-14")]),
     );
     expect(ranges(limitToOrder(entered))).toEqual([
-      ["2027-01-14", "2027-03-14"],
+      ["2027-01-14", "2027-03-13"],
       ["2027-03-14", "2027-03-14"],
       ["2027-05-14", "2027-05-14"],
     ]);
-    expect(ranges(limitToOrder(byEnd))).toEqual([
+    expect(ranges(limitToOrder(between))).toEqual([
+      ["2027-03-14", "2027-03-14"],
+      ["2027-03-15", "2027-05-13"],
+      ["2027-05-14", "2027-05-14"],
+    ]);
+    expect(ranges(limitToOrder(last))).toEqual([
       ["2027-03-14", "2027-03-14"],
       ["2027-05-14", "2027-05-14"],
-      ["2027-05-14", "2027-12-31"],
+      ["2027-05-15", "2027-12-31"],
     ]);
   });
 
@@ -204,9 +342,9 @@ describe("limitToOrder (Entwurf, „Ungenaues Datum“)", () => {
         ),
       ),
     ).toEqual([
-      ["2027-01-14", "2027-03-20"],
-      ["2027-03-01", "2027-03-20"],
-      ["2027-03-01", "2027-03-20"],
+      ["2027-01-14", "2027-03-17"],
+      ["2027-03-01", "2027-03-18"],
+      ["2027-03-02", "2027-03-19"],
       ["2027-03-20", "2027-03-20"],
     ]);
   });
@@ -256,6 +394,80 @@ describe("countDoses (S. 61)", () => {
     const same = polio([ipv("2027-03-14"), ipv("2027-03-14")]);
     expect(countDoses(same, { days: 56 }).counted).toHaveLength(1);
     expect(countDoses(same, { days: 56 }).notCounted).toHaveLength(0);
+  });
+});
+
+describe("countNext (S. 61; Entwurf, „Ungenaues Datum“)", () => {
+  const states = (vaccinations: Vaccination[]) =>
+    limitToOrder(polio(vaccinations)).reduce(
+      (counts, dose) => countNext(counts, dose, { days: 28 }),
+      [NO_DOSES],
+    );
+
+  it("genaue Daten: ein Stand, die zu frühe Dosis zählt nicht", () => {
+    expect(
+      states([ipv("2027-03-14"), ipv("2027-04-10"), ipv("2027-04-11")]),
+    ).toEqual([
+      {
+        counted: 2,
+        notCounted: 1,
+        lastCounted: "2027-04-11",
+        last: "2027-04-11",
+      },
+    ]);
+  });
+
+  it("ungenaue Daten: gezählt oder zu früh, je am frühesten Tag", () => {
+    const month = ipv("2027-03-01", "month");
+    expect(states([month, month])).toEqual([
+      {
+        counted: 2,
+        notCounted: 0,
+        lastCounted: "2027-03-29",
+        last: "2027-03-29",
+      },
+      {
+        counted: 1,
+        notCounted: 1,
+        lastCounted: "2027-03-01",
+        last: "2027-03-02",
+      },
+    ]);
+  });
+
+  it("ein Stand mit gleich vielen Dosen und früheren Tagen genügt", () => {
+    // Zählt die 2. erst am 29.03., läge die 3. am 30.; besser zählt gleich sie.
+    const month = ipv("2027-03-01", "month");
+    expect(states([month, month, month])).toEqual([
+      {
+        counted: 2,
+        notCounted: 1,
+        lastCounted: "2027-03-29",
+        last: "2027-03-29",
+      },
+      {
+        counted: 1,
+        notCounted: 2,
+        lastCounted: "2027-03-01",
+        last: "2027-03-03",
+      },
+    ]);
+  });
+
+  it("eine zu frühe Dosis liegt am Tag nach der vorigen, bei falschen Daten am selben", () => {
+    const after = (dose: Vaccination, today: ISODate) => {
+      const day = "2027-03-29";
+      const count = { counted: 2, notCounted: 0, lastCounted: day, last: day };
+      const [next] = polio([dose], today);
+      return countNext([count], next, { days: 28 });
+    };
+    const month = ipv("2027-03-01", "month");
+    expect(after(month, "2027-05-01")).toMatchObject([
+      { counted: 2, notCounted: 1, last: "2027-03-30" },
+    ]);
+    expect(after(month, "2027-03-29")).toMatchObject([
+      { counted: 2, notCounted: 1, last: "2027-03-29" },
+    ]);
   });
 });
 

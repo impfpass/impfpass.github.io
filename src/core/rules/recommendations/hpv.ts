@@ -3,9 +3,12 @@ import type { ISODate } from "../../model";
 import { ADULT_AGE } from "../ages";
 import {
   childDoses,
+  countNext,
   doseNotes,
   limitToOrder,
+  NO_DOSES,
   possibleOrders,
+  type Count,
   type Dose,
 } from "../child/doses";
 import { FOUR_WEEKS } from "../child/series";
@@ -18,7 +21,7 @@ import {
   unclear,
   withNotes,
 } from "../child/status";
-import { addInterval, nextDoseStatus } from "../helpers";
+import { nextDoseStatus } from "../helpers";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 import { FI_GARDASIL_9 } from "./fachinfo";
@@ -38,61 +41,36 @@ const THIRD_AFTER_FIRST = 6;
 /** … und nach der 2.; auch nach „Noch eine Dosis nötig“. */
 const CLOSING_GAP = 3;
 
-/** Stand nach einer Dosis; jede liegt so früh, wie es dafür möglich ist. */
-interface Series {
+interface Series extends Count {
   twoDoses: boolean;
   complete: boolean;
-  counted: number;
-  notCounted: number;
   first: ISODate;
-  lastCounted: ISODate;
-  /** Tag der letzten eingetragenen Dosis, ob sie zählt oder nicht. */
-  last: ISODate;
 }
 
-function startWith(dose: Dose, birthDate: ISODate): Series {
-  return {
-    twoDoses: dose.from < addYears(birthDate, THREE_DOSES_FROM_AGE),
-    complete: dose.v.practice?.hpv === "complete",
-    counted: 1,
-    notCounted: 0,
-    first: dose.from,
-    lastCounted: dose.from,
-    last: dose.from,
-  };
-}
-
-/**
- * Wie es mit dieser Dosis weitergehen kann. Bei ungenauem Datum sind es zwei
- * Möglichkeiten: Sie zählt, oder sie kam zu früh und dafür liegt der nächste
- * Abstand weiter zurück.
- */
-function add(s: Series, dose: Dose): Series[] {
-  if (s.complete) return [s];
+/** Schließt die Dosis nach diesem Stand die Serie ab? */
+function closes(count: Count, dose: Dose, twoDoses: boolean): boolean {
   const answer = dose.v.practice?.hpv;
-  const closingGap =
-    s.counted >= 2 ? CLOSING_GAP : s.twoDoses ? TWO_DOSE_GAP : null;
-  if (
-    answer === "complete" ||
-    (answer !== "another" &&
-      closingGap !== null &&
-      dose.to >= addMonths(s.last, closingGap))
-  )
-    return [{ ...s, complete: true, counted: s.counted + 1 }];
+  if (answer) return answer === "complete";
+  if (count.counted === 0 || (count.counted === 1 && !twoDoses)) return false;
+  const months = count.counted === 1 ? TWO_DOSE_GAP : CLOSING_GAP;
+  return dose.to >= addMonths(count.last, months);
+}
 
-  const early = laterOf(dose.from, s.last);
-  const counting = laterOf(early, addInterval(s.lastCounted, FOUR_WEEKS));
-  const next: Series[] = [];
-  if (counting <= dose.to)
-    next.push({
-      ...s,
-      counted: s.counted + 1,
-      lastCounted: counting,
-      last: counting,
-    });
-  if (early < counting)
-    next.push({ ...s, notCounted: s.notCounted + 1, last: early });
-  return next;
+/** Wie die Serie in dieser Reihenfolge stehen kann. */
+function seriesOf(order: Dose[], birthDate: ISODate): Series[] {
+  const doses = limitToOrder(order);
+  const first = doses[0].from;
+  const twoDoses = first < addYears(birthDate, THREE_DOSES_FROM_AGE);
+  let counts = [NO_DOSES];
+  for (const dose of doses) {
+    const before = counts.find((count) => closes(count, dose, twoDoses));
+    if (before) {
+      const counted = before.counted + 1;
+      return [{ ...before, counted, twoDoses, first, complete: true }];
+    }
+    counts = countNext(counts, dose, FOUR_WEEKS);
+  }
+  return counts.map((c) => ({ ...c, twoDoses, first, complete: false }));
 }
 
 /**
@@ -105,19 +83,14 @@ function bestSeries(doses: Dose[], birthDate: ISODate): Series | null {
   const orders = doses.some((dose) => dose.v.practice?.hpv === "another")
     ? [doses]
     : possibleOrders(doses);
-  const all = orders.flatMap((order) => {
-    const [first, ...rest] = limitToOrder(order);
-    return rest.reduce<Series[]>(
-      (states, dose) => states.flatMap((s) => add(s, dose)),
-      [startWith(first, birthDate)],
-    );
-  });
+  const all = orders.flatMap((order) => seriesOf(order, birthDate));
   const birthday = addYears(birthDate, ADULT_AGE);
+  const continued = all.filter((s) => s.first < birthday);
   return (
     all.find((s) => s.complete) ??
-    all
-      .filter((s) => s.first < birthday)
-      .reduce((a, b) => (b.counted > a.counted ? b : a))
+    (continued.length > 0 ? continued : all).reduce((a, b) =>
+      b.counted > a.counted ? b : a,
+    )
   );
 }
 

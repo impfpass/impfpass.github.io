@@ -348,19 +348,20 @@ describe.each<[string, Rule, string]>([
     );
 
     it("ungenaues Datum: Nach Beginn ab 11 Monaten bleibt nur der Abstand", () => {
+      // Vom 01.02. bis zum 28.02. sind es in jeder Reihenfolge höchstens 27 Tage.
       const doses = [
-        month("2028-03"),
-        month("2028-03"),
-        ...shots("2028-03-20"),
+        month("2029-02"),
+        month("2029-02"),
+        ...shots("2029-02-20"),
       ];
-      // Das zweite Kind ist am 1. März 2028 genau 11 Monate alt.
-      for (const who of [kid, person("2027-04-01")]) {
-        const open = at(doses, "2028-06-01", who);
+      // Das zweite Kind ist am 1. Februar 2029 genau 11 Monate alt.
+      for (const who of [kid, person("2028-03-01")]) {
+        const open = at(doses, "2029-06-01", who);
         expect(open.dose).toEqual({ number: 2, of: 2 });
         expect(notCounted(open)).toEqual([tooSoon(2)]);
         const closed = at(
-          [...doses, ...shots("2028-05-01")],
-          "2028-06-01",
+          [...doses, ...shots("2029-05-01")],
+          "2029-06-01",
           who,
         );
         expect(closed).toMatchObject(complete);
@@ -399,6 +400,29 @@ describe.each<[string, Rule, string]>([
       const result = at(doses(), "2029-02-01");
       expect(result).toMatchObject(complete);
       expect(result.notes).toContainEqual({ kind: "imprecise" });
+    });
+
+    it("eine genaue Dosis kann zwischen zwei ungenauen gelegen haben (S. 27)", () => {
+      // 01.03., 10.03., 29.03. In einem Februar mit 28 Tagen passen keine 4 Wochen.
+      const doses = (m: string) => [month(m), month(m), ...shots(`${m}-10`)];
+      expect(at(doses("2028-03"), "2028-05-01")).toMatchObject(complete);
+      expect(at(doses("2029-02"), "2029-05-01").dose).toEqual({
+        number: 2,
+        of: 2,
+      });
+    });
+
+    it("liegt ein Tag am Anfang des Monats, war die genaue Dosis die erste (S. 40)", () => {
+      // 20 Tage nach der anderen Lebendimpfung; „03/2028“ kommt erst danach.
+      const other = product === "priorix" ? "varivax" : "priorix";
+      const doses = [
+        shot("2028-02-10", other),
+        month("2028-03"),
+        ...shots("2028-03-01"),
+      ];
+      expect(at(doses, "2028-03-20").notes).toContainEqual(
+        expect.objectContaining({ kind: "too_close" }),
+      );
     });
 
     // Der Abstand ist nur dann der Grund, wenn er sicher zu kurz war.

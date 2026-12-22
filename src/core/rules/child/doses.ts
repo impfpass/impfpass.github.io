@@ -32,43 +32,179 @@ function toDose(v: Vaccination, birthDate: ISODate, today: ISODate): Dose {
   return { v, from, to };
 }
 
+/**
+ * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
+ * `prefer` gilt, sonst der erste.
+ */
+function onePerDay(
+  vaccinations: Vaccination[],
+  prefer: (v: Vaccination) => boolean,
+): Vaccination[] {
+  const chosen = new Map<ISODate, Vaccination>();
+  for (const v of vaccinations) {
+    if (v.datePrecision !== "day") continue;
+    const other = chosen.get(v.date);
+    if (!other || (prefer(v) && !prefer(other))) chosen.set(v.date, v);
+  }
+  return vaccinations.filter(
+    (v) => v.datePrecision !== "day" || chosen.get(v.date) === v,
+  );
+}
+
 /** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
 export function childDoses(
   ctx: RuleContext,
   disease: DiseaseId,
-  /** Impfstoffe, die nicht mitzählen. */
-  exclude: string[] = [],
+  opts: {
+    /** Impfstoffe, die nicht mitzählen. */
+    exclude?: string[];
+    /** Welcher von zwei Einträgen am selben Tag zählt; sonst der erste. */
+    prefer?: (v: Vaccination) => boolean;
+  } = {},
 ): Dose[] {
-  return dosesOf(ctx.vaccinations, disease, {
-    keepImprecise: true,
-    exclude,
-  }).map((v) => toDose(v, ctx.person.birthDate, ctx.today));
+  const { exclude = [], prefer = () => false } = opts;
+  const own = ctx.vaccinations.filter(
+    (v) =>
+      v.diseases.includes(disease) &&
+      !(v.productId !== null && exclude.includes(v.productId)),
+  );
+  return dosesOf(onePerDay(own, prefer), disease, { keepImprecise: true }).map(
+    (v) => toDose(v, ctx.person.birthDate, ctx.today),
+  );
 }
 
 /**
- * Reihenfolgen, in denen die Dosen gewesen sein können: wie eingetragen und,
- * falls sich dadurch etwas ändert, jede am spätesten möglichen Tag. Ein Eintrag
- * „2027“ steht sonst immer vor den genauen Daten des Jahres.
+ * So viele Reihenfolgen werden höchstens probiert. Das reicht zum Beispiel für
+ * zwei verschiedene ungenaue Einträge zwischen drei genauen. Darüber kann ein
+ * Abschluss unbemerkt bleiben, ein falscher entsteht nicht.
+ */
+const MAX_ORDERS = 24;
+
+const dayAfter = (day: ISODate) => addDays(day, 1);
+
+const sameRange = (a: Dose, b: Dose) => a.from === b.from && a.to === b.to;
+
+/**
+ * Die Reihenfolge, in der jede Dosis so spät wie möglich liegt. Null heißt, dass
+ * in keiner Reihenfolge jede ihren eigenen Tag hat.
+ */
+function latestOrder(doses: Dose[]): Dose[] | null {
+  const order: Dose[] = [];
+  let rest = doses;
+  let free: ISODate | null = null;
+  while (rest.length > 0) {
+    const end = laterOf(...rest.map((dose) => dose.to));
+    const day: ISODate = free === null ? end : earlierOf(end, free);
+    const next = rest
+      .filter((dose) => dose.to >= day)
+      .reduce((a, b) => (b.from >= a.from ? b : a));
+    if (next.from > day) return null;
+    order.unshift(next);
+    rest = rest.filter((dose) => dose !== next);
+    free = addDays(day, -1);
+  }
+  return order;
+}
+
+/**
+ * Reihenfolgen, in denen die Dosen gewesen sein können, die eingetragene zuerst.
+ * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
+ * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
  */
 export function possibleOrders(doses: Dose[]): Dose[][] {
-  const byEnd = [...doses].sort((a, b) =>
-    a.to < b.to ? -1 : a.to > b.to ? 1 : 0,
-  );
-  return byEnd.every((dose, i) => dose === doses[i]) ? [doses] : [doses, byEnd];
+  const latest = latestOrder(doses);
+  if (!latest) return [doses];
+  const orders: Dose[][] = [];
+  const extend = (order: Dose[], rest: Dose[], earliest: ISODate) => {
+    if (rest.length === 0) orders.push(order);
+    for (const [i, dose] of rest.entries()) {
+      if (orders.length > MAX_ORDERS) return;
+      // Mit gleichem Zeitraum sind sie austauschbar.
+      if (rest.slice(0, i).some((other) => sameRange(other, dose))) continue;
+      const others = rest.toSpliced(i, 1);
+      const day = laterOf(dose.from, earliest);
+      if (day <= dose.to && others.every((other) => other.to > day))
+        extend([...order, dose], others, dayAfter(day));
+    }
+  };
+  extend([], doses, "");
+  if (orders.length <= MAX_ORDERS) return orders;
+  // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
+  // am Ende schließt die Serie am ehesten ab.
+  return [...orders.slice(0, MAX_ORDERS - 1), latest];
 }
 
 /**
  * Engt jede Dosis auf die Tage ein, die in dieser Reihenfolge möglich sind:
- * nicht vor dem frühesten Tag der vorigen, nicht nach dem spätesten der
- * folgenden. Genaue Daten bleiben, wie sie sind.
+ * mindestens einen Tag nach der vorigen und vor der folgenden. Genaue Daten
+ * bleiben, wie sie sind.
  */
 export function limitToOrder(order: Dose[]): Dose[] {
-  return order.map((dose, i) => {
-    const from = laterOf(...order.slice(0, i + 1).map((d) => d.from));
-    const to = earlierOf(...order.slice(i).map((d) => d.to));
-    // Nur bei falschen Daten wie einer Dosis vor der Geburt passt nichts mehr.
-    return from <= to ? { ...dose, from, to } : dose;
+  const from = order.map((dose) => dose.from);
+  const to = order.map((dose) => dose.to);
+  for (let i = 1; i < order.length; i++)
+    from[i] = laterOf(from[i], dayAfter(from[i - 1]));
+  for (let i = order.length - 1; i > 0; i--)
+    to[i - 1] = earlierOf(to[i - 1], addDays(to[i], -1));
+  // Nur bei falschen Daten wie einer Dosis vor der Geburt passt nichts mehr.
+  return order.map((dose, i) =>
+    from[i] <= to[i] ? { ...dose, from: from[i], to: to[i] } : dose,
+  );
+}
+
+/** Stand nach einer Dosis; jede liegt so früh, wie es dafür möglich ist. */
+export interface Count {
+  counted: number;
+  notCounted: number;
+  /** Tag der letzten zählenden Dosis, leer ohne Dosis. */
+  lastCounted: ISODate;
+  /** Tag der letzten Dosis, ob sie zählt oder nicht; leer ohne Dosis. */
+  last: ISODate;
+}
+
+export const NO_DOSES: Count = {
+  counted: 0,
+  notCounted: 0,
+  lastCounted: "",
+  last: "",
+};
+
+/**
+ * Wie es mit der nächsten Dosis einer Reihenfolge weitergehen kann, zuerst der
+ * Stand mit den meisten zählenden Dosen. Bei ungenauem Datum sind es zwei
+ * Möglichkeiten: Sie zählt, oder sie kam zu früh nach der letzten zählenden
+ * (S. 61) und dafür liegt der nächste Abstand weiter zurück.
+ */
+export function countNext(counts: Count[], dose: Dose, min: Interval): Count[] {
+  const next = counts.flatMap((count): Count[] => {
+    const { counted, notCounted, lastCounted, last } = count;
+    if (counted === 0)
+      return [
+        { ...NO_DOSES, counted: 1, lastCounted: dose.from, last: dose.from },
+      ];
+    // Nur bei falschen Daten bleibt für sie kein eigener Tag.
+    const early =
+      last < dose.from ? dose.from : last < dose.to ? dayAfter(last) : last;
+    const day = laterOf(early, addInterval(lastCounted, min));
+    const skipped = { ...count, notCounted: notCounted + 1, last: early };
+    if (day > dose.to) return [skipped];
+    const added = {
+      counted: counted + 1,
+      notCounted,
+      lastCounted: day,
+      last: day,
+    };
+    return early < day ? [added, skipped] : [added];
   });
+  // Mit weniger Dosen und späteren Tagen wird keine weitere Dosis möglich.
+  return next
+    .sort((a, b) => b.counted - a.counted || a.last.localeCompare(b.last))
+    .filter(
+      (a, i, all) =>
+        !all
+          .slice(0, i)
+          .some((b) => b.last <= a.last && b.lastCounted <= a.lastCounted),
+    );
 }
 
 /** Kann `next` mindestens diesen Abstand nach `previous` gekommen sein? */

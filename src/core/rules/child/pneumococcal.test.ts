@@ -672,6 +672,15 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
     ).toBe("2035-02-02");
   });
 
+  it("Konjugat-Impfstoff und PPSV23 am selben Tag: 6 Jahre, gleich in welcher Reihenfolge eingetragen (S. 17)", () => {
+    const both = [
+      shot("2029-02-01", "vaxneuvance"),
+      shot("2029-02-01", "pneumovax-23"),
+    ];
+    for (const doses of [both, [...both].reverse()])
+      expect(recommended(doses).dueDate).toBe("2035-02-01");
+  });
+
   it("ist das Datum der entscheidenden Dosis ungenau, sagt das ein Hinweis (Entwurf, „Ungenaues Datum“)", () => {
     const at = (doses: Entry[]) =>
       pneumo(doses, "2029-02-01", illKid, "doctor_recommends");
@@ -728,6 +737,17 @@ describe("childPneumococcalRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues D
     expect(at("2028-04-20")).toMatchObject({ ...complete, notes });
     expect(at("2028-03-10")).toMatchObject(complete);
     expect(at("2028-03-09").status).not.toBe("protected");
+  });
+
+  it("Zählen und langer Abstand müssen am selben Tag passen (S. 31, S. 40)", () => {
+    // Geboren am 13.08.2027: „2028“ zählt ab dem 20.03., 8 Wochen nach dem 24.01.
+    const august = person("2027-08-13");
+    const at = (last: ISODate) =>
+      pneumo([year("2028"), "2028-01-24", last], "2028-08-01", august);
+    expect(at("2028-07-26")).toMatchObject(lastGap);
+    expect(
+      pneumo([year("2028"), "2028-01-24", "2028-09-20"], "2028-10-01", august),
+    ).toMatchObject({ ...complete, notes });
   });
 
   it("dieselbe Dosis ist nicht beide auf einmal", () => {

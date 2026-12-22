@@ -82,7 +82,8 @@ function countLive(own: Dose[], birthDate: ISODate): LiveCount {
 
   // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
   // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
-  for (const order of possibleOrders(doses)) {
+  const orders = possibleOrders(doses);
+  for (const order of orders) {
     const limited = limitToOrder(order);
     const [first] = limited;
     const day = secondCountsFrom(first, birthDate);
@@ -99,7 +100,7 @@ function countLive(own: Dose[], birthDate: ISODate): LiveCount {
       );
     }
   }
-  const [first, ...skipped] = doses;
+  const [first, ...skipped] = orders[0];
   const early = startedEarly(first, birthDate);
   return result(
     [first],

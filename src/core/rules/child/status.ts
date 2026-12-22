@@ -1,5 +1,5 @@
 import { addDays, addMonths, addYears } from "../../dates";
-import type { DiseaseId, ISODate } from "../../model";
+import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { doctorRecommends } from "../ageOrDoctor";
 import type {
   ExpiredCause,
@@ -110,6 +110,10 @@ export const DISCUSS_CHRONIC = {
   reason: { kind: "discuss", topic: "chronic", normalAge: null },
 } as const satisfies RuleResult;
 
+/** Ist die Dosis erst nach diesem Zeitpunkt eingetragen? */
+export const enteredAfter = (v: Vaccination, timestamp: string) =>
+  Date.parse(v.createdAt) > Date.parse(timestamp);
+
 /**
  * Die Praxis empfiehlt eine Impfung, bei der die Zahl der Dosen von der
  * Erkrankung abhängt: sofort fällig und mit der ersten Dosis, die nach der
@@ -122,10 +126,9 @@ export function afterDoctor(
 ): RuleResult | null {
   const { decision } = ctx;
   if (decision?.kind !== "doctor_recommends") return null;
-  const answeredAt = Date.parse(decision.at);
   const given = ctx.vaccinations.some(
     (v) =>
-      Date.parse(v.createdAt) > answeredAt &&
+      enteredAfter(v, decision.at) &&
       v.diseases.some((disease) => diseases.includes(disease)),
   );
   const recommended = doctorRecommends(ctx, null, base.source);

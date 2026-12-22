@@ -489,6 +489,17 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
       );
     });
 
+    it("eine ungenaue Dosis kann zwischen zwei genauen gelegen haben (S. 8 Anm. g; FI)", () => {
+      // „2043“ am 07.02., 28 Tage nach dem 10.01.; 3 Monate später ist der 07.05.
+      const at = (last: ISODate) =>
+        hpv([year("2043"), "2043-01-10", last], "2043-06-01");
+      expect(at("2043-05-07")).toMatchObject({
+        ...complete,
+        notes: [imprecise],
+      });
+      expect(at("2043-05-06").status).toBe("discuss");
+    });
+
     it("Daten vor der Geburt stören die Rechnung nicht", () => {
       // „2027“ heißt ab der Geburt; mit keinem Tag bis heute zählen alle drei.
       expect(

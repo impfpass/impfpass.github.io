@@ -1,13 +1,15 @@
 import { addDays } from "../../dates";
-import type { ISODate } from "../../model";
 import { addInterval } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import type { ExpiredCause, Rule, UnclearCause } from "../types";
 import {
   childDoses,
+  countNext,
   doseNotes,
   limitToOrder,
+  NO_DOSES,
   possibleOrders,
+  type Count,
   type Dose,
 } from "./doses";
 import { FOUR_WEEKS } from "./series";
@@ -74,40 +76,19 @@ function vaccineOf(doses: Dose[]): Vaccine {
   return rotarix ? "rotarix" : "rotateq";
 }
 
-interface Count {
-  complete: boolean;
-  counted: number;
-  notCounted: number;
-  /** Frühester Tag, an dem die letzte zählende Dosis gewesen sein kann. */
-  lastDay: ISODate | null;
-}
-
-/**
- * Zählt in dieser Reihenfolge, bis die Serie vollständig ist. Jede Dosis liegt
- * dabei so früh wie möglich, damit alle Abstände zusammen aufgehen.
- */
-function count(order: Dose[]): Count {
-  let counted = 0;
-  let notCounted = 0;
-  let lastDay: ISODate | null = null;
+/** Zählt in dieser Reihenfolge, bis die Serie vollständig ist. */
+function count(order: Dose[]): Count & { complete: boolean } {
+  let counts = [NO_DOSES];
   for (const [i, dose] of limitToOrder(order).entries()) {
-    const day: ISODate = lastDay
-      ? laterOf(dose.from, addInterval(lastDay, FOUR_WEEKS))
-      : dose.from;
-    if (day > dose.to) {
-      notCounted += 1;
-      continue;
-    }
-    counted += 1;
-    lastDay = day;
-    if (counted === PLANS[vaccineOf(order.slice(0, i + 1))].total)
-      return { complete: true, counted, notCounted, lastDay };
+    counts = countNext(counts, dose, FOUR_WEEKS);
+    if (counts[0].counted === PLANS[vaccineOf(order.slice(0, i + 1))].total)
+      return { ...counts[0], complete: true };
   }
-  return { complete: false, counted, notCounted, lastDay };
+  return { ...counts[0], complete: false };
 }
 
 /** Eine vollständige Reihenfolge, sonst die mit den meisten zählenden Dosen. */
-function bestCount(doses: Dose[]): Count {
+function bestCount(doses: Dose[]): ReturnType<typeof count> {
   const counts = possibleOrders(doses).map(count);
   return (
     counts.find((c) => c.complete) ??
@@ -123,22 +104,21 @@ export const childRotavirusRule: Rule = {
     const { today } = ctx;
     // Es zählt das Alter seit der Geburt, auch bei Frühgeborenen (S. 34).
     const age = (weeks: number) => addDays(ctx.person.birthDate, weeks * 7);
-    const doses = childDoses(ctx, "rotavirus");
+    const start = age(FROM_AGE);
+    const doses = childDoses(ctx, "rotavirus", {
+      prefer: (v) => v.productId !== null,
+    }).map((dose) =>
+      // Vorher wird nicht geimpft. Reicht der Zeitraum nicht so weit, gilt er
+      // wie eingetragen.
+      dose.from < start && start <= dose.to ? { ...dose, from: start } : dose,
+    );
     const series = bestCount(doses);
     const notes = doseNotes(doses, series.notCounted);
     if (series.complete) return complete(undefined, withNotes(notes));
 
-    const { counted, lastDay } = series;
-    // Geplant wird ab der letzten eingetragenen Dosis, ob sie zählt oder nicht.
-    const due = lastDay
-      ? laterOf(
-          age(FROM_AGE),
-          addInterval(
-            laterOf(lastDay, ...doses.map((dose) => dose.from)),
-            FOUR_WEEKS,
-          ),
-        )
-      : age(FROM_AGE);
+    const { counted, last } = series;
+    // Geplant wird ab der letzten Dosis, ob sie zählt oder nicht.
+    const due = last ? laterOf(start, addInterval(last, FOUR_WEEKS)) : start;
     const plan = PLANS[vaccineOf(doses)];
     const number = counted + 1;
     const latest = plan.latest[number];
@@ -146,14 +126,14 @@ export const childRotavirusRule: Rule = {
     // heutige Tag. Sonst muss auch ihr Termin noch passen.
     const nextDay = latest === undefined ? today : laterOf(today, due);
     if (latest !== undefined && nextDay <= age(latest)) {
-      const overdueFrom = lastDay ? addDays(due, OVERDUE_DAYS) : null;
+      const overdueFrom = last ? addDays(due, OVERDUE_DAYS) : null;
       return {
         status: childStatus(due, overdueFrom, ctx),
         dueDate: due,
         latestDate: age(latest),
         overdueFrom,
         dose: { number, of: plan.total },
-        timing: lastDay ? "follow_up" : "normal",
+        timing: last ? "follow_up" : "normal",
         reason: { kind: "rotavirus" },
         ...withNotes(notes),
       };

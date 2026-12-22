@@ -12,10 +12,12 @@ import type {
   UnclearCause,
 } from "../types";
 import {
+  countNext,
   doseNotes,
-  gapPossible,
   limitToOrder,
+  NO_DOSES,
   possibleOrders,
+  type Count,
   type Dose,
 } from "./doses";
 import {
@@ -209,104 +211,99 @@ function isPreterm(ctx: RuleContext, opts: PrimaryOptions): boolean {
   return opts.preterm ?? ctx.person.answers.preterm === true;
 }
 
-/** Geht die Dosen der Reihe nach durch, bis eine die Serie abschließt. */
-function walk(
-  doses: Dose[],
-  ctx: RuleContext,
-  opts: PrimaryOptions,
-): {
+interface Walk {
   start: Start;
   given: number;
   notCounted: number;
   closing: Dose | null;
-} {
+  /** Tag der letzten Dosis, von dem aus geplant wird; leer ohne Dosis. */
+  last: ISODate;
+}
+
+/** Geht die Dosen in dieser Reihenfolge durch, bis eine die Serie abschließt. */
+function walk(order: Dose[], ctx: RuleContext, opts: PrimaryOptions): Walk {
   const { birthDate } = ctx.person;
   const preterm = isPreterm(ctx, opts);
   const start = opts.birthDose
     ? "birth"
-    : startOf(doses.at(0)?.from ?? ctx.today, birthDate, planOf(opts));
+    : startOf(order.at(0)?.from ?? ctx.today, birthDate, planOf(opts));
   const { twoDoses } = planOf(opts);
   const row = rowFor(start, preterm, planOf(opts));
   const needed = dosesNeeded(start, preterm, opts);
   // Von den vier Dosen der Frühgeborenen genügen mit 11 Monaten drei.
   const closesFrom = start === "birth" ? needed : Math.min(needed, 3);
+  const doses = limitToOrder(order);
 
-  // Fürs Zählen gelten alle möglichen Tage, für den Abschluss nur die, die in
-  // dieser Reihenfolge bleiben.
-  const limited = limitToOrder(doses);
+  /** Frühester Tag, an dem die Dosis nach diesem Stand als letzte zählt. */
+  const closingDay = (count: Count, dose: Dose): ISODate | null => {
+    const number = count.counted + 1;
+    if (number < closesFrom) return null;
+    const [next] = countNext([count], dose, row.counts);
+    if (next.counted < number) return null;
+    const days = [next.last];
+    // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
+    if (row.closing) days.push(addMonths(count.last, row.closing.months));
+    // Frühgeborene brauchen vor dem Alter von 11 Monaten vier Dosen.
+    if (preterm && number === 3) days.push(addMonths(birthDate, CLOSING_AGE));
+    return laterOf(...days);
+  };
 
-  /**
-   * Die Dosis mit den Tagen, an denen sie die Serie abschließt, sonst null.
-   * `number` ist null, wenn sie nicht zählt, `lastCounted` die Stelle der letzten
-   * zählenden davor.
-   */
-  const closingBy = (
-    i: number,
-    number: number | null,
-    lastCounted: number,
-  ): Dose | null => {
-    const dose = limited[i];
+  /** Ab diesem Tag schließt die Dosis die Serie ab, gleich was davor zählt. */
+  const closingDayByAge = (dose: Dose, before: Dose[]): ISODate | null => {
     const days: ISODate[] = [];
     if (opts.closeFromAge) days.push(addInterval(birthDate, opts.closeFromAge));
     if (twoDoses) {
       const birthday = addInterval(birthDate, twoDoses.fromAge);
-      // Die übrigen Dosen sind hier egal, also auch ihre Reihenfolge.
-      const first = doses.slice(0, i).find((d) => d.to >= birthday);
+      const first = before.find((d) => d.to >= birthday);
       if (first)
         days.push(addInterval(laterOf(first.from, birthday), twoDoses.gap));
     }
-    if (number !== null && number >= closesFrom) {
-      // Der lange Abstand gilt zur vorigen Dosis, auch wenn sie nicht zählt.
-      const afterGap = row.closing
-        ? addMonths(limited[i - 1].from, row.closing.months)
-        : addInterval(limited[lastCounted].from, row.counts);
-      // Frühgeborene brauchen vor dem Alter von 11 Monaten vier Dosen.
-      days.push(
-        preterm && number === 3
-          ? laterOf(afterGap, addMonths(birthDate, CLOSING_AGE))
-          : afterGap,
-      );
-    }
-    if (days.length === 0) return null;
-    const from = laterOf(dose.from, earlierOf(...days));
-    return from <= dose.to ? { ...dose, from } : null;
+    return days.length > 0 ? laterOf(dose.from, earlierOf(...days)) : null;
   };
 
-  let given = 0;
-  let notCounted = 0;
-  let lastCounted = -1;
+  let counts = [NO_DOSES];
   for (const [i, dose] of doses.entries()) {
     const answer = dose.v.practice?.[opts.id];
-    const counts =
-      lastCounted < 0 || gapPossible(doses[lastCounted], dose, row.counts);
-    const closing =
-      answer === "complete"
-        ? limited[i]
-        : answer === "another"
-          ? null
-          : closingBy(i, counts ? given + 1 : null, lastCounted);
-    if (closing) return { start, given: given + 1, notCounted, closing };
-    if (counts) {
-      given += 1;
-      lastCounted = i;
-    } else {
-      notCounted += 1;
+    const facts = ({ counted, notCounted, last }: Count) => ({
+      start,
+      given: counted + 1,
+      notCounted,
+      last,
+    });
+    if (answer === "complete") return { ...facts(counts[0]), closing: dose };
+    if (answer !== "another") {
+      const byAge = closingDayByAge(dose, doses.slice(0, i));
+      const closings = [
+        { count: counts[0], day: byAge },
+        ...counts.map((count) => ({ count, day: closingDay(count, dose) })),
+      ].flatMap(({ count, day }) =>
+        day !== null && day <= dose.to ? [{ count, day }] : [],
+      );
+      if (closings.length > 0) {
+        const { count, day } = closings.reduce((a, b) =>
+          b.day < a.day ? b : a,
+        );
+        return { ...facts(count), closing: { ...dose, from: day } };
+      }
     }
+    counts = countNext(counts, dose, row.counts);
   }
-  return { start, given, notCounted, closing: null };
+  const [{ counted, notCounted, last }] = counts;
+  return { start, given: counted, notCounted, last, closing: null };
 }
 
 /** Termin und Ende des Zeitraums; ein Alter meint den ganzen Monat (S. 7). */
 function stepDates(
   step: Step,
-  last: ISODate | undefined,
+  last: ISODate,
   birthDate: ISODate,
 ): { due: ISODate; overdueFrom: ISODate } {
   const byAge =
     step.age === undefined ? undefined : addMonths(birthDate, step.age);
-  const byGap = last === undefined ? undefined : addInterval(last, step.gap);
+  // Geplant wird ab der letzten Dosis, ob sie zählt oder nicht.
+  const byGap = last ? addInterval(last, step.gap) : undefined;
   const due = laterOf(...[byAge, byGap].filter((d) => d !== undefined));
-  if (last !== undefined && step.latest)
+  if (last && step.latest)
     return { due, overdueFrom: addInterval(last, step.latest) };
   const overdueFrom = overdueAfter(due, birthDate);
   return {
@@ -324,6 +321,7 @@ function stepDates(
  */
 function secondOfTwo(
   doses: Dose[],
+  last: ISODate,
   ctx: RuleContext,
   opts: PrimaryOptions,
 ): ISODate | null {
@@ -331,13 +329,11 @@ function secondOfTwo(
   if (!twoDoses) return null;
   const birthday = addInterval(ctx.person.birthDate, twoDoses.fromAge);
   if (!doses.some((dose) => dose.to >= birthday)) return null;
-  const last = laterOf(birthday, ...doses.map((dose) => dose.from));
-  return addInterval(last, twoDoses.gap);
+  return addInterval(laterOf(birthday, last), twoDoses.gap);
 }
 
 function nextDose(
-  number: number,
-  start: Start,
+  { start, given, last }: Walk,
   another: boolean,
   doses: Dose[],
   ctx: RuleContext,
@@ -347,11 +343,8 @@ function nextDose(
   "number" | "of" | "due" | "overdueFrom" | "basis"
 > {
   const { birthDate } = ctx.person;
-  // Geplant wird ab der letzten eingetragenen Dosis, ob sie zählt oder nicht.
-  const last = doses.length
-    ? laterOf(...doses.map((dose) => dose.from))
-    : undefined;
-  const second = another ? null : secondOfTwo(doses, ctx, opts);
+  const number = given + 1;
+  const second = another ? null : secondOfTwo(doses, last, ctx, opts);
   if (second)
     return {
       number,
@@ -405,14 +398,23 @@ export function primarySeries(
   // Es gilt der früheste Abschluss, sonst schlösse bei einem ungenauen Datum
   // erst die Auffrischung Jahre später ab.
   let complete: Extract<PrimaryState, { state: "complete" }> | null = null;
-  for (const { closing, ...facts } of walks) {
+  for (const { closing, start, given, notCounted } of walks) {
     if (closing && (!complete || closing.from < complete.closing.from))
-      complete = { ...facts, preterm, state: "complete", closing };
+      complete = {
+        start,
+        given,
+        notCounted,
+        preterm,
+        state: "complete",
+        closing,
+      };
   }
   if (complete) return complete;
 
-  // Ohne Abschluss gilt die eingetragene Reihenfolge.
-  const { start, given, notCounted } = walks[0];
+  // Ohne Abschluss gilt die Reihenfolge, in der die meisten Dosen zählen, bei
+  // gleich vielen die eingetragene.
+  const best = walks.reduce((a, b) => (b.given > a.given ? b : a));
+  const { start, given, notCounted } = best;
   const facts = { start, given, notCounted, preterm };
   if (last && !another && start === "birth") {
     return {
@@ -431,7 +433,7 @@ export function primarySeries(
     closing &&
     given >= dosesNeeded(start, preterm, opts) &&
     // Ist eine von zwei Dosen gegeben, die genügen, fehlt nur die andere.
-    !secondOfTwo(doses, ctx, opts)
+    !secondOfTwo(doses, best.last, ctx, opts)
   ) {
     return {
       ...facts,
@@ -443,22 +445,22 @@ export function primarySeries(
   return {
     ...facts,
     state: "open",
-    ...nextDose(given + 1, start, another, doses, ctx, opts),
+    ...nextDose(best, another, doses, ctx, opts),
   };
 }
 
 /**
  * Könnte eine fehlende Angabe zur Frühgeburt erklären, warum Dosen nicht zählen
- * oder die Serie nicht vollständig ist?
+ * oder die Serie nicht vollständig ist? `term` ist der Stand ohne die Angabe.
  */
 export function maybePreterm(
   doses: Dose[],
   ctx: RuleContext,
+  term: PrimaryState,
   opts: PrimaryOptions,
 ): boolean {
   // Mit einer Dosis nach der Geburt braucht ein Frühgeborenes mehr Dosen, nicht weniger.
   if (isPreterm(ctx, opts) || opts.birthDose) return false;
-  const term = primarySeries(doses, ctx, { ...opts, preterm: false });
   const preterm = primarySeries(doses, ctx, { ...opts, preterm: true });
   if (preterm.state === "complete" && term.state !== "complete") return true;
   return (
@@ -473,7 +475,9 @@ export function primaryNotes(
   opts: PrimaryOptions,
 ): Note[] {
   return doseNotes(doses, s.notCounted, {
-    others: maybePreterm(doses, ctx, opts) ? [{ kind: "maybe_preterm" }] : [],
+    others: maybePreterm(doses, ctx, s, opts)
+      ? [{ kind: "maybe_preterm" }]
+      : [],
   });
 }
 
