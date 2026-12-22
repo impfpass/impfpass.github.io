@@ -218,6 +218,13 @@ Strichpunkts, und der Test stimmte mit dem Fehler überein. ESLint hat es
 gemeldet. Solche Stellen schreibt ein kleines Node-Skript mit
 `String.fromCharCode(92)`.
 
-## Offen
+## Release 1.3.0 (22.12.2026)
 
-- Release 1.3.0 mit Notizen auf Deutsch und Englisch.
+Tag `v1.3.0` auf 8f00e03, Notizen und Wiki-Texte vom User freigegeben. Live
+geprüft: `/` zeigt 1.3.0 mit der Kalenderseite und ohne das Wort GTD,
+`/mein/` zeigt 1.3.0 mit Stand 8f00e03. Das Wiki hat die neuen Abschnitte auf
+Deutsch und Englisch, die Links dorthin und alle Bilder funktionieren.
+
+Der eingebaute Browser der Claude-App konnte den Service Worker nicht
+registrieren („unknown error occurred when fetching the script“). In einem
+Edge mit leerem Profil klappt es in beiden Fassungen, `sw.js` ist in Ordnung.
