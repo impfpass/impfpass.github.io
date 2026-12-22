@@ -1,0 +1,625 @@
+import { describe, expect, it } from "vitest";
+import type {
+  Decision,
+  ISODate,
+  PracticeAnswer,
+  Vaccination,
+} from "@/core/model";
+import { freeShot, person, run, shot } from "@/test/rules";
+import { pneumococcalRule } from "../recommendations/pneumococcal";
+import { childPneumococcalRule } from "./pneumococcal";
+
+const kid = person("2027-01-14");
+const pretermKid = person("2027-01-14", { preterm: true });
+const illKid = person("2027-01-14", { chronicIllness: true });
+
+/** Ein Datum steht für eine taggenaue Dosis. */
+type Entry = ISODate | Vaccination;
+
+const pcv = (date: ISODate) => shot(date, "vaxneuvance");
+const year = (y: string) => shot(`${y}-01-01`, "vaxneuvance", "year");
+const month = (m: string) => shot(`${m}-01`, "vaxneuvance", "month");
+const answered = (
+  date: ISODate,
+  pneumococcal: PracticeAnswer,
+): Vaccination => ({ ...pcv(date), practice: { pneumococcal } });
+
+const pneumo = (
+  entries: Entry[],
+  today: ISODate,
+  who = kid,
+  decision?: Decision["kind"],
+) =>
+  run(childPneumococcalRule, {
+    person: who,
+    vaccinations: entries.map((e) => (typeof e === "string" ? pcv(e) : e)),
+    today,
+    decision,
+  });
+
+const open = (
+  number: number,
+  of: number,
+  dueDate: ISODate,
+  overdueFrom: ISODate,
+) => ({ dose: { number, of }, dueDate, overdueFrom });
+
+const schedule = (given: number) => ({
+  kind: "schedule",
+  ages: [2, 4, 11],
+  given,
+  preterm: false,
+});
+const catchUp = (given: number, total: number) => ({
+  kind: "catch_up",
+  given,
+  total,
+});
+
+const complete = {
+  status: "protected",
+  dueDate: null,
+  dose: null,
+  reason: { kind: "complete" },
+};
+
+const lastGap = {
+  status: "discuss",
+  dueDate: null,
+  dose: null,
+  reason: {
+    kind: "discuss",
+    topic: "unclear",
+    cause: { kind: "last_gap", months: 6 },
+  },
+  source: { page: 40 },
+};
+
+const expired = (given: number) => ({
+  status: "expired",
+  dueDate: null,
+  dose: null,
+  reason: { kind: "expired", cause: "pneumococcal", given },
+  source: { page: 65, section: "Tab. 11B" },
+});
+
+type Row = [doses: ISODate[], today: ISODate, expected: object];
+
+describe("childPneumococcalRule: Beginn unter 12 Monaten (S. 8 Tab. 1A, S. 31, S. 64 Tab. 11A)", () => {
+  it("heißt wie die Regel für Erwachsene, mit derselben Zielgruppe", () => {
+    expect(childPneumococcalRule).toMatchObject({
+      id: "pneumococcal",
+      diseases: ["pneumococcal"],
+      discussTopic: "chronic",
+      discussTargetGroup: pneumococcalRule.discussTargetGroup,
+    });
+  });
+
+  it("1. Dosis mit 2 Monaten, überfällig einen Monat später (S. 8)", () => {
+    const at = (today: ISODate) => pneumo([], today).status;
+    expect(at("2027-02-13")).toBe("future");
+    expect(at("2027-02-14")).toBe("soon");
+    expect(at("2027-03-13")).toBe("soon");
+    expect(at("2027-03-14")).toBe("due");
+    expect(at("2027-04-13")).toBe("due");
+    expect(at("2027-04-14")).toBe("overdue");
+    expect(pneumo([], "2027-03-14")).toMatchObject({
+      ...open(1, 3, "2027-03-14", "2027-04-14"),
+      timing: "normal",
+      reason: schedule(0),
+      source: { page: 8, section: "Tab. 1A" },
+    });
+  });
+
+  it.each<Row>([
+    [["2027-03-14"], "2027-03-20", open(2, 3, "2027-05-14", "2027-06-14")],
+    // 8 Wochen nach der 1. Dosis, nicht 2 Monate
+    [["2027-04-20"], "2027-04-25", open(2, 3, "2027-06-15", "2027-07-15")],
+    [
+      ["2027-03-14", "2027-05-14"],
+      "2027-05-20",
+      open(3, 3, "2027-12-14", "2028-01-14"),
+    ],
+    [
+      ["2027-03-14", "2027-06-20"],
+      "2027-06-25",
+      open(3, 3, "2027-12-20", "2028-01-20"),
+    ],
+  ])(
+    "Termine mit 8 Wochen und 6 Monaten Abstand (S. 31): %j, heute %s → %j",
+    (doses, today, expected) => {
+      const result = pneumo(doses, today);
+      expect(result).toMatchObject({
+        ...expected,
+        timing: "follow_up",
+        reason: schedule(doses.length),
+        source: { page: 8 },
+      });
+      expect(result).not.toHaveProperty("notes");
+    },
+  );
+
+  it("eine Dosis zählt ab 8 Wochen Abstand (S. 31, S. 61)", () => {
+    expect(pneumo(["2027-03-14", "2027-05-09"], "2027-05-10")).toMatchObject({
+      ...open(3, 3, "2027-12-14", "2028-01-14"),
+      reason: schedule(2),
+    });
+    // 55 Tage: Der nächste Termin rechnet trotzdem ab dieser Dosis.
+    expect(pneumo(["2027-03-14", "2027-05-08"], "2027-05-10")).toMatchObject({
+      ...open(2, 3, "2027-07-03", "2027-08-03"),
+      reason: schedule(1),
+      notes: [{ kind: "not_counted", count: 1 }, { kind: "maybe_preterm" }],
+    });
+  });
+
+  it("vollständig mit 6 Monaten vor der letzten Dosis, am Tag davor unklar (S. 31, S. 40)", () => {
+    const at = (third: ISODate) =>
+      pneumo(["2027-03-14", "2027-05-14", third], "2027-11-20");
+    expect(at("2027-11-14")).toMatchObject(complete);
+    expect(at("2027-11-13")).toMatchObject(lastGap);
+  });
+});
+
+describe("childPneumococcalRule: Frühgeborene mit 2, 3, 4 und 11 Monaten (S. 8, S. 31)", () => {
+  it.each<Row>([
+    [[], "2027-03-13", open(1, 4, "2027-03-14", "2027-04-14")],
+    [["2027-03-14"], "2027-03-20", open(2, 4, "2027-04-14", "2027-05-14")],
+    // 4 Wochen nach der 1. Dosis, nicht 1 Monat
+    [["2027-04-20"], "2027-04-25", open(2, 4, "2027-05-18", "2027-06-18")],
+    [
+      ["2027-03-14", "2027-04-14"],
+      "2027-04-20",
+      open(3, 4, "2027-05-14", "2027-06-14"),
+    ],
+    [
+      ["2027-03-14", "2027-04-14", "2027-05-14"],
+      "2027-05-20",
+      open(4, 4, "2027-12-14", "2028-01-14"),
+    ],
+    // Fällt die 3. Dosis auf 11 Monate, schließt sie mit 6 Monaten Abstand ab.
+    [
+      ["2027-03-14", "2027-11-15"],
+      "2027-11-20",
+      open(3, 4, "2027-12-13", "2028-01-13"),
+    ],
+    [
+      ["2027-03-14", "2027-11-16"],
+      "2027-11-20",
+      open(3, 3, "2028-05-16", "2028-06-16"),
+    ],
+  ])("Termine: %j, heute %s → %j", (doses, today, expected) => {
+    expect(pneumo(doses, today, pretermKid)).toMatchObject({
+      ...expected,
+      reason: {
+        kind: "schedule",
+        ages: [2, 3, 4, 11],
+        given: doses.length,
+        preterm: true,
+      },
+    });
+  });
+
+  it("eine Dosis zählt ab 4 Wochen Abstand (S. 31)", () => {
+    const given = (second: ISODate) =>
+      pneumo(["2027-03-14", second], "2027-04-20", pretermKid).reason;
+    expect(given("2027-04-11")).toMatchObject({ given: 2 });
+    expect(given("2027-04-10")).toMatchObject({ given: 1 });
+  });
+
+  it("die 3. Dosis schließt ab 11 Monaten ab, am Tag davor nicht (S. 31)", () => {
+    const at = (third: ISODate) =>
+      pneumo(["2027-03-14", "2027-04-14", third], "2027-12-20", pretermKid);
+    expect(at("2027-12-14")).toMatchObject(complete);
+    expect(at("2027-12-13")).toMatchObject({
+      status: "future",
+      ...open(4, 4, "2028-06-13", "2028-07-13"),
+    });
+  });
+
+  it("fehlt die Angabe, fragt die Detailseite danach (S. 8)", () => {
+    expect(pneumo(["2027-03-14", "2027-04-14"], "2027-05-01").notes).toEqual([
+      { kind: "not_counted", count: 1 },
+      { kind: "maybe_preterm" },
+    ]);
+  });
+
+  it("ab dem 1. Geburtstag gelten 8 Wochen wie für alle (S. 31, S. 65)", () => {
+    expect(pneumo(["2028-02-01"], "2028-02-10", pretermKid)).toMatchObject(
+      open(2, 2, "2028-03-28", "2028-04-28"),
+    );
+    expect(
+      pneumo(["2028-02-01", "2028-03-27"], "2028-04-01", pretermKid),
+    ).toMatchObject(open(2, 2, "2028-05-22", "2028-06-22"));
+  });
+});
+
+describe("childPneumococcalRule: zwei Dosen ab dem 1. Geburtstag (S. 31, S. 65 Tab. 11B)", () => {
+  it("ohne Dosis fehlen ab dem 1. Geburtstag zwei", () => {
+    expect(pneumo([], "2028-01-13").dose).toEqual({ number: 1, of: 3 });
+    expect(pneumo([], "2028-01-14")).toMatchObject({
+      status: "overdue",
+      ...open(1, 2, "2027-03-14", "2027-04-14"),
+      reason: catchUp(0, 2),
+      source: { page: 65, section: "Tab. 11B" },
+    });
+  });
+
+  it("die 2. Dosis nach 8 Wochen", () => {
+    expect(pneumo(["2028-02-01"], "2028-02-10")).toMatchObject({
+      status: "future",
+      ...open(2, 2, "2028-03-28", "2028-04-28"),
+      timing: "follow_up",
+      reason: catchUp(1, 2),
+      source: { page: 65, section: "Tab. 11B" },
+    });
+    expect(pneumo(["2028-02-01", "2028-03-28"], "2028-04-01")).toMatchObject(
+      complete,
+    );
+    expect(pneumo(["2028-02-01", "2028-03-27"], "2028-04-01")).toMatchObject({
+      ...open(2, 2, "2028-05-22", "2028-06-22"),
+      reason: catchUp(1, 2),
+      notes: [{ kind: "not_counted", count: 1 }],
+    });
+  });
+
+  it("es genügen zwei Dosen mit 8 Wochen Abstand, auch mit einer dazwischen", () => {
+    const at = (third: ISODate) =>
+      pneumo(["2028-02-01", "2028-03-01", third], "2028-04-01");
+    expect(at("2028-03-28")).toMatchObject(complete);
+    expect(at("2028-03-27")).toMatchObject(
+      open(2, 2, "2028-05-22", "2028-06-22"),
+    );
+  });
+
+  it("war die letzte Dosis schon nach dem 1. Geburtstag, die nächste nach 8 Wochen", () => {
+    expect(pneumo(["2027-06-14", "2028-01-20"], "2028-02-01")).toMatchObject({
+      ...open(3, 3, "2028-03-16", "2028-04-16"),
+      reason: catchUp(2, 3),
+      source: { page: 65, section: "Tab. 11B" },
+    });
+    const at = (third: ISODate) =>
+      pneumo(["2027-06-14", "2028-01-20", third], "2028-04-01");
+    expect(at("2028-03-16")).toMatchObject(complete);
+    expect(at("2028-03-15")).toMatchObject(
+      open(3, 3, "2028-05-10", "2028-06-10"),
+    );
+  });
+
+  it("die Grenze ist der 1. Geburtstag", () => {
+    const at = (second: ISODate) =>
+      pneumo(["2027-06-14", second], "2028-01-20");
+    expect(at("2028-01-14")).toMatchObject(
+      open(3, 3, "2028-03-10", "2028-04-10"),
+    );
+    expect(at("2028-01-13")).toMatchObject(
+      open(3, 3, "2028-07-13", "2028-08-13"),
+    );
+    // Beginn am Tag vor dem Geburtstag: drei Dosen
+    expect(pneumo(["2028-01-13"], "2028-01-20")).toMatchObject(
+      open(2, 3, "2028-03-09", "2028-04-09"),
+    );
+    expect(pneumo(["2028-01-14"], "2028-01-20")).toMatchObject(
+      open(2, 2, "2028-03-10", "2028-04-10"),
+    );
+    expect(pneumo(["2028-01-13", "2028-03-09"], "2028-04-01")).toMatchObject(
+      open(3, 3, "2028-05-04", "2028-06-04"),
+    );
+    expect(pneumo(["2028-01-14", "2028-03-10"], "2028-04-01")).toMatchObject(
+      complete,
+    );
+  });
+
+  it("eine zu frühe Dosis ab dem 1. Geburtstag ist trotzdem die erste der beiden", () => {
+    // 31 Tage nach der Dosis vom 20.12. zählt sie nicht als zweite der Serie.
+    const doses = ["2027-12-20", "2028-01-20"];
+    expect(pneumo(doses, "2028-02-01")).toMatchObject({
+      ...open(2, 2, "2028-03-16", "2028-04-16"),
+      notes: [{ kind: "not_counted", count: 1 }],
+    });
+    expect(pneumo([...doses, "2028-03-16"], "2028-04-01")).toMatchObject(
+      complete,
+    );
+  });
+});
+
+describe("childPneumococcalRule: unklar (S. 40; Entwurf, „Unklare Fälle“)", () => {
+  const first = ["2027-03-14", "2027-05-14"];
+
+  it("drei Dosen vor dem 1. Geburtstag ohne Abschluss", () => {
+    const third = pcv("2027-07-14");
+    expect(pneumo([...first, third], "2027-08-01")).toMatchObject({
+      ...lastGap,
+      reason: { ...lastGap.reason, answerFor: third.id, normalAge: null },
+    });
+  });
+
+  it("die nächste schließt ab dem 1. Geburtstag mit 6 Monaten Abstand ab, am Tag davor nicht", () => {
+    const at = (fourth: ISODate) =>
+      pneumo([...first, "2027-07-14", fourth], "2028-02-01");
+    expect(at("2028-01-14")).toMatchObject(complete);
+    expect(at("2028-01-13")).toMatchObject(lastGap);
+  });
+
+  it("nie, wenn eine Dosis nach dem 1. Geburtstag lag: dann fehlt eine", () => {
+    const early = ["2027-07-14", "2027-09-14", "2027-11-14"];
+    expect(pneumo([...early, "2028-01-13"], "2028-01-20")).toMatchObject(
+      lastGap,
+    );
+    expect(pneumo([...early, "2028-01-14"], "2028-01-20")).toMatchObject({
+      ...open(5, 5, "2028-03-10", "2028-04-10"),
+      reason: catchUp(4, 5),
+    });
+  });
+
+  it("Frühgeborene erst mit vier Dosen (S. 31)", () => {
+    const three = [...first, "2027-07-14"];
+    expect(pneumo(three, "2027-08-01", pretermKid)).toMatchObject(
+      open(4, 4, "2028-01-14", "2028-02-14"),
+    );
+    expect(
+      pneumo([...three, "2027-09-14"], "2027-10-01", pretermKid),
+    ).toMatchObject(lastGap);
+  });
+
+  it("„Keine weitere Dosis nötig“ schließt die Serie ab", () => {
+    const doses = [...first, answered("2027-07-14", "complete")];
+    for (const today of ["2027-08-01", "2029-01-14"])
+      expect(pneumo(doses, today)).toMatchObject(complete);
+  });
+
+  it("„Noch eine Dosis nötig“: 6 Monate nach der letzten, dann gelten die normalen Regeln", () => {
+    const doses = [...first, answered("2027-07-20", "another")];
+    expect(pneumo(doses, "2027-08-01")).toMatchObject({
+      status: "future",
+      ...open(4, 4, "2028-01-20", "2028-02-20"),
+      reason: catchUp(3, 4),
+      source: { page: 40 },
+    });
+    const at = (fourth: Entry) => pneumo([...doses, fourth], "2028-02-01");
+    expect(at("2028-01-20")).toMatchObject(complete);
+    // Nach dem Geburtstag, aber vor den 6 Monaten: noch eine nach 8 Wochen
+    expect(at("2028-01-19")).toMatchObject(
+      open(5, 5, "2028-03-15", "2028-04-15"),
+    );
+    const early = pcv("2028-01-13");
+    expect(at(early)).toMatchObject({
+      ...lastGap,
+      reason: { answerFor: early.id },
+    });
+  });
+
+  it("die Antwort gilt auch bei zwei Dosen ab dem 1. Geburtstag", () => {
+    const doses = ["2028-01-20", answered("2028-03-20", "another")];
+    expect(pneumo(doses, "2028-04-01")).toMatchObject(
+      open(3, 3, "2028-09-20", "2028-10-20"),
+    );
+    expect(pneumo([...doses, "2028-09-20"], "2028-10-01")).toMatchObject(
+      complete,
+    );
+  });
+});
+
+describe("childPneumococcalRule: bis zum 2. Geburtstag (S. 61, S. 65 Tab. 11B, Anmerkung d)", () => {
+  it.each<[ISODate[]]>([
+    [[]],
+    [["2027-03-14"]],
+    [["2027-06-14", "2028-01-20"]],
+  ])("eine unvollständige Serie wird danach nicht nachgeholt: %j", (doses) => {
+    expect(pneumo(doses, "2029-01-13").status).toBe("overdue");
+    expect(pneumo(doses, "2029-01-14")).toMatchObject(expired(doses.length));
+    expect(pneumo(doses, "2029-01-14")).not.toHaveProperty("notes");
+  });
+
+  it("läge die nächste Dosis erst danach, ist sie schon jetzt abgelaufen (Entwurf, „Reihenfolge“)", () => {
+    expect(pneumo(["2028-12-01"], "2028-12-01")).toMatchObject(expired(1));
+    expect(pneumo(["2028-11-19"], "2028-11-20")).toMatchObject(expired(1));
+    expect(pneumo(["2028-11-18"], "2028-11-20")).toMatchObject({
+      status: "future",
+      ...open(2, 2, "2029-01-13", "2029-02-13"),
+    });
+  });
+
+  it("auch eine unklare Serie ist dann abgelaufen (Entwurf, „Reihenfolge“)", () => {
+    const doses = ["2027-03-14", "2027-05-14", "2027-07-14"];
+    expect(pneumo(doses, "2029-01-13")).toMatchObject(lastGap);
+    expect(pneumo(doses, "2029-01-14")).toMatchObject(expired(3));
+  });
+
+  it("vollständig bleibt vollständig (S. 62)", () => {
+    for (const doses of [
+      ["2027-03-14", "2027-05-14", "2027-12-14"],
+      ["2028-02-01", "2028-03-28"],
+    ])
+      expect(pneumo(doses, "2044-12-31")).toMatchObject(complete);
+  });
+});
+
+describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () => {
+  const card = {
+    status: "discuss",
+    dueDate: null,
+    dose: null,
+    reason: { kind: "discuss", topic: "chronic", normalAge: null },
+    source: { page: 17, section: "Tab. 2, Pneumokokken, Kategorie I" },
+  };
+  const series = ["2027-03-14", "2027-05-14", "2027-12-14"];
+
+  it("Karte ab dem 2. Geburtstag, vorher die normale Regel", () => {
+    expect(pneumo([], "2029-01-13", illKid)).toMatchObject({
+      status: "overdue",
+      ...open(1, 2, "2027-03-14", "2027-04-14"),
+    });
+    expect(pneumo(series, "2029-01-13", illKid)).toMatchObject(complete);
+    for (const doses of [[], ["2027-03-14"], series])
+      expect(pneumo(doses, "2029-01-14", illKid)).toMatchObject(card);
+  });
+
+  it("nach „Trifft nicht zu“ die normale Regel", () => {
+    const at = (doses: Entry[]) =>
+      pneumo(doses, "2029-01-14", illKid, "doctor_not_applicable");
+    expect(at([])).toMatchObject(expired(0));
+    expect(at(series)).toMatchObject(complete);
+  });
+
+  it("„Praxis empfiehlt sie“ ohne Dosis: fällig ohne Datum, nie überfällig", () => {
+    for (const today of ["2029-01-14", "2044-12-31"])
+      expect(pneumo([], today, illKid, "doctor_recommends")).toStrictEqual({
+        status: "due",
+        dueDate: null,
+        latestDate: null,
+        overdueFrom: null,
+        dose: null,
+        timing: "normal",
+        reason: { kind: "indication", indication: "doctor" },
+        source: expect.objectContaining(card.source),
+      });
+    // Vor dem 2. Geburtstag gilt der Kalender.
+    expect(pneumo([], "2029-01-13", illKid, "doctor_recommends")).toMatchObject(
+      { dueDate: "2027-03-14" },
+    );
+  });
+
+  it.each(["synflorix", "prevenar-13", "vaxneuvance"])(
+    "frühestens 1 Jahr nach einem Konjugat-Impfstoff (S. 17, S. 32 Tab. 4): %s",
+    (product) => {
+      const at = (today: ISODate) =>
+        pneumo(
+          [shot("2028-04-20", product)],
+          today,
+          illKid,
+          "doctor_recommends",
+        );
+      expect(at("2029-04-19")).toMatchObject({
+        status: "soon",
+        dueDate: "2029-04-20",
+        overdueFrom: null,
+        reason: { kind: "indication", indication: "doctor" },
+      });
+      expect(at("2029-04-20").status).toBe("due");
+      expect(at("2035-01-01").status).toBe("due");
+    },
+  );
+
+  it("frühestens 6 Jahre nach PPSV23 (S. 17)", () => {
+    const at = (today: ISODate) =>
+      pneumo(
+        [shot("2029-02-01", "pneumovax-23")],
+        today,
+        illKid,
+        "doctor_recommends",
+      );
+    expect(at("2029-03-01")).toMatchObject({
+      status: "future",
+      dueDate: "2035-02-01",
+      overdueFrom: null,
+    });
+    expect(at("2035-01-31").status).toBe("soon");
+    expect(at("2035-02-01").status).toBe("due");
+  });
+
+  it("eine Dosis PCV20 schließt ab, mit und ohne Antwort der Praxis (S. 17)", () => {
+    const doses = [...series, shot("2029-05-01", "prevenar-20")];
+    for (const decision of ["doctor_recommends", undefined] as const)
+      expect(pneumo(doses, "2029-06-01", illKid, decision)).toMatchObject({
+        ...complete,
+        source: card.source,
+      });
+  });
+
+  it("ist das Datum der letzten Dosis ungenau, sagt das ein Hinweis (Entwurf, „Ungenaues Datum“)", () => {
+    const at = (doses: Entry[]) =>
+      pneumo(doses, "2029-02-01", illKid, "doctor_recommends");
+    expect(at([month("2028-04")])).toMatchObject({
+      dueDate: "2029-04-01",
+      notes: [{ kind: "imprecise" }],
+    });
+    expect(at([year("2027"), "2028-04-20"])).not.toHaveProperty("notes");
+  });
+});
+
+describe("childPneumococcalRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
+  const notes = [{ kind: "imprecise" }];
+
+  it("dreimal „2027“ ist eine vollständige Serie", () => {
+    expect(
+      pneumo([year("2027"), year("2027"), year("2027")], "2028-02-01"),
+    ).toMatchObject({ ...complete, notes });
+  });
+
+  it("die 3. Dosis „2027“ kann nach den genauen Daten gewesen sein (S. 31)", () => {
+    const doses = ["2027-03-14", "2027-05-14", year("2027")];
+    expect(pneumo(doses, "2028-02-01")).toMatchObject({ ...complete, notes });
+    // Sie liegt spätestens heute: Erst ab dem 14.11. passen 6 Monate dazwischen.
+    expect(pneumo(doses, "2027-11-14")).toMatchObject(complete);
+    expect(pneumo(doses, "2027-11-13")).toMatchObject(lastGap);
+  });
+
+  it("die 2. Dosis „2028“ kann nach dem 1. Geburtstag gewesen sein (S. 65)", () => {
+    const doses = ["2027-06-14", year("2028")];
+    // Gerechnet wird vom frühesten Tag, an dem sie als erste von zweien zählt.
+    expect(pneumo(doses, "2028-02-01")).toMatchObject({
+      ...open(3, 3, "2028-03-10", "2028-04-10"),
+      notes,
+    });
+    const saved = { ...year("2028"), updatedAt: "2028-02-01T08:00:00.000Z" };
+    const at = (third: ISODate) =>
+      pneumo(["2027-06-14", saved, third], "2028-03-10");
+    expect(at("2028-03-10")).toMatchObject(complete);
+    expect(at("2028-03-09").status).not.toBe("protected");
+  });
+
+  it("zweimal „2028“ sind zwei Dosen ab dem 1. Geburtstag, wenn 8 Wochen passen (S. 65)", () => {
+    const at = (today: ISODate) =>
+      pneumo([year("2028"), year("2028")], today).status;
+    expect(at("2028-03-10")).toBe("protected");
+    expect(at("2028-03-09")).not.toBe("protected");
+  });
+
+  it("„2028“ kann auch zwischen zwei genauen Dosen gelegen haben (S. 65)", () => {
+    // Vom 14.01. bis 24.02. liegt sie nach dem Geburtstag und 8 Wochen vor dem 20.04.
+    const at = (last: ISODate) =>
+      pneumo(["2027-11-01", year("2028"), "2028-01-10", last], "2028-05-01");
+    expect(at("2028-04-20")).toMatchObject({ ...complete, notes });
+    expect(at("2028-03-10")).toMatchObject(complete);
+    expect(at("2028-03-09").status).not.toBe("protected");
+  });
+
+  it("dieselbe Dosis ist nicht beide auf einmal", () => {
+    expect(pneumo([year("2028")], "2028-12-01")).toMatchObject({
+      status: "overdue",
+      ...open(2, 2, "2028-03-10", "2028-04-10"),
+      reason: catchUp(1, 2),
+    });
+  });
+
+  it("„Januar 2028“ kann am 1. Geburtstag oder danach gewesen sein, „Dezember 2027“ nicht", () => {
+    const at = (last: string) =>
+      pneumo(["2027-08-14", "2027-10-14", month(last)], "2028-02-01");
+    expect(at("2028-01")).toMatchObject(open(4, 4, "2028-03-10", "2028-04-10"));
+    expect(at("2027-12")).toMatchObject(lastGap);
+  });
+
+  it("nach „Noch eine Dosis nötig“ schließt ein ungenauer Eintrag die Serie nicht ab", () => {
+    const doses = [
+      year("2027"),
+      "2027-03-14",
+      answered("2027-05-14", "another"),
+    ];
+    for (const today of ["2027-06-01", "2027-11-14"])
+      expect(pneumo(doses, today)).toMatchObject(
+        open(4, 4, "2027-11-14", "2027-12-14"),
+      );
+  });
+
+  it("ein Eintrag ohne Impfstoff zählt für die Serie mit (S. 61)", () => {
+    expect(
+      pneumo(
+        [
+          freeShot("2028-02-01", ["pneumococcal"]),
+          freeShot("2028-03-28", ["pneumococcal"]),
+        ],
+        "2028-04-01",
+      ),
+    ).toMatchObject(complete);
+  });
+});

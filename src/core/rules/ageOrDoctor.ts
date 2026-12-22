@@ -3,6 +3,34 @@ import type { ISODate } from "../model";
 import { startStatus } from "./helpers";
 import type { RuleContext, RuleResult, SourceRef } from "./types";
 
+/** Frühere Dosis, nach der die nächste frühestens `intervalYears` später kommt. */
+interface After {
+  lastDate: ISODate;
+  intervalYears: number;
+}
+
+const earliestAfter = (after: After | null) =>
+  after ? addYears(after.lastDate, after.intervalYears) : null;
+
+/** Der Arzt empfiehlt die Impfung: sofort oder nach dem Abstand zur früheren Dosis. */
+export function doctorRecommends(
+  ctx: RuleContext,
+  after: After | null,
+  source: SourceRef,
+  dose: RuleResult["dose"] = null,
+): RuleResult {
+  const earliest = earliestAfter(after);
+  return {
+    latestDate: null,
+    dose,
+    timing: "normal",
+    status: startStatus(earliest, ctx.today, ctx.leadMonths),
+    dueDate: earliest,
+    reason: { kind: "indication", indication: "doctor" },
+    source,
+  };
+}
+
 /**
  * Gemeinsames Muster „Alter oder Arzt“ für Impfungen, die ab einem Alter
  * empfohlen sind und bei Grunderkrankung früher in Frage kommen.
@@ -16,25 +44,17 @@ export function ageOrDoctor(
     discussFrom: number;
     source: SourceRef;
     discussSource: SourceRef;
-    /** Frühere Dosis, nach der die nächste frühestens `intervalYears` später kommt, sonst null. */
-    after?: { lastDate: ISODate; intervalYears: number } | null;
+    after?: After | null;
     dose?: { number: number; of: number } | null;
   },
 ): RuleResult {
   const after = opts.after ?? null;
-  const earliest = after ? addYears(after.lastDate, after.intervalYears) : null;
+  const earliest = earliestAfter(after);
   const dose = opts.dose ?? null;
   const base = { latestDate: null, dose, timing: "normal" as const };
 
-  if (ctx.decision?.kind === "doctor_recommends") {
-    return {
-      ...base,
-      status: startStatus(earliest, ctx.today, ctx.leadMonths),
-      dueDate: earliest,
-      reason: { kind: "indication", indication: "doctor" },
-      source: opts.discussSource,
-    };
-  }
+  if (ctx.decision?.kind === "doctor_recommends")
+    return doctorRecommends(ctx, after, opts.discussSource, dose);
 
   const birthday = addYears(ctx.person.birthDate, opts.age);
   const age = ageOn(ctx.person.birthDate, ctx.today);

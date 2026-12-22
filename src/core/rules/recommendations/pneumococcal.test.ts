@@ -147,6 +147,22 @@ describe("pneumococcalRule", () => {
     }
   });
 
+  it("Pneumokokken: nach PCV10 (Synflorix) nach 1 Jahr (Epid Bull 4/2026, S. 32 Tab. 4)", () => {
+    const at = (today: string) =>
+      run(pneumococcalRule, {
+        person: person("1960-01-01"),
+        vaccinations: [shot("2025-03-01", "synflorix")],
+        today,
+        leadMonths: 0,
+      });
+    expect(at("2026-02-28")).toMatchObject({
+      status: "future",
+      dueDate: "2026-03-01",
+      reason: { kind: "after_dose", lastDate: "2025-03-01", intervalYears: 1 },
+    });
+    expect(at("2026-03-01")).toMatchObject({ status: "due" });
+  });
+
   it("Pneumokokken: Karte bei chronischer Erkrankung, Arzt empfiehlt → fällig (Epid Bull 4/2026, S. 31)", () => {
     const p = person("1981-06-01", { chronicIllness: true });
     const today = "2026-11-27";
