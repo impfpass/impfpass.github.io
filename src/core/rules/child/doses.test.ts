@@ -6,7 +6,9 @@ import {
   ageReached,
   childDoses,
   countDoses,
+  gapAfter,
   gapPossible,
+  possibleOrders,
   type Dose,
 } from "./doses";
 
@@ -84,12 +86,51 @@ describe("Abstände und Alter (Entwurf, „Ungenaues Datum“)", () => {
     expect(gapPossible(year, day, { days: 28 })).toBe(true);
   });
 
+  it("gapAfter prüft nur in dieser Reihenfolge", () => {
+    const [year, day] = polio([ipv("2027-01-01", "year"), ipv("2027-09-30")]);
+    // Die Jahresdosis kann 6 Monate vor dem 30.09. liegen, aber nicht danach.
+    expect(gapAfter(year, day, { months: 6 })).toBe(true);
+    expect(gapAfter(day, year, { months: 6 })).toBe(false);
+    expect(gapAfter(day, year, { months: 3 })).toBe(true);
+  });
+
   it("ein Alter gilt als erreicht, wenn es erreicht sein kann", () => {
     const [before, on] = polio([ipv("2027-03-13"), ipv("2027-03-14")]);
     expect(ageReached(before, kid.birthDate, { months: 2 })).toBe(false);
     expect(ageReached(on, kid.birthDate, { months: 2 })).toBe(true);
     const [year] = polio([ipv("2028-01-01", "year")]);
     expect(ageReached(year, kid.birthDate, { months: 11 })).toBe(true);
+  });
+});
+
+describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
+  const orders = (vaccinations: Vaccination[]) =>
+    possibleOrders(polio(vaccinations)).map(dates);
+
+  it("bei genauen Daten gibt es nur die eingetragene Reihenfolge", () => {
+    expect(orders([])).toEqual([[]]);
+    expect(orders([ipv("2027-03-14"), ipv("2027-05-14")])).toEqual([
+      ["2027-03-14", "2027-05-14"],
+    ]);
+  });
+
+  it("ein ungenaues Datum kann auch hinter den genauen liegen", () => {
+    expect(
+      orders([ipv("2027-01-01", "year"), ipv("2027-03-14"), ipv("2027-05-14")]),
+    ).toEqual([
+      ["2027-01-01", "2027-03-14", "2027-05-14"],
+      ["2027-03-14", "2027-05-14", "2027-01-01"],
+    ]);
+  });
+
+  it("ändert das ungenaue Datum nichts, bleibt es bei einer Reihenfolge", () => {
+    expect(orders([ipv("2027-01-01", "year"), ipv("2028-01-14")])).toHaveLength(
+      1,
+    );
+    // Gleiches Ende: Die eingetragene Reihenfolge bleibt.
+    expect(
+      orders([ipv("2027-01-01", "year"), ipv("2027-01-01", "year")]),
+    ).toHaveLength(1);
   });
 });
 

@@ -35,11 +35,28 @@ export function childDoses(ctx: RuleContext, disease: DiseaseId): Dose[] {
 }
 
 /**
+ * Reihenfolgen, in denen die Dosen gewesen sein können: wie eingetragen und,
+ * falls sich dadurch etwas ändert, jede am spätesten möglichen Tag. Ein Eintrag
+ * „2027“ steht sonst immer vor den genauen Daten des Jahres.
+ */
+export function possibleOrders(doses: Dose[]): Dose[][] {
+  const byEnd = [...doses].sort((a, b) =>
+    a.to < b.to ? -1 : a.to > b.to ? 1 : 0,
+  );
+  return byEnd.every((dose, i) => dose === doses[i]) ? [doses] : [doses, byEnd];
+}
+
+/** Kann `next` mindestens diesen Abstand nach `previous` gekommen sein? */
+export function gapAfter(previous: Dose, next: Dose, min: Interval): boolean {
+  return next.to >= addInterval(previous.from, min);
+}
+
+/**
  * Kann zwischen den beiden Dosen mindestens dieser Abstand liegen? Bei
  * ungenauem Datum auch in umgekehrter Reihenfolge.
  */
 export function gapPossible(a: Dose, b: Dose, min: Interval): boolean {
-  return b.to >= addInterval(a.from, min) || a.to >= addInterval(b.from, min);
+  return gapAfter(a, b, min) || gapAfter(b, a, min);
 }
 
 /** Kann das Kind bei der Dosis dieses Alter schon erreicht haben? */

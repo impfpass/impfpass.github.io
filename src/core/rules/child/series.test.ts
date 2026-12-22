@@ -1,0 +1,660 @@
+import { describe, expect, it } from "vitest";
+import type {
+  DatePrecision,
+  ISODate,
+  PracticeAnswer,
+  Vaccination,
+} from "@/core/model";
+import { person, shot } from "@/test/rules";
+import type { RuleContext } from "../types";
+import { childDoses } from "./doses";
+import {
+  maybePreterm,
+  primaryNotes,
+  primarySeries,
+  type PrimaryOptions,
+} from "./series";
+
+const kid = person("2027-01-14");
+const pretermKid = person("2027-01-14", { preterm: true });
+const POLIO: PrimaryOptions = { id: "polio" };
+
+const ipv = (date: ISODate, precision?: DatePrecision) =>
+  shot(date, "ipv-merieux", precision);
+
+const answered = (
+  date: ISODate,
+  practice: Record<string, PracticeAnswer>,
+): Vaccination => ({ ...ipv(date), practice });
+
+/** Ein Datum steht für eine taggenaue Dosis. */
+type Entry = ISODate | Vaccination;
+
+function setup(entries: Entry[], today: ISODate, who = kid) {
+  const vaccinations = entries.map((e) => (typeof e === "string" ? ipv(e) : e));
+  const ctx: RuleContext = {
+    person: who,
+    vaccinations,
+    decision: undefined,
+    today,
+    leadMonths: 6,
+    seasonDay: "09-01",
+  };
+  return { ctx, doses: childDoses(ctx, "polio"), vaccinations };
+}
+
+function series(
+  entries: Entry[],
+  today: ISODate,
+  who = kid,
+  opts: PrimaryOptions = POLIO,
+) {
+  const { ctx, doses } = setup(entries, today, who);
+  return primarySeries(doses, ctx, opts);
+}
+
+const open = (
+  number: number,
+  of: number,
+  due: ISODate,
+  overdueFrom: ISODate,
+) => ({ state: "open", number, of, due, overdueFrom });
+
+const closedOn = (date: ISODate) => ({
+  state: "complete",
+  closing: { v: { date } },
+});
+
+const lastGap = (months: number) => ({
+  state: "unclear",
+  cause: { kind: "last_gap", months },
+});
+
+type Row = [doses: ISODate[], today: ISODate, expected: object];
+
+describe("Beginn unter 12 Monaten (S. 8 Tab. 1A, S. 64 Tab. 11A)", () => {
+  it.each<Row>([
+    [[], "2027-03-13", open(1, 3, "2027-03-14", "2027-04-14")],
+    [["2027-03-14"], "2027-03-20", open(2, 3, "2027-05-14", "2027-06-14")],
+    [["2027-04-20"], "2027-04-25", open(2, 3, "2027-06-20", "2027-07-20")],
+    [
+      ["2027-03-14", "2027-05-14"],
+      "2027-05-20",
+      open(3, 3, "2027-12-14", "2028-01-14"),
+    ],
+    [
+      ["2027-04-20", "2027-06-20"],
+      "2027-06-25",
+      open(3, 3, "2027-12-20", "2028-01-20"),
+    ],
+  ])("Termine: %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today)).toMatchObject({
+      ...expected,
+      given: doses.length,
+      notCounted: 0,
+      preterm: false,
+      start: "infant",
+    });
+  });
+
+  it.each<Row>([
+    [
+      ["2027-03-14", "2027-05-09"],
+      "2027-05-10",
+      { given: 2, notCounted: 0, ...open(3, 3, "2027-12-14", "2028-01-14") },
+    ],
+    [
+      ["2027-03-14", "2027-05-08"],
+      "2027-05-10",
+      { given: 1, notCounted: 1, ...open(2, 3, "2027-07-08", "2027-08-08") },
+    ],
+  ])(
+    "eine Dosis zählt ab 8 Wochen Abstand (S. 61): %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today)).toMatchObject(expected);
+    },
+  );
+
+  it.each<Row>([
+    [
+      ["2027-03-14", "2027-05-14", "2027-11-14"],
+      "2027-11-20",
+      closedOn("2027-11-14"),
+    ],
+    [["2027-03-14", "2027-05-14", "2027-11-13"], "2027-11-20", lastGap(6)],
+    [["2027-03-14", "2027-05-14", "2027-07-14"], "2027-07-20", lastGap(6)],
+    [
+      ["2027-03-14", "2027-05-14", "2027-07-14", "2027-12-14"],
+      "2027-12-20",
+      lastGap(6),
+    ],
+    [
+      ["2027-03-14", "2027-05-14", "2027-07-14", "2028-01-14"],
+      "2028-01-20",
+      closedOn("2028-01-14"),
+    ],
+  ])(
+    "die 3. Dosis schließt mit 6 Monaten Abstand ab (S. 40): %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today)).toMatchObject(expected);
+    },
+  );
+
+  it("der lange Abstand gilt auch zu einer Dosis, die nicht zählt (S. 40)", () => {
+    // 2027-06-10 kam 27 Tage nach der 2. Dosis.
+    expect(
+      series(
+        ["2027-03-14", "2027-05-14", "2027-06-10", "2027-12-09"],
+        "2027-12-20",
+      ),
+    ).toMatchObject({ ...lastGap(6), given: 3, notCounted: 1 });
+    expect(
+      series(
+        ["2027-03-14", "2027-05-14", "2027-06-10", "2027-12-10"],
+        "2027-12-20",
+      ),
+    ).toMatchObject({ ...closedOn("2027-12-10"), given: 3, notCounted: 1 });
+  });
+
+  it("der nächste Termin rechnet auch von einer Dosis, die nicht zählt (S. 64)", () => {
+    expect(
+      series(["2027-03-14", "2027-05-14", "2027-06-20"], "2027-06-25"),
+    ).toMatchObject({
+      given: 2,
+      notCounted: 1,
+      ...open(3, 3, "2027-12-20", "2028-01-20"),
+    });
+  });
+
+  it("unklar gehört zur letzten eingetragenen Dosis, auch wenn sie nicht zählt (S. 40)", () => {
+    for (const last of ["2027-12-14", "2027-08-01"]) {
+      const { ctx, doses, vaccinations } = setup(
+        ["2027-03-14", "2027-05-14", "2027-07-14", last],
+        "2027-12-20",
+      );
+      expect(primarySeries(doses, ctx, POLIO)).toMatchObject({
+        ...lastGap(6),
+        answerFor: vaccinations[3].id,
+      });
+    }
+  });
+
+  it("älteres Schema mit 2, 3, 4 und 11 Monaten ist vollständig (Epid. Bull. 26/2020)", () => {
+    expect(
+      series(
+        ["2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"],
+        "2027-12-20",
+      ),
+    ).toMatchObject({ ...closedOn("2027-12-14"), given: 3, notCounted: 1 });
+  });
+
+  it("vollständig bleibt vollständig, auch nach einer weiteren Dosis (S. 62)", () => {
+    expect(
+      series(
+        ["2027-03-14", "2027-05-14", "2027-11-14", "2027-12-01"],
+        "2027-12-20",
+      ),
+    ).toMatchObject({ ...closedOn("2027-11-14"), given: 3, notCounted: 0 });
+  });
+
+  it("Geburt am 31.: Termin und Ende des Zeitraums am Monatsende (S. 8)", () => {
+    expect(series([], "2028-01-10", person("2027-12-31"))).toMatchObject(
+      open(1, 3, "2028-02-29", "2028-03-31"),
+    );
+  });
+});
+
+describe("Beginn mit 12 Monaten bis 4 Jahren (S. 65 Tab. 11B)", () => {
+  it.each<Row>([
+    [[], "2028-06-01", open(1, 3, "2027-03-14", "2027-04-14")],
+    [["2028-03-01"], "2028-03-05", open(2, 3, "2028-05-01", "2028-06-01")],
+    [["2030-03-01"], "2030-03-05", open(2, 3, "2030-05-01", "2030-08-01")],
+    [
+      ["2028-03-01", "2028-05-01"],
+      "2028-05-05",
+      open(3, 3, "2028-11-01", "2028-12-01"),
+    ],
+  ])("Termine: %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today)).toMatchObject({
+      ...expected,
+      given: doses.length,
+      start: "toddler",
+    });
+  });
+
+  it.each<Row>([
+    [
+      ["2028-03-01", "2028-03-29"],
+      "2028-04-01",
+      { given: 2, notCounted: 0, ...open(3, 3, "2028-09-29", "2028-10-29") },
+    ],
+    [
+      ["2028-03-01", "2028-03-28"],
+      "2028-04-01",
+      { given: 1, notCounted: 1, ...open(2, 3, "2028-05-28", "2028-06-28") },
+    ],
+  ])(
+    "eine Dosis zählt ab 4 Wochen Abstand (S. 61): %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today)).toMatchObject(expected);
+    },
+  );
+
+  it.each<Row>([
+    [["2028-03-01", "2028-05-01", "2028-10-31"], "2028-11-05", lastGap(6)],
+    [
+      ["2028-03-01", "2028-05-01", "2028-11-01"],
+      "2028-11-05",
+      closedOn("2028-11-01"),
+    ],
+  ])(
+    "die 3. Dosis schließt mit 6 Monaten Abstand ab: %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today)).toMatchObject(expected);
+    },
+  );
+});
+
+describe("Welche Zeile gilt (S. 61, S. 63)", () => {
+  it.each<[ISODate, string, object]>([
+    ["2028-01-13", "infant", open(2, 3, "2028-03-13", "2028-04-13")],
+    ["2028-01-14", "toddler", open(2, 3, "2028-03-14", "2028-04-14")],
+    ["2032-01-13", "toddler", open(2, 3, "2032-03-13", "2032-06-13")],
+    ["2032-01-14", "older", open(2, 3, "2032-02-14", "2032-05-14")],
+  ])("Alter bei der 1. Dosis: %s → %s", (first, start, expected) => {
+    // Auch Jahre später gilt noch das Alter zu Beginn.
+    for (const today of [first, "2036-06-01"]) {
+      expect(series([first], today)).toMatchObject({ start, ...expected });
+    }
+  });
+
+  it.each<[ISODate, string]>([
+    ["2028-01-13", "infant"],
+    ["2028-01-14", "toddler"],
+    ["2032-01-13", "toddler"],
+    ["2032-01-14", "older"],
+  ])("ohne Dosis zählt das Alter heute: %s → %s", (today, start) => {
+    expect(series([], today)).toMatchObject({
+      start,
+      given: 0,
+      ...open(1, 3, "2027-03-14", "2027-04-14"),
+    });
+  });
+
+  it("bei Beginn unter 12 Monaten braucht die 2. Dosis 8 Wochen, danach 4", () => {
+    expect(series(["2028-01-13", "2028-02-17"], "2028-02-20").given).toBe(1);
+    expect(series(["2028-01-14", "2028-02-17"], "2028-02-20").given).toBe(2);
+  });
+});
+
+describe("Beginn ab 5 Jahren (S. 66 Tab. 11C, S. 67 Tab. 11D)", () => {
+  it.each<Row>([
+    [["2033-03-01"], "2033-03-05", open(2, 3, "2033-04-01", "2033-07-01")],
+    [
+      ["2033-03-01", "2033-04-01"],
+      "2033-04-05",
+      open(3, 3, "2033-10-01", "2034-01-01"),
+    ],
+  ])("Termine: %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today)).toMatchObject({
+      ...expected,
+      given: doses.length,
+      start: "older",
+    });
+  });
+
+  it("eine Dosis zählt ab 4 Wochen Abstand", () => {
+    expect(series(["2033-03-01", "2033-03-29"], "2033-04-05").given).toBe(2);
+    expect(series(["2033-03-01", "2033-03-28"], "2033-04-05").given).toBe(1);
+  });
+
+  it.each<Row>([
+    [
+      ["2033-03-01", "2033-04-01", "2033-09-01"],
+      "2033-09-05",
+      closedOn("2033-09-01"),
+    ],
+    [["2033-03-01", "2033-04-01", "2033-08-31"], "2033-09-05", lastGap(5)],
+  ])(
+    "die 3. Dosis schließt ab 5 Monaten Abstand ab („0-1-6 Monate“): %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today)).toMatchObject(expected);
+    },
+  );
+});
+
+describe("Frühgeborene (S. 8, Anmerkung zu Tab. 1A)", () => {
+  it.each<Row>([
+    [[], "2027-03-13", open(1, 4, "2027-03-14", "2027-04-14")],
+    [["2027-03-14"], "2027-03-20", open(2, 4, "2027-04-14", "2027-05-14")],
+    [
+      ["2027-03-14", "2027-04-14"],
+      "2027-04-20",
+      open(3, 4, "2027-05-14", "2027-06-14"),
+    ],
+    [
+      ["2027-03-14", "2027-04-14", "2027-05-14"],
+      "2027-05-20",
+      open(4, 4, "2027-12-14", "2028-01-14"),
+    ],
+    // Ab 11 Monaten schließt erst der lange Abstand ab.
+    [
+      ["2027-03-14", "2027-11-20"],
+      "2027-11-25",
+      open(3, 3, "2028-05-20", "2028-06-20"),
+    ],
+  ])("Termine: %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today, pretermKid)).toMatchObject({
+      ...expected,
+      given: doses.length,
+      preterm: true,
+      start: "infant",
+    });
+  });
+
+  it("eine Dosis zählt ab 4 Wochen Abstand", () => {
+    const given = (second: ISODate) =>
+      series(["2027-03-14", second], "2027-04-20", pretermKid).given;
+    expect(given("2027-04-11")).toBe(2);
+    expect(given("2027-04-10")).toBe(1);
+  });
+
+  it.each<Row>([
+    [
+      ["2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"],
+      "2027-12-20",
+      closedOn("2027-12-14"),
+    ],
+    [
+      ["2027-03-14", "2027-04-14", "2027-05-14", "2027-10-01"],
+      "2027-10-05",
+      lastGap(6),
+    ],
+    // Mit 11 Monaten schließt schon die dritte ab, am Tag davor noch nicht.
+    [
+      ["2027-03-14", "2027-04-14", "2027-12-14"],
+      "2027-12-20",
+      closedOn("2027-12-14"),
+    ],
+    [
+      ["2027-03-14", "2027-04-14", "2027-12-13"],
+      "2027-12-20",
+      open(4, 4, "2028-06-13", "2028-07-13"),
+    ],
+    // Drei Dosen ohne Abschluss sind nicht unklar, erst vier.
+    [
+      ["2027-03-14", "2027-11-20", "2028-03-01"],
+      "2028-03-05",
+      open(4, 4, "2028-09-01", "2028-10-01"),
+    ],
+  ])("Abschluss: %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today, pretermKid)).toMatchObject(expected);
+  });
+
+  it("bei Beginn ab 12 Monaten gilt dieselbe Zeile wie für alle (S. 65)", () => {
+    expect(series(["2028-03-01"], "2028-03-05", pretermKid)).toMatchObject({
+      start: "toddler",
+      ...open(2, 3, "2028-05-01", "2028-06-01"),
+    });
+  });
+});
+
+describe("Antwort der Praxis (S. 40; Entwurf, „Unklare Fälle“)", () => {
+  const first = ["2027-03-14", "2027-05-14"];
+
+  it("„Keine weitere Dosis nötig“ schließt die Serie mit dieser Dosis ab", () => {
+    expect(
+      series(
+        [...first, answered("2027-07-14", { polio: "complete" })],
+        "2027-07-20",
+      ),
+    ).toMatchObject({ ...closedOn("2027-07-14"), given: 3, notCounted: 0 });
+  });
+
+  it("sie gilt auch an einer Dosis, die sonst nicht zählt", () => {
+    expect(
+      series(
+        [...first, "2027-07-14", answered("2027-08-01", { polio: "complete" })],
+        "2027-08-05",
+      ),
+    ).toMatchObject({ ...closedOn("2027-08-01"), given: 4, notCounted: 0 });
+  });
+
+  it("„Noch eine Dosis nötig“ plant die nächste 6 Monate nach der letzten", () => {
+    expect(
+      series(
+        [...first, answered("2027-07-14", { polio: "another" })],
+        "2027-07-20",
+      ),
+    ).toMatchObject({
+      given: 3,
+      ...open(4, 4, "2028-01-14", "2028-02-14"),
+    });
+    // Beginn ab 5 Jahren: Die App plant auch hier mit 6 Monaten.
+    expect(
+      series(
+        [
+          "2033-03-01",
+          "2033-04-01",
+          answered("2033-08-31", { polio: "another" }),
+        ],
+        "2033-09-05",
+      ),
+    ).toMatchObject(open(4, 4, "2034-02-28", "2034-05-28"));
+  });
+
+  it("nach „Noch eine Dosis nötig“ gelten für die nächste die normalen Regeln", () => {
+    const asked = answered("2027-07-14", { polio: "another" });
+    const tooEarly = setup([...first, asked, "2027-12-14"], "2027-12-20");
+    expect(primarySeries(tooEarly.doses, tooEarly.ctx, POLIO)).toMatchObject({
+      ...lastGap(6),
+      answerFor: tooEarly.vaccinations[3].id,
+    });
+    expect(series([...first, asked, "2028-01-14"], "2028-01-20")).toMatchObject(
+      closedOn("2028-01-14"),
+    );
+  });
+
+  it("eine Dosis mit „Noch eine Dosis nötig“ schließt nie selbst ab", () => {
+    expect(
+      series(
+        [...first, answered("2027-11-14", { polio: "another" })],
+        "2027-11-20",
+      ),
+    ).toMatchObject(open(4, 4, "2028-05-14", "2028-06-14"));
+  });
+
+  it.each<PracticeAnswer>(["complete", "another"])(
+    "eine Antwort zu einer anderen Empfehlung ändert nichts: %s",
+    (answer) => {
+      expect(
+        series(
+          [...first, answered("2027-07-14", { hepatitis_b: answer })],
+          "2027-07-20",
+        ),
+      ).toMatchObject(lastGap(6));
+    },
+  );
+});
+
+describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
+  it("dreimal „2027“ ist eine vollständige Serie", () => {
+    const { ctx, doses } = setup(
+      [
+        ipv("2027-01-01", "year"),
+        ipv("2027-01-01", "year"),
+        ipv("2027-01-01", "year"),
+      ],
+      "2028-02-01",
+    );
+    const state = primarySeries(doses, ctx, POLIO);
+    expect(state).toMatchObject({ state: "complete", given: 3, notCounted: 0 });
+    expect(primaryNotes(doses, ctx, state, POLIO)).toEqual([
+      { kind: "imprecise" },
+    ]);
+  });
+
+  it("ein Eintrag „2027“ kann auch die letzte Dosis gewesen sein", () => {
+    const exact = ["2027-03-14", "2027-05-14"];
+    const withYear = [ipv("2027-01-01", "year"), ...exact];
+    expect(series(withYear, "2028-01-01")).toMatchObject({
+      state: "complete",
+      closing: { v: { datePrecision: "year" } },
+      given: 3,
+    });
+    // Er liegt spätestens heute: Erst ab dem 14.11. passen 6 Monate dazwischen.
+    expect(series(withYear, "2027-11-14").state).toBe("complete");
+    expect(series(withYear, "2027-11-13")).toMatchObject(lastGap(6));
+    expect(series(exact, "2028-01-01")).toMatchObject(
+      open(3, 3, "2027-12-14", "2028-01-14"),
+    );
+  });
+
+  it("nach „Noch eine Dosis nötig“ schließt er die Serie nicht nachträglich ab", () => {
+    const entries = [
+      ipv("2027-01-01", "year"),
+      "2027-03-14",
+      answered("2027-05-14", { polio: "another" }),
+    ];
+    // Ab dem 14.11. könnte der Eintrag „2027“ 6 Monate nach dem 14.05. liegen.
+    for (const today of ["2027-06-01", "2027-11-14"]) {
+      expect(series(entries, today)).toMatchObject(
+        open(4, 4, "2027-11-14", "2027-12-14"),
+      );
+    }
+  });
+
+  it("passt der lange Abstand an keiner Stelle, bleibt die Serie unklar", () => {
+    // „2027“ läge höchstens 3 Monate nach dem 30.09., davor hilft es nicht.
+    expect(
+      series(
+        [ipv("2027-01-01", "year"), "2027-08-01", "2027-09-30"],
+        "2028-01-01",
+      ),
+    ).toMatchObject(lastGap(6));
+  });
+
+  it("der nächste Termin rechnet vom frühesten Tag, nie vor dem genauen Datum", () => {
+    expect(series([ipv("2029-01-01", "year")], "2029-05-01")).toMatchObject(
+      open(2, 3, "2029-03-01", "2029-06-01"),
+    );
+    expect(
+      series([ipv("2029-01-01", "year"), "2029-03-01"], "2029-05-01"),
+    ).toMatchObject({
+      given: 2,
+      ...open(3, 3, "2029-09-01", "2029-12-01"),
+    });
+  });
+});
+
+describe("closeFromAge: Eine Dosis ab diesem Alter schließt allein ab", () => {
+  const HIB: PrimaryOptions = { id: "hib", closeFromAge: { years: 1 } };
+  const PERTUSSIS: PrimaryOptions = {
+    id: "pertussis",
+    closeFromAge: { years: 11 },
+  };
+
+  it.each<Row>([
+    [[], "2028-01-13", open(1, 3, "2027-03-14", "2027-04-14")],
+    [[], "2028-01-14", open(1, 1, "2027-03-14", "2027-04-14")],
+    [
+      ["2027-03-14", "2027-05-14"],
+      "2027-05-20",
+      open(3, 3, "2027-12-14", "2028-01-14"),
+    ],
+    [["2028-01-13"], "2028-01-20", open(2, 2, "2028-03-13", "2028-04-13")],
+    [["2028-01-14"], "2028-01-20", closedOn("2028-01-14")],
+    // „Jede Dosis“ ab dem 1. Geburtstag, auch kurz nach der vorigen
+    [["2028-01-13", "2028-01-20"], "2028-01-25", closedOn("2028-01-20")],
+    [
+      ["2027-03-14", "2027-05-14", "2027-07-14", "2028-01-14"],
+      "2028-01-20",
+      closedOn("2028-01-14"),
+    ],
+  ])("Hib (S. 64, S. 65): %j, heute %s → %j", (doses, today, expected) => {
+    expect(series(doses, today, kid, HIB)).toMatchObject(expected);
+  });
+
+  it.each<Row>([
+    [[], "2038-01-14", open(1, 1, "2027-03-14", "2027-04-14")],
+    [["2038-01-13"], "2038-01-20", open(2, 2, "2038-02-13", "2038-05-13")],
+    [["2038-01-14"], "2038-01-20", closedOn("2038-01-14")],
+  ])(
+    "Keuchhusten (S. 67 Tab. 11D): %j, heute %s → %j",
+    (doses, today, expected) => {
+      expect(series(doses, today, kid, PERTUSSIS)).toMatchObject(expected);
+    },
+  );
+});
+
+describe("maybePreterm (S. 8; Entwurf, „Angaben zum Kind“)", () => {
+  const maybe = (
+    entries: Entry[],
+    today: ISODate,
+    who = kid,
+    opts: PrimaryOptions = POLIO,
+  ) => {
+    const { ctx, doses } = setup(entries, today, who);
+    return maybePreterm(doses, ctx, opts);
+  };
+  const threeDoses = ["2027-03-14", "2027-04-14", "2027-12-14"];
+
+  it("wahr, wenn die Serie nur mit der Angabe vollständig wäre", () => {
+    expect(series(threeDoses, "2028-02-01")).toMatchObject(
+      open(3, 3, "2028-06-14", "2028-07-14"),
+    );
+    expect(maybe(threeDoses, "2028-02-01")).toBe(true);
+    expect(maybe(threeDoses, "2036-02-01")).toBe(true);
+  });
+
+  it("unter 1 Jahr auch, wenn mit ihr mehr Dosen zählen", () => {
+    expect(maybe(["2027-03-14", "2027-04-14"], "2028-01-13")).toBe(true);
+    expect(maybe(["2027-03-14", "2027-04-14"], "2028-01-14")).toBe(false);
+  });
+
+  it("falsch, wenn die Angabe nichts ändert oder schon da ist", () => {
+    expect(
+      maybe(["2027-03-14", "2027-05-14", "2027-07-14"], "2027-07-20"),
+    ).toBe(false);
+    expect(maybe([], "2027-03-14")).toBe(false);
+    expect(maybe(threeDoses, "2028-02-01", pretermKid)).toBe(false);
+    expect(
+      maybe(threeDoses, "2028-02-01", kid, { ...POLIO, preterm: true }),
+    ).toBe(false);
+  });
+});
+
+describe("primaryNotes (S. 61; Entwurf, „Begründungen auf der Detailseite“)", () => {
+  const notes = (entries: Entry[], today: ISODate) => {
+    const { ctx, doses } = setup(entries, today);
+    return primaryNotes(doses, ctx, primarySeries(doses, ctx, POLIO), POLIO);
+  };
+
+  it("nennt Dosen, die nicht zählen, und die mögliche Frühgeburt", () => {
+    expect(notes(["2027-03-14", "2027-04-14"], "2027-05-01")).toEqual([
+      { kind: "not_counted", count: 1 },
+      { kind: "maybe_preterm" },
+    ]);
+  });
+
+  it("nach dem älteren Schema nur die nicht zählende Dosis", () => {
+    expect(
+      notes(
+        ["2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"],
+        "2028-06-01",
+      ),
+    ).toEqual([{ kind: "not_counted", count: 1 }]);
+  });
+
+  it("ein ungenaues Datum, auch nur mit Monat", () => {
+    expect(notes([ipv("2027-03-01", "month")], "2027-05-01")).toEqual([
+      { kind: "imprecise" },
+    ]);
+  });
+
+  it("nichts, wenn alles nach Plan läuft", () => {
+    expect(
+      notes(["2027-03-14", "2027-05-14", "2027-12-14"], "2028-02-01"),
+    ).toEqual([]);
+  });
+});
