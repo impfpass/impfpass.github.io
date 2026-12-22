@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
-import type { Rule } from "../types";
+import type { Rule, RuleResult } from "../types";
 import { childMmrRule } from "./mmr";
 import { childVaricellaRule } from "./varicella";
 
@@ -15,7 +15,15 @@ const complete = {
   reason: { kind: "complete" },
 };
 
-const notCounted = (count: number) => ({ kind: "not_counted", count });
+const tooSoon = (count: number) => ({ kind: "not_counted", count });
+const tooYoung = (count: number) => ({
+  kind: "not_counted",
+  count,
+  because: "age",
+});
+
+const notCounted = (result: RuleResult) =>
+  result.notes?.filter((note) => note.kind === "not_counted");
 
 /** Was für beide Impfungen gleich ist, jede für sich eingetragen. */
 describe.each<[string, Rule, string]>([
@@ -184,7 +192,7 @@ describe.each<[string, Rule, string]>([
         dose: { number: 2, of: 2 },
         reason: { given: 1 },
       });
-      expect(result.notes).toContainEqual(notCounted(1));
+      expect(notCounted(result)).toEqual([tooYoung(1)]);
     });
 
     it("nach einer 1. Dosis mit 11 Monaten genügen 4 Wochen, auch vor dem 1. Geburtstag", () => {
@@ -207,24 +215,66 @@ describe.each<[string, Rule, string]>([
         dose: { number: 2, of: 2 },
         reason: { kind: "catch_up", given: 1, total: 2 },
       });
-      expect(result.notes).toContainEqual(notCounted(1));
+      expect(notCounted(result)).toEqual([tooSoon(1)]);
       const closed = at(shots("2030-05-01", "2030-05-29"), "2030-06-01");
       expect(closed).toMatchObject(complete);
-      expect(closed.notes).not.toContainEqual(notCounted(1));
+      expect(notCounted(closed)).toEqual([]);
     });
 
     it("gerechnet wird ab der letzten zählenden Dosis (S. 61)", () => {
       const doses = shots("2030-05-01", "2030-05-20", "2030-05-29");
       const result = at(doses, "2030-06-01");
       expect(result).toMatchObject(complete);
-      expect(result.notes).toContainEqual(notCounted(1));
+      expect(notCounted(result)).toEqual([tooSoon(1)]);
     });
 
     it("Dosen nach dem Abschluss ändern nichts (S. 62)", () => {
       const doses = shots("2027-12-14", "2028-04-14", "2028-04-20");
       const result = at(doses, "2028-05-01");
       expect(result).toMatchObject(complete);
-      expect(result.notes).not.toContainEqual(notCounted(1));
+      expect(notCounted(result)).toEqual([]);
+    });
+  });
+
+  describe("warum eine Dosis nicht zählt (S. 27, S. 61)", () => {
+    it.each<[string, ISODate[], object[]]>([
+      ["27 Tage nach der 1.", ["2027-12-14", "2028-01-10"], [tooSoon(1)]],
+      [
+        "beides trifft zu: der Abstand geht vor",
+        ["2027-12-13", "2028-01-09"],
+        [tooSoon(1)],
+      ],
+      [
+        "28 Tage nach der 1., aber vor dem 1. Geburtstag",
+        ["2027-12-13", "2028-01-10"],
+        [tooYoung(1)],
+      ],
+      [
+        "von jedem eine",
+        ["2027-11-20", "2027-12-01", "2028-01-10"],
+        [tooSoon(1), tooYoung(1)],
+      ],
+      [
+        "jeder Grund mit eigener Zahl, auch nach dem Abschluss",
+        ["2027-11-20", "2027-12-01", "2027-12-20", "2028-01-10", "2028-01-14"],
+        [tooSoon(1), tooYoung(2)],
+      ],
+    ])("%s", (_name, dates, expected) => {
+      expect(notCounted(at(shots(...dates), "2028-02-01"))).toEqual(expected);
+    });
+
+    it("ungenaues Datum: Nach Beginn ab 11 Monaten bleibt nur der Abstand", () => {
+      const doses = [
+        month("2028-03"),
+        month("2028-03"),
+        ...shots("2028-03-20", "2028-05-01"),
+      ];
+      // Das zweite Kind ist am 1. März 2028 genau 11 Monate alt.
+      for (const who of [kid, person("2027-04-01")]) {
+        const result = at(doses, "2028-06-01", who);
+        expect(result).toMatchObject(complete);
+        expect(notCounted(result)).toEqual([tooSoon(2)]);
+      }
     });
   });
 
@@ -260,28 +310,41 @@ describe.each<[string, Rule, string]>([
       expect(result.notes).toContainEqual({ kind: "imprecise" });
     });
 
-    it.each<[string, () => Vaccination[]]>([
+    // Der Abstand ist nur dann der Grund, wenn er sicher zu kurz war.
+    it.each<[string, () => Vaccination[], object]>([
       // Mit 11 Monaten am 14.12. begonnen, wäre der 11.01. der erste Tag.
-      ["zweimal 2027", () => [year("2027"), year("2027")]],
+      ["zweimal 2027", () => [year("2027"), year("2027")], tooYoung(1)],
       [
         "ein Tag und derselbe Monat",
         () => [month("2028-01"), ...shots("2028-01-20")],
+        tooSoon(1),
       ],
       // „2027“ liegt vor dem 10.12. oder danach, begonnen wurde in jedem Fall mit
       // 10 Monaten oder früher.
       [
         "2027 und ein Tag mit 10 Monaten, dann vor dem 1. Geburtstag",
         () => [...shots("2027-12-10"), year("2027"), ...shots("2028-01-12")],
+        tooYoung(2),
       ],
-      ["zweimal 02/2030", () => [month("2030-02"), month("2030-02")]],
       [
-        "am Tag vor den 4 Wochen",
-        () => [month("2027-12"), ...shots("2028-01-10")],
+        "zweimal 02/2030",
+        () => [month("2030-02"), month("2030-02")],
+        tooSoon(1),
       ],
-    ])("offen, wenn es nicht sein kann: %s", (_name, doses) => {
+      [
+        "mit 10 oder 11 Monaten begonnen, dann vor dem 1. Geburtstag",
+        () => [month("2027-12"), ...shots("2028-01-10")],
+        tooYoung(1),
+      ],
+      [
+        "ein Tag und derselbe Monat mit 10 Monaten",
+        () => [month("2027-11"), ...shots("2027-11-20")],
+        tooSoon(1),
+      ],
+    ])("offen, wenn es nicht sein kann: %s", (_name, doses, expected) => {
       const result = at(doses(), "2030-04-01");
       expect(result.dose).toEqual({ number: 2, of: 2 });
-      expect(result.notes).toContainEqual(notCounted(doses().length - 1));
+      expect(notCounted(result)).toEqual([expected]);
     });
   });
 });

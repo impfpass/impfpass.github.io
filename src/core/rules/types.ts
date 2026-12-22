@@ -108,7 +108,8 @@ export type Reason =
 
 /** Hinweis auf der Detailseite, zusätzlich zur Begründung. */
 export type Note =
-  | { kind: "not_counted"; count: number }
+  // Zu wenig Abstand, mit „age“: Das Kind war dafür noch zu jung.
+  | { kind: "not_counted"; count: number; because?: "age" }
   | { kind: "maybe_preterm" }
   | { kind: "imprecise" }
   | { kind: "menb_continued" }

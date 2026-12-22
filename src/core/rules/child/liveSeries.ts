@@ -6,6 +6,7 @@ import type { Note, RuleContext, RuleResult } from "../types";
 import {
   ageReached,
   gapAfter,
+  gapPossible,
   limitToOrder,
   possibleOrders,
   type Dose,
@@ -46,31 +47,51 @@ function secondCountsFrom(first: Dose, birthDate: ISODate): ISODate {
   return earlierOf(...days);
 }
 
-/** Zählende Dosen, höchstens zwei, und wie viele bis dahin nicht zählen. */
+/** Zählende Dosen, höchstens zwei, und die bis dahin nicht zählenden je Grund. */
+interface LiveCount {
+  counted: Dose[];
+  /** Zu bald nach der 1. Dosis. */
+  tooSoon: number;
+  /** Vor dem Mindestalter oder, nach frühem Beginn, vor dem 1. Geburtstag. */
+  tooYoung: number;
+}
+
 function countLive(
   own: Dose[],
   birthDate: ISODate,
   minAgeMonths: number | undefined,
-): { counted: Dose[]; notCounted: number } {
+): LiveCount {
   const doses =
     minAgeMonths === undefined
       ? own
       : own.filter((dose) =>
           ageReached(dose, birthDate, { months: minAgeMonths }),
         );
-  if (doses.length === 0) return { counted: [], notCounted: own.length };
+  if (doses.length === 0)
+    return { counted: [], tooSoon: 0, tooYoung: own.length };
+
+  const result = (first: Dose, skipped: Dose[], second?: Dose): LiveCount => {
+    // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
+    // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
+    const early = first.from < addMonths(birthDate, FIRST_AGE);
+    const tooSoon = skipped.filter(
+      (dose) => !early || !gapPossible(first, dose, FOUR_WEEKS),
+    ).length;
+    return {
+      counted: second ? [first, second] : [first],
+      tooSoon,
+      tooYoung: own.length - doses.length + skipped.length - tooSoon,
+    };
+  };
 
   for (const order of possibleOrders(doses)) {
     const limited = limitToOrder(order);
     const day = secondCountsFrom(limited[0], birthDate);
     const second = limited.findIndex((dose, i) => i > 0 && dose.to >= day);
     if (second > 0)
-      return {
-        counted: [order[0], order[second]],
-        notCounted: own.length - doses.length + second - 1,
-      };
+      return result(order[0], order.slice(1, second), order[second]);
   }
-  return { counted: [doses[0]], notCounted: own.length - 1 };
+  return result(doses[0], doses.slice(1));
 }
 
 /** Termin und Ende des Zeitraums, noch ohne Abstand zu anderen Impfungen. */
@@ -137,7 +158,11 @@ export function liveSeries(
   opts: LiveOptions,
 ): RuleResult {
   const { birthDate } = ctx.person;
-  const { counted, notCounted } = countLive(own, birthDate, opts.minAgeMonths);
+  const { counted, tooSoon, tooYoung } = countLive(
+    own,
+    birthDate,
+    opts.minAgeMonths,
+  );
   const first = counted.at(0);
   const next =
     counted.length === TOTAL
@@ -149,7 +174,9 @@ export function liveSeries(
         );
 
   const notes: Note[] = [{ kind: "mmr_varicella_gap" }];
-  if (notCounted > 0) notes.push({ kind: "not_counted", count: notCounted });
+  if (tooSoon > 0) notes.push({ kind: "not_counted", count: tooSoon });
+  if (tooYoung > 0)
+    notes.push({ kind: "not_counted", count: tooYoung, because: "age" });
   if (counted.some((dose) => other.some((o) => isTooClose(o, dose))))
     notes.push({ kind: "too_close", other: opts.other });
   if (own.some(isImprecise) || next?.imprecise)

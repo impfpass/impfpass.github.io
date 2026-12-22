@@ -49,6 +49,20 @@ describe("childVaricellaRule (S. 8 Tab. 1A, S. 35)", () => {
       });
   });
 
+  it("ungenaues Datum: Kann der Abstand gepasst haben, lag es am Alter (Entwurf)", () => {
+    // „2027“ kann auch lange nach dem 5. Februar gewesen sein, aber nicht nach
+    // dem 1. Geburtstag.
+    const doses = [
+      shot("2027-01-01", "varivax", "year"),
+      ...varicella("2027-02-05"),
+    ];
+    expect(at(doses, "2027-06-01").notes).toContainEqual({
+      kind: "not_counted",
+      count: 1,
+      because: "age",
+    });
+  });
+
   it("der gemeinsame Termin mit Masern steht immer dabei, das Masernschutzgesetz nicht (S. 8, S. 27)", () => {
     for (const doses of [[], varicella("2027-12-14", "2028-04-14")])
       expect(at(doses, "2028-05-01").notes).toEqual([

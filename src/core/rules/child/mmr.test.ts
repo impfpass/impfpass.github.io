@@ -18,6 +18,8 @@ const complete = {
   reason: { kind: "complete" },
 };
 
+const tooYoung = { kind: "not_counted", count: 1, because: "age" };
+
 const tooClose = { kind: "too_close", other: "varicella" };
 
 describe("childMmrRule (S. 8 Tab. 1A, S. 27)", () => {
@@ -52,7 +54,7 @@ describe("childMmrRule: vor dem Alter von 9 Monaten zählt eine Dosis nicht (S. 
       timing: "normal",
       reason: { kind: "schedule", given: 0 },
     });
-    expect(result.notes).toContainEqual({ kind: "not_counted", count: 1 });
+    expect(result.notes).toContainEqual(tooYoung);
   });
 
   it("mit 9 Monaten zählt sie", () => {
@@ -62,7 +64,7 @@ describe("childMmrRule: vor dem Alter von 9 Monaten zählt eine Dosis nicht (S. 
       dose: { number: 2, of: 2 },
       reason: { given: 1 },
     });
-    expect(result.notes).not.toContainEqual({ kind: "not_counted", count: 1 });
+    expect(result.notes?.map((note) => note.kind)).not.toContain("not_counted");
   });
 
   it("zwei Dosen nach Kalender schließen die Serie ab, eine genügt nicht", () => {
@@ -72,10 +74,29 @@ describe("childMmrRule: vor dem Alter von 9 Monaten zählt eine Dosis nicht (S. 
       dueDate: "2028-04-14",
       dose: { number: 2, of: 2 },
     });
-    expect(open.notes).toContainEqual({ kind: "not_counted", count: 1 });
+    expect(open.notes).toContainEqual(tooYoung);
     const closed = at(mmr(early, "2027-12-14", "2028-04-14"), "2028-05-01");
     expect(closed).toMatchObject(complete);
-    expect(closed.notes).toContainEqual({ kind: "not_counted", count: 1 });
+    expect(closed.notes).toContainEqual(tooYoung);
+  });
+
+  it("dazu eine Dosis mit zu kurzem Abstand: zwei Hinweise, erst der Abstand", () => {
+    const tooSoon = { kind: "not_counted", count: 1 };
+    const doses = mmr("2027-09-01", "2027-12-14", "2028-01-05");
+    expect(at(doses, "2028-02-01").notes).toEqual([
+      { kind: "mmr_varicella_gap" },
+      tooSoon,
+      tooYoung,
+      { kind: "measles_proof" },
+    ]);
+    const closed = at([...doses, ...mmr("2028-04-14")], "2028-05-01");
+    expect(closed).toMatchObject(complete);
+    expect(closed.notes).toEqual([
+      { kind: "mmr_varicella_gap" },
+      tooSoon,
+      tooYoung,
+      { kind: "measles_proof" },
+    ]);
   });
 
   it("ungenaues Datum: Es zählt, wenn das Kind 9 Monate alt gewesen sein kann", () => {
