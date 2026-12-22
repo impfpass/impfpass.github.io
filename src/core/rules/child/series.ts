@@ -28,6 +28,11 @@ export interface PrimaryOptions {
   preterm?: boolean;
   /** Hepatitis B mit einer Dosis in der ersten Lebenswoche: eigener Plan (S. 24). */
   birthDose?: boolean;
+  /**
+   * Die Praxis hat „Noch eine Dosis nötig“ schon an einer früheren Dosis
+   * geantwortet. Sonst gilt nur die Antwort an der letzten.
+   */
+  another?: boolean;
 }
 
 /**
@@ -35,6 +40,12 @@ export interface PrimaryOptions {
  * steht für den eigenen Plan mit einer Dosis in der ersten Lebenswoche.
  */
 type Start = "birth" | "infant" | "toddler" | "older";
+
+/**
+ * Wonach sich die nächste Dosis richtet: nach der Tabelle zum Beginn, nach dem
+ * Alter, weil eine Dosis jetzt allein abschließt, oder nach der Praxis.
+ */
+type Basis = "start" | "age" | "practice";
 
 export type PrimaryState = {
   given: number;
@@ -55,6 +66,7 @@ export type PrimaryState = {
       of: number;
       due: ISODate;
       overdueFrom: ISODate;
+      basis: Basis;
     }
 );
 
@@ -71,6 +83,8 @@ const FIRST: Step = { age: 2, gap: 0 };
 const CLOSING: Step = { age: CLOSING_AGE, gap: 6 };
 /** Wenn die Praxis noch eine Dosis verlangt oder die Tabelle zu Ende ist. */
 const EXTRA: Step = { gap: 6 };
+
+const GAP_SOURCE = eb4(40, "Kap. 4.5 Impfabstände");
 
 /** Tab. 1A (S. 8) und Tab. 11A bis 11D (S. 64 bis 67). */
 const STEPS: Record<Start | "preterm", Step[]> = {
@@ -204,7 +218,10 @@ function nextDose(
   doses: Dose[],
   ctx: RuleContext,
   opts: PrimaryOptions,
-): { number: number; of: number; due: ISODate; overdueFrom: ISODate } {
+): Pick<
+  Extract<PrimaryState, { state: "open" }>,
+  "number" | "of" | "due" | "overdueFrom" | "basis"
+> {
   const { birthDate } = ctx.person;
   // Geplant wird ab der letzten eingetragenen Dosis, ob sie zählt oder nicht.
   const last = doses.length
@@ -225,12 +242,16 @@ function nextDose(
     const third = addMonths(laterOf(ctx.today, dates.due), 3 - number);
     if (third >= closingAge) of = 3;
   }
-  if (
-    opts.closeFromAge &&
-    ctx.today >= addInterval(birthDate, opts.closeFromAge)
-  )
-    of = number;
-  return { number, of, ...dates };
+  const closesByAge =
+    opts.closeFromAge !== undefined &&
+    ctx.today >= addInterval(birthDate, opts.closeFromAge);
+  if (closesByAge) of = number;
+  return {
+    number,
+    of,
+    ...dates,
+    basis: another ? "practice" : closesByAge ? "age" : "start",
+  };
 }
 
 /** Grundimmunisierung: Welche Dosen zählen, welche schließt ab, was fehlt? */
@@ -241,14 +262,21 @@ export function primarySeries(
 ): PrimaryState {
   const preterm = isPreterm(ctx, opts);
   const last = doses.at(-1);
-  // Die Praxis kannte alle Einträge. Sagt sie, dass eine Dosis fehlt, schließt
-  // auch keine andere Reihenfolge die Serie ab.
-  const another = last?.v.practice?.[opts.id] === "another";
-  const orders = another ? [doses] : possibleOrders(doses);
+  const saysAnother = (dose: Dose | undefined) =>
+    dose?.v.practice?.[opts.id] === "another";
+  const another = opts.another === true || saysAnother(last);
+  // Die Praxis kannte alle Einträge bis zu ihrer Antwort. Sagt sie, dass eine
+  // Dosis fehlt, schließt auch keine andere Reihenfolge die Serie ab.
+  const orders = doses.some(saysAnother) ? [doses] : possibleOrders(doses);
   const walks = orders.map((order) => walk(order, ctx, opts));
+  // Es gilt der früheste Abschluss, sonst schlösse bei einem ungenauen Datum
+  // erst die Auffrischung Jahre später ab.
+  let complete: Extract<PrimaryState, { state: "complete" }> | null = null;
   for (const { closing, ...facts } of walks) {
-    if (closing) return { ...facts, preterm, state: "complete", closing };
+    if (closing && (!complete || closing.from < complete.closing.from))
+      complete = { ...facts, preterm, state: "complete", closing };
   }
+  if (complete) return complete;
 
   // Ohne Abschluss gilt die eingetragene Reihenfolge.
   const { start, given, notCounted } = walks[0];
@@ -258,8 +286,9 @@ export function primarySeries(
       ...facts,
       state: "unclear",
       cause: { kind: "birth_dose" },
-      // Vor der dritten Dosis steht fest, dass noch welche fehlen.
-      answerFor: given >= 3 ? last.v.id : null,
+      // Vor der dritten Dosis steht fest, dass noch welche fehlen. Ob eine
+      // davon zu früh kam, beurteilt die Praxis mit.
+      answerFor: doses.length >= 3 ? last.v.id : null,
     };
   }
   if (last && !another && given >= dosesNeeded(start, preterm)) {
@@ -327,6 +356,17 @@ export function primarySource(start: Start, ctx: RuleContext): SourceRef {
   }
 }
 
+/** Die Fundstelle, die Termin und Zahl der nächsten Dosis erklärt. */
+function nextDoseSource(
+  s: Extract<PrimaryState, { state: "open" }>,
+  ctx: RuleContext,
+): SourceRef {
+  if (s.start === "birth" || s.basis === "start")
+    return primarySource(s.start, ctx);
+  if (s.basis === "practice") return GAP_SOURCE;
+  return primarySource(startOf(ctx.today, ctx.person.birthDate), ctx);
+}
+
 /** Die nächste Dosis einer offenen Grundimmunisierung. */
 export function openPrimary(
   s: Extract<PrimaryState, { state: "open" }>,
@@ -342,7 +382,7 @@ export function openPrimary(
     dose: { number: s.number, of: s.of },
     timing: s.number === 1 ? "normal" : "follow_up",
     reason:
-      s.start === "infant"
+      s.start === "infant" && s.basis === "start"
         ? {
             kind: "schedule",
             ages: s.preterm ? [2, 3, 4, 11] : [2, 4, 11],
@@ -370,12 +410,9 @@ export function primaryResult(
     case "unclear":
       return {
         ...unclear(s.cause, s.answerFor, notes),
-        source:
-          s.start === "birth"
-            ? primarySource(s.start, ctx)
-            : eb4(40, "Kap. 4.5 Impfabstände"),
+        source: s.start === "birth" ? primarySource(s.start, ctx) : GAP_SOURCE,
       };
     case "open":
-      return openPrimary(s, ctx, notes, primarySource(s.start, ctx));
+      return openPrimary(s, ctx, notes, nextDoseSource(s, ctx));
   }
 }

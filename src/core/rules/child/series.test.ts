@@ -709,6 +709,53 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
   });
 });
 
+describe("die früheste mögliche Dosis schließt ab (S. 40, S. 62)", () => {
+  it("eine 3. Dosis „2027“ und nicht erst die Auffrischung Jahre später", () => {
+    const result = series(
+      ["2027-03-14", "2027-05-14", year("2027"), "2031-02-01"],
+      "2031-03-01",
+    );
+    expect(result).toMatchObject({
+      state: "complete",
+      given: 3,
+      closing: {
+        v: { date: "2027-01-01", datePrecision: "year" },
+        from: "2027-11-14",
+        to: "2027-12-31",
+      },
+    });
+  });
+
+  it("bei gleichem Tag gilt die eingetragene Reihenfolge", () => {
+    // In beiden Reihenfolgen schließt der 14.12. ab, einmal als 4., einmal als 3. Dosis.
+    expect(
+      series(
+        [year("2027"), "2027-03-14", "2027-05-14", "2027-12-14"],
+        "2028-02-01",
+      ),
+    ).toMatchObject({ given: 4, closing: { from: "2027-12-14" } });
+  });
+
+  it("nach „Noch eine Dosis nötig“ keine, die die Praxis schon kannte", () => {
+    // Ohne die Antwort könnte „2031“ ab dem 01.11. abgeschlossen haben.
+    const entries = (second: Entry) => [
+      year("2031"),
+      "2031-03-01",
+      second,
+      "2032-02-01",
+    ];
+    expect(series(entries("2031-05-01"), "2032-03-01")).toMatchObject({
+      closing: { from: "2031-11-01" },
+    });
+    expect(
+      series(
+        entries(answered("2031-05-01", { polio: "another" })),
+        "2032-03-01",
+      ),
+    ).toMatchObject({ closing: { from: "2032-02-01" } });
+  });
+});
+
 describe("closeFromAge: Eine Dosis ab diesem Alter schließt allein ab", () => {
   const HIB: PrimaryOptions = { id: "hib", closeFromAge: { years: 1 } };
   const PERTUSSIS: PrimaryOptions = {
@@ -876,15 +923,20 @@ describe("birthDose: Hepatitis B mit einer Dosis in der ersten Lebenswoche (S. 2
     expect(series(doses, today, kid, BIRTH)).toMatchObject(expected);
   });
 
-  it("ab der 3. zählenden Dosis gehört die Antwort zur letzten Dosis", () => {
-    const { ctx, doses, vaccinations } = setup(
-      ["2027-01-15", "2027-02-15", "2027-03-15"],
-      "2027-04-01",
-    );
-    expect(primarySeries(doses, ctx, BIRTH)).toMatchObject({
-      answerFor: vaccinations[2].id,
-    });
-  });
+  it.each<[ISODate[], number]>([
+    [["2027-01-15", "2027-02-15", "2027-03-15"], 3],
+    // Die 2. zählt nicht, eingetragen sind trotzdem drei.
+    [["2027-01-15", "2027-02-11", "2027-07-15"], 2],
+  ])(
+    "ab der 3. eingetragenen Dosis gehört die Antwort zur letzten: %j, %i zählen",
+    (dates, given) => {
+      const { ctx, doses, vaccinations } = setup(dates, "2027-08-01");
+      expect(primarySeries(doses, ctx, BIRTH)).toMatchObject({
+        ...unclearBirth(given),
+        answerFor: vaccinations[2].id,
+      });
+    },
+  );
 
   it("nach „Noch eine Dosis nötig“ 6 Monate nach der letzten", () => {
     const another = answered("2027-07-14", { hepatitis_b: "another" });
@@ -974,13 +1026,80 @@ describe("openPrimary (S. 8 Tab. 1A, S. 64 bis 67)", () => {
 });
 
 describe("primaryResult: Ergebnis mit Hinweisen und Fundstelle", () => {
-  const result = (entries: Entry[], today: ISODate) => {
+  const result = (
+    entries: Entry[],
+    today: ISODate,
+    opts: PrimaryOptions = POLIO,
+  ) => {
     const { ctx, doses } = setup(entries, today);
-    const s = primarySeries(doses, ctx, POLIO);
-    return primaryResult(doses, s, ctx, POLIO, (closing) =>
+    const s = primarySeries(doses, ctx, opts);
+    return primaryResult(doses, s, ctx, opts, (closing) =>
       complete(undefined, { dueDate: closing.from }),
     );
   };
+
+  const schedule = (given: number) => ({
+    kind: "schedule",
+    ages: [2, 4, 11],
+    given,
+    preterm: false,
+  });
+  const catchUp = (given: number, total: number) => ({
+    kind: "catch_up",
+    given,
+    total,
+  });
+
+  it.each<[Entry[], ISODate, object, number, string]>([
+    [["2027-03-14"], "2028-01-13", schedule(1), 8, "Tab. 1A"],
+    [["2027-03-14"], "2028-01-14", catchUp(1, 2), 65, "Tab. 11B"],
+    [[], "2028-01-14", catchUp(0, 1), 65, "Tab. 11B"],
+    [["2027-03-14", "2027-05-14"], "2028-01-14", catchUp(2, 3), 65, "Tab. 11B"],
+  ])(
+    "Hib: Ab dem 1. Geburtstag reicht eine Dosis (S. 65 Tab. 11B): %j, heute %s → %j",
+    (entries, today, reason, page, section) => {
+      const hib = { id: "hib", closeFromAge: { years: 1 } } as const;
+      expect(result(entries, today, hib)).toMatchObject({
+        reason,
+        source: { page, section },
+      });
+    },
+  );
+
+  it.each<[Entry[], ISODate, object, number, string]>([
+    [["2027-03-14"], "2038-01-13", schedule(1), 8, "Tab. 1A"],
+    [["2027-03-14"], "2038-01-14", catchUp(1, 2), 67, "Tab. 11D"],
+    [["2029-03-14"], "2038-01-13", catchUp(1, 3), 65, "Tab. 11B"],
+    [["2029-03-14"], "2038-01-14", catchUp(1, 2), 67, "Tab. 11D"],
+  ])(
+    "Keuchhusten: Ab dem 11. Geburtstag reicht eine Dosis (S. 67 Tab. 11D): %j, heute %s → %j",
+    (entries, today, reason, page, section) => {
+      const pertussis = {
+        id: "pertussis",
+        closeFromAge: { years: 11 },
+      } as const;
+      expect(result(entries, today, pertussis)).toMatchObject({
+        reason,
+        source: { page, section },
+      });
+    },
+  );
+
+  it.each<[Entry[], ISODate, object]>([
+    [["2027-03-14", "2027-05-14"], "2027-07-14", catchUp(3, 4)],
+    [["2029-03-14", "2029-05-14"], "2029-07-14", catchUp(3, 4)],
+  ])(
+    "nach „Noch eine Dosis nötig“ gilt der lange Abstand (S. 40), nicht der Kalender: %j, dann %s → %j",
+    (entries, date, reason) => {
+      expect(
+        result([...entries, answered(date, { polio: "another" })], date),
+      ).toMatchObject({
+        dose: { number: 4, of: 4 },
+        reason,
+        source: { page: 40, section: "Kap. 4.5 Impfabstände" },
+      });
+    },
+  );
 
   it.each<[Entry[], ISODate, number, string]>([
     [[], "2028-01-13", 8, "Tab. 1A"],

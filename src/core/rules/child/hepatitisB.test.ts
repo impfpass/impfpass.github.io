@@ -81,16 +81,14 @@ describe("childHepatitisBRule: Serie nach Kalender (S. 8 Tab. 1A, S. 13)", () =>
 });
 
 describe("childHepatitisBRule: Dosis in der ersten Lebenswoche (S. 24)", () => {
-  it.each<[ISODate[]]>([
-    [["2027-01-15"]],
-    [["2027-01-15", "2027-02-15"]],
-    // Die 2. zählt mit 27 Tagen Abstand nicht, es sind also erst zwei.
-    [["2027-01-15", "2027-02-11", "2027-07-15"]],
-  ])("bis zur 2. Dosis unklar, ohne Knöpfe: %j", (dates) => {
-    expect(hepatitisB(hexa(...dates), "2027-08-01")).toMatchObject(
-      birthDose(null),
-    );
-  });
+  it.each<[ISODate[]]>([[["2027-01-15"]], [["2027-01-15", "2027-02-15"]]])(
+    "bis zur 2. Dosis unklar, ohne Knöpfe: %j",
+    (dates) => {
+      expect(hepatitisB(hexa(...dates), "2027-08-01")).toMatchObject(
+        birthDose(null),
+      );
+    },
+  );
 
   it.each<[ISODate[]]>([
     [["2027-01-15", "2027-02-15", "2027-07-15"]],
@@ -104,6 +102,8 @@ describe("childHepatitisBRule: Dosis in der ersten Lebenswoche (S. 24)", () => {
   it.each<[ISODate[]]>([
     [["2027-01-15", "2027-02-15", "2027-07-14"]],
     [["2027-01-15", "2027-02-15", "2027-03-15"]],
+    // Die 2. zählt mit 27 Tagen Abstand nicht, eingetragen sind trotzdem drei.
+    [["2027-01-15", "2027-02-11", "2027-07-15"]],
   ])("sonst unklar, ab der 3. Dosis mit Knöpfen: %j", (dates) => {
     const doses = hexa(...dates);
     expect(hepatitisB(doses, "2027-08-01")).toMatchObject(

@@ -387,6 +387,37 @@ describe("childTdRule: Auffrischungen nach Abschluss ab dem 5. Geburtstag (S. 66
   );
 });
 
+describe("childTdRule: Grundimmunisierung nur mit Jahr eingetragen (S. 8 Tab. 1B, S. 65)", () => {
+  const year = () => shot("2027-01-01", "infanrix-hexa", "year");
+  const records = {
+    "3. Dosis „2027“": () => [...hexa("2027-03-14", "2027-05-14"), year()],
+    "dreimal „2027“": () => [year(), year(), year()],
+    "3. Dosis am 14.12.2027": primary,
+  };
+
+  it.each<Row>([
+    [
+      ["2031-02-01"],
+      "2031-03-01",
+      { dueDate: "2036-02-01", overdueFrom: "2044-01-14" },
+    ],
+    [
+      ["2032-02-10"],
+      "2032-03-01",
+      { dueDate: "2037-02-10", overdueFrom: "2044-01-14" },
+    ],
+    [["2032-02-10", "2036-06-01"], "2036-07-01", { dueDate: "2046-06-01" }],
+  ])(
+    "die Auffrischungen rechnen wie beim genauen Datum: %j, heute %s → %j",
+    (boosters, today, expected) => {
+      for (const series of Object.values(records))
+        expect(td([...series(), ...repevax(...boosters)], today)).toMatchObject(
+          { status: "protected", ...expected },
+        );
+    },
+  );
+});
+
 describe("childTdRule: Die Krankheit mit den wenigsten Dosen entscheidet (S. 16)", () => {
   it("eine reine Tetanus-Impfung ersetzt die Auffrischung nicht", () => {
     const doses = [...primary(), freeShot("2032-03-01", ["tetanus"])];
@@ -455,6 +486,68 @@ describe("childTdRule: Die Krankheit mit den wenigsten Dosen entscheidet (S. 16)
       });
     },
   );
+
+  describe.each([
+    ["tetanus", "2027-08-01"],
+    ["diphtheria", "2027-08-01"],
+    // Mit 8 Wochen Abstand zählt sie, dann sind es 4 und 3 Dosen.
+    ["tetanus", "2027-09-14"],
+    ["diphtheria", "2027-09-14"],
+  ] as const)(
+    "beide unklar, danach noch eine Dosis nur gegen %s am %s (S. 40)",
+    (disease, date) => {
+      const [first, second, third] = hexa(
+        "2027-03-14",
+        "2027-05-14",
+        "2027-07-14",
+      );
+      const single = freeShot(date, [disease]);
+      const at = (practice?: Vaccination["practice"]) =>
+        td([first, second, { ...third, practice }, single], "2027-10-01");
+
+      it("die Frage gehört zur Dosis gegen beide", () => {
+        expect(at()).toMatchObject({
+          status: "discuss",
+          reason: { topic: "unclear", answerFor: third.id },
+        });
+      });
+
+      it("nach „Keine weitere Dosis nötig“ kommt sie nicht noch einmal", () => {
+        expect(at({ td: "complete" })).toMatchObject({
+          status: "protected",
+          dueDate: "2032-01-14",
+          reason: { kind: "booster_age" },
+        });
+      });
+
+      it("nach „Noch eine Dosis nötig“ auch nicht", () => {
+        expect(at({ td: "another" })).toMatchObject({
+          dose: { number: 4, of: 4 },
+          reason: { kind: "catch_up", given: 3, total: 4 },
+        });
+      });
+    },
+  );
+
+  it("nach „Noch eine Dosis nötig“ rechnet der Termin von der letzten Dosis gegen eine der beiden", () => {
+    const [first, second, third] = hexa(
+      "2027-03-14",
+      "2027-05-14",
+      "2027-07-14",
+    );
+    const answered = { ...third, practice: { td: "another" as const } };
+    const tetanus = freeShot("2027-08-01", ["tetanus"]);
+    expect(td([first, second, answered, tetanus], "2027-10-01")).toMatchObject({
+      dueDate: "2028-02-01",
+    });
+    // Eine Dosis an diesem Tag schließt beide ab.
+    expect(
+      td(
+        [first, second, answered, tetanus, ...hexa("2028-02-01")],
+        "2028-03-01",
+      ),
+    ).toMatchObject({ status: "protected", dueDate: "2032-01-14" });
+  });
 
   it("bei Gleichstand gilt der spätere Termin", () => {
     // Beide eine zählende Dosis, die gegen Tetanus sechs Tage später

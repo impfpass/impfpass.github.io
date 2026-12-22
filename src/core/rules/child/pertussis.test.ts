@@ -61,6 +61,45 @@ describe("childPertussisRule", () => {
     });
   });
 
+  it("fehlt nach einer Dosis als Baby nur noch eine, begründet das Tab. 11D (S. 67)", () => {
+    const one = hexa("2027-03-14");
+    expect(pertussis(one, "2038-01-13")).toMatchObject({
+      dose: { number: 2, of: 3 },
+      reason: { kind: "schedule", given: 1 },
+      source: { page: 8, section: "Tab. 1A" },
+    });
+    expect(pertussis(one, "2038-01-14")).toMatchObject({
+      status: "overdue",
+      dose: { number: 2, of: 2 },
+      reason: { kind: "catch_up", given: 1, total: 2 },
+      source: { page: 67, section: "Tab. 11D" },
+    });
+  });
+
+  it.each<[boosters: ISODate[], today: ISODate, expected: object]>([
+    [
+      ["2031-02-01"],
+      "2031-03-01",
+      { dueDate: "2036-02-01", overdueFrom: "2044-01-14" },
+    ],
+    [["2032-02-10", "2036-06-01"], "2036-07-01", { dueDate: "2046-06-01" }],
+  ])(
+    "eine 3. Dosis „2027“ schließt ab, nicht erst die Auffrischung (S. 8 Tab. 1B): %j, heute %s → %j",
+    (boosters, today, expected) => {
+      const year = () => shot("2027-01-01", "infanrix-hexa", "year");
+      const repevax = boosters.map((date) => shot(date, "repevax"));
+      for (const series of [
+        [...hexa("2027-03-14", "2027-05-14"), year()],
+        [year(), year(), year()],
+        hexa("2027-03-14", "2027-05-14", "2027-12-14"),
+      ])
+        expect(pertussis([...series, ...repevax], today)).toMatchObject({
+          status: "protected",
+          ...expected,
+        });
+    },
+  );
+
   it("schließt auch eine Serie ab, die sonst unklar bliebe (S. 67 Tab. 11D)", () => {
     const unclearSeries = hexa("2027-03-14", "2027-05-14", "2027-07-14");
     expect(pertussis(unclearSeries, "2037-12-01")).toMatchObject({

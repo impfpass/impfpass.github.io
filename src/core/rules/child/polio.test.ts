@@ -143,6 +143,21 @@ describe("childPolioRule", () => {
     },
   );
 
+  it.each([["2031-02-01"], ["2032-02-10"]])(
+    "eine 3. Dosis „2027“ schließt ab, die Dosis am %s ist die Auffrischung (S. 18)",
+    (date) => {
+      const year = () => shot("2027-01-01", "infanrix-hexa", "year");
+      for (const series of [
+        [...hexa("2027-03-14", "2027-05-14"), year()],
+        [year(), year(), year()],
+        primary(),
+      ])
+        expect(
+          polio([...series, shot(date, "repevax")], "2032-03-01"),
+        ).toMatchObject(complete);
+    },
+  );
+
   it("vier Dosen nach dem älteren Schema sind nur die Grundimmunisierung (S. 18)", () => {
     expect(
       polio(
