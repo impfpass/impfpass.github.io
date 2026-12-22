@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
+import { rulesFor } from "@/core/rules/audience";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 
 /** Begründung einer „Mit dem Arzt besprechen“-Empfehlung, auch im Detail. */
 export function DiscussReason({ rec }: { rec: Recommendation }) {
-  const { rulebook } = useAppData();
-  const rule = rulebook.rules.find((r) => r.id === rec.id);
+  const { person, rulebook, today } = useAppData();
+  const rule =
+    person &&
+    rulesFor(rulebook, person.birthDate, today).find((r) => r.id === rec.id);
   const normalAge = rec.reason.kind === "discuss" ? rec.reason.normalAge : null;
   const serology =
     rec.reason.kind === "discuss" && rec.reason.topic === "serology";

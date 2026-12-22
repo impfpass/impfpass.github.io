@@ -1,5 +1,5 @@
-import { ageOn } from "../dates";
 import type { Decision, ISODate, Person, Vaccination } from "../model";
+import { isChild, rulesFor } from "./audience";
 import { afterAnother, countingFor } from "./practiceAnswer";
 import type {
   Recommendation,
@@ -9,6 +9,7 @@ import type {
   RuleResult,
 } from "./types";
 
+/** Anders als die Regeln für Kinder werten die für Erwachsene die Antwort der Praxis meist nicht selbst aus. */
 function adultResult(rule: Rule, ctx: RuleContext): RuleResult {
   if (rule.readsPractice) return rule.evaluate(ctx);
   const vaccinations = countingFor(rule.id, ctx.vaccinations);
@@ -17,7 +18,7 @@ function adultResult(rule: Rule, ctx: RuleContext): RuleResult {
   return afterAnother(rule.id, ctx) ?? result;
 }
 
-/** Unter 18 Jahren am Tag `today` gibt es keine Empfehlungen. */
+/** Die Regelliste richtet sich nach dem Alter am Tag `today`. */
 export function evaluate(
   person: Person,
   vaccinations: Vaccination[],
@@ -26,22 +27,23 @@ export function evaluate(
   rulebook: Rulebook,
   options: { leadMonths: number; seasonDay: string },
 ): Recommendation[] {
-  if (ageOn(person.birthDate, today) < 18) return [];
+  const child = isChild(person.birthDate, today);
   const own = vaccinations.filter(
     (v) => v.personId === person.id && v.date <= today,
   );
-  return rulebook.rules.map((rule) => {
+  return rulesFor(rulebook, person.birthDate, today).map((rule) => {
     const decision = decisions.find(
       (d) => d.personId === person.id && d.recommendationId === rule.id,
     );
-    const result = adultResult(rule, {
+    const ctx: RuleContext = {
       person,
       vaccinations: own,
       decision,
       today,
       leadMonths: options.leadMonths,
       seasonDay: options.seasonDay,
-    });
+    };
+    const result = child ? rule.evaluate(ctx) : adultResult(rule, ctx);
     let status = result.status;
     if (status !== "not_applicable") {
       if (decision?.kind === "declined") status = "declined";

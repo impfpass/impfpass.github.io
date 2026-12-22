@@ -1,8 +1,21 @@
-import type { Decision, PracticeAnswer, Vaccination } from "@/core/model";
+import type {
+  Decision,
+  ISODate,
+  Person,
+  PracticeAnswer,
+  Vaccination,
+} from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { evaluate } from "./evaluate";
 import { hpvRule } from "./recommendations/hpv";
-import type { Rule, Rulebook, SourceRef } from "./types";
+import { RULEBOOK } from "./rulebook";
+import type {
+  Recommendation,
+  RecommendationId,
+  Rule,
+  Rulebook,
+  SourceRef,
+} from "./types";
 
 const source: SourceRef = {
   edition: "Test 1/2026",
@@ -47,6 +60,7 @@ const book: Rulebook = {
   sources: [],
   changes: [],
   rules: [dueRule, naRule],
+  childRules: [],
 };
 const opts = { leadMonths: 6, seasonDay: "09-01" };
 const decision = (
@@ -60,15 +74,6 @@ const decision = (
 });
 
 describe("evaluate", () => {
-  it("unter 18 gibt es keine Empfehlungen, ab dem 18. Geburtstag schon", () => {
-    expect(
-      evaluate(person("2008-11-28"), [], [], "2026-11-27", book, opts),
-    ).toEqual([]);
-    expect(
-      evaluate(person("2008-11-27"), [], [], "2026-11-27", book, opts),
-    ).toHaveLength(2);
-  });
-
   it("ergänzt id, diseases und source der Regel in der Reihenfolge des Regelwerks", () => {
     const result = evaluate(
       person("1980-01-01"),
@@ -219,6 +224,139 @@ describe("evaluate", () => {
           answered("2020-03-01", {}),
         ),
       ).toEqual([3, 3]);
+    });
+  });
+});
+
+describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
+  const CHILD_IDS = RULEBOOK.childRules.map((r) => r.id);
+  const ADULT_IDS = RULEBOOK.rules.map((r) => r.id);
+  const at = (
+    who: Person,
+    today: ISODate,
+    vaccinations: Vaccination[] = [],
+    decisions: Decision[] = [],
+  ) => evaluate(who, vaccinations, decisions, today, RULEBOOK, opts);
+  const idsOf = (recs: Recommendation[]) => recs.map((r) => r.id);
+  const find = (recs: Recommendation[], id: RecommendationId) =>
+    recs.find((r) => r.id === id);
+  const anna = person("2027-01-14");
+
+  it("nimmt unter 18 die Kinderregeln, ab dem 18. Geburtstag die für Erwachsene", () => {
+    const child = at(anna, "2045-01-13");
+    expect(idsOf(child)).toEqual(CHILD_IDS);
+    expect(find(child, "hepatitis_b")?.status).toBe("overdue");
+    const adult = at(anna, "2045-01-14");
+    expect(idsOf(adult)).toEqual(ADULT_IDS);
+    expect(find(adult, "hepatitis_b")?.status).toBe("not_applicable");
+  });
+
+  it("Geburt am 29. Februar: Wechsel am 28. Februar, genau eine Liste je Tag", () => {
+    const leap = person("2028-02-29");
+    expect(idsOf(at(leap, "2046-02-27"))).toEqual(CHILD_IDS);
+    expect(idsOf(at(leap, "2046-02-28"))).toEqual(ADULT_IDS);
+    expect(idsOf(at(leap, "2046-03-01"))).toEqual(ADULT_IDS);
+  });
+
+  it("Anna ohne Einträge am 14.01.2027 (Entwurf, „Beispiel“)", () => {
+    const planned = at(anna, "2027-01-14")
+      .filter((r) => r.status !== "not_applicable")
+      .map((r) => [
+        r.id,
+        r.status,
+        r.dose?.number ?? null,
+        r.dueDate,
+        r.overdueFrom,
+        r.latestDate,
+      ]);
+    const infant = [1, "2027-03-14", "2027-04-14", null];
+    const live = [1, "2027-12-14", "2028-01-14", null];
+    expect(planned).toEqual([
+      ["td", "future", ...infant],
+      ["pertussis", "future", ...infant],
+      ["polio", "future", ...infant],
+      ["hib", "future", ...infant],
+      ["hepatitis_b", "future", ...infant],
+      ["pneumococcal", "future", ...infant],
+      ["meningococcal_b", "future", ...infant],
+      ["rotavirus", "future", 1, "2027-02-25", null, "2027-04-08"],
+      ["rsv_antibody", "due", null, "2027-01-14", "2027-01-24", "2027-03-31"],
+      ["mmr", "future", ...live],
+      ["varicella", "future", ...live],
+      ["meningococcal_acwy", "future", null, "2039-01-14", "2042-01-14", null],
+      // Steht nicht in der Tabelle: ab 9 Jahren, überfällig ab 15 (S. 25)
+      ["hpv", "future", 1, "2036-01-14", "2042-01-14", null],
+    ]);
+  });
+
+  it("„Möchte ich nicht“ geht auch „nicht mehr vorgesehen“ und „unklar“ vor", () => {
+    const hib = (decisions: Decision[]) =>
+      find(at(anna, "2032-01-14", [], decisions), "hib")?.status;
+    expect(hib([])).toBe("expired");
+    expect(hib([decision("hib", "declined")])).toBe("declined");
+    expect(hib([decision("hib", "not_needed")])).toBe("not_needed");
+
+    // Mit 2, 4 und 6 Monaten: Der lange Abstand vor der letzten Dosis fehlt.
+    const early = ["2027-03-14", "2027-05-14", "2027-07-14"].map((date) =>
+      shot(date, "infanrix-hexa"),
+    );
+    const td = (decisions: Decision[]) =>
+      find(at(anna, "2027-08-01", early, decisions), "td");
+    expect(td([])).toMatchObject({
+      status: "discuss",
+      reason: { topic: "unclear" },
+    });
+    expect(td([decision("td", "declined")])?.status).toBe("declined");
+    expect(td([decision("td", "not_needed")])?.status).toBe("not_needed");
+  });
+
+  it.each(["day", "month", "year"] as const)(
+    "Dosen vor der Geburt stören nicht (Genauigkeit %s)",
+    (precision) => {
+      const before = [
+        "infanrix-hexa",
+        "prevenar-20",
+        "bexsero",
+        "rotarix",
+        "beyfortus",
+        "priorix-tetra",
+        "nimenrix",
+        "gardasil-9",
+        "vaxigrip",
+        "encepur",
+        "havrix",
+      ].map((id) => shot("2026-12-01", id, precision));
+      for (const today of ["2027-01-14", "2027-06-01", "2032-01-14"])
+        expect(idsOf(at(anna, today, before))).toEqual(CHILD_IDS);
+      expect(idsOf(at(anna, "2045-01-14", before))).toEqual(ADULT_IDS);
+    },
+  );
+
+  it("vor dem Geburtsdatum gelten die Kinderregeln", () => {
+    expect(idsOf(at(anna, "2026-12-31"))).toEqual(CHILD_IDS);
+  });
+
+  it("Kinderregeln sehen auch eine Dosis mit „Noch eine Dosis nötig“ (Entwurf, „Unklare Fälle“)", () => {
+    const vaccinations: Vaccination[] = [
+      shot("2027-03-14", "infanrix-hexa"),
+      shot("2027-05-14", "infanrix-hexa"),
+      { ...shot("2027-07-14", "infanrix-hexa"), practice: { td: "another" } },
+    ];
+    // 6 Monate nach der beantworteten Dosis; ohne sie wäre es der 14.12.2027.
+    expect(find(at(anna, "2027-08-01", vaccinations), "td")).toMatchObject({
+      status: "future",
+      dueDate: "2028-01-14",
+      dose: { number: 4 },
+    });
+  });
+
+  it("Impfungen anderer Personen und Einträge nach heute zählen auch bei Kindern nicht", () => {
+    const other = { ...shot("2027-03-14", "prevenar-20"), personId: "p2" };
+    const later = shot("2027-04-02", "prevenar-20");
+    const recs = at(anna, "2027-04-01", [other, later]);
+    expect(find(recs, "pneumococcal")).toMatchObject({
+      status: "due",
+      dose: { number: 1 },
     });
   });
 });

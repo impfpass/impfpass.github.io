@@ -1,11 +1,12 @@
 import type { Notice, RuleState, SnapshotEntry } from "../model";
 import { compareVersions } from "./helpers";
-import type { Recommendation, RecStatus, Rulebook } from "./types";
+import type { Change, Recommendation, RecStatus, Rulebook } from "./types";
 
 const NOT_APPLICABLE: RecStatus[] = [
   "not_applicable",
   "declined",
   "not_needed",
+  "expired",
 ];
 
 /** Schnappschuss der zutreffenden Empfehlungen, sortiert nach id. */
@@ -45,45 +46,70 @@ export function compareSnapshots(
   return result;
 }
 
+/** Der jüngste Eintrag zu dieser Empfehlung, den der Stand noch nicht kennt. */
+function unseenChange(
+  id: string,
+  seenVersion: string,
+  rulebook: Rulebook,
+): Change | undefined {
+  return rulebook.changes
+    .filter(
+      (c) => c.ids.includes(id) && compareVersions(c.version, seenVersion) > 0,
+    )
+    .reduce<Change | undefined>(
+      (best, c) =>
+        !best || compareVersions(c.version, best.version) > 0 ? c : best,
+      undefined,
+    );
+}
+
+/** `child`: Die Empfehlungen sind die eines Kindes. */
 export function nextRuleState(
   prev: RuleState | null,
   personId: string,
   recs: Recommendation[],
   rulebook: Rulebook,
+  child = false,
 ): RuleState {
   const snapshot = snapshotOf(recs);
-  if (!prev) {
-    return { personId, seenVersion: rulebook.version, snapshot, notices: [] };
-  }
-  if (compareVersions(rulebook.version, prev.seenVersion) <= 0) {
-    return { ...prev, personId, snapshot };
-  }
-  // Ohne früheren Schnappschuss (etwa unter 18) gäbe es nur „Neu“ für alles:
-  // Stand übernehmen, keine Hinweise.
-  if (prev.snapshot.length === 0) {
-    return { ...prev, personId, seenVersion: rulebook.version, snapshot };
-  }
-  const fresh: Notice[] = compareSnapshots(prev.snapshot, snapshot).map(
-    ({ kind, id }) => {
-      let best: Rulebook["changes"][number] | undefined;
-      for (const c of rulebook.changes) {
-        if (compareVersions(c.version, prev.seenVersion) <= 0) continue;
-        if (!c.ids.includes(id)) continue;
-        if (!best || compareVersions(c.version, best.version) > 0) best = c;
-      }
+  const newer =
+    !prev || compareVersions(rulebook.version, prev.seenVersion) > 0;
+  const state = {
+    personId,
+    seenVersion: newer ? rulebook.version : prev.seenVersion,
+    snapshot,
+    child,
+  };
+  if (!prev) return { ...state, notices: [] };
+  // Nach dem 18. Geburtstag oder einem berichtigten Geburtsdatum gilt die andere
+  // Liste, ungelesene Hinweise gehören noch zur alten. Bis 1.3 fehlte „child“,
+  // Empfehlungen gab es nur für Erwachsene.
+  if ((prev.child ?? false) !== child) return { ...state, notices: [] };
+  // Ohne früheren Schnappschuss gäbe es nur „Neu“ für alles: Stand übernehmen,
+  // keine neuen Hinweise.
+  if (!newer || prev.snapshot.length === 0)
+    return { ...state, notices: prev.notices };
+
+  const protectedIds = new Set<string>(
+    recs.filter((r) => r.status === "protected").map((r) => r.id),
+  );
+  const fresh: Notice[] = compareSnapshots(prev.snapshot, snapshot)
+    .filter(({ kind, id }) => kind !== "new" || !protectedIds.has(id))
+    .map(({ kind, id }) => {
+      const change = unseenChange(id, prev.seenVersion, rulebook);
       return {
         kind,
         recommendationId: id,
-        text: best?.text ?? null,
-        validSince: best?.validSince ?? null,
+        text: change?.text ?? null,
+        validSince: change?.validSince ?? null,
       };
-    },
-  );
+    })
+    // Bei Kindern verschiebt schon das Alter Termine und Dosen. Nur was im
+    // Regelwerk als Änderung steht, ist eine.
+    .filter((notice) => !child || notice.text !== null);
   const replaced = new Set(fresh.map((n) => n.recommendationId));
   return {
-    personId,
-    seenVersion: rulebook.version,
-    snapshot,
+    ...state,
     notices: [
       ...prev.notices.filter((n) => !replaced.has(n.recommendationId)),
       ...fresh,

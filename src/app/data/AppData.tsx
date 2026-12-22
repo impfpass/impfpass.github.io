@@ -39,6 +39,7 @@ import {
 } from "@/core/model";
 import { remindersFor } from "@/core/reminders/reminders";
 import { reminderTarget as targetOf } from "@/core/reminders/target";
+import { isChild } from "@/core/rules/audience";
 import { evaluate } from "@/core/rules/evaluate";
 import { activePerson } from "@/core/profiles/active";
 import { RULEBOOK } from "@/core/rules/rulebook";
@@ -69,7 +70,7 @@ export interface AppData {
   person: Person | null;
   vaccinations: Vaccination[];
   decisions: Decision[];
-  /** Auswertung der Regeln am Tag `today`; ohne Person oder unter 18 leer. */
+  /** Auswertung der Regeln am Tag `today`; ohne Person leer. */
   recommendations: Recommendation[];
   /**
    * Regel-Stand mit den Hinweisen auf neue Empfehlungen. Der Provider hält
@@ -491,11 +492,17 @@ export function AppDataProvider(props: {
     if (status !== "ready" || !repo || !person) return;
     const latest = ruleLatest.current;
     const prev = latest?.personId === person.id ? latest : null;
-    const next = nextRuleState(prev, person.id, recommendations, rulebook);
+    const next = nextRuleState(
+      prev,
+      person.id,
+      recommendations,
+      rulebook,
+      isChild(person.birthDate, today),
+    );
     commitRuleState(repo, next).catch(() => {
       // Nicht gespeichert: Der nächste Abgleich versucht es erneut.
     });
-  }, [status, repo, person, recommendations, rulebook, commitRuleState]);
+  }, [status, repo, person, recommendations, rulebook, today, commitRuleState]);
 
   const requireRepo = useCallback((): Repository => {
     if (!repo) throw new Error("Speicher ist noch nicht bereit");

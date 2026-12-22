@@ -4,7 +4,8 @@ import {
   type CalendarState,
   type Settings,
 } from "@/core/model";
-import { renderWithData, seed, testPerson } from "@/test/helpers";
+import { RULEBOOK } from "@/core/rules/rulebook";
+import { renderWithData, seed } from "@/test/helpers";
 import { ReminderBanner } from "./ReminderBanner";
 
 const DAY = "2026-12-13";
@@ -13,7 +14,8 @@ const WITH_ADDRESS: Settings = {
   ...DEFAULT_SETTINGS,
   gtdUrl: "https://gtd.example/impfpass",
 };
-const child = testPerson({ birthDate: "2015-01-01" });
+/** Regelwerk ohne Regeln: So gibt es für niemanden eine Erinnerung. */
+const NO_RULES = { ...RULEBOOK, rules: [], childRules: [] };
 const stale: CalendarState = {
   personId: "p1",
   exported: [
@@ -26,8 +28,11 @@ const stale: CalendarState = {
   ],
 };
 
-const show = (offer = false) =>
-  renderWithData(<ReminderBanner offer={offer} />, "/", { today: DAY });
+const show = (offer = false, rulebook = RULEBOOK) =>
+  renderWithData(<ReminderBanner offer={offer} />, "/", {
+    today: DAY,
+    rulebook,
+  });
 
 const OFFER = "An Impfungen erinnern lassen?";
 
@@ -49,8 +54,8 @@ it("Ziel Kalender zählt neue und wegfallende Termine zusammen", async () => {
 });
 
 it("Ziel Kalender mit einer einzigen Änderung: 1 Änderung für deinen Kalender", async () => {
-  await seed({ persons: [child], settings: CALENDAR, calendarStates: [stale] });
-  await show();
+  await seed({ settings: CALENDAR, calendarStates: [stale] });
+  await show(false, NO_RULES);
   expect(screen.getByText("1 Änderung für deinen Kalender")).toBeTruthy();
 });
 
@@ -103,8 +108,8 @@ it("ohne Wahl und ohne offer: nichts", async () => {
   expect(container.textContent).toBe("");
 });
 
-it("ohne Wahl und ohne Erinnerungen (Profil unter 18): nichts", async () => {
-  await seed({ persons: [child] });
-  const { container } = await show(true);
+it("ohne Wahl und ohne Erinnerungen: nichts", async () => {
+  await seed({});
+  const { container } = await show(true, NO_RULES);
   expect(container.textContent).toBe("");
 });

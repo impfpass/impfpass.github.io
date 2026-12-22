@@ -201,5 +201,8 @@ export interface Rulebook {
   edition: string;
   sources: { label: string; url: string }[];
   changes: Change[];
+  /** Ab dem 18. Geburtstag. */
   rules: Rule[];
+  /** Bis zum 18. Geburtstag; dieselbe Impfung hat in beiden Listen dieselbe Kennung. */
+  childRules: Rule[];
 }

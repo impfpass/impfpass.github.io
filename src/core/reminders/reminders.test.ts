@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { Vaccination } from "@/core/model";
 import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
+import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
+import { person, shot } from "@/test/rules";
 import { T } from "@/texts";
 import { remindersFor } from "./reminders";
 
@@ -70,5 +73,48 @@ describe("remindersFor mit übergebenen Texten", () => {
     expect(text).not.toMatch(/\bGTD\b/);
     expect(text).not.toMatch(/, Stand /);
     expect(text).not.toMatch(/Kalender-Aktion/);
+  });
+});
+
+describe("Empfehlungen eines Kindes", () => {
+  // Chronisch krank, damit auch Karten zum Besprechen dabei sind.
+  const child = person("2027-01-14", { chronicIllness: true, fsme: "yes" });
+  const recsOn = (today: string, vaccinations = [] as Vaccination[]) =>
+    evaluate(child, vaccinations, [], today, RULEBOOK, {
+      leadMonths: 6,
+      seasonDay: "09-01",
+    });
+  /** Mit 2, 4 und 6 Monaten: ein unklarer Fall. */
+  const unclear = ["2027-03-14", "2027-05-14", "2027-07-14"].map((date) =>
+    shot(date, "infanrix-hexa"),
+  );
+
+  it.each([
+    "2027-01-14",
+    "2027-04-10",
+    "2027-08-01",
+    "2029-01-14",
+    "2032-01-14",
+    "2039-01-14",
+    "2045-01-13",
+  ])("ergeben am %s Erinnerungen mit eigener Kennung je Termin", (today) => {
+    for (const vaccinations of [[], unclear]) {
+      const recs = recsOn(today, vaccinations);
+      for (const reminders of [
+        remindersFor(input(recs), T.calendar.reminders),
+        gtdRemindersFor(input(recs)),
+      ]) {
+        expect(reminders.length).toBeGreaterThan(0);
+        expect(new Set(reminders.map((r) => r.ref)).size).toBe(
+          reminders.length,
+        );
+      }
+    }
+  });
+
+  it("„nicht mehr vorgesehen“ ergibt keine", () => {
+    const expired = recsOn("2032-01-14").filter((r) => r.status === "expired");
+    expect(expired.map((r) => r.id)).toEqual(["hib", "rotavirus"]);
+    expect(remindersFor(input(expired), T.calendar.reminders)).toEqual([]);
   });
 });

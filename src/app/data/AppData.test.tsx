@@ -170,6 +170,7 @@ const V1: Rulebook = {
   sources: [],
   changes: [],
   rules: [tdRule],
+  childRules: [],
 };
 const V2: Rulebook = {
   version: "2026-06-01.1",
@@ -184,6 +185,7 @@ const V2: Rulebook = {
     },
   ],
   rules: [tdRule, zosterRule],
+  childRules: [],
 };
 
 /** Regel-Stand, wie ihn die App mit Regelwerk v1 gespeichert hätte. */
@@ -221,6 +223,7 @@ describe("Empfehlungen und Regel-Stand", () => {
         { id: "zoster", dueDate: null, dose: null, season: false },
       ],
       notices: [],
+      child: false,
     });
     await expectStored(data().ruleState);
     expect(data().today).toBe(TODAY);
@@ -260,6 +263,76 @@ describe("Empfehlungen und Regel-Stand", () => {
     await waitFor(() => expect(again.data().ruleState).not.toBeNull());
     expect(again.data().ruleState?.notices).toEqual([]);
     await expectStored(again.data().ruleState);
+  });
+
+  describe("Kinderprofil", () => {
+    const hibRule = testRule("hib", () => DUE);
+    const rulebook: Rulebook = {
+      ...V2,
+      changes: [{ ...V2.changes[0], ids: ["zoster", "hib"] }],
+      childRules: [tdRule, hibRule],
+    };
+    const BORN = "2020-03-15";
+    const idsOf = (data: AppData) => data.recommendations.map((r) => r.id);
+
+    it("bekommt nach dem Update Empfehlungen, aber keine Hinweise", async () => {
+      // Bis 1.3 war der Schnappschuss unter 18 leer.
+      await seed({
+        persons: [testPerson({ birthDate: BORN })],
+        ruleStates: [
+          {
+            personId: "p1",
+            seenVersion: V1.version,
+            snapshot: [],
+            notices: [],
+          },
+        ],
+      });
+      const { data } = await renderWithData(null, "/", {
+        rulebook,
+        today: TODAY,
+      });
+      expect(idsOf(data())).toEqual(["td", "hib"]);
+      await waitFor(() =>
+        expect(data().ruleState?.seenVersion).toBe(V2.version),
+      );
+      expect(data().ruleState).toMatchObject({
+        snapshot: [{ id: "hib" }, { id: "td" }],
+        notices: [],
+        child: true,
+      });
+      await expectStored(data().ruleState);
+    });
+
+    it("ein berichtigtes Geburtsdatum wechselt die Liste, ohne „Neu“ zu melden", async () => {
+      // Als Erwachsener gespeichert, in Wirklichkeit ein Kind
+      await seed({
+        persons: [testPerson({ birthDate: BORN })],
+        ruleStates: [seenWithV1()],
+      });
+      const { data } = await renderWithData(null, "/", {
+        rulebook,
+        today: TODAY,
+      });
+      await waitFor(() => expect(data().ruleState?.child).toBe(true));
+      expect(data().ruleState).toMatchObject({
+        seenVersion: V2.version,
+        notices: [],
+      });
+
+      await act(() => data().actions.updatePerson(testPerson()));
+      expect(idsOf(data())).toEqual(["td", "zoster"]);
+      await waitFor(() => expect(data().ruleState?.child).toBe(false));
+      expect(data().ruleState?.notices).toEqual([]);
+
+      await act(() =>
+        data().actions.updatePerson(testPerson({ birthDate: BORN })),
+      );
+      expect(idsOf(data())).toEqual(["td", "hib"]);
+      await waitFor(() => expect(data().ruleState?.child).toBe(true));
+      expect(data().ruleState?.notices).toEqual([]);
+      await expectStored(data().ruleState);
+    });
   });
 
   it("eine Entscheidung ändert die Empfehlung sofort und bleibt gespeichert", async () => {

@@ -77,6 +77,41 @@ it("zeigt „Gilt seit“ aus der Änderungsliste", async () => {
   expect(screen.getByText("Gilt seit 15.01.2026")).toBeTruthy();
 });
 
+describe("Profil unter 18: Angaben aus den Kinderregeln", () => {
+  const seedChild = (chronicIllness: boolean) =>
+    seed({
+      persons: [
+        testPerson({
+          birthDate: "2018-01-01",
+          answers: { ...DEFAULT_ANSWERS, chronicIllness },
+        }),
+      ],
+    });
+
+  it("nennt die Zielgruppe einer Impfung, die es bei Erwachsenen nicht gibt", async () => {
+    await seedChild(true);
+    await open("meningococcal_b");
+    expect(
+      screen.getByRole("heading", { name: "Meningokokken B" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/zusätzlich für: Gesundheitlich gefährdete Personen/),
+    ).toBeTruthy();
+  });
+
+  it("„bei Erkrankungen früher“ steht nicht bei Kindern, deren Regel es nicht sagt", async () => {
+    // Die Regel für Erwachsene trägt den Satz bei Pneumokokken.
+    await seedChild(false);
+    await open("pneumococcal");
+    expect(screen.getByRole("heading", { name: "Pneumokokken" })).toBeTruthy();
+    expect(
+      screen.queryByText(
+        "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("Angaben zur Regel aus dem Regelwerk im Kontext", () => {
   const withZoster = (change: Partial<(typeof RULEBOOK.rules)[number]>) => ({
     ...RULEBOOK,

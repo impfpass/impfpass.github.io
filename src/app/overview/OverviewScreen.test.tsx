@@ -229,17 +229,47 @@ it("ohne Einträge erklärt ein Hinweis die vielen roten Zeilen", async () => {
   expect(screen.getByRole("link", { name: "Impfung eintragen" })).toBeTruthy();
 });
 
-it("unter 18 erscheint der Hinweis auf die Altersgrenze", async () => {
-  await seed({
-    persons: [testPerson({ birthDate: "2010-01-01" })],
-    vaccinations: [td("a", "2020-01-01")],
+describe("Profil unter 18", () => {
+  it("zeigt Empfehlungen nach den Kinderregeln statt des Satzes „ab 18 Jahren“", async () => {
+    await seed({
+      persons: [testPerson({ birthDate: "2010-01-01" })],
+      vaccinations: [td("a", "2020-01-01")],
+    });
+    await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+    expect(screen.queryByText(/ab 18 Jahren/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Jetzt fällig" })).toBeTruthy();
+    // Bei Erwachsenen gibt es HPV ohne begonnene Serie nicht.
+    expect(screen.getByRole("link", { name: /HPV/ }).getAttribute("href")).toBe(
+      "#/empfehlungen/hpv",
+    );
   });
-  await renderWithData(<OverviewScreen />, "/", { today: TODAY });
-  expect(
-    screen.getByText("ImpfPass berechnet Empfehlungen ab 18 Jahren."),
-  ).toBeTruthy();
-  expect(screen.getByText(/Tetanus/)).toBeTruthy();
-  expect(screen.queryByText("Jetzt fällig")).toBeNull();
+
+  it("bietet ohne Einträge an, die erste Impfung einzutragen", async () => {
+    await seed({ persons: [testPerson({ birthDate: "2010-01-01" })] });
+    await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+    expect(
+      screen.getByRole("link", { name: "Impfung eintragen" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Jetzt fällig" })).toBeTruthy();
+  });
+
+  it("Karten zum Besprechen nennen die Zielgruppe der Kinderregel", async () => {
+    await seed({
+      persons: [
+        testPerson({
+          birthDate: "2018-01-01",
+          answers: { ...DEFAULT_ANSWERS, chronicIllness: true },
+        }),
+      ],
+    });
+    await renderWithData(<OverviewScreen />, "/", { today: TODAY });
+    const card = screen.getByText("Meningokokken B").closest("li")!;
+    expect(
+      within(card).getByText(
+        "Die STIKO empfiehlt sie früher oder zusätzlich für: Gesundheitlich gefährdete Personen mit angeborener oder erworbener Immundefizienz",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 const shotOf = (

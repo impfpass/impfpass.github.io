@@ -212,7 +212,6 @@ export const T = {
     noVaccinations:
       "Du hast noch keine Impfungen eingetragen. Bis dahin steht hier fast alles unter „Jetzt fällig“.",
     addFirst: "Impfung eintragen",
-    under18: "ImpfPass berechnet Empfehlungen ab 18 Jahren.",
     groups: {
       red: "Jetzt fällig",
       yellow: "Bald fällig",
@@ -279,6 +278,12 @@ export const T = {
       zoster: "Gürtelrose",
       rsv: "RSV",
       tbe: "FSME",
+      hib: "Hib",
+      rotavirus: "Rotaviren",
+      meningococcal_b: "Meningokokken B",
+      meningococcal_acwy: "Meningokokken ACWY",
+      hpv: "HPV",
+      rsv_antibody: "RSV-Schutz (Antikörper)",
     } as Record<string, string>,
     status: {
       overdueSince: (d: string) => `überfällig seit ${d}`,

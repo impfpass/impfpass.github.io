@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { person, shot } from "@/test/rules";
 import type { Recommendation, Rulebook } from "./types";
-import type { RuleState } from "../model";
+import type { Notice, Person, RuleState, Vaccination } from "../model";
+import { evaluate } from "./evaluate";
+import { RULEBOOK } from "./rulebook";
 import { compareSnapshots, nextRuleState, snapshotOf } from "./ruleState";
 
 function rec(id: string, over: Partial<Recommendation> = {}): Recommendation {
@@ -25,7 +28,14 @@ function rec(id: string, over: Partial<Recommendation> = {}): Recommendation {
 }
 
 function book(version: string, changes: Rulebook["changes"] = []): Rulebook {
-  return { version, edition: "", sources: [], changes, rules: [] };
+  return {
+    version,
+    edition: "",
+    sources: [],
+    changes,
+    rules: [],
+    childRules: [],
+  };
 }
 
 const v1 = book("2026-12-01.1");
@@ -206,6 +216,247 @@ describe("Neu-Erkennung", () => {
         validSince: "2027-03-01",
       },
     ]);
+  });
+});
+
+describe("Hinweise bei Kindern und beim Wechsel mit 18 (Entwurf, „Hinweise auf neue Regeln“)", () => {
+  const unread: Notice = {
+    kind: "changed",
+    recommendationId: "a",
+    text: "ungelesen",
+    validSince: null,
+  };
+  const childV1 = nextRuleState(null, "p1", recsV1, v1, true);
+  const adultV1 = nextRuleState(null, "p1", recsV1, v1, false);
+
+  it("Kind: nur eingetragene Regeländerungen ergeben Hinweise", () => {
+    expect(childV1.child).toBe(true);
+    // „a“ entfällt, „b“ hat einen anderen Termin, „c“ ist neu und eingetragen.
+    const recs = [rec("b", { dueDate: "2028-01-01" }), rec("c")];
+    const s = nextRuleState(childV1, "p1", recs, v2, true);
+    expect(s.notices).toEqual([
+      {
+        kind: "new",
+        recommendationId: "c",
+        text: "Die STIKO empfiehlt …",
+        validSince: "2027-01-15",
+      },
+    ]);
+    expect(s).toMatchObject({ seenVersion: "2027-01-15.1", child: true });
+    expect(kinds(nextRuleState(adultV1, "p1", recs, v2, false))).toEqual([
+      ["dropped", "a"],
+      ["changed", "b"],
+      ["new", "c"],
+    ]);
+  });
+
+  it("Kind: ein schon gesehener Eintrag ergibt keinen Hinweis", () => {
+    const seen = nextRuleState(null, "p1", recsV1, v2, true);
+    const v3 = book("2027-03-01.1", v2.changes);
+    const s = nextRuleState(seen, "p1", recsV2, v3, true);
+    expect(s.notices).toEqual([]);
+    expect(s.seenVersion).toBe("2027-03-01.1");
+  });
+
+  it("Kind mit leerem Schnappschuss nach dem Update: keine Hinweise", () => {
+    // So stand ein Kinderprofil bis Version 1.3 da, ohne „child“.
+    const before: RuleState = {
+      personId: "p1",
+      seenVersion: "2026-12-01.1",
+      snapshot: [],
+      notices: [],
+    };
+    const s = nextRuleState(before, "p1", recsV2, v2, true);
+    expect(s).toMatchObject({
+      seenVersion: "2027-01-15.1",
+      notices: [],
+      child: true,
+    });
+    expect(s.snapshot).toHaveLength(3);
+  });
+
+  it("Wechsel von Kind zu Erwachsenem und zurück mit neuerem Regelwerk: Stand übernommen, keine Hinweise", () => {
+    const grown = nextRuleState(childV1, "p1", recsV2, v2, false);
+    expect(grown).toEqual({
+      personId: "p1",
+      seenVersion: "2027-01-15.1",
+      snapshot: snapshotOf(recsV2),
+      notices: [],
+      child: false,
+    });
+    const v3 = book("2027-03-01.1", [
+      { ...v2.changes[0], version: "2027-03-01.1", ids: ["a", "b", "c"] },
+    ]);
+    const back = nextRuleState(
+      grown,
+      "p1",
+      [rec("c", { dose: null })],
+      v3,
+      true,
+    );
+    expect(back).toMatchObject({
+      seenVersion: "2027-03-01.1",
+      notices: [],
+      child: true,
+    });
+  });
+
+  it("Wechsel bei gleichem Regelwerk: danach gilt der neue Stand", () => {
+    const grown = nextRuleState(childV1, "p1", [rec("b")], v1, false);
+    expect(grown).toMatchObject({
+      seenVersion: v1.version,
+      notices: [],
+      child: false,
+    });
+    // Das nächste Regelwerk vergleicht mit dem Stand des Erwachsenen.
+    expect(kinds(nextRuleState(grown, "p1", recsV2, v2, false))).toEqual([
+      ["new", "a"],
+      ["new", "c"],
+    ]);
+  });
+
+  it("beim Wechsel verschwinden ungelesene Hinweise, sonst bleiben sie", () => {
+    const state = { ...childV1, notices: [unread] };
+    expect(nextRuleState(state, "p1", recsV1, v1, false).notices).toEqual([]);
+    expect(nextRuleState(state, "p1", recsV1, v2, false).notices).toEqual([]);
+    expect(nextRuleState(state, "p1", recsV1, v1, true).notices).toEqual([
+      unread,
+    ]);
+    expect(nextRuleState(state, "p1", recsV1, v2, true).notices).toEqual([
+      unread,
+    ]);
+  });
+
+  it("ohne gespeichertes „child“ gilt ein nicht leerer Schnappschuss als der eines Erwachsenen", () => {
+    const old: RuleState = {
+      personId: "p1",
+      seenVersion: adultV1.seenVersion,
+      snapshot: adultV1.snapshot,
+      notices: [],
+    };
+    expect(kinds(nextRuleState(old, "p1", recsV2, v2, false))).toEqual([
+      ["new", "c"],
+    ]);
+    expect(nextRuleState(old, "p1", recsV2, v2, true).notices).toEqual([]);
+  });
+
+  it("„Neu“ entfällt bei schon geschützter Impfung", () => {
+    const recs = [...recsV1, rec("c", { status: "protected", dueDate: null })];
+    for (const child of [true, false]) {
+      const before = child ? childV1 : adultV1;
+      const s = nextRuleState(before, "p1", recs, v2, child);
+      expect(s.notices).toEqual([]);
+      expect(s.snapshot.map((e) => e.id)).toEqual(["a", "b", "c"]);
+    }
+  });
+
+  it("„Geändert“ kommt auch bei geschützter Impfung", () => {
+    const recs = [rec("a", { status: "protected", dueDate: null }), rec("b")];
+    expect(kinds(nextRuleState(adultV1, "p1", recs, v2, false))).toEqual([
+      ["changed", "a"],
+    ]);
+  });
+
+  it("expired zählt nicht als zutreffend", () => {
+    expect(
+      snapshotOf([rec("a", { status: "expired" }), rec("b")]).map((e) => e.id),
+    ).toEqual(["b"]);
+  });
+});
+
+describe("Erwachsene nach dem Update von 1.3: nur, was sie betrifft", () => {
+  const TODAY = "2026-12-22";
+  const NEW_IDS = ["meningococcal_acwy", "hpv"];
+  const recsOf = (who: Person, vaccinations: Vaccination[]) =>
+    evaluate(who, vaccinations, [], TODAY, RULEBOOK, {
+      leadMonths: 6,
+      seasonDay: "09-01",
+    });
+
+  /**
+   * Stand aus Version 1.3: ohne die neuen Empfehlungen, und mit drei Dosen oder
+   * weniger rechnete Polio wie heute, ab vier galt es immer als vollständig.
+   */
+  function stateOf13(who: Person, vaccinations: Vaccination[]): RuleState {
+    const polioDoses = vaccinations.filter((v) => v.diseases.includes("polio"));
+    const recs = recsOf(who, vaccinations)
+      .filter((r) => !NEW_IDS.includes(r.id))
+      .map((r) =>
+        r.id === "polio" && polioDoses.length >= 4
+          ? { ...r, status: "protected" as const, dueDate: null }
+          : r,
+      );
+    const { personId, seenVersion, snapshot, notices } = nextRuleState(
+      null,
+      who.id,
+      recs,
+      { ...RULEBOOK, version: "2026-11-27.2" },
+    );
+    return { personId, seenVersion, snapshot, notices };
+  }
+
+  const infantPolio = (year: number) =>
+    ["06", "08", "10", "12"].map((month) =>
+      shot(`${year}-${month}-01`, "polio-oral"),
+    );
+
+  it.each<[string, Person, Vaccination[], [string, string][]]>([
+    [
+      "20 Jahre, ohne ACWY",
+      person("2006-05-10"),
+      [],
+      [["new", "meningococcal_acwy"]],
+    ],
+    [
+      "20 Jahre, ACWY mit 12",
+      person("2006-05-10"),
+      [shot("2018-06-01", "nimenrix")],
+      [],
+    ],
+    [
+      "40 Jahre, vier Polio-Dosen als Baby",
+      person("1986-04-01"),
+      infantPolio(1986),
+      [["changed", "polio"]],
+    ],
+    [
+      "40 Jahre, vier Polio-Dosen als Baby und die Auffrischung",
+      person("1986-04-01"),
+      [...infantPolio(1986), shot("1996-05-01", "imovax-polio")],
+      [],
+    ],
+    [
+      "30 Jahre, eine HPV-Dosis mit 16",
+      person("1996-03-01"),
+      [shot("2012-06-01", "gardasil")],
+      [["new", "hpv"]],
+    ],
+    [
+      "30 Jahre, zwei HPV-Dosen mit 12",
+      person("1996-03-01"),
+      [shot("2008-06-01", "gardasil"), shot("2008-12-01", "gardasil")],
+      [],
+    ],
+    ["40 Jahre, nichts eingetragen", person("1986-04-01"), [], []],
+  ])("%s", (_name, who, vaccinations, expected) => {
+    const s = nextRuleState(
+      stateOf13(who, vaccinations),
+      who.id,
+      recsOf(who, vaccinations),
+      RULEBOOK,
+      false,
+    );
+    expect(kinds(s)).toEqual(expected);
+    for (const n of s.notices) {
+      const change = RULEBOOK.changes.find((c) =>
+        c.ids.includes(n.recommendationId),
+      );
+      expect(n).toMatchObject({
+        text: change?.text,
+        validSince: "2026-01-22",
+      });
+    }
+    expect(s).toMatchObject({ seenVersion: RULEBOOK.version, child: false });
   });
 });
 

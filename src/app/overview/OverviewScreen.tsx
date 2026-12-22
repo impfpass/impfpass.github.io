@@ -29,7 +29,6 @@ export function OverviewScreen() {
   } = useAppData();
   const groups = groupForOverview(recommendations, vaccinations);
   const notices = ruleState?.notices ?? [];
-  const under18 = recommendations.length === 0;
   const showTbe = person
     ? needsTbeQuestion(person, vaccinations, decisions, today)
     : false;
@@ -41,17 +40,13 @@ export function OverviewScreen() {
       <NoticeBanner notices={notices} />
       <ReminderBanner offer />
       {showTbe && <TbeQuestion />}
-      {under18 ? (
-        <p>{T.overview.under18}</p>
-      ) : (
-        vaccinations.length === 0 && (
-          <div className="flex flex-col items-start gap-4">
-            <p>{T.overview.noVaccinations}</p>
-            <Button asChild>
-              <Link href="/impfungen/neu">{T.overview.addFirst}</Link>
-            </Button>
-          </div>
-        )
+      {vaccinations.length === 0 && (
+        <div className="flex flex-col items-start gap-4">
+          <p>{T.overview.noVaccinations}</p>
+          <Button asChild>
+            <Link href="/impfungen/neu">{T.overview.addFirst}</Link>
+          </Button>
+        </div>
       )}
       {groups.discuss.length > 0 && (
         <section className="flex flex-col gap-3">

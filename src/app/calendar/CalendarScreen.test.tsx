@@ -6,9 +6,10 @@ import {
   type CalendarState,
   type Settings,
 } from "@/core/model";
+import { RULEBOOK } from "@/core/rules/rulebook";
 import { openRepository, type DatabaseEvents } from "@/core/storage/repository";
 import { saveFile } from "@/lib/saveFile";
-import { renderWithData, seed, testPerson } from "@/test/helpers";
+import { renderWithData, seed } from "@/test/helpers";
 import { CalendarScreen } from "./CalendarScreen";
 
 vi.mock("@/lib/saveFile", () => ({
@@ -18,7 +19,8 @@ vi.mock("@/lib/saveFile", () => ({
 const DAY = "2026-12-13";
 const CALENDAR: Settings = { ...DEFAULT_SETTINGS, reminderTarget: "calendar" };
 const NOTHING = { add: [], remove: [], expired: [] };
-const child = testPerson({ birthDate: "2015-01-01" });
+/** Regelwerk ohne Regeln: So gibt es für niemanden eine Erinnerung. */
+const NO_RULES = { ...RULEBOOK, rules: [], childRules: [] };
 /** Ein Termin im Kalender, zu dem es keine Erinnerung mehr gibt. */
 const stale: CalendarState = {
   personId: "p1",
@@ -33,8 +35,8 @@ const stale: CalendarState = {
   ],
 };
 
-const show = (today = DAY) =>
-  renderWithData(<CalendarScreen />, "/kalender", { today });
+const show = (today = DAY, rulebook = RULEBOOK) =>
+  renderWithData(<CalendarScreen />, "/kalender", { today, rulebook });
 
 function readText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -225,8 +227,8 @@ it("listet Termine, die nicht mehr nötig sind, und nimmt sie nach der Bestätig
 });
 
 it("gibt es nur Wegfallendes, fehlt der Knopf zum Speichern", async () => {
-  await seed({ persons: [child], settings: CALENDAR, calendarStates: [stale] });
-  await show();
+  await seed({ settings: CALENDAR, calendarStates: [stale] });
+  await show(DAY, NO_RULES);
   expect(screen.getByRole("region", { name: "Nicht mehr nötig" })).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Im Kalender gelöscht" }),
@@ -282,8 +284,8 @@ it("ist alles übernommen, lässt sich alles noch einmal speichern", async () =>
 });
 
 it("ohne Erinnerungen steht nur da, dass der Kalender aktuell ist", async () => {
-  await seed({ persons: [child], settings: CALENDAR });
-  await show();
+  await seed({ settings: CALENDAR });
+  await show(DAY, NO_RULES);
   expect(
     screen.getByText("Dein Kalender ist auf dem neuesten Stand."),
   ).toBeTruthy();

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { person, shot } from "@/test/rules";
+import { T } from "@/texts";
 import { evaluate } from "./evaluate";
-import { compareVersions } from "./helpers";
 import { RULEBOOK } from "./rulebook";
 
 describe("RULEBOOK", () => {
-  it("jede Empfehlungs-ID kommt genau einmal vor, jede Regel hat eine Fundstelle mit URL", () => {
-    const ids = RULEBOOK.rules.map((r) => r.id);
-    expect(ids).toEqual([
+  it("jede Empfehlungs-ID kommt je Liste genau einmal vor, jede Regel hat eine Fundstelle mit URL", () => {
+    expect(RULEBOOK.rules.map((r) => r.id)).toEqual([
       "td",
       "pertussis",
       "polio",
@@ -21,37 +20,101 @@ describe("RULEBOOK", () => {
       "zoster",
       "rsv",
       "tbe",
+      "meningococcal_acwy",
+      "hpv",
     ]);
-    expect(new Set(ids).size).toBe(13);
-    for (const rule of RULEBOOK.rules) {
+    expect(RULEBOOK.childRules.map((r) => r.id)).toEqual([
+      "td",
+      "pertussis",
+      "polio",
+      "hib",
+      "hepatitis_b",
+      "pneumococcal",
+      "meningococcal_b",
+      "rotavirus",
+      "rsv_antibody",
+      "mmr",
+      "varicella",
+      "meningococcal_acwy",
+      "hpv",
+      "influenza",
+      "covid19",
+      "hepatitis_a",
+      "tbe",
+    ]);
+    for (const rule of [...RULEBOOK.rules, ...RULEBOOK.childRules]) {
       expect(rule.source.url).toMatch(/^https:\/\//);
       expect(rule.source.edition).not.toBe("");
     }
-    expect(RULEBOOK.sources).toHaveLength(6);
-    expect(RULEBOOK.sources.map((s) => s.label)).toContain(
+  });
+
+  it("nennt die Quellen beider Listen mit Adresse", () => {
+    expect(RULEBOOK.sources.map((s) => s.label)).toEqual([
+      "STIKO-Empfehlungen 2026, Epid. Bull. 4/2026",
+      "COVID-19-Beschluss, Epid. Bull. 28/2026",
+      "Herpes-zoster-Beschluss, Epid. Bull. 45/2025",
+      "Fachinformation FSME-IMMUN 0,5 ml Erwachsene",
+      "Fachinformation Encepur Erwachsene",
       "Reiseimpfempfehlungen STIKO/DTG 2026, Epid. Bull. 27/2026",
-    );
-    for (const s of RULEBOOK.sources) {
-      expect(s.label).not.toBe("");
-      expect(s.url).toMatch(/^https:\/\//);
-    }
-    expect(compareVersions(RULEBOOK.version, "2026-11-27.1")).toBeGreaterThan(
-      0,
-    );
-    // „Gilt seit“ nennt die Ausgabe, auf der die Regel beruht.
-    expect(RULEBOOK.changes).toMatchObject([
+      "RSV-Beschluss, Epid. Bull. 37/2026",
+      "Fachinformation Gardasil 9",
+      "Fachinformation FSME-IMMUN 0,25 ml Junior",
+      "Fachinformation Encepur Kinder",
+    ]);
+    const urls = RULEBOOK.sources.map((s) => s.url);
+    expect(new Set(urls).size).toBe(urls.length);
+    for (const url of urls) expect(url).toMatch(/^https:\/\//);
+    for (const rule of [...RULEBOOK.rules, ...RULEBOOK.childRules])
+      expect(urls).toContain(rule.source.url);
+  });
+
+  it("„Gilt seit“ nennt die Ausgabe, auf der die geänderte Regel beruht", () => {
+    expect(RULEBOOK.version).toBe("2026-12-22.1");
+    expect(RULEBOOK.changes).toEqual([
       {
-        version: RULEBOOK.version,
+        version: "2026-11-27.2",
         ids: ["hepatitis_a"],
         validSince: "2026-07-02",
+        text: expect.stringMatching(/./),
       },
       {
-        version: RULEBOOK.version,
+        version: "2026-11-27.2",
         ids: ["hepatitis_b"],
         validSince: "2026-01-22",
+        text: expect.stringMatching(/./),
+      },
+      {
+        version: "2026-12-22.1",
+        ids: ["meningococcal_acwy"],
+        validSince: "2026-01-22",
+        text: "Die STIKO empfiehlt die Impfung gegen Meningokokken ACWY bis zum 25. Geburtstag, wenn sie in der Jugend versäumt wurde.",
+      },
+      {
+        version: "2026-12-22.1",
+        ids: ["hpv"],
+        validSince: "2026-01-22",
+        text: "ImpfPass erinnert an fehlende Dosen einer HPV-Serie, die vor dem 18. Geburtstag begonnen wurde.",
+      },
+      {
+        version: "2026-12-22.1",
+        ids: ["polio"],
+        validSince: "2026-01-22",
+        text: "ImpfPass erkennt jetzt, wenn nach der Grundimmunisierung gegen Kinderlähmung die Auffrischung fehlt.",
       },
     ]);
-    for (const c of RULEBOOK.changes) expect(c.text).not.toBe("");
+  });
+
+  it("jede Empfehlung beider Listen hat einen Namen (Entwurf, „Namen“)", () => {
+    for (const { id } of [...RULEBOOK.rules, ...RULEBOOK.childRules])
+      expect(T.rec.names).toHaveProperty(id);
+    expect(T.rec.names).toMatchObject({
+      hib: "Hib",
+      rotavirus: "Rotaviren",
+      meningococcal_b: "Meningokokken B",
+      meningococcal_acwy: "Meningokokken ACWY",
+      hpv: "HPV",
+      rsv_antibody: "RSV-Schutz (Antikörper)",
+    });
   });
 
   it("den Satz „früher bei Erkrankungen“ tragen nur Regeln mit Altersgrenze", () => {
@@ -80,7 +143,7 @@ describe("RULEBOOK", () => {
       seasonDay: "09-01",
     });
     const status = Object.fromEntries(recs.map((r) => [r.id, r.status]));
-    expect(recs).toHaveLength(13);
+    expect(recs).toHaveLength(15);
     expect(status).toMatchObject({
       td: "overdue",
       pertussis: "due",
@@ -91,6 +154,8 @@ describe("RULEBOOK", () => {
       mmr: "not_applicable",
       tbe: "due",
       hepatitis_a: "not_applicable",
+      meningococcal_acwy: "not_applicable",
+      hpv: "not_applicable",
     });
   });
 });
@@ -116,7 +181,7 @@ it("„Möchte ich nicht“ blendet eine angefangene Hepatitis-A-Serie aus", () 
 });
 
 const ruleSources = import.meta.glob<string>(
-  ["./recommendations/*.ts", "!./recommendations/*.test.ts"],
+  ["./recommendations/*.ts", "./child/*.ts", "!./**/*.test.ts"],
   { query: "?raw", import: "default", eager: true },
 );
 

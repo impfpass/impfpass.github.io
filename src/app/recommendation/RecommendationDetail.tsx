@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, formatLocalDay } from "@/core/dates";
 import type { Decision } from "@/core/model";
+import { rulesFor } from "@/core/rules/audience";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -205,6 +206,7 @@ export function RecommendationDetail({ id }: { id: string }) {
     decisions,
     recommendations,
     rulebook,
+    today,
     actions,
   } = useAppData();
   const [failed, setFailed] = useState(false);
@@ -221,7 +223,9 @@ export function RecommendationDetail({ id }: { id: string }) {
   }
 
   const D = T.rec.detail;
-  const rule = rulebook.rules.find((r) => r.id === id);
+  const rule =
+    person &&
+    rulesFor(rulebook, person.birthDate, today).find((r) => r.id === id);
   const decision = decisions.find((d) => d.recommendationId === id);
   const change = rulebook.changes
     .filter((c) => c.ids.includes(id))
