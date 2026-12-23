@@ -195,13 +195,13 @@ export function isPossibleOrder(order: Dose[]): boolean {
 export function possibleOrders(
   doses: Dose[],
   opts: {
-    /** Es zählt auch, welcher Impfstoff an welchem Tag war. */
-    byProduct?: boolean;
+    /** Es zählt auch, welche Dosis welcher Art an welchem Tag war. */
+    kindOf?: (dose: Dose) => string | null;
     /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
     isFixed?: EnteredOrder["isFixed"];
   } = {},
 ): Dose[][] {
-  const { byProduct = false, isFixed = () => false } = opts;
+  const { kindOf = () => null, isFixed = () => false } = opts;
   const latest = latestOrder(doses);
   if (!latest) return [doses];
   const index = new Map(doses.map((dose, i) => [dose, i]));
@@ -212,7 +212,7 @@ export function possibleOrders(
     (a.from === b.from && a.to === b.to
       ? index.get(a)! < index.get(b)!
       : !isAnswered && a.from <= b.from && a.to <= b.to) &&
-    (!byProduct || a.v.productId === b.v.productId) &&
+    kindOf(a) === kindOf(b) &&
     doses.every(
       (dose) =>
         isFixed(dose, a) === isFixed(dose, b) &&

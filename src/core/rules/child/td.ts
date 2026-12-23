@@ -2,6 +2,7 @@ import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { eb4 } from "../recommendations/eb4";
 import type { Note, Rule, RuleContext, RuleResult } from "../types";
 import { lastDoseCounts, tdBoosterCount, tdBoosters } from "./boosters";
+import { onlyCertainEarlyBooster } from "./certainBooster";
 import { childDoses, enteredOrder, type Dose } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
 import { enteredAfter, withNotes } from "./status";
@@ -180,6 +181,7 @@ export const childTdRule: Rule = {
   source: eb4(8, "Tab. 1A und 1B"),
   evaluate(ctx) {
     const { tetanus, diphtheria, shared } = judge(ctx);
-    return combined(tetanus, diphtheria, shared);
+    const result = combined(tetanus, diphtheria, shared);
+    return onlyCertainEarlyBooster(childTdRule, ctx, result);
   },
 };

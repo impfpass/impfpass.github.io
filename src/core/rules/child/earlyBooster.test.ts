@@ -276,3 +276,88 @@ describe("eine zu frühe Auffrischung: Kinderlähmung (S. 8 Tab. 1B, S. 18, S. 6
     expect(counts).not.toHaveProperty("notes");
   });
 });
+
+describe("eine zu frühe Auffrischung bei ungenauem Datum: Der Hinweis steht nur da, wenn er sicher stimmt (S. 8 Tab. 1B, S. 65)", () => {
+  const IMPRECISE = { kind: "imprecise" };
+  const inYear = (v: Vaccination): Vaccination => ({
+    ...v,
+    datePrecision: "year",
+  });
+  const tetanol = (date: ISODate) => shot(date, "tetanol");
+  const diphtheria = (date: ISODate) => freeShot(date, ["diphtheria"]);
+  /** Mit 3½ Jahren, wie oben zu früh für die Auffrischung. */
+  const [last] = repevax("2030-07-14");
+
+  it.each([
+    ["Tetanus und Diphtherie", childTdRule],
+    ["Keuchhusten", childPertussisRule],
+  ])(
+    "%s: „2027“ kann so spät gewesen sein, dass erst die letzte Dosis abschließt",
+    (_name, rule) => {
+      // Lag „2027“ im November, kam die Dosis vom 14.12. keine 6 Monate danach.
+      const [first, year, third] = hexa(
+        "2027-03-01",
+        "2027-01-01",
+        "2027-12-14",
+      );
+      const result = evaluated(
+        rule,
+        [first, inYear(year), third, last],
+        "2030-08-01",
+      );
+      expect(result).toMatchObject({
+        status: "protected",
+        dueDate: "2032-07-14",
+      });
+      expect(result.notes).toEqual([IMPRECISE]);
+
+      const month = shot("2027-05-01", "infanrix-hexa", "month");
+      expect(
+        evaluated(rule, [first, month, third, last], "2030-08-01").notes,
+      ).toEqual([EARLY, IMPRECISE]);
+    },
+  );
+
+  it("Kinderlähmung: ebenso mit „2030“ vor dem Abschluss", () => {
+    const [first, year, third] = hexa("2030-10-01", "2030-01-01", "2031-06-01");
+    const shots = [first, inYear(year), third, ...repevax("2033-05-31")];
+    const result = evaluated(childPolioRule, shots, "2033-07-01");
+    expect(result).toMatchObject({ dueDate: "2038-05-31" });
+    expect(result.notes).toEqual([IMPRECISE]);
+  });
+
+  it("nur die Impfung gegen Diphtherie ist ungenau: Dann entscheidet auch sie mit (S. 16)", () => {
+    const [first, third] = hexa("2027-03-14", "2027-12-14");
+    const withDiphtheria = (v: Vaccination) =>
+      evaluated(
+        childTdRule,
+        [first, tetanol("2027-05-14"), v, third, last],
+        "2030-08-01",
+      ).notes ?? [];
+    expect(withDiphtheria(diphtheria("2027-05-14"))).toContainEqual(EARLY);
+    expect(withDiphtheria(inYear(diphtheria("2027-01-01")))).not.toContainEqual(
+      EARLY,
+    );
+  });
+
+  it("einzeln gegen beide am selben Tag ist ein Termin", () => {
+    const [first] = hexa("2027-03-14");
+    const singles = (date: ISODate) => [tetanol(date), diphtheria(date)];
+    const month = shot("2027-12-01", "infanrix-hexa", "month");
+    expect(
+      evaluated(
+        childTdRule,
+        [first, ...singles("2027-05-14"), month, last],
+        "2030-08-01",
+      ).notes,
+    ).toEqual([EARLY, IMPRECISE]);
+    const year = inYear(hexa("2027-01-01")[0]);
+    expect(
+      evaluated(
+        childTdRule,
+        [first, year, ...singles("2027-12-14"), last],
+        "2030-08-01",
+      ).notes,
+    ).toEqual([IMPRECISE]);
+  });
+});

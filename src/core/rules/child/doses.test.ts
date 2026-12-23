@@ -255,6 +255,7 @@ describe("Abstände und Alter (Entwurf, „Ungenaues Datum“)", () => {
 describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
   const orders = (vaccinations: Vaccination[]) =>
     possibleOrders(polio(vaccinations)).map(dates);
+  const product = (dose: Dose) => dose.v.productId;
 
   it("bei genauen Daten gibt es nur die eingetragene Reihenfolge", () => {
     expect(orders([])).toEqual([[]]);
@@ -319,12 +320,12 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
-  it("mit `byProduct` sind nur Einträge mit gleichem Impfstoff austauschbar", () => {
+  it("mit `kindOf` sind nur Einträge gleicher Art austauschbar, etwa mit gleichem Impfstoff", () => {
     const hexa = () => shot("2027-01-01", "infanrix-hexa", "year");
     const doses = polio([hexa(), hexa(), ipv("2027-01-01", "year")]);
     const [a, b, c] = doses;
     expect(possibleOrders(doses)).toEqual([doses]);
-    expect(possibleOrders(doses, { byProduct: true })).toEqual([
+    expect(possibleOrders(doses, { kindOf: product })).toEqual([
       [a, b, c],
       [a, c, b],
       [c, a, b],
@@ -397,7 +398,7 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
       ipv("2027-05-14"),
       ipv("2027-06-14"),
     ]);
-    const all = possibleOrders(doses, { byProduct: true });
+    const all = possibleOrders(doses, { kindOf: product });
     expect(all).toHaveLength(120);
     expect(all[0]).toEqual(doses);
     expect(all.at(-1)?.map((d) => d.to)).toEqual(doses.map((d) => d.to).sort());
