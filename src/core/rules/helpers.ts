@@ -13,6 +13,26 @@ export function addInterval(date: ISODate, i: Interval): ISODate {
   return result;
 }
 
+/** Taggenaue Einträge desselben Tages sind eine Dosis. */
+const sameDay = (a: Vaccination, b: Vaccination) =>
+  a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
+
+/**
+ * Alle Einträge gegen die Krankheit, in ihrer Reihenfolge. Ist an einem Tag der
+ * Impfstoff bekannt, fehlt dort der Eintrag ohne Impfstoff: Er meint dieselbe Dosis.
+ */
+export function preferKnownProduct(
+  vs: Vaccination[],
+  disease: DiseaseId,
+): Vaccination[] {
+  const own = vs.filter((v) => v.diseases.includes(disease));
+  return own.filter(
+    (v) =>
+      v.productId !== null ||
+      !own.some((other) => other.productId !== null && sameDay(v, other)),
+  );
+}
+
 /**
  * Impfungen gegen die Krankheit, aufsteigend. Nur taggenaue Einträge desselben
  * Tages sind eine Dosis. Einträge mit nur Monat oder Jahr liegen auf dem
@@ -31,8 +51,6 @@ export function dosesOf(
         !(v.productId !== null && exclude.includes(v.productId)),
     )
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const sameDay = (a: Vaccination, b: Vaccination) =>
-    a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
   return sorted.filter(
     (v, i) => !sorted.slice(0, i).some((other) => sameDay(v, other)),
   );

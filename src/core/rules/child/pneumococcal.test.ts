@@ -713,6 +713,41 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       expect(recommended(doses).dueDate).toBe("2035-02-01");
   });
 
+  it.each<[string, (string | null)[], ISODate]>([
+    ["PCV13 und ohne Impfstoff", ["prevenar-13", null], "2030-02-01"],
+    ["PCV15 und ohne Impfstoff", ["vaxneuvance", null], "2030-02-01"],
+    ["PPSV23 und ohne Impfstoff", ["pneumovax-23", null], "2035-02-01"],
+    [
+      "PCV15, PPSV23 und ohne Impfstoff",
+      ["vaxneuvance", "pneumovax-23", null],
+      "2035-02-01",
+    ],
+    ["zweimal ohne Impfstoff", [null, null], "2035-02-01"],
+    [
+      "ohne Impfstoff neben einem gegen etwas anderes",
+      ["boostrix", null],
+      "2035-02-01",
+    ],
+  ])(
+    "am selben Tag zählt der bekannte Impfstoff, gleich in welcher Reihenfolge: %s (S. 17)",
+    (_name, products, dueDate) => {
+      const doses = products.map((id) =>
+        id ? shot("2029-02-01", id) : noProduct("2029-02-01"),
+      );
+      for (const list of [doses, doses.toReversed()])
+        expect(recommended(list).dueDate).toBe(dueDate);
+    },
+  );
+
+  it("nur mit dem Jahr zählt ein Eintrag ohne Impfstoff auch neben PCV15 vom 1. Januar (S. 17)", () => {
+    const doses = [
+      { ...noProduct("2030-01-01"), datePrecision: "year" as const },
+      shot("2030-01-01", "vaxneuvance"),
+    ];
+    for (const list of [doses, doses.toReversed()])
+      expect(recommended(list).dueDate).toBe("2036-01-01");
+  });
+
   it("PCV20 und ein Eintrag ohne Impfstoff am selben Tag: PCV20 zählt (S. 17)", () => {
     const both = [noProduct("2029-05-01"), shot("2029-05-01", "prevenar-20")];
     for (const doses of [both, [...both].reverse()])

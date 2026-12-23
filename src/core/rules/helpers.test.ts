@@ -1,11 +1,12 @@
 import type { DatePrecision } from "@/core/model";
-import { shot } from "@/test/rules";
+import { freeShot, shot } from "@/test/rules";
 import {
   boosterStatus,
   compareVersions,
   dosesOf,
   nextDoseStatus,
   nextInSeries,
+  preferKnownProduct,
   rapidFourthDose,
   startStatus,
 } from "./helpers";
@@ -70,6 +71,38 @@ describe("dosesOf", () => {
     expect(count("day", "year", "day")).toBe(2);
     expect(count("year", "day", "day")).toBe(2);
   });
+});
+
+describe("preferKnownProduct", () => {
+  const unknown = freeShot("2025-01-01", ["pneumococcal"]);
+  const pcv13 = shot("2025-01-01", "prevenar-13");
+  const ppsv23 = shot("2025-01-01", "pneumovax-23");
+  const prefer = (...vs: Parameters<typeof preferKnownProduct>[0]) =>
+    preferKnownProduct(vs, "pneumococcal");
+
+  it("lässt am selben Tag den Eintrag ohne Impfstoff weg, die Reihenfolge bleibt", () => {
+    expect(prefer(unknown, pcv13)).toEqual([pcv13]);
+    expect(prefer(pcv13, unknown, ppsv23)).toEqual([pcv13, ppsv23]);
+  });
+
+  it("behält ihn ohne bekannten Impfstoff gegen dieselbe Krankheit am selben Tag", () => {
+    const boostrix = shot("2025-01-01", "boostrix");
+    const nextDay = shot("2025-01-02", "prevenar-13");
+    expect(prefer(unknown, unknown)).toEqual([unknown, unknown]);
+    expect(prefer(unknown, boostrix)).toEqual([unknown]);
+    expect(prefer(unknown, nextDay)).toEqual([unknown, nextDay]);
+  });
+
+  it.each(["month", "year"] as const)(
+    "ungenaue Einträge zählen einzeln: %s",
+    (datePrecision) => {
+      const rough = { ...unknown, datePrecision };
+      const roughPcv13 = { ...pcv13, datePrecision };
+      expect(prefer(rough, pcv13)).toEqual([rough, pcv13]);
+      expect(prefer(unknown, roughPcv13)).toEqual([unknown, roughPcv13]);
+      expect(prefer(rough, roughPcv13)).toEqual([rough, roughPcv13]);
+    },
+  );
 });
 
 describe("nextInSeries", () => {

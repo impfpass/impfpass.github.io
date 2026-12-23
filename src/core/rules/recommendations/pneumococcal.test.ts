@@ -230,6 +230,10 @@ describe("pneumococcalRule", () => {
 describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bull 4/2026, S. 17)", () => {
   const ppsv23 = (date: ISODate) => shot(date, "pneumovax-23");
   const pcv15 = (date: ISODate) => shot(date, "vaxneuvance");
+  const unknown = (date: ISODate, datePrecision: DatePrecision = "day") => ({
+    ...freeShot(date, ["pneumococcal"]),
+    datePrecision,
+  });
   const after = (lastDate: ISODate, intervalYears: number) => ({
     kind: "after_dose",
     lastDate,
@@ -271,6 +275,55 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
       [freeShot("2024-03-01", ["pneumococcal"]), pcv15("2025-03-01")],
       "2030-03-01",
       after("2024-03-01", 6),
+    ],
+    // Taggenaue Einträge desselben Tages sind eine Dosis, der Impfstoff ist bekannt.
+    [
+      "am selben Tag, PCV13 zuerst, dann ohne Impfstoff",
+      [shot("2025-03-01", "prevenar-13"), unknown("2025-03-01")],
+      "2026-03-01",
+      after("2025-03-01", 1),
+    ],
+    [
+      "am selben Tag, ohne Impfstoff zuerst, dann PCV13",
+      [unknown("2025-03-01"), shot("2025-03-01", "prevenar-13")],
+      "2026-03-01",
+      after("2025-03-01", 1),
+    ],
+    [
+      "am selben Tag PCV15, ohne Impfstoff und PPSV23",
+      [pcv15("2024-03-01"), unknown("2024-03-01"), ppsv23("2024-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+    [
+      "am selben Tag zweimal ohne Impfstoff",
+      [unknown("2025-03-01"), unknown("2025-03-01")],
+      "2031-03-01",
+      after("2025-03-01", 6),
+    ],
+    [
+      "am selben Tag ein Impfstoff gegen etwas anderes",
+      [shot("2025-03-01", "boostrix"), unknown("2025-03-01")],
+      "2031-03-01",
+      after("2025-03-01", 6),
+    ],
+    [
+      "PCV15 am 1. Januar, dann nur das Jahr ohne Impfstoff",
+      [pcv15("2025-01-01"), unknown("2025-01-01", "year")],
+      "2031-01-01",
+      after("2025-01-01", 6),
+    ],
+    [
+      "nur das Jahr ohne Impfstoff, dann PCV15 am 1. Januar",
+      [unknown("2025-01-01", "year"), pcv15("2025-01-01")],
+      "2031-01-01",
+      after("2025-01-01", 6),
+    ],
+    [
+      "ohne Impfstoff am 1. Januar, PCV15 nur mit dem Jahr",
+      [unknown("2025-01-01"), shot("2025-01-01", "vaxneuvance", "year")],
+      "2031-01-01",
+      after("2025-01-01", 6),
     ],
     ["nur PCV15", [pcv15("2025-03-01")], "2026-03-01", after("2025-03-01", 1)],
     [

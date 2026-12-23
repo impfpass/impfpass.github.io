@@ -1,6 +1,6 @@
 import type { Vaccination } from "../../model";
 import { ageOrDoctor, latestAfter } from "../ageOrDoctor";
-import { precisionOf } from "../helpers";
+import { precisionOf, preferKnownProduct } from "../helpers";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -50,11 +50,9 @@ export const pneumococcalRule: Rule = {
   discussTargetGroup:
     "Kinder, Jugendliche und Erwachsene mit erhöhter gesundheitlicher Gefährdung infolge einer Grunderkrankung",
   evaluate(ctx): RuleResult {
-    // Auch am selben Tag zählt jeder Eintrag: PCV20 genügt, PPSV23 verlangt den
-    // längeren Abstand, gleich welcher zuerst in der Liste steht.
-    const doses = ctx.vaccinations.filter((v) =>
-      v.diseases.includes("pneumococcal"),
-    );
+    // Auch am selben Tag zählt jeder bekannte Impfstoff: PCV20 genügt, PPSV23
+    // verlangt den längeren Abstand, gleich welcher zuerst in der Liste steht.
+    const doses = preferKnownProduct(ctx.vaccinations, "pneumococcal");
     if (hasPcv20(doses)) {
       return {
         status: "protected",

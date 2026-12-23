@@ -1,5 +1,6 @@
 import { addDays, addYears } from "../../dates";
 import { doctorRecommends, latestAfter } from "../ageOrDoctor";
+import { preferKnownProduct } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import {
   hasPcv20,
@@ -106,8 +107,9 @@ function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
 
 /** Die Praxis empfiehlt PCV20: Jede frühere Dosis verlangt ihren Abstand (S. 17). */
 function recommendedResult(ctx: RuleContext): RuleResult {
+  const vaccinations = preferKnownProduct(ctx.vaccinations, "pneumococcal");
   const latest = latestAfter(
-    childDoses(ctx, "pneumococcal", {
+    childDoses({ ...ctx, vaccinations }, "pneumococcal", {
       // Am selben Tag entscheidet PPSV23 mit dem längeren Abstand.
       prefer: (v) => v.productId === PPSV23,
     }).map((dose) => ({
