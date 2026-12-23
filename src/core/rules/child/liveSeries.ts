@@ -168,19 +168,26 @@ function reasonFor(dose: Dose, own: Dose[], birthDate: ISODate): Reason {
   return more.length > 0 ? "unknown" : reason;
 }
 
+/** Ein Eintrag, der gegen eine Krankheit nicht zählt, und warum. */
+interface Uncounted {
+  id: string;
+  reason: Reason;
+}
+
+/** Die nicht zählenden Einträge der Dosen `own` gegen eine Krankheit. */
+export const uncountedDoses = (own: Dose[], birthDate: ISODate): Uncounted[] =>
+  countLive(own, birthDate).notCounted.map((dose) => ({
+    id: dose.v.id,
+    reason: reasonFor(dose, own, birthDate),
+  }));
+
 /**
- * Hinweise auf Einträge, die nicht zählen, je Grund einer. `series` sind die
- * Dosen je Krankheit; ein Eintrag gegen mehrere zählt im Hinweis einmal.
+ * Hinweise auf Einträge, die nicht zählen, je Grund einer. Ein Eintrag gegen
+ * mehrere Krankheiten zählt darin einmal.
  */
-export function notCountedNotes(series: Dose[][], birthDate: ISODate): Note[] {
-  const reasons = series.flatMap((own) =>
-    countLive(own, birthDate).notCounted.map((dose) => ({
-      id: dose.v.id,
-      reason: reasonFor(dose, own, birthDate),
-    })),
-  );
+export function notCountedNotes(uncounted: Uncounted[]): Note[] {
   return (["gap", "age", "unknown"] as const).flatMap((reason): Note[] => {
-    const ids = reasons.filter((r) => r.reason === reason).map((r) => r.id);
+    const ids = uncounted.filter((r) => r.reason === reason).map((r) => r.id);
     if (ids.length === 0) return [];
     return [
       {
@@ -276,7 +283,7 @@ export function liveSeries(
     ...(next ? [{ kind: "mmr_varicella_gap" } as const] : []),
     ...doseNotes([...own, ...(next?.after ?? [])], 0, {
       others: [
-        ...notCountedNotes([own], birthDate),
+        ...notCountedNotes(uncountedDoses(own, birthDate)),
         ...(tooClose
           ? [{ kind: "too_close", other: opts.other } as const]
           : []),

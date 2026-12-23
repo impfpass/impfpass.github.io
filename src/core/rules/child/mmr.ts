@@ -1,9 +1,14 @@
 import { addMonths } from "../../dates";
 import type { DiseaseId } from "../../model";
 import { eb4 } from "../recommendations/eb4";
-import type { Note, Rule, RuleResult } from "../types";
-import { childDoses } from "./doses";
-import { FIRST_AGE, liveSeries, notCountedNotes } from "./liveSeries";
+import type { Note, Reason, Rule, RuleResult } from "../types";
+import { childDoses, type Dose } from "./doses";
+import {
+  FIRST_AGE,
+  liveSeries,
+  notCountedNotes,
+  uncountedDoses,
+} from "./liveSeries";
 
 const DISEASES: DiseaseId[] = ["measles", "mumps", "rubella"];
 
@@ -39,6 +44,21 @@ function mergedNotes(
   ];
 }
 
+/**
+ * Die Dosen gegen die Krankheit, die entscheidet, und alle aus den Hinweisen. Aus
+ * deren Zahlen folgt das nicht: Eine Dosis kann gegen Masern zählen und gegen
+ * Mumps nicht, oder gegen beide aus verschiedenen Gründen nicht.
+ */
+function withEntered(
+  reason: Reason,
+  deciding: Dose[],
+  uncounted: string[],
+): Reason {
+  if (reason.kind !== "schedule" || uncounted.length === 0) return reason;
+  const ids = new Set([...deciding.map(({ v }) => v.id), ...uncounted]);
+  return { ...reason, entered: ids.size };
+}
+
 export const childMmrRule: Rule = {
   id: "mmr",
   diseases: DISEASES,
@@ -54,18 +74,22 @@ export const childMmrRule: Rule = {
       }),
     );
     const result = results.reduce(leastAdvanced);
+    const uncounted = components.flatMap((own) =>
+      uncountedDoses(own, ctx.person.birthDate),
+    );
     // Vor dem ersten Termin, etwa für die Kita (S. 27)
     const canStartEarly =
       all.length === 0 &&
       ctx.today < addMonths(ctx.person.birthDate, FIRST_AGE);
     return {
       ...result,
+      reason: withEntered(
+        result.reason,
+        components[results.indexOf(result)],
+        uncounted.map(({ id }) => id),
+      ),
       notes: [
-        ...mergedNotes(
-          result,
-          results,
-          notCountedNotes(components, ctx.person.birthDate),
-        ),
+        ...mergedNotes(result, results, notCountedNotes(uncounted)),
         { kind: "measles_proof" },
         ...(canStartEarly ? [{ kind: "early_daycare" } as const] : []),
       ],

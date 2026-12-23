@@ -116,6 +116,8 @@ export type Reason =
       kind: "schedule";
       ages: readonly number[];
       given: number;
+      /** Alle eingetragenen Dosen, wenn sie nicht aus `given` und den Hinweisen folgen. */
+      entered?: number;
       preterm: boolean;
     }
   | { kind: "booster_age"; from: number; to: number }
