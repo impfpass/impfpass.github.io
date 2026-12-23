@@ -180,7 +180,7 @@ function childInput(
   return {
     ...input(evaluate(who, vaccinations, decisions, today, RULEBOOK, lead)),
     ...lead,
-    child: { birthDate: who.birthDate, today },
+    child: { birthDate: who.birthDate, today, vaccinations },
   };
 }
 
@@ -190,7 +190,7 @@ const withRecs = (
   recommendations: Recommendation[],
 ): RemindersInput => ({
   ...input(recommendations),
-  child: { birthDate: BIRTH, today },
+  child: { birthDate: BIRTH, today, vaccinations: [] },
 });
 
 const infanrix = (...dates: ISODate[]) =>
@@ -314,7 +314,8 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
         reminders.slice(0, 2).map((r) => [r.ref, r.day, linesOf(r)]),
       ).toEqual([
         [
-          refOf("appointment", "2027-04-22"),
+          // Die 2. Dosis kam genau am Erinnerungstag.
+          refOf("appointment", "2027-04-22", "2027-03-25"),
           "2027-03-25",
           ["- Rotaviren, 3. Dosis (spätestens 26.08.2027)"],
         ],
@@ -340,7 +341,7 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       const reminders = joint(childInput("2027-06-01", { vaccinations }));
       expect(reminders.slice(0, 2).map((r) => [r.ref, linesOf(r)])).toEqual([
         [
-          refOf("appointment", "2027-06-24"),
+          refOf("appointment", "2027-06-24", "2027-05-27"),
           ["- Rotaviren, 2. Dosis (spätestens 01.07.2027)"],
         ],
         [
@@ -535,6 +536,110 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
     });
   });
 
+  describe("hat das Kind bei einem Termin nur einen Teil bekommen, ist die Erinnerung an den Rest eine neue", () => {
+    /** Zeilen und Kennung der Erinnerung, die Meningokokken B nennt. */
+    const menB = (today: ISODate, vaccinations: Vaccination[]) =>
+      joint(childInput(today, { vaccinations }))
+        .filter((r) => r.description.includes("Meningokokken B, 1. Dosis"))
+        .map((r) => [r.ref, r.day, linesOf(r)]);
+
+    it("die Kennung nennt dann auch den Tag der letzten Impfung", () => {
+      const given = infanrix("2027-03-14");
+      const rest = [
+        "- Meningokokken B, 1. Dosis",
+        "- Pneumokokken, 1. Dosis",
+        "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+      ];
+      expect(menB("2027-03-14", [])).toEqual([
+        [
+          refOf("appointment", "2027-03-14"),
+          "2027-02-14",
+          [...rest, "- Sechsfach-Impfung, 1. Dosis"],
+        ],
+      ]);
+      const after = [
+        [refOf("appointment", "2027-03-14", "2027-03-14"), "2027-02-14", rest],
+      ];
+      expect(menB("2027-03-14", given)).toEqual(after);
+      expect(menB("2027-04-08", given)).toEqual(after);
+    });
+
+    // Der Termin am 14.03. bleibt in jedem Fall, der Erinnerungstag ist der 14.02.
+    it.each<[string, Vaccination[], ISODate | null]>([
+      ["am Tag davor", [shot("2027-02-13", "beyfortus")], null],
+      ["am Erinnerungstag", [shot("2027-02-14", "beyfortus")], "2027-02-14"],
+      ["heute", [shot("2027-03-20", "beyfortus")], "2027-03-20"],
+      ["erst morgen", [shot("2027-03-21", "beyfortus")], null],
+      [
+        "zweimal, es zählt die letzte",
+        [shot("2027-03-01", "beyfortus"), shot("2027-02-20", "engerix-b")],
+        "2027-03-01",
+      ],
+      [
+        "davor und danach",
+        [shot("2027-02-01", "beyfortus"), shot("2027-02-20", "engerix-b")],
+        "2027-02-20",
+      ],
+      [
+        "„März 2027“ liegt ganz danach",
+        [shot("2027-03-10", "beyfortus", "month")],
+        "2027-03-01",
+      ],
+      [
+        "„Februar 2027“ beginnt davor",
+        [shot("2027-02-20", "beyfortus", "month")],
+        null,
+      ],
+      ["„2027“ beginnt davor", [shot("2027-03-01", "beyfortus", "year")], null],
+      ["Grippe", [shot("2027-03-01", "influvac")], null],
+      ["COVID-19", [shot("2027-03-01", "comirnaty")], null],
+      ["erst ab 9 vorgesehen: HPV", [shot("2027-03-01", "gardasil-9")], null],
+      [
+        "erst ab 12 vorgesehen: Meningokokken ACWY",
+        [shot("2027-03-01", "nimenrix")],
+        null,
+      ],
+      [
+        "keine Empfehlung für Kinder: Tollwut",
+        [freeShot("2027-03-01", ["rabies"])],
+        null,
+      ],
+    ])(
+      "es zählt, was seit dem Erinnerungstag gegeben ist: %s",
+      (_, given, day) => {
+        expect(menB("2027-03-20", given).map(([ref]) => ref)).toEqual([
+          refOf("appointment", "2027-03-14", ...(day ? [day] : [])),
+        ]);
+      },
+    );
+
+    it("eine Angabe nur mit Jahr zählt, wenn das ganze Jahr nach dem Erinnerungstag liegt", () => {
+      const refs = (year: string) =>
+        refsOf(
+          joint(
+            childInput("2028-02-01", {
+              vaccinations: [shot(`${year}-01-01`, "beyfortus", "year")],
+            }),
+          ),
+        );
+      // Erinnert wurde am 16.11.2027.
+      expect(refs("2028")).toContain(
+        refOf("appointment", "2027-12-14", "2028-01-01"),
+      );
+      expect(refs("2027")).toContain(refOf("appointment", "2027-12-14"));
+    });
+
+    it("ein Termin, an den noch nicht erinnert ist, behält seine Kennung", () => {
+      const at = childInput("2027-03-20", {
+        vaccinations: infanrix("2027-03-14"),
+      });
+      expect(refsAndDays(joint(at)).slice(-2)).toEqual([
+        [refOf("appointment", "2027-05-14"), "2027-04-16"],
+        [refOf("appointment", "2027-12-14"), "2027-11-16"],
+      ]);
+    });
+  });
+
   describe("ab dem 2. Geburtstag eine Erinnerung je Impfung", () => {
     const PARTS = ["td", "pertussis", "polio", "hepatitis_b", "hib"] as const;
     // Hib ist mit der 1. Dosis abgeschlossen.
@@ -571,7 +676,7 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
         before.find((r) => r.ref === REF),
       );
       // Meningokokken B vom 14.03.2027 sind ab heute nicht mehr vorgesehen.
-      const menB = refOf("appointment", "2027-03-14");
+      const menB = refOf("appointment", "2027-03-14", "2029-06-01");
       expect(refsOf(before)).toContain(menB);
       expect(refsAndDays(after)).toEqual(
         refsAndDays(before).filter(([ref]) => ref !== menB),
@@ -886,33 +991,100 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
   }
   const NOTHING = { today: "2027-01-20", given: [] };
 
-  it("behält der Rest seinen Termin, ist nur die nächste Dosis neu", () => {
+  const SECOND = [
+    "2027-04-16",
+    "Fällig ab 14.05.2027 laut STIKO:",
+    "- Sechsfach-Impfung, 2. Dosis",
+    NOTE,
+  ];
+  /** Der RSV-Schutz fehlt noch, auch er ist nach einem Impftag ein neuer Eintrag. */
+  const rsv = (date: ISODate) => [
+    date,
+    "Fällig ab 14.01.2027 laut STIKO:",
+    "- RSV-Schutz (Antikörper) (spätestens 31.03.2027)",
+    NOTE,
+  ];
+  const rest = (date: ISODate) => [
+    date,
+    "Fällig ab 14.03.2027 laut STIKO:",
+    "- Meningokokken B, 1. Dosis",
+    "- Pneumokokken, 1. Dosis",
+    "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+    NOTE,
+  ];
+  const title = (day: string) =>
+    `Anna: Impftermin beim Kinderarzt ausmachen (ab ${day})`;
+
+  it("behält der Rest seinen Termin, ist er trotzdem neu, und der alte Eintrag fällt weg", () => {
+    const { add, ...gone } = changes(NOTHING, {
+      today: "2027-03-20",
+      given: infanrix("2027-03-14"),
+    });
+    expect(add).toHaveLength(3);
+    expect(add).toEqual(
+      expect.arrayContaining([rsv("2027-03-21"), rest("2027-03-21"), SECOND]),
+    );
+    // Der 14.02. und der Tag des RSV-Schutzes sind vorbei, zu löschen ist nichts.
+    expect(gone).toEqual({ remove: [], expired: 2 });
+  });
+
+  it("liegt der alte Eintrag noch nicht zurück, steht er unter „Nicht mehr nötig“", () => {
+    // Am Tag vor dem Arzttermin gespeichert, beide Einträge liegen auf dem 14.03.
+    const { add, remove, expired } = changes(
+      { today: "2027-03-13", given: [] },
+      { today: "2027-03-14", given: infanrix("2027-03-14") },
+    );
+    expect(add).toHaveLength(3);
+    expect(add).toEqual(
+      expect.arrayContaining([rsv("2027-03-15"), rest("2027-03-15"), SECOND]),
+    );
+    expect(remove.sort()).toEqual([
+      ["2027-03-14", title("14.01.2027")],
+      ["2027-03-14", title("14.03.2027")],
+    ]);
+    expect(expired).toBe(0);
+  });
+
+  it("ist auch der Rest gegeben, fällt sein Eintrag weg, neu sind nur weitere Dosen", () => {
+    const { add, remove } = changes(
+      { today: "2027-03-20", given: infanrix("2027-03-14") },
+      {
+        today: "2027-03-21",
+        given: ["beyfortus", "prevenar-20", "bexsero", "rotarix"].map((id) =>
+          shot("2027-03-21", id),
+        ),
+      },
+    );
+    expect(remove).toContainEqual(["2027-03-21", title("14.03.2027")]);
+    expect(remove).toContainEqual(["2027-03-21", title("14.01.2027")]);
+    expect(add.length).toBeGreaterThan(0);
+    expect(add.flat().join("\n")).not.toMatch(/1\. Dosis|RSV/);
+  });
+
+  it("eine nachgetragene Impfung von vor dem Erinnerungstag ändert nichts am Termin der anderen", () => {
     expect(
-      changes(NOTHING, {
-        today: "2027-03-20",
-        given: infanrix("2027-03-14"),
-      }),
+      changes(
+        { today: "2027-03-20", given: infanrix("2027-03-14") },
+        { today: "2027-03-20", given: [shot("2027-01-20", "beyfortus")] },
+      ),
     ).toEqual({
-      add: [
-        [
-          "2027-04-16",
-          "Fällig ab 14.05.2027 laut STIKO:",
-          "- Sechsfach-Impfung, 2. Dosis",
-          NOTE,
-        ],
-      ],
-      remove: [],
+      add: [],
+      // Weg fällt nur der Eintrag für den RSV-Schutz selbst.
+      remove: [["2027-03-21", title("14.01.2027")]],
       expired: 0,
     });
   });
 
   it("hat der Rest einen früheren Termin, ist er neu, und der alte fällt weg", () => {
-    // Nur die Rotaviren fehlen noch, sie waren am 25.02. fällig.
+    // Von diesem Termin fehlen nur die Rotaviren noch, sie waren am 25.02. fällig.
     const given = ["infanrix-hexa", "prevenar-20", "bexsero"].map((id) =>
       shot("2027-03-14", id),
     );
-    expect(changes(NOTHING, { today: "2027-03-20", given })).toEqual({
-      add: [
+    const { add, ...gone } = changes(NOTHING, { today: "2027-03-20", given });
+    expect(add).toHaveLength(3);
+    expect(add).toEqual(
+      expect.arrayContaining([
+        rsv("2027-03-21"),
         [
           "2027-03-21",
           "Fällig ab 25.02.2027 laut STIKO:",
@@ -927,11 +1099,9 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
           "- Sechsfach-Impfung, 2. Dosis",
           NOTE,
         ],
-      ],
-      // Sein Tag, der 14.02., ist vorbei, zu löschen ist nichts.
-      remove: [],
-      expired: 1,
-    });
+      ]),
+    );
+    expect(gone).toEqual({ remove: [], expired: 2 });
   });
 
   it("kommen Dosen zu einem gespeicherten Termin dazu, ist er nicht neu; sein Text verweist auf ImpfPass", () => {
@@ -984,6 +1154,14 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
       ),
     ).toEqual({
       add: [
+        // Diese beiden fehlen seit März, das Kind war seither beim Arzt.
+        [
+          "2027-07-02",
+          "Fällig ab 14.03.2027 laut STIKO:",
+          "- Meningokokken B, 1. Dosis",
+          "- Pneumokokken, 1. Dosis",
+          NOTE,
+        ],
         [
           "2027-12-04",
           "Fällig ab 01.01.2028 laut STIKO:",
@@ -999,8 +1177,8 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
           "Anna: Impftermin beim Kinderarzt ausmachen (ab 14.12.2027)",
         ],
       ],
-      // Der Termin für die 2. Dosis
-      expired: 1,
+      // Die Termine für die 2. Dosis und für die beiden vom März
+      expired: 2,
     });
   });
 });
@@ -1120,7 +1298,7 @@ describe("Titel der gemeinsamen Erinnerung nennt den Termin", () => {
       }),
     ),
     personName: "Emil",
-    child: { birthDate: BORN, today: TODAY },
+    child: { birthDate: BORN, today: TODAY, vaccinations },
   });
   const title = (day: string) =>
     `Emil: Impftermin beim Kinderarzt ausmachen (ab ${day})`;
@@ -1140,18 +1318,23 @@ describe("Titel der gemeinsamen Erinnerung nennt den Termin", () => {
       );
     });
 
-    it("zum Löschen wird genau der erledigte Termin genannt", () => {
+    it.each([
+      // Der Termin vom 14.12. bleibt, an ihn war erst ab dem 16.11. zu erinnern.
+      ["2026-11-15", ["14.10.2026"]],
+      // Seit dem Impftag fehlt der Rest vom 14.12., für ihn gibt es einen neuen.
+      ["2026-12-22", ["14.10.2026", "14.12.2026"]],
+    ])("RSV-Schutz am %s: zum Löschen nennt sie %j", (given, days) => {
       const { put } = applyCalendarChanges(
         [],
         { add: events([]), drop: [] },
         "2026-12-23T10:00:00.000Z",
       );
       const { remove } = pendingCalendarChanges(
-        events([shot("2026-12-22", "beyfortus")]),
+        events([shot(given, "beyfortus")]),
         put,
         TODAY,
       );
-      expect(remove.map((e) => e.title)).toEqual([title("14.10.2026")]);
+      expect(remove.map((e) => e.title).sort()).toEqual(days.map(title));
     });
   });
 });

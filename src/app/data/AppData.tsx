@@ -570,27 +570,30 @@ export function AppDataProvider(props: {
   // und beide Ziele, deshalb auch bei „Aus“. In der Reihenfolge von `persons`.
   const evaluated = useMemo(
     () =>
-      persons.map((p) => ({
-        personId: p.id,
-        personName: p.name,
-        recommendations:
-          p.id === person?.id
-            ? recommendations
-            : evaluate(
-                p,
-                allVaccinations.filter((v) => v.personId === p.id),
-                allDecisions.filter((d) => d.personId === p.id),
-                today,
-                rulebook,
-                { leadMonths, seasonDay },
-              ),
-        leadMonths,
-        seasonDay,
-        rulebook,
-        ...(isChild(p.birthDate, today) && {
-          child: { birthDate: p.birthDate, today },
-        }),
-      })),
+      persons.map((p) => {
+        const own = allVaccinations.filter((v) => v.personId === p.id);
+        return {
+          personId: p.id,
+          personName: p.name,
+          recommendations:
+            p.id === person?.id
+              ? recommendations
+              : evaluate(
+                  p,
+                  own,
+                  allDecisions.filter((d) => d.personId === p.id),
+                  today,
+                  rulebook,
+                  { leadMonths, seasonDay },
+                ),
+          leadMonths,
+          seasonDay,
+          rulebook,
+          ...(isChild(p.birthDate, today) && {
+            child: { birthDate: p.birthDate, today, vaccinations: own },
+          }),
+        };
+      }),
     [
       persons,
       person,

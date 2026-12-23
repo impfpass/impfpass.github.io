@@ -405,7 +405,7 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
       leadMonths: 6,
       seasonDay: "09-01",
       rulebook: RULEBOOK,
-      child: { birthDate: anna.birthDate, today },
+      child: { birthDate: anna.birthDate, today, vaccinations },
     });
   const before = remindersOn("2027-01-20", []);
   const AT = "2027-01-20T10:00:00.000Z";
@@ -437,11 +437,19 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
       products.map((product) => shot("2027-03-14", product)),
     );
 
-  it("behält der Rest seinen Termin, ändert sich die Aktion, die nächste Dosis ist neu", () => {
+  // Der RSV-Schutz fehlt noch, auch er ist nach dem Impftag eine neue Aktion.
+  const RSV = {
+    day: "2026-12-17",
+    description:
+      "Fällig ab 14.01.2027 laut STIKO:\n- RSV-Schutz (Antikörper) (spätestens 31.03.2027)",
+  };
+
+  it("behält der Rest seinen Termin, gibt es trotzdem eine neue Aktion dafür: Die alte kann schon abgehakt sein", () => {
+    const old = [refOn("2026-12-17"), refOn("2027-02-14")];
     const { upserts, cancels } = changesAfter("infanrix-hexa");
     expect(upserts).toMatchObject([
+      RSV,
       {
-        ref: refOn("2027-02-14"),
         day: "2027-02-14",
         description:
           "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
@@ -453,7 +461,62 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
           "Fällig ab 14.05.2027 laut STIKO:\n- Sechsfach-Impfung, 2. Dosis",
       },
     ]);
-    expect(cancels).toEqual([]);
+    for (const { ref } of upserts) expect(old).not.toContain(ref);
+    expect(cancels).toEqual(old.sort());
+  });
+
+  it("vom ersten Teil bis zum Rest: je Impftag eine Aktion, dazwischen ändert sich nichts", () => {
+    let states = handedOver;
+    /** Übergibt, was am Tag `today` ansteht, und sagt, was das war. */
+    const handOver = (today: ISODate, vaccinations: Vaccination[]) => {
+      const reminders = remindersOn(today, vaccinations);
+      const handedOverAt = new Map(
+        states.flatMap((s) => s.handedOver.map((h) => [h.ref, h.at])),
+      );
+      const changes = pendingChangesAll(reminders, states);
+      const at = `${today}T10:00:00.000Z`;
+      const { put } = applyHandoverAll(states, changes, at);
+      if (put.length > 0) states = put;
+      return {
+        lines: changes.upserts.map((r) => r.description.split("\n").slice(1)),
+        // Wann die zurückgezogenen Aktionen übergeben wurden.
+        cancelled: changes.cancels.map((ref) =>
+          handedOverAt.get(ref)?.slice(0, 10),
+        ),
+      };
+    };
+    const first = [shot("2027-03-14", "infanrix-hexa")];
+    const rest = ["prevenar-20", "bexsero", "rotarix"].map((id) =>
+      shot("2027-03-29", id),
+    );
+    const REST = [
+      "- Meningokokken B, 1. Dosis",
+      "- Pneumokokken, 1. Dosis",
+      "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+    ];
+
+    expect(handOver("2027-03-14", first)).toEqual({
+      lines: [
+        ["- RSV-Schutz (Antikörper) (spätestens 31.03.2027)"],
+        REST,
+        ["- Sechsfach-Impfung, 2. Dosis"],
+      ],
+      cancelled: ["2027-01-20", "2027-01-20"],
+    });
+    expect(handOver("2027-03-28", first)).toEqual({ lines: [], cancelled: [] });
+    // Nachgetragen, gegeben vor dem Erinnerungstag: Weg fällt nur der RSV-Schutz.
+    const old = shot("2027-01-20", "beyfortus");
+    expect(handOver("2027-03-28", [old, ...first])).toEqual({
+      lines: [],
+      cancelled: ["2027-03-14"],
+    });
+    const { lines, cancelled } = handOver("2027-03-29", [
+      old,
+      ...first,
+      ...rest,
+    ]);
+    expect(cancelled).toContain("2027-03-14");
+    expect(lines.flat().join()).not.toContain("1. Dosis");
   });
 
   it("kommen Dosen zu einem übergebenen Termin dazu, ändert sich die Aktion", () => {
@@ -478,9 +541,10 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
       "bexsero",
     );
     expect(upserts.map((r) => [r.day, r.description.split("\n")[0]])).toEqual([
+      ["2026-12-17", "Fällig ab 14.01.2027 laut STIKO:"],
       ["2027-01-28", "Fällig ab 25.02.2027 laut STIKO:"],
       ["2027-04-16", "Fällig ab 14.05.2027 laut STIKO:"],
     ]);
-    expect(cancels).toEqual([refOn("2027-02-14")]);
+    expect(cancels).toEqual([refOn("2026-12-17"), refOn("2027-02-14")].sort());
   });
 });

@@ -10,7 +10,7 @@ import {
   partsOf,
   toCards,
 } from "../rules/combine";
-import type { Recommendation } from "../rules/types";
+import type { Recommendation, RecommendationId } from "../rules/types";
 import {
   ACTIVE,
   byCardName,
@@ -26,6 +26,17 @@ import {
 
 /** So weit liegen die Termine höchstens auseinander, die ein Arzttermin abdeckt. */
 const APPOINTMENT_DAYS = 28;
+
+/**
+ * Diese Empfehlungen stehen nie in einer gemeinsamen Erinnerung: jährliche und
+ * solche, die erst ab 9 oder 12 Jahren gelten.
+ */
+const NEVER_JOINT: readonly RecommendationId[] = [
+  "influenza",
+  "covid19",
+  "hpv",
+  "meningococcal_acwy",
+];
 
 type Child = NonNullable<RemindersInput["child"]>;
 type Dated = Recommendation & { dueDate: ISODate };
@@ -74,6 +85,34 @@ function appointments(recs: Recommendation[], birthDate: ISODate): Dated[][] {
   return groups;
 }
 
+/**
+ * Der Tag der letzten Impfung seit dem Erinnerungstag `since`, null ohne eine.
+ * Steht danach noch etwas aus, hat das Kind nur einen Teil bekommen. Mit
+ * diesem Tag in der Kennung ist der Rest eine neue Erinnerung, auch bei
+ * gleichem Termin. Sonst fehlte er im GTD, wenn die Aktion dort abgehakt ist.
+ *
+ * Gespeichert ist der früheste mögliche Tag. Ein Eintrag nur mit Monat oder
+ * Jahr zählt deshalb erst, wenn sein ganzer Zeitraum nach `since` liegt.
+ */
+function lastGiven(
+  recs: Recommendation[],
+  { vaccinations, today }: Child,
+  since: ISODate,
+): ISODate | null {
+  const diseases = new Set(
+    recs.filter((r) => !NEVER_JOINT.includes(r.id)).flatMap((r) => r.diseases),
+  );
+  const given = vaccinations
+    .filter(
+      (v) =>
+        v.date >= since &&
+        v.date <= today &&
+        v.diseases.some((disease) => diseases.has(disease)),
+    )
+    .map((v) => v.date);
+  return given.sort().at(-1) ?? null;
+}
+
 /** Eine Erinnerung für alles, was bei einem Arzttermin fällig ist. */
 function appointment(
   input: RemindersInput,
@@ -83,6 +122,8 @@ function appointment(
 ): Reminder {
   const { personId, personName, recommendations } = input;
   const due = group[group.length - 1].dueDate;
+  const day = addDays(due, -EARLY_DAYS);
+  const given = lastGiven(recommendations, child, day);
   const own = new Set<Recommendation>(group);
   const inGroup = (r: Recommendation) => own.has(r);
   const lines = toCards(recommendations, child.birthDate, child.today)
@@ -102,9 +143,9 @@ function appointment(
     });
   const doctor = audienceOf(child.birthDate, child.today) === "doctor";
   return {
-    ref: refOf(personId, ["appointment", due]),
+    ref: refOf(personId, ["appointment", due, ...(given ? [given] : [])]),
     personId,
-    day: addDays(due, -EARLY_DAYS),
+    day,
     title: I.appointmentTitle(personName, doctor, date(due)),
     description: [
       I.appointmentDue(date(due)),

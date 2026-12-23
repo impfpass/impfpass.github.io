@@ -1,7 +1,7 @@
 import { T } from "@/texts";
 import { addDays, addMonths, formatDate } from "../dates";
 import { sha256Hex } from "../formats/sha256";
-import type { ISODate } from "../model";
+import type { ISODate, Vaccination } from "../model";
 import { cardName, type Card } from "../rules/combine";
 import type {
   Reason,
@@ -78,8 +78,8 @@ export interface RemindersInput {
   leadMonths: number;
   seasonDay: string;
   rulebook: Rulebook;
-  /** Nur bei Profilen unter 18. */
-  child?: { birthDate: ISODate; today: ISODate };
+  /** Nur bei Profilen unter 18. `vaccinations` sind alle dieses Profils. */
+  child?: { birthDate: ISODate; today: ISODate; vaccinations: Vaccination[] };
 }
 
 /** Status, die eine Erinnerung ergeben, sofern es einen nächsten Termin gibt. */

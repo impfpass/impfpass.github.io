@@ -2,7 +2,13 @@ import { expect, it } from "vitest";
 import { addDays, addYears } from "@/core/dates";
 import { sha256Hex } from "@/core/formats/sha256";
 import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
-import type { Decision, ISODate, Person, Vaccination } from "@/core/model";
+import type {
+  Decision,
+  DiseaseId,
+  ISODate,
+  Person,
+  Vaccination,
+} from "@/core/model";
 import { cardName, combine, partsOf, toCards } from "@/core/rules/combine";
 import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
@@ -119,7 +125,7 @@ function inputAt(child: RandomChild, today: ISODate): RemindersInput {
     ),
     ...options,
     rulebook: RULEBOOK,
-    child: { birthDate: who.birthDate, today },
+    child: { birthDate: who.birthDate, today, vaccinations },
   };
 }
 
@@ -167,6 +173,42 @@ function combinedParts(
 /** Letzte Zeile der gemeinsamen Erinnerungen im Kalender. */
 const NOTE = "Was aktuell ansteht, zeigt ImpfPass.";
 
+/** Wogegen ein Kind vor dem 2. Geburtstag geimpft wird, ohne Grippe und COVID-19. */
+const BABY_DISEASES: DiseaseId[] = [
+  "tetanus",
+  "diphtheria",
+  "pertussis",
+  "polio",
+  "hib",
+  "hepatitis_b",
+  "pneumococcal",
+  "meningococcal_b",
+  "rotavirus",
+  "rsv_antibody",
+  "measles",
+  "mumps",
+  "rubella",
+  "varicella",
+  "hepatitis_a",
+  "tbe",
+];
+
+/** Der Tag der letzten dieser Impfungen seit dem Erinnerungstag, als Teil der Kennung. */
+const partlyGiven = (
+  { vaccinations, today }: NonNullable<RemindersInput["child"]>,
+  day: ISODate,
+): ISODate[] =>
+  vaccinations
+    .filter(
+      (v) =>
+        v.date >= day &&
+        v.date <= today &&
+        v.diseases.some((disease) => BABY_DISEASES.includes(disease)),
+    )
+    .map((v) => v.date)
+    .sort()
+    .slice(-1);
+
 type Kind = "joint" | "combined" | "single" | "season" | "questions";
 
 /**
@@ -191,8 +233,9 @@ function explain(
         : recs.filter((r) => T.rec.names[r.id] === name);
     });
     const dates = dueDatesOf(covered);
-    return ref === refOf("appointment", date) &&
-      day === addDays(date, -28) &&
+    const dayOf = addDays(date, -28);
+    return ref === refOf("appointment", date, ...partlyGiven(child!, dayOf)) &&
+      day === dayOf &&
       dates.at(-1) === date &&
       dates[0] >= day
       ? { kind: "joint", recs: covered }

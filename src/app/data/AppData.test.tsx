@@ -2321,19 +2321,30 @@ describe("Dringlichkeit aller Profile", () => {
     expect(data().urgencies).toEqual({ p1: ORANGE, p2: NONE });
   });
 
-  it("gibt den Erinnerungen nur bei Profilen unter 18 Geburtsdatum und Tag mit", async () => {
+  it("gibt den Erinnerungen nur bei Profilen unter 18 Geburtsdatum, Tag und die eigenen Impfungen mit", async () => {
     const spy = vi.spyOn(gtdFeature, "remindersFor");
     try {
-      await seed({ persons: [testPerson(), anna], settings: GTD_SETTINGS });
-      await renderWithData(null, "/", options);
-      const inputs = new Map(
-        spy.mock.calls.map(([input]) => [input.personId, input]),
-      );
-      expect(inputs.get("p1")).not.toHaveProperty("child");
-      expect(inputs.get("p2")?.child).toEqual({
+      const own = testVaccination({ id: "a1", personId: "p2" });
+      await seed({
+        persons: [testPerson(), anna],
+        settings: GTD_SETTINGS,
+        vaccinations: [testVaccination(), own],
+      });
+      const { data } = await renderWithData(null, "/", options);
+      const inputs = () =>
+        new Map(spy.mock.calls.map(([input]) => [input.personId, input]));
+      const child = {
         birthDate: CHILD_BORN,
         today: TODAY,
-      });
+        vaccinations: [own],
+      };
+      expect(inputs().get("p1")).not.toHaveProperty("child");
+      expect(inputs().get("p2")?.child).toEqual(child);
+
+      spy.mockClear();
+      await act(() => data().actions.selectPerson("p2"));
+      expect(inputs().get("p1")).not.toHaveProperty("child");
+      expect(inputs().get("p2")?.child).toEqual(child);
     } finally {
       spy.mockRestore();
     }
