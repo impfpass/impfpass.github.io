@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   DEFAULT_ANSWERS,
@@ -553,5 +560,57 @@ describe("ein zweites Tippen an derselben Stelle trifft keine andere Karte", () 
     await tapWhile(ANOTHER, () => (below -= 120));
     expect(place()).toBe(before);
     expect([space("marginTop"), space("marginBottom")]).toEqual([0, 120]);
+  });
+
+  describe("der Abstand geht wieder weg", () => {
+    /** Wie mit dem Finger: Der Browser meldet jede neue Stelle. */
+    const scrollPage = (to: number) => {
+      y = Math.min(Math.max(0, to), maxY());
+      fireEvent.scroll(window);
+    };
+
+    it("über der Karte, während man nach unten scrollt", async () => {
+      await tapWhile(ANOTHER, () => (above -= 150));
+      // Das Rollen von ImpfPass selbst meldet der Browser auch.
+      scrollPage(0);
+      expect(space("marginTop")).toBe(150);
+      scrollPage(40);
+      expect(space("marginTop")).toBe(110);
+      // Zurück wächst er nicht wieder.
+      scrollPage(10);
+      expect(space("marginTop")).toBe(110);
+      scrollPage(200);
+      expect(card(PCV_NAME).style.marginTop).toBe("");
+      scrollPage(0);
+      expect(space("marginTop")).toBe(0);
+    });
+
+    it("unter der Karte, während man nach oben scrollt", async () => {
+      [above, below] = [1000, 500];
+      y = maxY();
+      await tapWhile(ANOTHER, () => (below -= 120));
+      const bottom = y;
+      scrollPage(bottom - 50);
+      expect(space("marginBottom")).toBe(70);
+      scrollPage(bottom - 130);
+      expect(card(PCV_NAME).style.marginBottom).toBe("");
+    });
+
+    it.each(["pointerDown", "keyDown"] as const)(
+      "bei %s außerhalb, wenn sich das Gedrückte dadurch nicht bewegt",
+      async (press) => {
+        await tapWhile(ANOTHER, () => (above -= 150));
+        const before = place();
+        fireEvent[press](within(card(PCV_NAME)).getByText(UNDO));
+        // Die Karte darunter rückte unter dem Finger weg.
+        fireEvent[press](within(card(SIX)).getByText(COMPLETE));
+        // Hier läge danach vielleicht die Karte unter dem Finger.
+        fireEvent[press](card(PCV_NAME).parentElement!);
+        expect([space("marginTop"), y, place()]).toEqual([150, 0, before]);
+
+        fireEvent[press](screen.getByRole("heading", { level: 1 }));
+        expect(card(PCV_NAME).style.marginTop).toBe("");
+      },
+    );
   });
 });

@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -47,6 +48,9 @@ export function AnswerCard({
   // Wo die Knöpfe zur Antwort beim Tippen auf dem Bildschirm standen.
   const tappedAt = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
+  // Solange nach `holdPlace` noch Abstand an der Karte ist.
+  const stopWaiting = useRef(() => {});
+  useEffect(() => () => stopWaiting.current(), []);
 
   // Der angetippte Knopf ist weg, der Fokus fiele auf body.
   useLayoutEffect(() => {
@@ -64,7 +68,12 @@ export function AnswerCard({
   useLayoutEffect(() => {
     if (!cardRef.current || !choicesRef.current || tappedAt.current === null)
       return;
-    holdPlace(cardRef.current, choicesRef.current, tappedAt.current);
+    stopWaiting.current();
+    stopWaiting.current = holdPlace(
+      cardRef.current,
+      choicesRef.current,
+      tappedAt.current,
+    );
     tappedAt.current = null;
   }, [answered?.text, saves]);
 
