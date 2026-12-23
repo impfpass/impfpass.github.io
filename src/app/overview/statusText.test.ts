@@ -237,6 +237,42 @@ it.each<[string, Partial<Recommendation>, string]>([
     "2. Dosis überfällig seit 06/2027",
   ],
   [
+    "Dosis überfällig, der letzte Tag kommt noch (Rotaviren)",
+    {
+      status: "overdue",
+      timing: "follow_up",
+      dose: dose(2),
+      latestDate: "2027-07-01",
+    },
+    "2. Dosis überfällig seit 06/2027, spätestens 01.07.2027",
+  ],
+  [
+    "ohne Dosis überfällig, der letzte Tag kommt noch (RSV-Schutz)",
+    {
+      id: "rsv_antibody",
+      status: "overdue",
+      overdueFrom: "2027-01-24",
+      latestDate: "2027-03-31",
+    },
+    "überfällig seit 01/2027, spätestens 31.03.2027",
+  ],
+  [
+    "überfällig am letzten Tag selbst",
+    { status: "overdue", dose: dose(2), latestDate: "2027-06-14" },
+    "2. Dosis überfällig seit 06/2027, spätestens 14.06.2027",
+  ],
+  [
+    "überfällig, weil der späteste Termin vorbei ist (FSME)",
+    {
+      id: "tbe",
+      status: "overdue",
+      timing: "follow_up",
+      dose: dose(2),
+      latestDate: "2027-06-13",
+    },
+    "2. Dosis überfällig seit 06/2027",
+  ],
+  [
     "1. Dosis überfällig nennt das Ende des Zeitraums",
     { status: "overdue", dose: dose(1), dueDate: "2027-05-01" },
     "1. Dosis überfällig seit 06/2027",
@@ -299,6 +335,29 @@ it("Kind im Detail: spätester Termin und Ende des Zeitraums mit Tag", () => {
   ).toBe("1. Dosis fällig, spätestens 08.04.2027");
   expect(statusText(child({ status: "overdue", dose: dose(2) }), "day")).toBe(
     "2. Dosis überfällig seit 14.06.2027",
+  );
+});
+
+it("Rotarix mit 12 Wochen begonnen: Mit 22 Wochen nennt die Zeile den letzten Tag, in Übersicht und Detail", () => {
+  const rotavirus = evaluate(
+    testPerson({ birthDate: "2027-01-14" }),
+    [
+      testVaccination({
+        date: "2027-04-08",
+        productId: "rotarix",
+        diseases: ["rotavirus"],
+      }),
+    ],
+    [],
+    "2027-06-17",
+    RULEBOOK,
+    { leadMonths: 6, seasonDay: "09-01" },
+  ).find((r) => r.id === "rotavirus")!;
+  expect(statusText(rotavirus)).toBe(
+    "2. Dosis überfällig seit 05/2027, spätestens 01.07.2027",
+  );
+  expect(statusText(rotavirus, "day")).toBe(
+    "2. Dosis überfällig seit 20.05.2027, spätestens 01.07.2027",
   );
 });
 

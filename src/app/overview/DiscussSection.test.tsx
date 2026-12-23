@@ -225,9 +225,9 @@ describe("beantwortete Karte", () => {
     ).toEqual([]);
   });
 
-  it("scheitert „Rückgängig“, bleibt die Bestätigung mit der Fehlermeldung", async () => {
+  it("scheitert „Rückgängig“, bleibt die Bestätigung mit der Fehlermeldung direkt unter dem Knopf", async () => {
     await seedChild({ shots: HEXA_ONLY });
-    let fail = false;
+    let fail = true;
     await renderWithData(<OverviewScreen />, "/", {
       today: TODAY,
       open: async () => {
@@ -241,14 +241,33 @@ describe("beantwortete Karte", () => {
         };
       },
     });
+    // Scheitert die Antwort, steht die Meldung unter den Knöpfen dazu.
+    await tap(SIX, COMPLETE);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(ALERT);
+    expect(card(SIX).lastElementChild).toBe(alert);
+    expect(buttons(SIX)).toEqual([COMPLETE, ANOTHER]);
+
+    fail = false;
     await tap(SIX, COMPLETE);
     await screen.findByRole("status");
+    expect(screen.queryByRole("alert")).toBeNull();
+    const parts = [...card(SIX).children];
+
     fail = true;
     await tap(SIX, UNDO);
-    expect((await screen.findByRole("alert")).textContent).toBe(ALERT);
+    const below = (await screen.findByRole("alert")).parentElement!;
+    expect(below.textContent).toBe(ALERT);
     expect(screen.getByRole("status").textContent).toBe(
       "Gemerkt: Keine weitere Dosis nötig.",
     );
+    // Sie liegt auf der leeren Fläche und nimmt keinen Platz ein: Nichts rückt.
+    expect(below.previousElementSibling).toBe(
+      within(card(SIX)).getByRole("button", { name: UNDO }),
+    );
+    expect(below.className).toContain("absolute");
+    expect(below.parentElement!.className).toContain("relative");
+    expect([...card(SIX).children]).toEqual(parts);
 
     fail = false;
     await tap(SIX, UNDO);

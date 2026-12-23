@@ -72,6 +72,7 @@ export function UnclearCard({
   // Beantwortet halten Frage und Knöpfe unsichtbar ihren Platz: So rückt nichts
   // nach, auch wenn sich die Breite ändert, und unter dem Finger ist es leer.
   const question = { visibility: answered ? "hidden" : undefined } as const;
+  const error = failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>;
 
   return (
     <li
@@ -98,7 +99,7 @@ export function UnclearCard({
           <div
             role="group"
             aria-labelledby={nameId}
-            className="flex flex-col items-start gap-2 self-end"
+            className="relative flex flex-col items-start gap-2 self-end"
           >
             <p
               ref={confirmationRef}
@@ -114,6 +115,10 @@ export function UnclearCard({
             >
               {U.undo}
             </Button>
+            {/* Auf der leeren Fläche der alten Knöpfe, damit nichts rückt. */}
+            {error && (
+              <div className="absolute inset-x-0 top-full pt-2">{error}</div>
+            )}
           </div>
         )}
       </div>
@@ -144,7 +149,7 @@ export function UnclearCard({
         </div>
       )}
       {/* Ganz unten, damit die Meldung die Knöpfe nicht unter dem Finger verschiebt. */}
-      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
+      {!answered && error}
     </li>
   );
 }

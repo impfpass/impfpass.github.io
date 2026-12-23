@@ -743,7 +743,7 @@ describe("Kind, geboren am 14.01.2027", () => {
       "hpv",
       "2036-02-01",
       {},
-      "Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3.",
+      "Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3. Versäumte Impfungen werden bis zum 18. Geburtstag nachgeholt.",
     ],
     [
       "Rotaviren",
@@ -1649,6 +1649,8 @@ describe("Erwachsene: neue Sätze", () => {
         "Eine begonnene HPV-Serie soll auch nach dem 18. Geburtstag vervollständigt werden. Klär vorher mit deiner Krankenkasse, ob sie die Kosten übernimmt.",
       ),
     ).toBeTruthy();
+    // Der Satz für Kinder gilt hier nicht mehr.
+    expect(screen.queryByText(/bis zum 18\. Geburtstag/)).toBeNull();
   });
 
   it("Polio mit vier frühen Dosen, ohne Auffrischung", async () => {

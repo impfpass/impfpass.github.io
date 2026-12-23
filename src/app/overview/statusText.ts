@@ -28,7 +28,15 @@ export function statusText(
       if (child) {
         // Bei Kindern zählt das Ende des Zeitraums, nicht sein Beginn.
         const since = date(r.overdueFrom ?? null);
-        return r.dose ? S.doseOverdueSince(n, since) : S.overdueSince(since);
+        // Der letzte Tag kann noch kommen (Rotaviren, RSV-Schutz). Bei FSME
+        // liegt er davor: Überfällig ist die Dosis, weil er vorbei ist.
+        const last =
+          r.latestDate && r.overdueFrom && r.latestDate >= r.overdueFrom
+            ? S.latest(formatDate(r.latestDate, "day"))
+            : "";
+        return (
+          (r.dose ? S.doseOverdueSince(n, since) : S.overdueSince(since)) + last
+        );
       }
       // Überfällig heißt bei Folgedosen: „spätestens“ liegt schon zurück.
       return r.timing === "follow_up" ? S.doseDue(n) : S.overdueSince(due);
