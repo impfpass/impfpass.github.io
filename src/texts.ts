@@ -1047,8 +1047,9 @@ function childTexts(audience: Exclude<Audience, "adult">) {
 
   const expiredCauses: Record<ExpiredCause, string> = {
     rotavirus:
-      "Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein.",
-    rotarix: "Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+      "Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
+    rotarix:
+      "Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
     rsv_antibody: `Der Schutz ist nur für die erste RSV-Saison eines Babys vorgesehen. Ist dein Kind kurz vor deren Ende geboren, frag in der ${practice} nach.`,
     pneumococcal:
       "Allen Kindern empfiehlt die STIKO die Impfung nur bis zum 2. Geburtstag.",

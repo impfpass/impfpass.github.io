@@ -596,7 +596,7 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
     expect(within(link).getByText("Rotaviren")).toBeTruthy();
     expect(
       within(link).getByText(
-        "Eingetragen sind 2 Dosen. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+        "Eingetragen sind 2 Dosen. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
       ),
     ).toBeTruthy();
     // Ganz unten, über der Fußzeile.

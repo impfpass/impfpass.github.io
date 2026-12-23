@@ -184,10 +184,10 @@ it("nicht mehr vorgesehen: vor dem Grund steht die Zahl der Dosen, wenn es welch
     "Eingetragen ist 1 Dosis. Allen Kindern empfiehlt die STIKO die Impfung nur bis zum 2. Geburtstag.",
   );
   expect(R.expired("rotavirus", 2)).toBe(
-    "Eingetragen sind 2 Dosen. Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein.",
+    "Eingetragen sind 2 Dosen. Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
   );
   expect(R.expired("rotarix", 1)).toBe(
-    "Eingetragen ist 1 Dosis. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+    "Eingetragen ist 1 Dosis. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
   );
 });
 

@@ -836,7 +836,9 @@ describe("Kind, geboren am 14.01.2027", () => {
         "rotavirus",
         "2027-09-01",
         {},
-        ["Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein."],
+        [
+          "Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
+        ],
       ],
       [
         "Rotarix",
@@ -844,7 +846,19 @@ describe("Kind, geboren am 14.01.2027", () => {
         "2027-07-14",
         { shots: [["2027-03-14", "rotarix"]] },
         [
-          "Eingetragen ist 1 Dosis. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein.",
+          "Eingetragen ist 1 Dosis. Die Impfung muss bis zum Alter von 24 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
+        ],
+      ],
+      [
+        "Rotaviren nach 28 Wochen, eine Dosis ohne Impfstoff",
+        "rotavirus",
+        "2027-07-30",
+        {
+          shots: [["2027-03-14", "rotarix"]],
+          details: { v1: { productId: null, label: "Rota" } },
+        },
+        [
+          "Eingetragen ist 1 Dosis. Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich.",
         ],
       ],
       [

@@ -4,7 +4,7 @@ import { freeShot, person, run, shot } from "@/test/rules";
 import { childRotavirusRule } from "./rotavirus";
 
 // Geboren am 14.01.2027, Alter in Wochen:
-// 6: 25.02. · 12: 08.04. · 24: 01.07. · 28: 29.07. · 32: 26.08.
+// 6: 25.02. · 12: 08.04. · 24: 01.07. · 28: 29.07. · 30: 12.08. · 32: 26.08.
 const kid = person("2027-01-14");
 
 const rotarix = (...dates: ISODate[]) => dates.map((d) => shot(d, "rotarix"));
@@ -274,30 +274,41 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
       );
     });
 
-    it("passt die 2. Dosis nicht mehr bis 24 Wochen, ist es unklar bis 32 Wochen", () => {
+    it("passt die 2. Dosis nicht mehr bis 24 Wochen, ist es unklar bis 28 Wochen: So lange ginge es bei RotaTeq", () => {
       const early = unknown("2027-02-25");
       const late = unknown("2027-06-04");
       expect(at(early, "2027-07-02")).toMatchObject(
         unclear("rotavirus_product"),
       );
-      for (const today of ["2027-06-04", "2027-08-26"])
+      for (const today of ["2027-06-04", "2027-07-29"])
         expect(at(late, today)).toMatchObject(unclear("rotavirus_product"));
       for (const doses of [early, late])
-        expect(at(doses, "2027-08-27")).toMatchObject(expired("rotavirus", 1));
+        expect(at(doses, "2027-07-30")).toMatchObject(expired("rotavirus", 1));
     });
 
-    it("passt die 2. Dosis auch bis 32 Wochen nicht mehr, ist es gleich vorbei", () => {
-      expect(at(unknown("2027-07-29"), "2027-07-29")).toMatchObject(
+    it("passt die 2. Dosis auch bis 28 Wochen nicht mehr, ist es gleich vorbei", () => {
+      expect(at(unknown("2027-07-01"), "2027-07-01")).toMatchObject(
         unclear("rotavirus_product"),
       );
-      expect(at(unknown("2027-07-30"), "2027-07-30")).toMatchObject(
+      expect(at(unknown("2027-07-02"), "2027-07-02")).toMatchObject(
         expired("rotavirus", 1),
       );
     });
 
+    it("eine zweite, die nicht zählt, rettet die Serie bei keinem der Impfstoffe", () => {
+      const doses = unknown("2027-02-25", "2027-03-10");
+      expect(at(doses, "2027-07-29")).toMatchObject(
+        unclear("rotavirus_product"),
+      );
+      expect(at(doses, "2027-07-30")).toMatchObject({
+        ...expired("rotavirus", 1),
+        notes: [{ kind: "not_counted", count: 1 }],
+      });
+    });
+
     it("zwei Dosen reichen nur bei Rotarix: unklar bis 32 Wochen", () => {
       const doses = unknown("2027-02-25", "2027-03-25");
-      for (const today of ["2027-03-25", "2027-08-26"])
+      for (const today of ["2027-03-25", "2027-08-12", "2027-08-26"])
         expect(at(doses, today)).toMatchObject(unclear("rotavirus_product"));
       expect(at(doses, "2027-08-27")).toMatchObject(expired("rotavirus", 2));
     });

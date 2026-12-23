@@ -34,8 +34,11 @@ interface Plan {
   total: number;
   /** Spätestes Alter in Wochen für die Dosis mit dieser Nummer (S. 34). */
   latest: Partial<Record<number, number>>;
-  /** Was gilt, wenn keine Dosis mehr geplant werden kann, und bis zu welchem Alter. */
-  unclear?: { cause: UnclearCause; untilAge: number };
+  /**
+   * Was gilt, wenn keine Dosis mehr geplant werden kann, und bis zu welchem Alter
+   * in Wochen, je nach Nummer der Dosis, die fehlt.
+   */
+  unclear?: { cause: UnclearCause; untilAge: (number: number) => number };
   expired: ExpiredCause;
 }
 
@@ -44,7 +47,7 @@ const PLANS: Record<Vaccine, Plan> = {
   none: {
     total: 3,
     latest: { 1: 12 },
-    unclear: { cause: { kind: "rotavirus_start" }, untilAge: 24 },
+    unclear: { cause: { kind: "rotavirus_start" }, untilAge: () => 24 },
     expired: "rotavirus",
   },
   rotarix: { total: 2, latest: { 2: 24 }, expired: "rotarix" },
@@ -54,13 +57,18 @@ const PLANS: Record<Vaccine, Plan> = {
   unknown: {
     total: 3,
     latest: { 2: 24 },
-    unclear: { cause: { kind: "rotavirus_product" }, untilAge: 32 },
+    unclear: {
+      cause: { kind: "rotavirus_product" },
+      // Fehlt die 2. Dosis, schließt danach auch RotaTeq die Serie nicht mehr
+      // ab. Nach zwei Dosen wäre sie mit Rotarix fertig.
+      untilAge: (number) => (number === 2 ? 28 : 32),
+    },
     expired: "rotavirus",
   },
   mixed: {
     total: Infinity,
     latest: {},
-    unclear: { cause: { kind: "rotavirus_mixed" }, untilAge: 32 },
+    unclear: { cause: { kind: "rotavirus_mixed" }, untilAge: () => 32 },
     expired: "rotavirus",
   },
 };
@@ -143,7 +151,7 @@ export const childRotavirusRule: Rule = {
         ...withNotes(notes),
       };
     }
-    if (plan.unclear && nextDay <= age(plan.unclear.untilAge))
+    if (plan.unclear && nextDay <= age(plan.unclear.untilAge(number)))
       return unclear(plan.unclear.cause, null, notes);
     return expired(plan.expired, counted, notes);
   },
