@@ -404,6 +404,8 @@ export const T = {
       validSince: (d: string) => `Gilt seit ${d}`,
       earlierWithIllness:
         "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
+      acwyEarlierWithIllness:
+        "Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender Milz, empfiehlt die STIKO die Impfung schon früher.",
       doctorAnswer: "Antwort deiner Ärztin oder deines Arztes",
       doseAnswer: (doses: number) =>
         `Antwort deiner Ärztin oder deines Arztes ${toDoses(doses)}`,
@@ -457,6 +459,8 @@ export const T = {
         none: "Die STIKO empfiehlt diese Impfung für dich derzeit nicht.",
         polioBooster:
           "Die Grundimmunisierung ist eingetragen, die einmalige Auffrischung fehlt. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
+        polioLateClosing:
+          "Zwischen der zweiten und der dritten Impfung lagen weniger als 6 Monate, deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
         acwy: "Die STIKO empfiehlt die Impfung allen im Alter von 12 bis 14 Jahren. Wer sie verpasst hat, holt sie bis zum 25. Geburtstag nach.",
         hpv: "Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3. Versäumte Impfungen werden bis zum 18. Geburtstag nachgeholt.",
         hpvAdult:
@@ -470,6 +474,8 @@ export const T = {
           "Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr.",
         acwyEarlier:
           "Eine Meningokokken-Impfung vor dem 12. Geburtstag ersetzt diese nicht.",
+        pneumococcalProduct:
+          "Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass steht.",
       },
     },
   },
@@ -1248,6 +1254,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           rsvInfection: `Hatte dein Kind schon eine nachgewiesene RSV-Infektion, entscheidet die ${practice}, ob es den Schutz noch braucht.`,
           influenzaTwoDoses:
             "Kinder bis 9 Jahre, die zum ersten Mal gegen Grippe geimpft werden, bekommen 2 Dosen im Abstand von 4 Wochen.",
+          pneumococcalProduct:
+            "Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass deines Kindes steht.",
           spleen: `Fehlt die Milz oder arbeitet sie nicht richtig, empfiehlt die STIKO eine Dosis auch später. Frag dann in der ${practice} nach.`,
         },
       },

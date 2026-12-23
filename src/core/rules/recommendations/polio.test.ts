@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { keepCreatedAt } from "@/core/createdAt";
-import type { ISODate, Vaccination } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { polioRule } from "./polio";
 
 const p = person("1967-03-01");
@@ -188,6 +188,129 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
     ).toMatchObject(complete);
   });
 
+  describe("fehlt vor der 3. Dosis IPV der lange Abstand, schließt erst eine spätere die Grundimmunisierung ab (Epid Bull 4/2026, S. 32, S. 67)", () => {
+    const [first, second, third] = ipv(
+      "1970-07-05",
+      "1970-08-05",
+      "1970-09-05",
+    );
+    const lateFourth = ipv("1975-06-01");
+    const answered = (v: Vaccination, polio: "another" | "complete") => ({
+      ...v,
+      practice: { polio },
+    });
+    /** Die späte Dosis wäre sonst die Auffrischung, das nennt die Seite. */
+    const openLate = (dueDate: ISODate) => ({
+      ...open(dueDate),
+      reason: { kind: "polio_booster", lateClosing: true },
+    });
+
+    it("eine späte 4. Dosis ist noch keine Auffrischung, erst eine 2 Jahre danach", () => {
+      const four = [first, second, third, ...lateFourth];
+      expect(polio(four)).toMatchObject(openLate("1985-06-01"));
+      expect(polio([...four, ...ipv("1977-05-31")])).toMatchObject(
+        openLate("1987-05-31"),
+      );
+      expect(polio([...four, ...ipv("1977-06-01")])).toMatchObject(complete);
+    });
+
+    it.each<[string, Vaccination[], ISODate, ISODate]>([
+      [
+        "als Baby begonnen, 6 Monate",
+        [first, second],
+        "1971-02-04",
+        "1971-02-05",
+      ],
+      [
+        "am Tag vor dem 5. Geburtstag begonnen, 6 Monate",
+        ipv("1975-05-04", "1975-06-05"),
+        "1975-12-04",
+        "1975-12-05",
+      ],
+      [
+        "am 5. Geburtstag begonnen, 5 Monate",
+        ipv("1975-05-05", "1975-06-05"),
+        "1975-11-04",
+        "1975-11-05",
+      ],
+      [
+        "„1975“ kann der 5. Geburtstag gewesen sein, 5 Monate",
+        [shot("1975-01-01", "ipv-merieux", "year"), ...ipv("1975-06-05")],
+        "1975-11-04",
+        "1975-11-05",
+      ],
+      [
+        "„April 1975“ lag davor, 6 Monate",
+        [shot("1975-04-01", "ipv-merieux", "month"), ...ipv("1975-06-05")],
+        "1975-12-04",
+        "1975-12-05",
+      ],
+    ])(
+      "der Abstand zur 2. hängt am Alter beim Beginn wie bei Kindern: %s",
+      (_name, two, short, long) => {
+        const at = (third: ISODate) =>
+          polio([...two, ...ipv(third, "1981-06-01")]);
+        expect(at(short)).toMatchObject(openLate("1991-06-01"));
+        expect(at(long)).toMatchObject(complete);
+      },
+    );
+
+    it("fehlt die späte Dosis noch, nennt der Grund nur die Auffrischung", () => {
+      expect(polio(infant()).reason).toEqual({ kind: "polio_booster" });
+    });
+
+    it("mit Schluckimpfung oder ohne Impfstoff bleibt es bei „vollständig“, der Eintrag zeigt nicht, welcher Abstand galt", () => {
+      for (const early of [
+        shot("1970-07-05", "polio-oral"),
+        freeShot("1970-07-05", ["polio"]),
+      ])
+        expect(polio([early, second, third, ...lateFourth])).toMatchObject(
+          complete,
+        );
+    });
+
+    it("steht am selben Tag auch ein Eintrag ohne Impfstoff, zählt der mit Impfstoff, gleich in welcher Folge sie in der Liste stehen", () => {
+      const free = freeShot("1970-07-05", ["polio"]);
+      const rest = [second, third, ...lateFourth];
+      for (const day of [
+        [free, first],
+        [first, free],
+      ])
+        expect(polio([...day, ...rest])).toMatchObject(openLate("1985-06-01"));
+    });
+
+    it("kann eine Dosis „1970“ 6 Monate nach den anderen gewesen sein, schloss sie ab", () => {
+      const year = (savedOn: ISODate): Vaccination => ({
+        ...shot("1970-01-01", "ipv-merieux", "year"),
+        createdAt: `${savedOn}T12:00:00.000Z`,
+        updatedAt: `${savedOn}T12:00:00.000Z`,
+      });
+      const at = (savedOn: ISODate) =>
+        polio([
+          year(savedOn),
+          ...ipv("1970-06-05", "1970-06-20"),
+          ...lateFourth,
+        ]);
+      expect(at("1970-12-20")).toMatchObject(complete);
+      expect(at("1970-12-19")).toMatchObject(openLate("1985-06-01"));
+    });
+
+    it("sagt die Praxis „Keine weitere Dosis nötig“, schloss diese Dosis ab, auch nach „Noch eine Dosis nötig“ (Entwurf, „Unklare Fälle“)", () => {
+      expect(
+        polio([first, second, answered(third, "complete"), ...lateFourth]),
+      ).toMatchObject(complete);
+      expect(
+        polio([
+          first,
+          second,
+          answered(third, "another"),
+          ...ipv("1970-10-05").map((v) => answered(v, "complete")),
+          ...lateFourth,
+        ]),
+      ).toMatchObject(complete);
+    });
+  });
+
   it("nur das Jahr bekannt: „1974“ kann nach dem 4. Geburtstag liegen und zählt (Epid Bull 4/2026, S. 18)", () => {
     const fourth = (date: ISODate, precision: "month" | "year") =>
       polio([...infant(), shot(date, "ipv-merieux", precision)]);
@@ -275,6 +398,35 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
         ...open(dueDate),
         reason: { kind: "series", given: 3, total: 4 },
       });
+    },
+  );
+
+  it.each<[string, ISODate[], ISODate]>([
+    ["die 3. Dosis fehlt", ["1970-08-01"], "1971-07-01"],
+    ["die Auffrischung fehlt", ["1970-08-01", "1970-09-01"], "1981-01-01"],
+    [
+      "nach vier Dosen fehlt die Auffrischung",
+      ["1970-08-01", "1970-09-01", "1970-10-01"],
+      "1981-01-01",
+    ],
+  ])(
+    "ist die letzte Dosis ungenau, sagt ein Hinweis, dass der Termin ungefähr ist (Epid Bull 4/2026, S. 68): %s",
+    (_name, before, dueDate) => {
+      const at = (first: DatePrecision, last: DatePrecision) =>
+        polio([
+          ...before.map((date, i) =>
+            shot(date, "ipv-merieux", i === 0 ? first : "day"),
+          ),
+          shot("1971-01-01", "ipv-merieux", last),
+        ]);
+      for (const precision of ["year", "month"] as const)
+        expect(at("day", precision)).toMatchObject({
+          dueDate,
+          notes: [{ kind: "imprecise" }],
+        });
+      // Eine frühere ungenaue Dosis ändert am Termin nichts.
+      expect(at("month", "day")).toMatchObject({ dueDate });
+      expect(at("month", "day")).not.toHaveProperty("notes");
     },
   );
 

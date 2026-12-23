@@ -122,7 +122,9 @@ export type Reason =
     }
   | { kind: "booster_age"; from: number; to: number }
   | ({ kind: "booster_range"; lastDate: ISODate } & LastPrecision)
-  | { kind: "polio_booster" }
+  // Mit `lateClosing` sieht eine späte Dosis wie die Auffrischung aus, schloss
+  // aber erst die Grundimmunisierung ab.
+  | { kind: "polio_booster"; lateClosing?: true }
   | { kind: "acwy" }
   | { kind: "hpv"; adult: boolean }
   | { kind: "rotavirus" }
@@ -152,6 +154,8 @@ export type Note =
   | { kind: "mother_vaccinated" }
   | { kind: "rsv_infection" }
   | { kind: "spleen" }
+  // Den Termin bestimmt eine Pneumokokken-Impfung ohne eingetragenen Impfstoff.
+  | { kind: "pneumococcal_product" }
   // Erste Grippeimpfung eines Kindes: Die 2. Dosis ist noch offen.
   | { kind: "influenza_two_doses" };
 
@@ -210,6 +214,11 @@ export interface Rule {
    * Grunderkrankung früher; dann nennt die Detailansicht das.
    */
   discussEarlier?: boolean;
+  /**
+   * Wie `discussEarlier`, aber nur unter diesem Alter und mit dem Satz zu
+   * Meningokokken ACWY, der Beispiele für die Erkrankungen nennt.
+   */
+  discussEarlierUntil?: number;
   /**
    * Die Regel wertet „Noch eine Dosis nötig“ selbst aus und bekommt deshalb
    * auch bei Erwachsenen jede Dosis.

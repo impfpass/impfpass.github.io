@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
-import { tdNextDate, tdRule } from "./td";
+import { tdNext, tdRule } from "./td";
 import type { RuleContext } from "../types";
 
 const p = person("1967-03-01");
@@ -103,7 +103,7 @@ describe("tdRule", () => {
     ).toMatchObject({ dose: { number: 2, of: 3 }, dueDate: "2020-06-01" });
   });
 
-  it("Td: tdNextDate liefert null ohne Dosis, den Folgetermin in der Serie und den Auffrischtermin (Epid Bull 4/2026, S. 68)", () => {
+  it("Td: tdNext liefert null ohne Dosis, den Folgetermin in der Serie und den Auffrischtermin (Epid Bull 4/2026, S. 68)", () => {
     const ctx = (vs: RuleContext["vaccinations"]): RuleContext => ({
       person: p,
       vaccinations: vs,
@@ -112,11 +112,10 @@ describe("tdRule", () => {
       leadMonths: 6,
       seasonDay: "09-01",
     });
-    expect(tdNextDate(ctx([]))).toBeNull();
-    expect(tdNextDate(ctx([shot("2020-05-04", "td-immun")]))).toBe(
-      "2020-06-01",
-    );
-    expect(tdNextDate(ctx(boosterShots()))).toBe("2026-11-27");
+    const next = (vs: RuleContext["vaccinations"]) => tdNext(ctx(vs)).dueDate;
+    expect(next([])).toBeNull();
+    expect(next([shot("2020-05-04", "td-immun")])).toBe("2020-06-01");
+    expect(next(boosterShots())).toBe("2026-11-27");
   });
 
   it("Td: Einträge mit derselben Jahreszahl sind einzelne Dosen (Epid Bull 4/2026, S. 18, S. 68)", () => {
@@ -164,6 +163,49 @@ describe("tdRule", () => {
       );
     },
   );
+
+  it("Td: Auch wenn noch eine Dosis der Serie fehlt, sagt ein Hinweis, dass der Termin ungefähr ist (Epid Bull 4/2026, S. 11)", () => {
+    const at = (precision: DatePrecision) =>
+      run(tdRule, {
+        person: p,
+        vaccinations: [
+          shot("2020-01-01", "td-immun", "year"),
+          shot("2026-10-01", "td-immun", precision),
+        ],
+        today: "2026-12-23",
+      });
+    expect(at("month")).toMatchObject({
+      dueDate: "2027-04-01",
+      notes: [{ kind: "imprecise" }],
+    });
+    expect(at("day")).toMatchObject({ dueDate: "2027-04-01" });
+    expect(at("day")).not.toHaveProperty("notes");
+  });
+
+  it("Td: neben „2019“ nennt der Grund die genaue Dosis vom 1. Januar 2019 (Epid Bull 4/2026, S. 68)", () => {
+    const early = [
+      shot("1980-05-04", "td-immun"),
+      shot("1981-05-04", "td-immun"),
+    ];
+    const exact = shot("2019-01-01", "td-immun");
+    const year = shot("2019-01-01", "td-immun", "year");
+    for (const last of [
+      [exact, year],
+      [year, exact],
+    ]) {
+      const result = run(tdRule, {
+        person: p,
+        vaccinations: [...early, ...last],
+        today: "2026-12-23",
+      });
+      expect(result.reason).toEqual({
+        kind: "booster",
+        lastDate: "2019-01-01",
+        intervalYears: 10,
+      });
+      expect(result).not.toHaveProperty("notes");
+    }
+  });
 
   it("Td: zwei genaue Einträge desselben Tages bleiben eine Dosis (Epid Bull 4/2026, S. 18)", () => {
     expect(

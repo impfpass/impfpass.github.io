@@ -136,11 +136,12 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
   it("zwei taggenaue Einträge am selben Tag sind eine Dosis, der erste zählt", () => {
     const [first, second] = [ipv("2027-03-01"), ipv("2027-03-01")];
     expect(polio([first, second])).toMatchObject([{ v: { id: first.id } }]);
-    // Auch wenn ein Eintrag „03/2027“ dazwischen steht
+    // Auch wenn ein Eintrag „03/2027“ dazwischen steht; bei gleichem Datum liegt
+    // der genaue hinten.
     const month = ipv("2027-03-01", "month");
     expect(polio([first, month, second]).map((d) => d.v)).toEqual([
-      first,
       month,
+      first,
     ]);
   });
 

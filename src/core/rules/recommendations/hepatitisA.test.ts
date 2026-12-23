@@ -216,6 +216,20 @@ describe("hepatitisARule", () => {
     }
   });
 
+  it("Hepatitis A: Ein Eintrag ohne Impfstoff vom selben Tag meint die Dosis Twinrix und zählt nicht als Einzelimpfstoff, egal in welcher Reihenfolge (Epid Bull 27/2026, S. 62, Tab. 6)", () => {
+    const vs = ["2026-01-10", "2026-02-10"].flatMap((date) => [
+      freeShot(date, ["hepatitis_a"]),
+      shot(date, "twinrix"),
+    ]);
+    for (const vaccinations of [vs, vs.toReversed()])
+      expect(check(vaccinations)).toMatchObject({
+        status: "due",
+        dueDate: "2026-07-10",
+        dose: { number: 3, of: 3 },
+        reason: { kind: "started", given: 2, total: 3 },
+      });
+  });
+
   it("Hepatitis A: Havrix 720 oder 360 aus den 1990er-Jahren braucht 3 Dosen (Epid Bull 27/2026, S. 61)", () => {
     const old = (date: string, label: string) => ({
       ...shot(date, "havrix"),

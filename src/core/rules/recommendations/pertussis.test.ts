@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { DatePrecision } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import type { Rule } from "../types";
 import { pertussisRule } from "./pertussis";
@@ -133,6 +134,49 @@ describe("pertussisRule", () => {
       reason: { kind: "indication", indication: "job" },
       source: { page: 17 },
     });
+  });
+
+  it("Keuchhusten: Ist die letzte Dosis ungenau, sagt bei der Arbeit mit Patienten ein Hinweis, dass der Termin ungefähr ist (Epid Bull 4/2026, S. 17)", () => {
+    const at = (precision: DatePrecision) =>
+      run(pertussisRule, {
+        person: person("1967-03-01", { job: { patients: true } }),
+        vaccinations: [
+          shot("2010-01-01", "boostrix", "year"),
+          shot("2020-01-01", "boostrix", precision),
+        ],
+        today: "2026-12-23",
+      });
+    for (const precision of ["year", "month"] as const)
+      expect(at(precision)).toMatchObject({
+        dueDate: "2030-01-01",
+        notes: [{ kind: "imprecise" }],
+      });
+    expect(at("day")).toMatchObject({ dueDate: "2030-01-01" });
+    expect(at("day")).not.toHaveProperty("notes");
+  });
+
+  it("Keuchhusten: Kommt der Termin von Td, kommt der Hinweis auf das ungefähre Datum mit (Epid Bull 4/2026, S. 16, S. 68)", () => {
+    const at = (before: number, precision: DatePrecision) =>
+      run(pertussisRule, {
+        person: p,
+        vaccinations: [
+          ...threeTd().slice(0, before),
+          shot("2022-01-01", "td-immun", precision),
+        ],
+        today: "2026-12-23",
+      });
+    for (const [before, dueDate] of [
+      [1, "2022-07-01"],
+      [3, "2032-01-01"],
+    ] as const) {
+      expect(at(before, "year")).toMatchObject({
+        dueDate,
+        reason: { kind: "with_td" },
+        notes: [{ kind: "imprecise" }],
+      });
+      expect(at(before, "day")).toMatchObject({ dueDate });
+      expect(at(before, "day")).not.toHaveProperty("notes");
+    }
   });
 
   it.each([

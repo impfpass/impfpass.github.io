@@ -27,8 +27,11 @@ const FROM_AGE = 12;
 const OVERDUE_AGE = 15;
 const UNTIL_AGE = 25;
 
-/** Nur eine Dosis ab dem 12. Geburtstag zählt, „unabhängig vom Impfstatus“ (S. 29). */
-function openResult(ctx: RuleContext): RuleResult {
+/**
+ * Nur eine Dosis ab dem 12. Geburtstag zählt, „unabhängig vom Impfstatus“ (S. 29).
+ * `discussed`: Die Praxis hat die Impfung davor schon empfohlen und gegeben.
+ */
+function openResult(ctx: RuleContext, discussed: boolean): RuleResult {
   const { person, today } = ctx;
   const birthday = (age: number) => addYears(person.birthDate, age);
   const earlier = [
@@ -54,6 +57,7 @@ function openResult(ctx: RuleContext): RuleResult {
   const dueDate = birthday(FROM_AGE);
   if (
     today < dueDate &&
+    !discussed &&
     person.answers.chronicIllness &&
     ctx.decision?.kind !== "doctor_not_applicable"
   )
@@ -79,6 +83,7 @@ export const meningococcalAcwyRule: Rule = {
   diseases: DISEASES,
   source: eb4(8, "Tab. 1B"),
   discussTopic: "chronic",
+  discussEarlierUntil: FROM_AGE,
   discussTargetGroup:
     "Gesundheitlich gefährdete Personen mit angeborener oder erworbener Immundefizienz",
   evaluate(ctx) {
@@ -91,6 +96,14 @@ export const meningococcalAcwyRule: Rule = {
       ctx.today < addYears(birthDate, FROM_AGE)
         ? afterDoctor(ctx, DISEASES, { source: MENINGOCOCCAL_INDICATION })
         : null;
-    return recommended ?? openResult(ctx);
+    if (!recommended) return openResult(ctx, false);
+    if (recommended.status !== "protected") return recommended;
+    // Die Dosis der Praxis ersetzt die mit 12 nicht: Ihr Termin steht schon da,
+    // sonst wäre sie am 12. Geburtstag ohne Vorwarnung fällig.
+    const planned = openResult(ctx, true);
+    return {
+      ...planned,
+      notes: [...(planned.notes ?? []), ...(recommended.notes ?? [])],
+    };
   },
 };

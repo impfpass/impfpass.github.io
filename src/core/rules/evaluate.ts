@@ -13,7 +13,7 @@ import type {
 /** Anders als die Regeln für Kinder werten die für Erwachsene die Antwort der Praxis meist nicht selbst aus. */
 function adultResult(rule: Rule, ctx: RuleContext): RuleResult {
   if (rule.readsPractice) return rule.evaluate(ctx);
-  const vaccinations = countingFor(rule.id, ctx.vaccinations);
+  const vaccinations = countingFor(rule, ctx);
   const result = rule.evaluate({ ...ctx, vaccinations });
   if (result.status === "not_applicable") return result;
   return afterAnother(rule.id, ctx) ?? result;

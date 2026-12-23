@@ -219,17 +219,29 @@ describe("meningococcalAcwyRule bei chronischer Erkrankung unter 12 Jahren (S. 1
       }
   });
 
-  it("mit der ersten danach eingetragenen Dosis geschützt, bis zum 12. Geburtstag (S. 29)", () => {
+  it.each([
+    ["2030-02-01", "future"],
+    ["2038-07-13", "future"],
+    ["2038-07-14", "soon"],
+    ["2039-01-13", "soon"],
+  ])(
+    "nach der ersten danach eingetragenen Dosis gilt der normale Plan für den 12. Geburtstag (S. 29): %s → %s",
+    (today, status) => {
+      const doses = [later("2030-02-01")];
+      const normal = acwy(["2030-02-01"], today);
+      expect(normal).toMatchObject({ ...open, status, notes: earlier });
+      // Ob die Erkrankung weitere Dosen verlangt, weiß nur die Praxis.
+      expect(at(doses, today, "doctor_recommends")).toEqual({
+        ...normal,
+        notes: [...earlier, { kind: "practice_open" }],
+      });
+    },
+  );
+
+  it("mit 12 ist sie auch nach dieser Dosis fällig, erst eine ab 12 genügt (S. 29)", () => {
     const doses = [later("2030-02-01")];
-    expect(at(doses, "2039-01-13", "doctor_recommends")).toMatchObject({
-      ...recommended,
-      status: "protected",
-      notes: [{ kind: "practice_open" }],
-    });
-    // Mit 12 empfiehlt die STIKO die Impfung unabhängig von früheren.
-    expect(at(doses, "2039-01-14", "doctor_recommends")).toMatchObject({
-      ...open,
-      status: "due",
+    expect(at(doses, "2039-01-14", "doctor_recommends")).toEqual({
+      ...acwy([], "2039-01-14"),
       notes: earlier,
     });
     expect(at(["2039-01-14"], "2039-02-01", "doctor_recommends")).toMatchObject(

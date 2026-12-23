@@ -1,4 +1,4 @@
-import { addDays, addMonths, addYears } from "../dates";
+import { addDays, addMonths, addYears, SIGNIFICANT_LENGTH } from "../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../model";
 import type { LastPrecision, RuleResult } from "./types";
 
@@ -18,6 +18,15 @@ const sameDay = (a: Vaccination, b: Vaccination) =>
   a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
 
 /**
+ * Reihenfolge der Dosen: nach dem Datum, bei gleichem der genauere Eintrag
+ * später. So ist neben „2019“ die Dosis vom 1. Januar 2019 die letzte, gleich in
+ * welcher Folge beide in der Liste stehen.
+ */
+export const compareDoses = (a: Vaccination, b: Vaccination): number =>
+  a.date.localeCompare(b.date) ||
+  SIGNIFICANT_LENGTH[a.datePrecision] - SIGNIFICANT_LENGTH[b.datePrecision];
+
+/**
  * Alle Einträge gegen die Krankheit, in ihrer Reihenfolge. Ist an einem Tag der
  * Impfstoff bekannt, fehlt dort der Eintrag ohne Impfstoff: Er meint dieselbe Dosis.
  */
@@ -34,9 +43,10 @@ export function preferKnownProduct(
 }
 
 /**
- * Impfungen gegen die Krankheit, aufsteigend. Nur taggenaue Einträge desselben
- * Tages sind eine Dosis. Einträge mit nur Monat oder Jahr liegen auf dem
- * frühesten Tag und zählen einzeln: Drei Impfungen „2019“ sind drei Dosen.
+ * Impfungen gegen die Krankheit in der Reihenfolge von `compareDoses`. Nur
+ * taggenaue Einträge desselben Tages sind eine Dosis. Einträge mit nur Monat oder
+ * Jahr liegen auf dem frühesten Tag und zählen einzeln: Drei Impfungen „2019“
+ * sind drei Dosen.
  */
 export function dosesOf(
   vs: Vaccination[],
@@ -50,7 +60,7 @@ export function dosesOf(
         v.diseases.includes(disease) &&
         !(v.productId !== null && exclude.includes(v.productId)),
     )
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    .sort(compareDoses);
   return sorted.filter(
     (v, i) => !sorted.slice(0, i).some((other) => sameDay(v, other)),
   );
@@ -107,9 +117,13 @@ export function nextInSeries(
   steps: { min: Interval; max?: Interval }[],
   today: ISODate,
   leadMonths: number,
-): Pick<RuleResult, "status" | "dueDate" | "latestDate" | "dose" | "timing"> {
+): Pick<
+  RuleResult,
+  "status" | "dueDate" | "latestDate" | "dose" | "timing" | "notes"
+> {
   const total = steps.length + 1;
-  if (doses.length === 0) {
+  const last = doses.at(-1);
+  if (!last) {
     return {
       status: "due",
       dueDate: null,
@@ -119,15 +133,15 @@ export function nextInSeries(
     };
   }
   const step = steps[doses.length - 1];
-  const last = doses[doses.length - 1].date;
-  const earliest = addInterval(last, step.min);
-  const latest = step.max ? addInterval(last, step.max) : null;
+  const earliest = addInterval(last.date, step.min);
+  const latest = step.max ? addInterval(last.date, step.max) : null;
   return {
     status: nextDoseStatus(earliest, latest, today, leadMonths),
     dueDate: earliest,
     latestDate: latest,
     dose: { number: doses.length + 1, of: total },
     timing: "follow_up",
+    ...impreciseNote(precisionOf(last)),
   };
 }
 

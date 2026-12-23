@@ -145,6 +145,85 @@ describe("Schnellschema und ungenaue Daten", () => {
     );
   });
 
+  describe("die 2. oder 3. Dosis ist ungenau: Kann der lange Abstand vor der letzten gepasst haben? (Epid Bull 4/2026, S. 40)", () => {
+    const at = (
+      entries: [ISODate, DatePrecision?][],
+      enteredOn: ISODate,
+      today: ISODate = "2027-06-01",
+    ) => {
+      const saved = `${enteredOn}T10:00:00.000Z`;
+      return rapid(
+        entries.map(([date, precision]) => ({
+          ...shot(date, "engerix-b", precision),
+          createdAt: saved,
+          updatedAt: saved,
+        })),
+        today,
+      );
+    };
+    // „2026“ steht in der Liste vor dem Januar, war aber die 2. oder 3. Dosis.
+    const second = (exact: ISODate): [ISODate, DatePrecision?][] => [
+      ["2025-11-20"],
+      ["2026-01-01", "year"],
+      [exact],
+    ];
+    const third: [ISODate, DatePrecision?][] = [
+      ["2025-11-01"],
+      ["2025-12-15"],
+      ["2026-01-01", "year"],
+    ];
+
+    it.each<[string, [ISODate, DatePrecision?][], ISODate]>([
+      [
+        "„2026“ als 2. von drei, am 09.05. eingetragen",
+        second("2026-01-10"),
+        "2026-05-09",
+      ],
+      ["„2026“ als 3. von drei, am 14.04. eingetragen", third, "2026-04-14"],
+    ])(
+      "nein, %s: 4. Dosis 12 Monate nach der 1.",
+      (_name, entries, enteredOn) => {
+        expect(at(entries, enteredOn)).toMatchObject({
+          dueDate: `2026-11-${entries[0][0].slice(-2)}`,
+          dose: { number: 4, of: 4 },
+        });
+      },
+    );
+
+    it.each<[string, [ISODate, DatePrecision?][], ISODate]>([
+      [
+        "„2026“ als 2. von drei, am 10.05. eingetragen",
+        second("2026-01-10"),
+        "2026-05-10",
+      ],
+      ["„2026“ als 3. von drei, am 15.04. eingetragen", third, "2026-04-15"],
+      [
+        "„Juni“ kann 4 Monate nach dem 20. Februar gewesen sein",
+        [["2026-01-10"], ["2026-02-20"], ["2026-06-01", "month"]],
+        "2026-11-27",
+      ],
+    ])("ja, %s: kein Schnellschema", (_name, entries, enteredOn) => {
+      expect(at(entries, enteredOn)).toBeNull();
+    });
+
+    it("sind alle drei nur mit dem Jahr bekannt, zählt der Tag des Eintragens", () => {
+      const years: [ISODate, DatePrecision?][] = [1, 2, 3].map(() => [
+        "2026-01-01",
+        "year",
+      ]);
+      // 4 Wochen und 4 Monate nach dem 1. Januar
+      expect(at(years, "2026-05-28")).toMatchObject({ dueDate: "2027-01-01" });
+      expect(at(years, "2026-05-29")).toBeNull();
+    });
+
+    it("liegen die beiden genauen keine 4 Wochen auseinander, war es ein Schnellschema (Epid Bull 27/2026, S. 62, Tab. 6)", () => {
+      for (const exact of ["2025-12-31", "2026-01-04"])
+        expect(
+          at([["2025-12-24"], ["2026-01-01", "year"], [exact]], "2027-01-01"),
+        ).toMatchObject({ dueDate: "2026-12-24" });
+    });
+  });
+
   describe("liegen die 2. und 3. Dosis keine 4 Wochen auseinander, war die Dosis „2009“ die erste (Epid Bull 27/2026, S. 62, Tab. 6: 0, 7, 21 Tage)", () => {
     const at = (third: ISODate, precision: DatePrecision = "day") =>
       rapid(
