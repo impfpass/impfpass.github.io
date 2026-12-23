@@ -1,6 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { seed, seedChild, testPerson } from "@/test/helpers";
+import { DEFAULT_SETTINGS } from "@/core/model";
+import { openRepository } from "@/core/storage/repository";
+import { renderWithData, seed, seedChild, testPerson } from "@/test/helpers";
 import { App } from "./App";
 
 /** jsdom scrollt nicht; hier steht, wo die Seite gerade wäre. */
@@ -331,6 +333,9 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
           ROW -
         y
       : barTop;
+  /** Zugeklapptes hat im Browser weder Fläche noch Stelle. */
+  const collapsed = (element: Element) =>
+    element.closest("details:not([open]) > ul") !== null;
   const link = (name: string | RegExp) =>
     within(main()).getAllByRole("link", { name })[0];
 
@@ -341,12 +346,16 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
     const rect = vi
       .spyOn(Element.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: Element) {
-        return new DOMRect(0, topOf(this), 300, 50);
+        return collapsed(this)
+          ? new DOMRect()
+          : new DOMRect(0, topOf(this), 300, 50);
       });
     const rects = vi
       .spyOn(Element.prototype, "getClientRects")
       .mockImplementation(function (this: Element) {
-        return [this.getBoundingClientRect()] as unknown as DOMRectList;
+        return (collapsed(this)
+          ? []
+          : [this.getBoundingClientRect()]) as unknown as DOMRectList;
       });
     await seedChild({ shots });
     return () => {
@@ -439,6 +448,51 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
       screen.queryByRole("link", { name: "An Impfungen erinnern lassen?" }),
     ).toBeNull();
     expect(y).toBe(50);
+  });
+
+  it("steht der Link inzwischen in etwas Zugeklapptem, gilt die gemerkte Stelle", async () => {
+    const repo = await openRepository();
+    const [child] = await repo.getPersons();
+    await repo.savePerson({ ...child, birthDate: "2027-06-20" });
+    const other = await renderWithData(null, "/");
+    await open("#/", "Übersicht");
+    expect(link(/^Rotaviren/).closest("details")).toBeNull();
+    scrollPage(250);
+    // Nicht 0, das hätte auch der zugeklappte Link.
+    expect(topOf(link(/^Rotaviren/))).toBe(50);
+    await userEvent.click(link(/^Rotaviren/));
+    await heading("Rotaviren");
+    await act(() => other.data().actions.updatePerson(child.id, () => child));
+    await within(main()).findByText(/Das ist jetzt nicht mehr möglich/);
+
+    window.history.back();
+    await heading("Übersicht");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const row = main().querySelector('details a[href$="/rotavirus"]')!;
+    expect(collapsed(row)).toBe(true);
+    expect(y).toBe(250);
+  });
+
+  it("gibt es den Link mehrmals, zählt der nächste", async () => {
+    // Nach Krankheit sortiert steht jede Sechsfach-Impfung unter jeder davon.
+    await (
+      await openRepository()
+    ).saveSettings({ ...DEFAULT_SETTINGS, listSort: "disease-asc" });
+    await open("#/impfungen", "Impfungen");
+    const all = () => {
+      const href = link(/Infanrix/).getAttribute("href");
+      return [...main().querySelectorAll(`a[href="${href}"]`)];
+    };
+    expect(all().length).toBeGreaterThan(2);
+    const last = all().at(-1)!;
+    scrollPage(900);
+    await userEvent.click(last);
+    await heading("Infanrix hexa");
+
+    window.history.back();
+    await heading("Impfungen");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(y).toBe(900);
   });
 
   it("gibt es den Link nicht mehr, ebenso", async () => {
