@@ -246,6 +246,10 @@ export function reaches(dose: Dose, day: ISODate): boolean {
   return laterOf(dose.from, day) <= dose.to;
 }
 
+/** Für eine Begründung mit `lastDate`; leer, wenn der Eintrag taggenau ist. */
+export const precisionOf = ({ datePrecision }: Vaccination) =>
+  datePrecision === "day" ? {} : { lastPrecision: datePrecision };
+
 /** Kann `next` mindestens diesen Abstand nach `previous` gekommen sein? */
 export function gapAfter(previous: Dose, next: Dose, min: Interval): boolean {
   return next.to >= addInterval(previous.from, min);

@@ -8,6 +8,14 @@ function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
 }
 
+/** „zu dieser Dosis“, „zu diesen Dosen“ */
+const toDoses = (n: number) =>
+  n === 1 ? "zu dieser Dosis" : "zu diesen Dosen";
+
+/** „Letzte Impfung am 01.02.2032.“, ohne Tag „Letzte Impfung 2032.“ */
+const lastVaccination = (date: string, exact: boolean) =>
+  `Letzte Impfung ${exact ? "am " : ""}${date}.`;
+
 /** „1 Impfung“, „2 Impfungen“ */
 function vaccinationCount(n: number): string {
   return `${n} ${n === 1 ? "Impfung" : "Impfungen"}`;
@@ -357,6 +365,8 @@ export const T = {
       earlierWithIllness:
         "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
       doctorAnswer: "Antwort deiner Ärztin oder deines Arztes",
+      doseAnswer: (doses: number) =>
+        `Antwort deiner Ärztin oder deines Arztes ${toDoses(doses)}`,
       stillOpen: "Noch offen",
       answeredOn: (d: string) => `Geantwortet am ${d}`,
       entered: "Eingetragene Impfungen",
@@ -380,8 +390,8 @@ export const T = {
       save: "Speichern",
       cancel: "Abbrechen",
       reason: {
-        booster: (lastDate: string, years: number) =>
-          `Letzte Impfung am ${lastDate}. Die nächste Auffrischung ist ${years} Jahre danach vorgesehen.`,
+        booster: (lastDate: string, years: number, exact = true) =>
+          `${lastVaccination(lastDate, exact)} Die nächste Auffrischung ist ${years} Jahre danach vorgesehen.`,
         afterDose: (lastDate: string, years: number) =>
           `Letzte Impfung am ${lastDate}. Die STIKO empfiehlt die nächste frühestens ${years} ${years === 1 ? "Jahr" : "Jahre"} danach.`,
         age: (age: number) =>
@@ -1093,6 +1103,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
       detail: {
         ...rec.detail,
         doctorAnswer: `Antwort der ${practice}`,
+        doseAnswer: (doses: number) =>
+          `Antwort der ${practice} ${toDoses(doses)}`,
         declinedText:
           "Du möchtest diese Impfung für dein Kind nicht. Sie ist ausgeblendet.",
         /** Seite der Sechsfach-Impfung: Überschrift, und der Satz, wenn die Karte zerfallen ist. */
@@ -1119,11 +1131,11 @@ function childTexts(audience: Exclude<Audience, "adult">) {
             // Hib ab dem 1. Geburtstag, Keuchhusten ab dem 11.
             given === 0 && total === 1
               ? "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis."
-              : `Eingetragen sind ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
+              : `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
           boosterAge: (from: number, to: number) =>
             `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
-          boosterRange: (lastDate: string) =>
-            `Letzte Impfung am ${lastDate}. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.`,
+          boosterRange: (lastDate: string, exact = true) =>
+            `${lastVaccination(lastDate, exact)} Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.`,
           rotavirus:
             "Die 1. Dosis ist ab 6 Wochen möglich und soll bis zum Alter von 12 Wochen gegeben werden.",
           rsvAntibody:

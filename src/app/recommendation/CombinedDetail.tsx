@@ -54,50 +54,55 @@ export function CombinedDetail() {
         (c) => c.kind === "combined",
       )
     : undefined;
+  const parts = card?.parts ?? [];
+  const all = COMBINED_IDS.flatMap(
+    (id) =>
+      recommendations.find(
+        (r) => r.id === id && r.status !== "not_applicable",
+      ) ?? [],
+  );
+  const status = card && statusText(leading(card), "day");
 
-  if (!card) {
-    const separate = COMBINED_IDS.flatMap(
-      (id) =>
-        recommendations.find(
-          (r) => r.id === id && r.status !== "not_applicable",
-        ) ?? [],
-    );
-    return (
-      <div className="flex flex-col gap-4">
-        <BackLink href="/">{T.nav.overview}</BackLink>
-        <h1 className="text-2xl font-semibold">{T.rec.combined.six}</h1>
-        <p>{D.partsSeparate}</p>
-        <PartLinks recs={separate} />
-      </div>
-    );
-  }
-
-  const { parts } = card;
-  const status = statusText(leading(card), "day");
   return (
     <div className="flex flex-col gap-4">
       <BackLink href="/">{T.nav.overview}</BackLink>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{cardName(card)}</h1>
+        <h1 className="text-2xl font-semibold">
+          {card ? cardName(card) : T.rec.combined.six}
+        </h1>
         {status && <p className="text-muted-foreground">{status}</p>}
       </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">{D.why}</h2>
-        <ReasonSentence recs={parts} />
-        <Notes recs={parts} />
-      </section>
+      {card && (
+        <>
+          <section className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold">{D.why}</h2>
+            <ReasonSentence recs={parts} />
+            <Notes recs={parts} />
+          </section>
+          <SourceSection recs={parts} />
+        </>
+      )}
 
-      <SourceSection recs={parts} />
-      <PracticeAnswer recs={parts} run={run} />
-      <EnteredSection recs={parts} />
+      {/* Mit und ohne Karte dieselbe Stelle: Die Antwort kann die Karte
+          zerfallen lassen, der angetippte Knopf behält so den Fokus. */}
+      <PracticeAnswer recs={parts} among={all} run={run} />
 
-      <section className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{D.parts}</h2>
-        <PartLinks recs={parts} />
-      </section>
-
-      <DecisionSection recs={parts} run={run} />
+      {card ? (
+        <>
+          <EnteredSection recs={parts} />
+          <section className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold">{D.parts}</h2>
+            <PartLinks recs={parts} />
+          </section>
+          <DecisionSection recs={parts} run={run} />
+        </>
+      ) : (
+        <>
+          <p>{D.partsSeparate}</p>
+          <PartLinks recs={all} />
+        </>
+      )}
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );

@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/core/dates";
-import type { Recommendation, RecStatus, SourceRef } from "@/core/rules/types";
+import type { Recommendation, SourceRef } from "@/core/rules/types";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { vaccinationName } from "../format";
 import { sortByDate } from "../list/grouping";
 import { usePersonTexts } from "../usePersonTexts";
+import { canHide } from "./canHide";
 import { NotNeededForm } from "./NotNeededForm";
 import { perPart } from "./perPart";
 
@@ -70,9 +71,6 @@ export function EnteredSection({ recs }: { recs: Recommendation[] }) {
   );
 }
 
-/** Ausblenden nur, wenn etwas ansteht: nicht bei grünen und grauen Einträgen. */
-const CAN_HIDE: readonly RecStatus[] = ["overdue", "due", "soon", "discuss"];
-
 /** „Möchte ich nicht“ und „Nicht nötig“ für alle `recs` gemeinsam. */
 export function DecisionSection({
   recs,
@@ -98,8 +96,7 @@ export function DecisionSection({
     },
     (text) => text,
   );
-  const canHide = recs.every((rec) => CAN_HIDE.includes(rec.status));
-  if (hidden.length === 0 && !canHide) return null;
+  if (hidden.length === 0 && !recs.every(canHide)) return null;
 
   return (
     <section className="flex flex-col gap-2">

@@ -1,4 +1,5 @@
 import type {
+  DatePrecision,
   Decision,
   DiseaseId,
   ISODate,
@@ -61,8 +62,21 @@ export type ExpiredCause =
 /** Warum eine jährliche Impfung für dieses Kind empfohlen ist. */
 export type SeasonCause = "job" | "animals" | "doctor";
 
+/**
+ * Genauigkeit des Eintrags, von dem `lastDate` stammt. Steht sie da, ist
+ * `lastDate` nur ein möglicher Tag, den niemand eingetragen hat. Sie fehlt bei
+ * taggenauen Einträgen und bei Regeln für Erwachsene.
+ */
+interface LastPrecision {
+  lastPrecision?: Exclude<DatePrecision, "day">;
+}
+
 export type Reason =
-  | { kind: "booster"; lastDate: ISODate; intervalYears: number }
+  | ({
+      kind: "booster";
+      lastDate: ISODate;
+      intervalYears: number;
+    } & LastPrecision)
   // Termin frühestens so viele Jahre nach einer früheren Dosis (Pneumokokken)
   | { kind: "after_dose"; lastDate: ISODate; intervalYears: number }
   | { kind: "age"; age: number }
@@ -101,7 +115,7 @@ export type Reason =
       preterm: boolean;
     }
   | { kind: "booster_age"; from: number; to: number }
-  | { kind: "booster_range"; lastDate: ISODate }
+  | ({ kind: "booster_range"; lastDate: ISODate } & LastPrecision)
   | { kind: "polio_booster" }
   | { kind: "acwy" }
   | { kind: "hpv"; adult: boolean }

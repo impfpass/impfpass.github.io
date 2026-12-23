@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
-import { AppDataProvider } from "@/app/data/AppData";
+import { AppDataProvider, type AppData } from "@/app/data/AppData";
 import { DEFAULT_ANSWERS, type PersonAnswers } from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import { openRepository } from "@/core/storage/repository";
@@ -651,7 +651,7 @@ describe("Kind, geboren am 14.01.2027", () => {
       "td",
       "2028-06-01",
       { shots: [["2028-03-14", HEXA]] },
-      `Eingetragen sind 1 von 3 Impfungen ${CATCH_UP}`,
+      `Eingetragen ist 1 von 3 Impfungen ${CATCH_UP}`,
     ],
     ["Hib ab dem 1. Geburtstag", "hib", "2028-02-01", {}, ONE_IS_ENOUGH],
     ["Keuchhusten ab 11", "pertussis", "2038-02-01", {}, ONE_IS_ENOUGH],
@@ -681,6 +681,55 @@ describe("Kind, geboren am 14.01.2027", () => {
         ],
       },
       "Letzte Impfung am 01.10.2032. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.",
+    ],
+    // Gerechnet wird ab einem möglichen Tag, den hat aber niemand eingetragen.
+    [
+      "Auffrischung, der Abschluss nur mit Monat",
+      "td",
+      "2037-11-01",
+      {
+        shots: [
+          ["2032-02-01", "boostrix"],
+          ["2032-03-10", "boostrix"],
+          ["2032-10-01", "boostrix", "month"],
+        ],
+      },
+      "Letzte Impfung 10/2032. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.",
+    ],
+    [
+      "Auffrischung, der Abschluss nur mit Jahr",
+      "pertussis",
+      "2042-09-01",
+      { shots: [["2038-01-01", "boostrix", "year"]] },
+      "Letzte Impfung 2038. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.",
+    ],
+    [
+      "nach der 2. Auffrischung, genau",
+      "td",
+      "2041-01-20",
+      { shots: [...FULL_SERIES, ["2036-02-01", "boostrix"]] },
+      "Letzte Impfung am 01.02.2036. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.",
+    ],
+    [
+      "nach der 2. Auffrischung, nur mit Jahr",
+      "td",
+      "2041-01-20",
+      { shots: [...FULL_SERIES, ["2036-01-01", "boostrix", "year"]] },
+      "Letzte Impfung 2036. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.",
+    ],
+    [
+      "FSME-Auffrischung, nur mit Monat",
+      "tbe",
+      "2033-01-10",
+      {
+        ...answers({ fsme: "yes" }),
+        shots: [
+          ["2031-03-01", "fsme-immun"],
+          ["2031-04-01", "fsme-immun"],
+          ["2031-09-01", "fsme-immun", "month"],
+        ],
+      },
+      "Letzte Impfung 09/2031. Die nächste Auffrischung ist 3 Jahre danach vorgesehen.",
     ],
     [
       "Meningokokken ACWY",
@@ -1231,6 +1280,105 @@ describe("Kind, geboren am 14.01.2027", () => {
       expect(why()).toEqual([COMPLETE]);
     });
 
+    it("dasselbe, wenn wegen einer Erkrankung noch etwas zu besprechen ist", async () => {
+      await openChild("hepatitis_b", "2026-02-01", {
+        person: { ...ill.person, birthDate: "2020-01-10" },
+        shots: [
+          ["2020-03-12", HEXA],
+          ["2020-04-12", HEXA],
+          ["2020-05-12", HEXA],
+          ["2020-12-14", HEXA],
+        ],
+      });
+      expect(why()).toEqual([
+        COMPLETE,
+        expect.stringMatching(/^Die STIKO empfiehlt sie früher/),
+      ]);
+    });
+
+    describe("vielleicht eine Frühgeburt", () => {
+      const PRETERM = /Kam dein Kind vor der vollendeten 37/;
+      const early = (...dates: string[]): Child["shots"] =>
+        dates.map((date) => [date, "prevenar-20"]);
+
+      it("fehlt bei einer vollständigen Serie", async () => {
+        const { data } = await openChild("pneumococcal", "2027-12-20", {
+          shots: early("2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"),
+        });
+        const rec = data().recommendations.find((r) => r.id === "pneumococcal");
+        expect(rec).toMatchObject({
+          status: "protected",
+          notes: [{ kind: "not_counted" }, { kind: "maybe_preterm" }],
+        });
+        expect(why()).toEqual([COMPLETE]);
+      });
+
+      it("fehlt auch, wenn danach wegen einer Erkrankung etwas zu besprechen ist", async () => {
+        const { data } = await openChild("hepatitis_b", "2027-12-20", {
+          ...ill,
+          shots: [
+            ["2027-03-14", HEXA],
+            ["2027-04-14", HEXA],
+            ["2027-05-14", HEXA],
+            ["2027-12-14", HEXA],
+          ],
+        });
+        const rec = data().recommendations.find((r) => r.id === "hepatitis_b");
+        expect(rec).toMatchObject({
+          status: "discuss",
+          notes: [{ kind: "not_counted" }, { kind: "maybe_preterm" }],
+        });
+        expect(why()).toEqual([
+          COMPLETE,
+          expect.stringMatching(/^Die STIKO empfiehlt sie früher/),
+        ]);
+      });
+
+      it("bleibt, wenn die Serie sonst nicht mehr abgeschlossen wird", async () => {
+        await openChild("pneumococcal", "2029-02-01", {
+          shots: early("2027-03-14", "2027-04-14", "2027-12-14"),
+        });
+        expect(why()).toEqual([
+          "Eingetragen sind 3 Dosen. Allen Kindern empfiehlt die STIKO die Impfung nur bis zum 2. Geburtstag.",
+          expect.stringMatching(PRETERM),
+        ]);
+      });
+    });
+
+    it.each(["declined", "not_needed"] as const)(
+      "ausgeblendet (%s) steht nichts über den nächsten Termin",
+      async (kind) => {
+        const child: Child = { shots: [["2027-03-01", HEXA, "month"]] };
+        const first = await openChild("td", "2027-06-20", child);
+        expect(why()).toContain(IMPRECISE);
+        first.unmount();
+        await openChild("td", "2027-06-20", {
+          ...child,
+          decisions: [{ recommendationId: "td", kind }],
+        });
+        expect(why()).toHaveLength(1);
+      },
+    );
+
+    it("vor dem 12. Geburtstag zum Besprechen: nichts über die frühere Dosis gegen Meningokokken", async () => {
+      const child: Child = { ...ill, shots: [["2030-01-14", "nimenrix"]] };
+      const EARLIER = /vor dem 12\. Geburtstag ersetzt diese nicht/;
+      const first = await openChild("meningococcal_acwy", "2039-01-13", child);
+      expect(screen.queryByText(EARLIER)).toBeNull();
+      expect(button("Praxis empfiehlt sie")).toBeTruthy();
+      first.unmount();
+      const hidden = await openChild("meningococcal_acwy", "2039-01-13", {
+        ...child,
+        decisions: [
+          { recommendationId: "meningococcal_acwy", kind: "declined" },
+        ],
+      });
+      expect(screen.queryByText(EARLIER)).toBeNull();
+      hidden.unmount();
+      await openChild("meningococcal_acwy", "2039-01-14", child);
+      expect(screen.getByText(EARLIER)).toBeTruthy();
+    });
+
     it("mit einer kommenden Auffrischung bleibt der Hinweis auf das ungenaue Datum", async () => {
       await openChild("td", "2028-02-01", {
         shots: [
@@ -1313,6 +1461,87 @@ describe("Kind, geboren am 14.01.2027", () => {
     expect(data().decisions[0]).toMatchObject({
       recommendationId: "rsv_antibody",
       kind: "not_needed",
+    });
+  });
+
+  describe("RSV-Schutz eines Babys, geboren am 10.05.2027", () => {
+    const MOTHER = /^Wurde die Mutter in dieser Schwangerschaft/;
+    const INFECTION = /^Hatte dein Kind schon eine nachgewiesene RSV-Infektion/;
+    const may = { person: { birthDate: "2027-05-10" } };
+    const shown = () => ({
+      buttons: ["Möchte ich nicht", "Nicht nötig"].map((n) => !!button(n)),
+      notes: [MOTHER, INFECTION].map((text) => !!screen.queryByText(text)),
+    });
+    const ALL = { buttons: [true, true], notes: [true, true] };
+    const NONE = { buttons: [false, false], notes: [false, false] };
+    const status = (data: () => AppData) =>
+      data().recommendations.find((r) => r.id === "rsv_antibody")!.status;
+    const reopen = (today: string) =>
+      renderWithData(<RecommendationDetail id="rsv_antibody" />, "/", {
+        today,
+      });
+
+    it.each([
+      ["2027-06-10", "future", ALL],
+      ["2027-08-03", "future", ALL],
+      ["2027-08-04", "soon", ALL],
+      ["2027-09-01", "due", ALL],
+      ["2027-10-05", "overdue", ALL],
+      ["2028-03-31", "overdue", ALL],
+      ["2028-04-01", "expired", NONE],
+    ])(
+      "am %s (%s) nennt der Hinweis nur Knöpfe, die da sind",
+      async (today, expected, what) => {
+        const { data } = await openChild("rsv_antibody", today, may);
+        expect(status(data)).toBe(expected);
+        expect(shown()).toEqual(what);
+      },
+    );
+
+    it("„Nicht nötig“ im Juni gilt auch in der Saison, „Wieder anzeigen“ holt ihn zurück", async () => {
+      const june = await openChild("rsv_antibody", "2027-06-10", may);
+      await userEvent.click(button("Nicht nötig")!);
+      await userEvent.click(
+        screen.getByLabelText("Mutter in der Schwangerschaft geimpft"),
+      );
+      await userEvent.click(button("Speichern")!);
+      const TEXT = "Nicht nötig: Mutter in der Schwangerschaft geimpft";
+      expect(await screen.findByText(TEXT)).toBeTruthy();
+      expect(status(june.data)).toBe("not_needed");
+      expect(shown()).toEqual(NONE);
+      june.unmount();
+
+      const october = await reopen("2027-10-05");
+      expect(status(october.data)).toBe("not_needed");
+      expect(screen.getByText(TEXT)).toBeTruthy();
+      expect(shown()).toEqual(NONE);
+      await userEvent.click(button("Wieder anzeigen")!);
+      await waitFor(() => expect(status(october.data)).toBe("overdue"));
+      expect(shown()).toEqual(ALL);
+    });
+
+    it("„Möchte ich nicht“ im Juni gilt auch in der Saison", async () => {
+      const june = await openChild("rsv_antibody", "2027-06-10", may);
+      await userEvent.click(button("Möchte ich nicht")!);
+      await waitFor(() => expect(status(june.data)).toBe("declined"));
+      expect(shown()).toEqual(NONE);
+      await userEvent.click(button("Wieder anzeigen")!);
+      await waitFor(() => expect(status(june.data)).toBe("future"));
+      expect(shown()).toEqual(ALL);
+      await userEvent.click(button("Möchte ich nicht")!);
+      await waitFor(() => expect(status(june.data)).toBe("declined"));
+      june.unmount();
+      const october = await reopen("2027-10-05");
+      expect(status(october.data)).toBe("declined");
+      expect(shown()).toEqual(NONE);
+    });
+
+    it("andere Impfungen lassen sich vor ihrer Zeit weiter nicht ausblenden", async () => {
+      const { data } = await openChild("mmr", "2027-06-10", may);
+      expect(data().recommendations.find((r) => r.id === "mmr")!.status).toBe(
+        "future",
+      );
+      expect(shown().buttons).toEqual([false, false]);
     });
   });
 

@@ -71,9 +71,16 @@ function DoseAnswer({
  */
 export function PracticeAnswer({
   recs,
+  among = recs,
   run,
 }: {
+  /** Was die Seite gerade zeigt; leer, wenn die Karte zerfallen ist. */
   recs: Recommendation[];
+  /**
+   * Was sie zeigen kann. Mit der Antwort kann ein Bestandteil aus der Karte
+   * fallen; auf dieser Seite bleibt sie trotzdem stehen und lässt sich ändern.
+   */
+  among?: Recommendation[];
   run: (fn: () => Promise<unknown>) => void;
 }) {
   const { vaccinations, actions } = useAppData();
@@ -84,18 +91,18 @@ export function PracticeAnswer({
   // könnten sich nicht mehr korrigieren.
   const [touched, setTouched] = useState<Record<string, string>>({});
 
-  const doseOf = (rec: Recommendation): Vaccination | undefined => {
-    const id = askedDose(rec) ?? touched[rec.id];
-    return (
-      vaccinations.find((v) => v.id === id) ??
+  const byId = (id: string | null | undefined) =>
+    vaccinations.find((v) => v.id === id);
+  const shown = among.filter(
+    (rec) => recs.includes(rec) || byId(touched[rec.id]),
+  );
+  const targets = shown.flatMap((rec): Target[] => {
+    const dose =
+      byId(askedDose(rec) ?? touched[rec.id]) ??
       sortByDate(
         vaccinations.filter((v) => v.practice?.[rec.id]),
         "desc",
-      ).at(0)
-    );
-  };
-  const targets = recs.flatMap((rec): Target[] => {
-    const dose = doseOf(rec);
+      ).at(0);
     return dose
       ? [{ rec, dose, answer: dose.practice?.[rec.id] ?? "open" }]
       : [];
@@ -118,10 +125,13 @@ export function PracticeAnswer({
 
   // Fast immer eine Gruppe; verschiedene Antworten stehen getrennt.
   const answers = [...new Set(targets.map((t) => t.answer))];
+  const doseCount = new Set(targets.map((t) => t.dose.id)).size;
+  // Ohne Karte sagt die Überschrift der Seite nicht, wofür die Antwort gilt.
+  const named = recs.length > 0 ? shown : among;
   return (
     <section className="flex flex-col gap-2">
       <h2 id={titleId} className="text-lg font-semibold">
-        {P.rec.detail.doctorAnswer}
+        {P.rec.detail.doseAnswer(doseCount)}
       </h2>
       {answers.map((answer, i) => {
         const group = targets.filter((t) => t.answer === answer);
@@ -131,7 +141,7 @@ export function PracticeAnswer({
             key={i}
             titleId={titleId}
             doses={perPart(
-              recs,
+              named,
               (rec) => group.filter((t) => t.rec === rec).map((t) => t.dose),
               (dose) => dose.id,
             )}

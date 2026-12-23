@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { AppDataProvider } from "@/app/data/AppData";
-import type { Vaccination } from "@/core/model";
+import { DEFAULT_ANSWERS, type Vaccination } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import { renderWithData, seedChild } from "@/test/helpers";
 import type { shot } from "@/test/rules";
@@ -30,7 +30,9 @@ async function show(
   return renderWithData(<RecommendationDetail id={id} />, "/", { today });
 }
 const heading = (practice = "Kinderarztpraxis") =>
-  screen.queryByRole("heading", { name: `Antwort der ${practice}` });
+  screen.queryByRole("heading", {
+    name: `Antwort der ${practice} zu dieser Dosis`,
+  });
 const pressed = (name = /^Antwort de/) =>
   within(screen.getByRole("group", { name }))
     .getAllByRole("button")
@@ -49,7 +51,7 @@ it("Antwort der Praxis: zeigt die gewählte Antwort, „Noch offen“ nimmt sie 
   // Zu welcher Dosis die Frage gehört.
   expect(
     screen.getByRole("group", {
-      name: "Antwort der Kinderarztpraxis Infanrix hexa, 14.07.2027",
+      name: "Antwort der Kinderarztpraxis zu dieser Dosis Infanrix hexa, 14.07.2027",
     }),
   ).toBeTruthy();
 
@@ -133,7 +135,7 @@ it("mit 18 lässt sich eine gespeicherte Antwort ändern, und bis man die Seite 
   expect(heading("Kinderarztpraxis")).toBeNull();
   expect(
     screen.getByRole("heading", {
-      name: "Antwort deiner Ärztin oder deines Arztes",
+      name: "Antwort deiner Ärztin oder deines Arztes zu dieser Dosis",
     }),
   ).toBeTruthy();
   expect(pressed()).toEqual([ANOTHER]);
@@ -144,6 +146,47 @@ it("mit 18 lässt sich eine gespeicherte Antwort ändern, und bis man die Seite 
   ).toBeUndefined();
   await press(ANOTHER);
   await waitFor(() => expect(pressed()).toEqual([ANOTHER]));
+});
+
+describe("daneben die Antwort zur Empfehlung, bei einer chronischen Erkrankung", () => {
+  const ILL = { ...DEFAULT_ANSWERS, chronicIllness: true };
+  const answers = () =>
+    screen
+      .getAllByRole("heading", { name: /^Antwort/ })
+      .map((h) => h.textContent);
+
+  it("kommt nach der Antwort zur Dosis dazu, darunter; der Fokus bleibt auf dem angetippten Knopf", async () => {
+    await seedChild({ person: { answers: ILL }, shots: UNCLEAR });
+    await renderWithData(<RecommendationDetail id="hepatitis_b" />, "/", {
+      today: "2027-08-20",
+    });
+    expect(answers()).toEqual(["Antwort der Kinderarztpraxis zu dieser Dosis"]);
+    await press(COMPLETE);
+    await waitFor(() =>
+      expect(answers()).toEqual([
+        "Antwort der Kinderarztpraxis zu dieser Dosis",
+        "Antwort der Kinderarztpraxis",
+      ]),
+    );
+    expect(pressed(/zu dieser Dosis/)).toEqual([COMPLETE]);
+    expect(pressed(/^Antwort der Kinderarztpraxis$/)).toEqual([OPEN]);
+    expect(document.activeElement?.textContent).toBe(COMPLETE);
+  });
+
+  it("mit 18 ebenso", async () => {
+    await seedChild({
+      person: { answers: ILL },
+      shots: UNCLEAR,
+      details: { v3: { practice: { hepatitis_b: "complete" } } },
+    });
+    await renderWithData(<RecommendationDetail id="hepatitis_b" />, "/", {
+      today: "2045-02-01",
+    });
+    expect(answers()).toEqual([
+      "Antwort deiner Ärztin oder deines Arztes zu dieser Dosis",
+      "Antwort deiner Ärztin oder deines Arztes",
+    ]);
+  });
 });
 
 it("Erwachsene ohne Antwort sehen den Abschnitt nicht", async () => {

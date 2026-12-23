@@ -1,7 +1,8 @@
 import { formatDate } from "@/core/dates";
 import { enteredDoses } from "@/core/rules/enteredDoses";
-import type { Note, Recommendation, RecStatus } from "@/core/rules/types";
+import type { Note, Recommendation } from "@/core/rules/types";
 import type { PersonTexts } from "@/texts";
+import { canHide } from "./canHide";
 
 /**
  * Die Begründung einer Empfehlung, ein Eintrag je Absatz. `targetGroup` ist die
@@ -14,12 +15,17 @@ export function reasonTexts(
 ): string[] {
   const R = P.rec.detail.reason;
   const r = rec.reason;
-  const day = (d: string) => formatDate(d, "day");
   switch (r.kind) {
     case "booster":
-      return [R.booster(day(r.lastDate), r.intervalYears)];
+      return [
+        R.booster(
+          formatDate(r.lastDate, r.lastPrecision ?? "day"),
+          r.intervalYears,
+          r.lastPrecision === undefined,
+        ),
+      ];
     case "after_dose":
-      return [R.afterDose(day(r.lastDate), r.intervalYears)];
+      return [R.afterDose(formatDate(r.lastDate, "day"), r.intervalYears)];
     case "age":
       return [R.age(r.age)];
     case "with_td":
@@ -58,7 +64,12 @@ export function reasonTexts(
     case "booster_age":
       return [R.boosterAge(r.from, r.to)];
     case "booster_range":
-      return [R.boosterRange(day(r.lastDate))];
+      return [
+        R.boosterRange(
+          formatDate(r.lastDate, r.lastPrecision ?? "day"),
+          r.lastPrecision === undefined,
+        ),
+      ];
     case "polio_booster":
       return [R.polioBooster];
     case "acwy":
@@ -76,31 +87,33 @@ export function reasonTexts(
   }
 }
 
-/** Keine Dosis steht aus. */
-const NOTHING_OPEN: readonly RecStatus[] = [
-  "protected",
-  "expired",
-  "declined",
-  "not_needed",
-];
+/** Auch bei einer Karte zum Besprechen kann die Serie vollständig sein. */
+const isComplete = ({ status, reason }: Recommendation) =>
+  status === "protected" ||
+  (reason.kind === "discuss" &&
+    reason.topic !== "unclear" &&
+    reason.complete === true);
 
 /** Die Hinweise der Regel, die zum Stand der Empfehlung passen. */
-export function shownNotes({
-  notes = [],
-  status,
-  dueDate,
-  reason,
-}: Recommendation): Note[] {
+export function shownNotes(rec: Recommendation): Note[] {
+  const { notes = [], status, dueDate, reason } = rec;
+  const hidden = status === "declined" || status === "not_needed";
   return notes.filter((note) => {
     switch (note.kind) {
       case "not_counted":
-        return !NOTHING_OPEN.includes(status);
+        return !hidden && status !== "expired" && !isComplete(rec);
+      case "maybe_preterm":
+        return !isComplete(rec);
       case "imprecise":
         // Der Satz spricht vom nächsten Termin.
-        return dueDate !== null;
+        return dueDate !== null && !hidden;
+      case "acwy_earlier":
+        // „Diese“ meint die Impfung ab 12, eine Karte davor eine frühere.
+        return reason.kind !== "discuss";
       case "mother_vaccinated":
       case "rsv_infection":
-        return reason.kind !== "expired";
+        // Der erste nennt den Knopf „Nicht nötig“.
+        return canHide(rec);
       default:
         return true;
     }

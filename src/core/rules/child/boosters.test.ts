@@ -131,6 +131,76 @@ describe("tdBoosters mit ungenauem Datum (Entwurf, „Ungenaues Datum“)", () =
   });
 });
 
+describe("Genauigkeit des Eintrags hinter lastDate", () => {
+  const SERIES = ["2033-09-01", "2033-10-01", "2034-05-01"];
+
+  it.each<
+    [series: string[], boosters: string[], today: ISODate, reason: object]
+  >([
+    // Geplant wird vom möglichen Tag, eingetragen ist nur „2039“.
+    [
+      SERIES,
+      ["2039"],
+      "2040-01-01",
+      {
+        kind: "booster_range",
+        lastDate: "2039-05-01",
+        lastPrecision: "year",
+      },
+    ],
+    [
+      PRIMARY,
+      ["2036"],
+      "2037-01-20",
+      {
+        kind: "booster",
+        lastDate: "2036-01-14",
+        intervalYears: 10,
+        lastPrecision: "year",
+      },
+    ],
+    // „2038“ zählt nicht, gerechnet wird trotzdem ab diesem Eintrag.
+    [
+      SERIES,
+      ["2038"],
+      "2040-01-01",
+      { kind: "booster_range", lastDate: "2038-01-01", lastPrecision: "year" },
+    ],
+    // Die letzte Dosis ist genau, die davor nicht.
+    [
+      PRIMARY,
+      ["2034", "2036-02-01"],
+      "2037-01-20",
+      { kind: "booster", lastDate: "2036-02-01", intervalYears: 10 },
+    ],
+    [
+      SERIES,
+      [],
+      "2035-01-01",
+      { kind: "booster_range", lastDate: "2034-05-01" },
+    ],
+  ])(
+    "Tetanus/Diphtherie: %j und %j, heute %s → %j",
+    (series, boosters, today, reason) => {
+      expect(tdBoosters(...setup(series, boosters, today)).reason).toEqual(
+        reason,
+      );
+    },
+  );
+
+  it("Polio: der Abschluss ist nur mit Jahr eingetragen", () => {
+    const closing = { index: 2, from: "2034-06-10", to: "2034-12-31" };
+    const series = ["2033-09-01", "2033-12-10", "2034"];
+    expect(
+      polioBooster(...setup(series, [], "2035-01-01", closing)).reason,
+    ).toEqual({
+      kind: "booster_range",
+      lastDate: "2034-06-10",
+      lastPrecision: "year",
+    });
+  });
+});
+
 describe("polioBooster mit ungenauem Datum (S. 18)", () => {
   it.each<[series: string[], boosters: string[], due: ISODate | null]>([
     [PRIMARY, ["2030"], "2036-01-14"],

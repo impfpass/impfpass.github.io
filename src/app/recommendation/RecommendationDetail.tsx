@@ -130,8 +130,8 @@ export function RecommendationDetail({ id }: { id: string }) {
       </section>
 
       <SourceSection recs={[rec]} />
-      {doctorChoice && <DoctorAnswer rec={rec} decision={decision} run={run} />}
       <PracticeAnswer recs={[rec]} run={run} />
+      {doctorChoice && <DoctorAnswer rec={rec} decision={decision} run={run} />}
       <EnteredSection recs={[rec]} />
       <DecisionSection recs={[rec]} run={run} />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}

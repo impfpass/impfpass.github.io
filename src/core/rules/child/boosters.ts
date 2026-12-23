@@ -2,7 +2,7 @@ import { addYears } from "../../dates";
 import type { ISODate } from "../../model";
 import { eb4 } from "../recommendations/eb4";
 import type { Reason, RuleContext, RuleResult, SourceRef } from "../types";
-import type { Dose } from "./doses";
+import { precisionOf, type Dose } from "./doses";
 import { primarySource } from "./series";
 import { childStatus, complete, laterOf, overdueAfter } from "./status";
 
@@ -74,8 +74,13 @@ export function tdBoosterCount(
 }
 
 /** Geplant wird ab der letzten eingetragenen Dosis, ob sie zählt oder nicht. */
-const lastDateOf = (counted: Dose, doses: Dose[]) =>
-  laterOf(counted.from, ...doses.map((dose) => dose.from));
+function lastOf(counted: Dose, doses: Dose[]) {
+  const { from, v } = doses.reduce(
+    (a, b) => (b.from > a.from ? b : a),
+    counted,
+  );
+  return { lastDate: from, ...precisionOf(v) };
+}
 
 function booster(
   ctx: RuleContext,
@@ -106,12 +111,15 @@ function booster(
 }
 
 /** Nach spätem Abschluss 5 bis 10 Jahre nach der letzten Dosis (S. 66, S. 67). */
-function boosterInRange(ctx: RuleContext, lastDate: ISODate): RuleResult {
+function boosterInRange(
+  ctx: RuleContext,
+  last: ReturnType<typeof lastOf>,
+): RuleResult {
   return booster(
     ctx,
-    addYears(lastDate, 5),
-    addYears(lastDate, 10),
-    { kind: "booster_range", lastDate },
+    addYears(last.lastDate, 5),
+    addYears(last.lastDate, 10),
+    { kind: "booster_range", ...last },
     primarySource("older", ctx),
   );
 }
@@ -124,8 +132,9 @@ export function tdBoosters(
 ): RuleResult {
   const { birthDate } = ctx.person;
   const birthday = (age: number) => addYears(birthDate, age);
-  const { count, last } = countedBoosters(doses, closing, ctx);
-  const lastDate = lastDateOf(last, doses);
+  const { count, last: counted } = countedBoosters(doses, closing, ctx);
+  const last = lastOf(counted, doses);
+  const { lastDate } = last;
 
   if (count === 2) {
     const due = addYears(lastDate, 10);
@@ -133,11 +142,11 @@ export function tdBoosters(
       ctx,
       due,
       overdueAfter(due, birthDate),
-      { kind: "booster", lastDate, intervalYears: 10 },
+      { kind: "booster", ...last, intervalYears: 10 },
       CALENDAR,
     );
   }
-  if (!closedBefore5(closing, birthDate)) return boosterInRange(ctx, lastDate);
+  if (!closedBefore5(closing, birthDate)) return boosterInRange(ctx, last);
   if (count === 1)
     return booster(
       ctx,
@@ -185,9 +194,9 @@ export function polioBooster(
   );
   if (given) return complete(POLIO_COMPLETE);
 
-  const lastDate = lastDateOf(closing, doses);
-  if (addYears(lastDate, 10) > birthday(17))
-    return boosterInRange(ctx, lastDate);
+  const last = lastOf(closing, doses);
+  const { lastDate } = last;
+  if (addYears(lastDate, 10) > birthday(17)) return boosterInRange(ctx, last);
   return booster(
     ctx,
     laterOf(birthday(9), addYears(lastDate, 5)),

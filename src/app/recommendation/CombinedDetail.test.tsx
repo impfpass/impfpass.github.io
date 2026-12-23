@@ -34,6 +34,9 @@ async function show(
     ...options,
   });
 }
+/** Öffnet die Seite noch einmal mit den gespeicherten Daten. */
+const reopen = (today: string) =>
+  renderWithData(<CombinedDetail />, "/empfehlungen/sechsfach", { today });
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const section = (name: string) =>
   screen.getByRole("heading", { name }).closest("section")!;
@@ -221,7 +224,7 @@ describe("Antwort der Praxis", () => {
     expect(texts("Warum", "p")).toEqual([
       "Zwischen den letzten beiden Dosen lagen weniger als 6 Monate. Damit der Schutz lange hält, sollen es mindestens 6 sein. Ob noch eine Dosis nötig ist, entscheidet die Kinderarztpraxis.",
     ]);
-    expect(texts("Antwort der Kinderarztpraxis", "p")).toEqual([
+    expect(texts("Antwort der Kinderarztpraxis zu dieser Dosis", "p")).toEqual([
       "Infanrix hexa, 14.07.2027",
     ]);
     expect(pressed()).toEqual(["Noch offen"]);
@@ -248,7 +251,7 @@ describe("Antwort der Praxis", () => {
         ["2027-07-15", "engerix-b"],
       ],
     });
-    expect(texts("Antwort der Kinderarztpraxis", "p")).toEqual([
+    expect(texts("Antwort der Kinderarztpraxis zu diesen Dosen", "p")).toEqual([
       "Tetanus, Diphtherie, Keuchhusten, Polio, Hib: Pentavac, 14.07.2027",
       "Hepatitis B: Engerix-B, 15.07.2027",
     ]);
@@ -261,7 +264,8 @@ describe("Antwort der Praxis", () => {
         v3: { practice: { ...practice("another"), hepatitis_b: "complete" } },
       },
     });
-    expect(texts("Antwort der Kinderarztpraxis", "p")).toEqual([
+    // Zweimal dieselbe Dosis.
+    expect(texts("Antwort der Kinderarztpraxis zu dieser Dosis", "p")).toEqual([
       "Tetanus, Diphtherie, Keuchhusten, Polio, Hib: Infanrix hexa, 14.07.2027",
       "Hepatitis B: Infanrix hexa, 14.07.2027",
     ]);
@@ -281,6 +285,114 @@ describe("Antwort der Praxis", () => {
         hib: "another",
       }),
     );
+  });
+});
+
+describe("die Antwort lässt sich auf der Seite berichtigen, auch wenn die Karte zerfällt", () => {
+  const SEPARATE = "Diese Impfungen stehen in der Übersicht jetzt einzeln.";
+  const HEADING = "Antwort der Kinderarztpraxis zu dieser Dosis";
+  const pressed = () =>
+    screen
+      .queryAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.textContent);
+  // Ab 4 Jahren und 6 Monaten steht die Auffrischung an, nicht bei allen.
+  const LATE = "2031-08-20";
+
+  it("über dem Satz, mit gedrücktem Knopf und Fokus; neu geöffnet nur Satz und Links", async () => {
+    const { data, unmount } = await show(LATE, { shots: UNCLEAR });
+    expect(title()).toBe("Sechsfach-Impfung");
+    await press("Keine weitere Dosis nötig");
+    const sentence = await screen.findByText(SEPARATE);
+    expect(pressed()).toEqual(["Keine weitere Dosis nötig"]);
+    expect(document.activeElement?.textContent).toBe(
+      "Keine weitere Dosis nötig",
+    );
+    expect(texts(HEADING, "p")).toEqual(["Infanrix hexa, 14.07.2027"]);
+    expect(
+      section(HEADING).compareDocumentPosition(sentence) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    unmount();
+    const again = await reopen(LATE);
+    expect(screen.getByText(SEPARATE)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    again.unmount();
+    expect(data().vaccinations.find((v) => v.id === "v3")!.practice).toEqual(
+      Object.fromEntries(ALL.map((id) => [id, "complete"])),
+    );
+  });
+
+  it("„Noch offen“ nimmt sie zurück, die Karte ist wieder da", async () => {
+    const { data } = await show(LATE, { shots: UNCLEAR });
+    await press("Keine weitere Dosis nötig");
+    await screen.findByText(SEPARATE);
+    await press("Noch offen");
+    await waitFor(() => expect(screen.queryByText(SEPARATE)).toBeNull());
+    expect(pressed()).toEqual(["Noch offen"]);
+    expect(document.activeElement?.textContent).toBe("Noch offen");
+    expect(section("Bestandteile")).toBeTruthy();
+    expect(
+      data().vaccinations.find((v) => v.id === "v3")!.practice,
+    ).toBeUndefined();
+  });
+
+  it("galt sie nur für vier Bestandteile, stehen ihre Namen davor", async () => {
+    await show(LATE, {
+      shots: UNCLEAR,
+      details: { v3: { practice: { hib: "complete" } } },
+    });
+    // Mit Karte nennt die Überschrift der Seite, worum es geht.
+    expect(title()).toBe("Kombinationsimpfung");
+    expect(texts(HEADING, "p")).toEqual(["Infanrix hexa, 14.07.2027"]);
+    await press("Keine weitere Dosis nötig");
+    await screen.findByText(SEPARATE);
+    expect(texts(HEADING, "p")).toEqual([
+      "Tetanus, Diphtherie, Keuchhusten, Polio, Hepatitis B: Infanrix hexa, 14.07.2027",
+    ]);
+  });
+
+  it("scheidet nur einer aus der Karte aus, nimmt „Noch offen“ auch seine zurück", async () => {
+    // Mit Erkrankung ist Hepatitis B danach zu besprechen, der Rest geschützt.
+    const { data } = await show("2028-08-20", { person: ILL, shots: UNCLEAR });
+    expect(title()).toBe("Sechsfach-Impfung");
+    await press("Keine weitere Dosis nötig");
+    await waitFor(() => expect(title()).toBe("Kombinationsimpfung"));
+    expect(pressed()).toEqual(["Keine weitere Dosis nötig"]);
+    await press("Noch offen");
+    await waitFor(() => expect(title()).toBe("Sechsfach-Impfung"));
+    expect(
+      data().vaccinations.find((v) => v.id === "v3")!.practice,
+    ).toBeUndefined();
+  });
+
+  it("scheitert das Speichern, steht der Fehler auch hier", async () => {
+    let fails = false;
+    await show(
+      LATE,
+      { shots: UNCLEAR },
+      {
+        open: async () => {
+          const repo = await openRepository();
+          return {
+            ...repo,
+            updateVaccinations: (...args) =>
+              fails
+                ? Promise.reject(new Error("kaputt"))
+                : repo.updateVaccinations(...args),
+          };
+        },
+      },
+    );
+    await press("Keine weitere Dosis nötig");
+    await screen.findByText(SEPARATE);
+    fails = true;
+    await press("Noch offen");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    );
+    expect(pressed()).toEqual(["Keine weitere Dosis nötig"]);
   });
 });
 

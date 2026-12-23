@@ -118,11 +118,44 @@ it("Serie nach Kalender: nennt die Alter und die Zahl der Dosen, ohne Dosis nur 
 it("Nachholen: zählt die Impfungen der Grundimmunisierung; reicht eine und fehlt sie, steht das da", () => {
   const rest =
     "der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.";
-  expect(R.catchUp(1, 3)).toBe(`Eingetragen sind 1 von 3 Impfungen ${rest}`);
+  expect(R.catchUp(1, 3)).toBe(`Eingetragen ist 1 von 3 Impfungen ${rest}`);
+  expect(R.catchUp(2, 3)).toBe(`Eingetragen sind 2 von 3 Impfungen ${rest}`);
   expect(R.catchUp(0, 3)).toBe(`Eingetragen sind 0 von 3 Impfungen ${rest}`);
   expect(R.catchUp(0, 1)).toBe(
     "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis.",
   );
+});
+
+it("letzte Impfung: „am“ steht nur vor einem Tag", () => {
+  expect(R.booster("01.02.2036", 10)).toBe(
+    "Letzte Impfung am 01.02.2036. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.",
+  );
+  expect(R.booster("2036", 10, false)).toBe(
+    "Letzte Impfung 2036. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.",
+  );
+  expect(R.boosterRange("01.10.2032")).toBe(
+    "Letzte Impfung am 01.10.2032. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.",
+  );
+  expect(R.boosterRange("10/2032", false)).toBe(
+    "Letzte Impfung 10/2032. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.",
+  );
+});
+
+it("Antwort der Praxis zu Dosen: Überschrift in der Ein- und Mehrzahl", () => {
+  const headings = (audience: "pediatric" | "doctor" | "adult") =>
+    [1, 2].map(personTexts(audience).rec.detail.doseAnswer);
+  expect(headings("pediatric")).toEqual([
+    "Antwort der Kinderarztpraxis zu dieser Dosis",
+    "Antwort der Kinderarztpraxis zu diesen Dosen",
+  ]);
+  expect(headings("doctor")).toEqual([
+    "Antwort der Arztpraxis zu dieser Dosis",
+    "Antwort der Arztpraxis zu diesen Dosen",
+  ]);
+  expect(headings("adult")).toEqual([
+    "Antwort deiner Ärztin oder deines Arztes zu dieser Dosis",
+    "Antwort deiner Ärztin oder deines Arztes zu diesen Dosen",
+  ]);
 });
 
 it("nicht mehr vorgesehen: vor dem Grund steht die Zahl der Dosen, wenn es welche gibt", () => {

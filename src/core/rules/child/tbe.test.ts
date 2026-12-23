@@ -132,6 +132,29 @@ describe("childTbeRule (S. 11 Tab. 2, S. 22, S. 69 Tab. 12: ab 1 Jahr)", () => {
     });
   });
 
+  it("der Grund der Auffrischung nennt die Genauigkeit der letzten Dosis", () => {
+    const doses = fsmeImmun("2031-03-01", "2031-04-01");
+    const reason = (last: Vaccination) =>
+      at([...doses, last], "2033-01-10").reason;
+    expect(reason(month("2031-09"))).toEqual({
+      kind: "booster",
+      lastDate: "2031-09-01",
+      intervalYears: 3,
+      lastPrecision: "month",
+    });
+    expect(reason(year("2032"))).toEqual({
+      kind: "booster",
+      lastDate: "2032-01-01",
+      intervalYears: 3,
+      lastPrecision: "year",
+    });
+    expect(reason(shot("2031-09-01", "fsme-immun"))).toEqual({
+      kind: "booster",
+      lastDate: "2031-09-01",
+      intervalYears: 3,
+    });
+  });
+
   it("Encepur Kinder: 14 Tage bis 3 Monate, dann 9 bis 12 Monate (FI Encepur Kinder, 4.2)", () => {
     expect(at(encepur("2031-03-01"), "2031-03-15")).toEqual({
       status: "due",
