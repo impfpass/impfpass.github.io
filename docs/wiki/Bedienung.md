@@ -99,7 +99,9 @@ Manche Impfungen gehen nur bis zu einem bestimmten Alter. Steht in einer Zeile �
 Unter „In der Kinderarztpraxis besprechen“ stehen Fragen, die nur die Praxis beantworten kann. Es gibt zwei Arten:
 
 - Hat dein Kind eine chronische Erkrankung, nennt ImpfPass Impfungen, die die STIKO bei bestimmten Erkrankungen früher oder zusätzlich empfiehlt. Nach dem Gespräch tippst du auf „Praxis empfiehlt sie“ oder „Trifft nicht zu“.
-- „Mit der Kinderarztpraxis klären“ steht bei einer Impfung, wenn ImpfPass aus den Einträgen nicht ablesen kann, wie es weitergeht, etwa weil zwei Dosen zu dicht aufeinander folgten. Die Antwort trägst du mit „Keine weitere Dosis nötig“ oder „Noch eine Dosis nötig“ ein. Hast du dich vertippt, hilft „Rückgängig“. Später änderst du die Antwort auf der Seite der Impfung. Fehlen die beiden Knöpfe, steht auf der Karte, was zu tun ist.
+- „Mit der Kinderarztpraxis klären“ steht bei einer Impfung, wenn ImpfPass aus den Einträgen nicht ablesen kann, wie es weitergeht, etwa weil zwei Dosen zu dicht aufeinander folgten. Die Antwort trägst du mit „Keine weitere Dosis nötig“ oder „Noch eine Dosis nötig“ ein. Fehlen die beiden Knöpfe, steht auf der Karte, was zu tun ist.
+
+Hast du dich bei einer Antwort vertippt, hilft „Rückgängig“. Später änderst du sie auf der Seite der Impfung.
 
 Ab 15 Jahren steht in diesen Texten „Arztpraxis“ statt „Kinderarztpraxis“.
 
@@ -118,7 +120,7 @@ ImpfPass rechnet mit dem Alter, den eingetragenen Impfungen und deinen Angaben. 
 - ob in eurem Haushalt jemand lebt, für den Grippe oder COVID-19 besonders gefährlich ist
 - die Impfung gegen Hepatitis A wegen einer Arbeit, Ausbildung oder eines Praktikums in Pflege oder Kita
 
-Kennst du von einer Impfung deines Kindes nur den Monat oder das Jahr, nimmt ImpfPass im Zweifel an, dass der Abstand zur vorigen gepasst hat. Der nächste Termin ist dann ebenfalls ungefähr. Bei Erwachsenen und bei FSME gilt das nicht immer: Mehrere Einträge derselben Impfung mit demselben Jahr zählen dort meist nur als eine Dosis. Trag deshalb wenigstens den Monat ein, wenn du ihn kennst.
+Kennst du von einer Impfung deines Kindes nur den Monat oder das Jahr, nimmt ImpfPass im Zweifel an, dass der Abstand zur vorigen gepasst hat. Der nächste Termin ist dann ebenfalls ungefähr. Mehrere Einträge mit demselben Jahr zählen einzeln, bei Kindern und bei Erwachsenen. Trag deshalb jede Impfung nur einmal ein, und wenigstens mit dem Monat, wenn du ihn kennst.
 
 Über den Impfplan deines Kindes entscheidet die Kinderarztpraxis, über deinen deine Ärztin oder dein Arzt. Zeigt ImpfPass etwas anderes an, als die Praxis dir sagt, gilt die Praxis. Richtest du die App für ein Baby ein und ist etwas fällig oder überfällig, ruf bald an: Bei Rotaviren und beim RSV-Schutz ist die Zeit knapp.
 

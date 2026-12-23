@@ -101,7 +101,9 @@ Some vaccinations are only given up to a certain age. If a line says "spätesten
 "In der Kinderarztpraxis besprechen" (discuss with the paediatric practice) lists questions that only the practice can answer. There are two kinds:
 
 - If your child has a chronic illness, ImpfPass names vaccinations that STIKO recommends earlier or additionally for certain illnesses. After talking to the practice, tap "Praxis empfiehlt sie" (practice recommends it) or "Trifft nicht zu" (does not apply).
-- "Mit der Kinderarztpraxis klären" (clarify with the paediatric practice) appears on a vaccination when ImpfPass cannot tell from the entries how to continue, for example because two doses were too close together. Enter the answer with "Keine weitere Dosis nötig" (no further dose needed) or "Noch eine Dosis nötig" (one more dose needed). If you tapped the wrong one, use "Rückgängig" (undo). Later you can change the answer on the page of the vaccination. If the two buttons are missing, the card says what to do.
+- "Mit der Kinderarztpraxis klären" (clarify with the paediatric practice) appears on a vaccination when ImpfPass cannot tell from the entries how to continue, for example because two doses were too close together. Enter the answer with "Keine weitere Dosis nötig" (no further dose needed) or "Noch eine Dosis nötig" (one more dose needed). If the two buttons are missing, the card says what to do.
+
+If you tapped the wrong answer, use "Rückgängig" (undo). Later you can change it on the page of the vaccination.
 
 From the age of 15, these texts say "Arztpraxis" (doctor's practice) instead of "Kinderarztpraxis".
 
@@ -120,7 +122,7 @@ ImpfPass works with age, the vaccinations entered and your details. Some things 
 - whether someone lives in your household for whom flu or COVID-19 is particularly dangerous
 - the vaccination against hepatitis A because of a job, training or internship in care or a daycare centre
 
-If you only know the month or year of one of your child's vaccinations, ImpfPass assumes when in doubt that the interval to the previous one was right. The next date is then approximate as well. For adults and for TBE this is not always so: several entries of the same vaccination with the same year usually count as one dose only. So enter at least the month if you know it.
+If you only know the month or year of one of your child's vaccinations, ImpfPass assumes when in doubt that the interval to the previous one was right. The next date is then approximate as well. Several entries with the same year count one by one, for children and for adults. So enter each vaccination only once, and with at least the month if you know it.
 
 The paediatric practice decides about your child's vaccination plan, your doctor about yours. If ImpfPass shows something other than what the practice tells you, the practice is right. If you set the app up for a baby and something is due or overdue, call soon: time is short for rotavirus and for RSV protection.
 

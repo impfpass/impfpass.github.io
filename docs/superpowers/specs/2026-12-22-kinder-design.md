@@ -376,8 +376,9 @@ schon „Nicht nötig“ mit dem Grund „Erkrankung durchgemacht“.
   mehr, die Impfung ist nicht mehr vorgesehen.
 - Fehlt bei einer Dosis der Impfstoff: Nach der 1. Dosis gilt vorsichtig
   24 Wochen als spätester Termin. Passt die 2. bis dahin nicht mehr, ist der Fall
-  unklar, bis das Kind 32 Wochen alt ist. Zwei Dosen sind unklar, weil sie nur
-  bei Rotarix reichen. Drei sind vollständig.
+  unklar, bis das Kind 28 Wochen alt ist, denn danach ginge es auch mit RotaTeq
+  nicht mehr. Zwei zählende Dosen sind unklar, weil sie nur bei Rotarix reichen,
+  und zwar bis 32 Wochen. Drei sind vollständig.
 - Verschiedene Impfstoffe gemischt: unklar.
 
 Es zählt das Alter seit der Geburt, auch bei Frühgeborenen.
@@ -663,6 +664,7 @@ Der Hinweis zu Betriebsarzt und Kosten steht nur ab 15.
 | FSME schon eingetragen, Kind | Für dein Kind sind FSME-Impfungen eingetragen. Soll ImpfPass an die Auffrischungen erinnern? |
 | Karten zum Besprechen, Überschrift | In der Kinderarztpraxis besprechen |
 | Knöpfe dazu | Praxis empfiehlt sie · Trifft nicht zu |
+| Nach der Antwort | Gemerkt: Praxis empfiehlt sie. / Gemerkt: Trifft nicht zu. (Erwachsene: „Gemerkt: Arzt empfiehlt sie mir.“) |
 | Unklarer Fall | Mit der Kinderarztpraxis klären |
 | Knöpfe dazu | Keine weitere Dosis nötig · Noch eine Dosis nötig |
 | Nach der Antwort | Gemerkt: Keine weitere Dosis nötig. / Gemerkt: Noch eine Dosis nötig. |
@@ -735,6 +737,8 @@ den Beginn.
 | Mehrere zählen nicht | 2 eingetragene Dosen zählen nicht mit, weil der Abstand zur vorigen zu kurz war. |
 | Zu früh nach der Geburt | Eine eingetragene Dosis zählt nicht mit, weil dein Kind dafür noch zu jung war. (mehrere: „2 eingetragene Dosen zählen nicht mit, weil …“) |
 | Dosis zählt nicht, vielleicht Frühgeburt | Kam dein Kind vor der vollendeten 37. Schwangerschaftswoche zur Welt? Dann trag das bei den Angaben ein, ImpfPass rechnet dann anders. |
+| Auffrischung zu früh | Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran. |
+| Pneumokokken, Hib, Meningokokken B nachholen | Fehlende Dosen werden nur bis zum 2. Geburtstag nachgeholt. (Hib und Meningokokken B: 5. Geburtstag) |
 | MMR und Windpocken zu dicht | Zwischen dieser Impfung und der gegen Windpocken lagen weniger als 4 Wochen. Frag in der Kinderarztpraxis nach, ob eine davon wiederholt werden soll. (bei Windpocken: „und der gegen Masern“) |
 | Hepatitis B, Arbeit mit Patienten oder Blut (ab 15) | Wegen der Tätigkeit deines Kindes kann eine weitere Dosis mit Blutkontrolle nötig sein. Frag beim Betriebsarzt oder in der Arztpraxis nach. |
 | Ungenaues Datum | Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr. |
@@ -778,7 +782,7 @@ Dazu, solange das Kind unter 11 Monate alt ist und keine Dosis hat:
 
 | Impfung | Text |
 |---|---|
-| Rotaviren | Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. (Rotarix: 24 Wochen) |
+| Rotaviren | Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt nicht mehr möglich. (Rotarix: 24 Wochen) |
 | RSV-Schutz | Der Schutz ist nur für die erste RSV-Saison eines Babys vorgesehen. Ist dein Kind kurz vor deren Ende geboren, frag in der Kinderarztpraxis nach. |
 | Pneumokokken | Allen Kindern empfiehlt die STIKO die Impfung nur bis zum 2. Geburtstag. |
 | Hib | Die Impfung wird nur bis zum 5. Geburtstag nachgeholt. |
@@ -948,11 +952,9 @@ Felder und Werte dazu.
   Jugendlichen.
 - Bei ungenauem Datum nimmt die App im Zweifel an, dass ein Abstand gepasst hat.
   Die Dosis ist ja dokumentiert, nur der Tag fehlt.
-- Mehrere Einträge einer Impfung mit derselben Jahreszahl zählen bei FSME und
-  bei Erwachsenen als eine Dosis. Nur bei Hepatitis A, Hepatitis B und HPV zählt
-  auch bei Erwachsenen jeder Eintrag.
-- Bei Erwachsenen entscheidet bei Pneumokokken nur die letzte Dosis über den
-  Abstand. PPSV23 und danach PCV15 ergibt 1 Jahr statt 6.
+- Mehrere Einträge einer Impfung mit derselben Jahreszahl zählen einzeln, auch
+  bei Erwachsenen. Wer eine Dosis versehentlich doppelt nur mit dem Jahr
+  einträgt, hat dann eine zu viel.
 - RSV-Schutz und Rotaviren sind eilig. Wer die App erst nach Wochen einrichtet,
   sieht sie sofort als überfällig oder abgelaufen.
 
@@ -1008,6 +1010,13 @@ anders da oder fehlten:
   dort „geschützt“, obwohl die Praxis etwas anderes gesagt hat.
 - **Grippe und COVID-19** nennen auf der Detailseite ihren Anlass.
 - **Unklare Fälle:** Eine beantwortete Karte bleibt mit „Rückgängig“ stehen.
+  Seit den Korrekturen vor der Übernahme gilt das auch für Karten mit „Praxis
+  empfiehlt sie“ und „Trifft nicht zu“, in allen Profilen.
+- **Einträge mit derselben Jahreszahl** zählen auch bei Erwachsenen einzeln, und
+  bei Pneumokokken gilt auch bei ihnen nach PPSV23 der spätere Termin. Der
+  Entwurf hatte beides als Grenze genannt.
+- **Rotaviren ohne Impfstoff:** Nach nur einer Dosis ist mit 28 statt 32 Wochen
+  Schluss.
 - **„Spätestens“** steht in der Übersicht mit Tag. Der Monat allein verschweigt
   bis zu vier Wochen einer festen Grenze. Der Tag bleibt stehen, wenn Rotaviren
   oder der RSV-Schutz überfällig sind, denn dann ist es am eiligsten. Auch die

@@ -1,9 +1,9 @@
 # Kinder (1.4): Durchsicht vor der Übernahme
 
-Stand 23.12.2026, Zweig `kinder`. Diese Liste ist für den User: was vom
-freigegebenen Entwurf abweicht, welche Texte neu sind, was Claude beim Bauen
-festgelegt hat und welche offenen Punkte vor der Release behoben werden sollten.
-Die offenen Punkte selbst stehen in
+Stand 23.12.2026, Zweig `kinder`, nach den Korrekturen. Diese Liste ist für den
+User: was vom freigegebenen Entwurf abweicht, welche Texte neu sind, was nach
+der ersten Durchsicht behoben wurde und was Claude beim Bauen festgelegt hat.
+Die Punkte, die offen bleiben, stehen in
 [2026-12-22-kinder.md](2026-12-22-kinder.md) unter „Offen“.
 
 ## Was anders ist als im Entwurf
@@ -52,14 +52,29 @@ lassen.
 - Bei einem anderen Profil ist etwas überfällig. (zum Vorlesen, für den roten
   Punkt neben dem Namen)
 
+- Gemerkt: Praxis empfiehlt sie. / Gemerkt: Arzt empfiehlt sie mir. / Gemerkt:
+  Trifft nicht zu.
+- 2. Dosis überfällig (bei Erwachsenen, bisher stand dort „2. Dosis fällig“)
+
 Seite einer Impfung:
 
 - Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis.
 - Eine eingetragene Dosis zählt nicht mit, weil dein Kind dafür noch zu jung
   war. / 2 eingetragene Dosen zählen nicht mit, weil dein Kind dafür noch zu
   jung war.
-- Eingetragen ist 1 von 3 Impfungen … (Einzahl bei Kindern)
-- Letzte Impfung 2031. (wenn nur das Jahr bekannt ist, bei Kindern)
+- Eingetragen ist 1 von 3 Impfungen … (Einzahl)
+- Letzte Impfung 2031. (wenn nur das Jahr bekannt ist)
+- Eingetragen ist eine Impfung vom 01.03.2024. Die STIKO empfiehlt die nächste
+  frühestens 6 Jahre danach. (Pneumokokken; „von 2024“, wenn nur das Jahr
+  bekannt ist. Bisher stand dort „Letzte Impfung am …“)
+- Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin
+  ungefähr. (gab es bei Kindern schon, jetzt auch bei Erwachsenen)
+- Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die
+  nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran.
+- Fehlende Dosen werden nur bis zum 2. Geburtstag nachgeholt. (Pneumokokken; bei
+  Hib und Meningokokken B „5. Geburtstag“)
+- Die Impfung muss bis zum Alter von 32 Wochen abgeschlossen sein. Das ist jetzt
+  nicht mehr möglich. (Rotaviren; mit Rotarix „24 Wochen“)
 - Dein Kind hat den RSV-Schutz bekommen. Er wird nur einmal gegeben.
 - Der RSV-Schutz erscheint dann nicht mehr unter den Empfehlungen. Mit „Wieder
   anzeigen“ holst du ihn zurück.
@@ -87,6 +102,19 @@ Erinnerungen:
 Eintragen:
 
 - Das Datum liegt vor dem Geburtsdatum. (Fehlermeldung, für alle Profile)
+- Impfung für Erwachsene (unter „RSV“) / für Babys, zum Beispiel Beyfortus
+  (unter „RSV-Schutz (Antikörper)“), in beiden Apps
+
+Einstellungen:
+
+- Vor der vollendeten 37. Schwangerschaftswoche geboren / Für Empfehlungen ab 18
+  Jahren spielt das keine Rolle. Du kannst die Angabe ausschalten. (nur bei
+  Erwachsenen, bei denen die Angabe gespeichert ist)
+- Eine eingetragene Impfung (12.03.2020) liegt vor diesem Geburtsdatum. Prüfe
+  bitte beide Angaben.
+- 3 eingetragene Impfungen liegen vor diesem Geburtsdatum, die früheste ist vom
+  12.03.2020. Prüfe bitte alle Angaben. („von 2020“, wenn nur das Jahr bekannt
+  ist)
 
 Meldungen zu geänderten Regeln, für Erwachsene:
 
@@ -111,11 +139,11 @@ Die neuen Abschnitte des Wikis stehen in
 „Profilliste“, „Kinder“, „Was ImpfPass nicht beurteilen kann“ und „Erinnerungen
 im Kalender“, auf Englisch in [Using-ImpfPass.md](../wiki/Using-ImpfPass.md).
 
-## Offene Punkte: Vorschlag
+## Behoben nach der ersten Durchsicht
 
-Von den 51 Punkten unter „Offen“ sollten 23 vor der Release behoben werden. Sie
-zeigen etwas Falsches oder Missverständliches, verlieren eine Eingabe oder
-stören bei der Bedienung.
+Von 51 offenen Punkten sind 23 behoben. Sie zeigten etwas Falsches oder
+Missverständliches, verloren eine Eingabe oder störten bei der Bedienung. Hier
+steht, wie es vorher war:
 
 Kinder (9):
 
@@ -162,9 +190,35 @@ Bedienung (9):
 23. Nach einigen Knöpfen geht der Fokus für Tastatur und Vorleseprogramm
     verloren.
 
-Die anderen 28 würde Claude zurückstellen. Sie betreffen seltene Impfpässe,
-kleine Ungenauigkeiten in Texten oder nur den Code, und keiner davon zeigt in
-einem gewöhnlichen Impfpass einen falschen Schutz.
+Das ändert sich dadurch noch:
+
+- **Gleiche Jahreszahl (Punkt 10):** Auch gegen Masern, Mumps, Röteln,
+  Windpocken, Gürtelrose und FSME zählt bei Erwachsenen jetzt jeder Eintrag.
+  Der Fehler war derselbe. Umgekehrt zählt eine Dosis doppelt, die jemand
+  versehentlich zweimal nur mit dem Jahr eingetragen hat. Bei Hepatitis A, B und
+  HPV war das schon so.
+- **Pneumokokken (Punkt 11):** PCV20 zählt auch bei Erwachsenen, wenn am selben
+  Tag eine andere Pneumokokken-Impfung zuerst in der Liste steht. Ein älterer
+  Eintrag ohne Impfstoff zählt weiter wie PPSV23. Kam danach PCV13 oder PCV15,
+  liegt der nächste Termin deshalb jetzt später als bisher.
+- **Kalender:** Wer durch die Punkte 10 und 11 einen anderen Termin bekommt,
+  sieht nach dem Update einen neuen Eintrag für den Kalender. Den alten nennt
+  die App zum Löschen.
+- **Karten zum Besprechen (Punkt 18):** Sie bleiben nach der Antwort mit
+  „Rückgängig“ stehen, bis man die Übersicht verlässt, auch bei Erwachsenen.
+
+**Hepatitis B, noch offen:** Diesen Fehler fand die letzte Prüfung. Er ist älter
+als 1.4 und ändert Ergebnisse für Erwachsene, deshalb entscheidet der User. Ist
+von drei Dosen eine nur mit dem Geburtsjahr eingetragen und liegen die beiden
+anderen nah beieinander, steht mit 17 „geschützt“ da und mit 18 „4. Dosis
+fällig“, mit der falschen Begründung, das sei ein Schnellschema gewesen. Claude
+würde das vor der Release beheben, es ist eine Zeile und ein Test.
+
+Die anderen 28 Punkte würde Claude zurückstellen, dazu 13, die bei den
+Korrekturen aufgefallen sind. Sie betreffen seltene Impfpässe, kleine
+Ungenauigkeiten in Texten, stark vergrößerte Schrift, sehr schnelles Tippen oder
+nur den Code. Keiner davon zeigt in einem gewöhnlichen Impfpass einen falschen
+Schutz.
 
 Dazu kommen zwei Kleinigkeiten, die nur die Tests betreffen und nicht unter
 „Offen“ stehen: Nicht jeder Text aus dem Entwurf ist durch einen Test
@@ -183,8 +237,9 @@ Ungenaue Daten und Zählen:
    gilt die Serie als vollständig. Falls falsch: Die Praxis würde vielleicht noch
    eine Dosis geben.
 2. Ein ungenaues Datum gilt höchstens bis zu dem Tag, an dem der Eintrag zum
-   ersten Mal gespeichert wurde. Falls falsch: Die App fragt nach einer Dosis zu
-   viel.
+   ersten Mal gespeichert wurde. Rückt das Datum bei einer Berichtigung in einen
+   späteren Zeitraum, gilt der Tag der Berichtigung. Falls falsch: Die App fragt
+   nach einer Dosis zu viel.
 3. Nach „Noch eine Dosis nötig“ zählt nur die eingetragene Reihenfolge. Falls
    falsch: Ein Termin mehr als nötig.
 4. Altersgrenzen gelten als eingehalten, wenn sie eingehalten sein können. Falls
@@ -208,8 +263,9 @@ Einzelne Impfungen:
 10. PCV20 erledigt die Empfehlung ab dem 2. Geburtstag oder nach vollständiger
     Säuglingsserie. Stehen zwei Pneumokokken-Impfungen am selben Tag, zählt
     PCV20. Falls falsch: Eine Frage an die Praxis mehr.
-11. Bei Kindern gilt nach PPSV23 der spätere Termin (6 Jahre), bei Erwachsenen
-    bleibt es vorerst beim alten Verhalten (Punkt 11 der offenen Punkte).
+11. Nach PPSV23 gilt der spätere Termin (6 Jahre), bei Kindern und bei
+    Erwachsenen. Ein Eintrag ohne Impfstoff zählt nicht, wenn am selben Tag einer
+    mit Impfstoff steht. Falls falsch: Ein Termin um Jahre verschoben.
 12. Meningokokken ACWY weisen bei gesunden Kindern unter 12 nicht darauf hin,
     dass die Impfung bei manchen Erkrankungen früher kommt. Falls falsch: Ein
     Satz fehlt.
@@ -240,7 +296,9 @@ Antworten der Praxis:
 21. Die Antwort steht bei der letzten beantworteten Dosis, auch bei Erwachsenen,
     und „Noch offen“ nimmt sie zurück. Falls falsch: Ort der Anzeige.
 22. Eine beantwortete Karte bleibt mit „Rückgängig“ stehen, bis man die Übersicht
-    verlässt. Falls falsch: Ein Baustein der Übersicht.
+    verlässt. Das gilt für unklare Fälle und für „Praxis empfiehlt sie“ und
+    „Trifft nicht zu“, bei Kindern und Erwachsenen. Falls falsch: Ein Baustein
+    der Übersicht.
 23. Ein unklarer Fall hat nie die Knöpfe „Praxis empfiehlt sie“ und „Trifft nicht
     zu“. Falls falsch: Eine Bedingung.
 
@@ -285,3 +343,28 @@ Erinnerungen:
 39. Hepatitis B, Windpocken und HPV, die noch nicht begonnen sind, verschwinden
     mit 18 aus der Übersicht, wie es die Regeln für Erwachsene vorsehen. Falls
     falsch: Eine Empfehlung fehlt.
+
+Bei den Korrekturen:
+
+40. Die Punkte 10 und 11 stehen in den Release-Notizen, die App zeigt dazu keine
+    Meldung „Geändert: …“. Geändert hat sich die App, nicht die STIKO. Falls
+    falsch: Ein Hinweis fehlt.
+41. Kein Termin vor der Geburt: Das gilt nur für Kinder. Bei Erwachsenen hängt
+    die Kennung der Erinnerung am Termin. Falls falsch: Ein unsinniges Datum bei
+    falschem Geburtsdatum, wie bisher.
+42. Der Satz zur zu frühen Auffrischung steht nur da, wenn diese Dosis den
+    nächsten Termin wirklich verschiebt. Falls falsch: Ein Satz fehlt.
+43. „Fehlende Dosen werden nur bis zum … Geburtstag nachgeholt“ steht erst nach
+    dem 1. Geburtstag oder wenn eine Dosis überfällig ist, und nicht, wenn wegen
+    einer Erkrankung etwas anderes gelten kann. Falls falsch: Ein Satz.
+44. „2. Dosis überfällig“ steht bei Erwachsenen ohne „seit“, denn dort ist es ein
+    empfohlener Höchstabstand. Falls falsch: Wortlaut.
+45. Ein Geburtsdatum nach einer eingetragenen Impfung lässt sich trotz Hinweis
+    speichern. Falls falsch: Ein falsches Datum bleibt stehen.
+46. Rotaviren ohne Impfstoff: Es entscheiden die zählenden Dosen, nicht die
+    eingetragenen. Falls falsch: Eine Frage weniger bei sehr wenigen Babys.
+47. Was vor dem Wiederherstellen einer Sicherung eingegeben, aber noch nicht
+    gespeichert war, verwirft die App mit einer Fehlermeldung. Falls falsch: Eine
+    Eingabe noch einmal machen.
+48. Haben zwei Handys dieselbe Dosis, gilt der frühere Speichertag, der zum Datum
+    passt. Falls falsch: Reihenfolge zweier Einträge eines Tages.
