@@ -225,8 +225,11 @@ it("die Zahl der Impfungen in der Rückfrage liest die Datenbank nicht erneut", 
 });
 
 describe("Fokus nach dem Löschen", () => {
-  /** Löscht Ben; fertig ist es, wenn `finish` läuft. */
-  async function deleteBen() {
+  /**
+   * Löscht Ben; fertig ist es, wenn das Ergebnis läuft. `closing`: Der Dialog
+   * ist dann noch dabei, sich zu schließen.
+   */
+  async function deleteBen({ closing = false } = {}) {
     await seed({ persons: [testPerson(), ben] });
     let finish = () => {};
     const held = new Promise<void>((resolve) => (finish = resolve));
@@ -246,7 +249,12 @@ describe("Fokus nach dem Löschen", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Löschen" }),
     );
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    if (closing) {
+      expect(dialog.dataset.state).toBe("closed");
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    } else {
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    }
     return async () => {
       await act(async () => finish());
       await waitFor(() => expect(row("Ben")).toBeUndefined());
@@ -260,6 +268,26 @@ describe("Fokus nach dem Löschen", () => {
       expect(row("Ben").contains(document.activeElement)).toBe(true),
     );
     await finish();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("liegt er noch im Dialog, der sich gerade schließt, ebenso", async () => {
+    // Im Browser bleibt der Dialog da, bis er ausgeblendet ist. Radix liest das
+    // an einem Stil ab, der sich mit dem Element ändert; in jsdom tut er es nicht.
+    const read = window.getComputedStyle;
+    const styles = vi
+      .spyOn(window, "getComputedStyle")
+      .mockImplementation((element) => {
+        const style = read(element);
+        Object.defineProperty(style, "animationName", {
+          get: () => element.getAttribute("data-state") ?? "none",
+        });
+        return style;
+      });
+    onTestFinished(() => styles.mockRestore());
+    const finish = await deleteBen({ closing: true });
+    await finish();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(document.activeElement).toBe(heading());
   });
 
