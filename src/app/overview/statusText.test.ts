@@ -46,14 +46,14 @@ it.each<[string, Partial<Recommendation>, string]>([
     "2. Dosis fällig",
   ],
   [
-    "due follow_up mit spätestens",
+    "due follow_up mit spätestens: ein Höchstabstand, nur mit Monat",
     {
       status: "due",
       timing: "follow_up",
       dose: { number: 2, of: 3 },
       latestDate: "2027-05-01",
     },
-    "2. Dosis fällig, spätestens 01.05.2027",
+    "2. Dosis fällig, spätestens 05/2027",
   ],
   [
     "overdue follow_up ohne vergangenes spätestens",
@@ -174,6 +174,20 @@ it("im Detail mit Tag", () => {
   ).toBe("fällig ab 05.03.2027");
 });
 
+it("Folgedosis bei Erwachsenen im Detail: spätestens mit Tag", () => {
+  expect(
+    statusText(
+      rec({
+        status: "due",
+        timing: "follow_up",
+        dose: { number: 2, of: 3 },
+        latestDate: "2027-05-01",
+      }),
+      "day",
+    ),
+  ).toBe("2. Dosis fällig, spätestens 01.05.2027");
+});
+
 /** Ergebnisse von Kinderregeln haben `overdueFrom`, als Tag oder null. */
 const child = (p: Partial<Recommendation>) =>
   rec({ overdueFrom: "2027-06-14", ...p });
@@ -185,6 +199,16 @@ it.each<[string, Partial<Recommendation>, string]>([
     "Dosis fällig mit spätestem Termin",
     { status: "due", dose: dose(1), latestDate: "2027-04-08" },
     "1. Dosis fällig, spätestens 08.04.2027",
+  ],
+  [
+    "Folgedosis fällig mit spätestem Termin",
+    {
+      status: "due",
+      timing: "follow_up",
+      dose: dose(2),
+      latestDate: "2027-07-01",
+    },
+    "2. Dosis fällig, spätestens 01.07.2027",
   ],
   [
     "Dosis fällig im langen Zeitraum",

@@ -3,8 +3,11 @@ import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 
 /**
- * Statuszeile einer Empfehlung; Übersicht mit Monat, Detail mit Tag. Der letzte
- * mögliche Tag steht immer mit Tag, danach ist es zu spät.
+ * Statuszeile einer Empfehlung; Übersicht mit Monat, Detail mit Tag.
+ * „Spätestens“ steht bei Kindern und ohne Folgedosis (Meningokokken ACWY bis
+ * 25) immer mit Tag, damit niemand den ganzen Monat für frei hält. Bei
+ * Folgedosen von Erwachsenen ist es nur ein Höchstabstand, und nach einem
+ * Eintrag ohne Tag wäre der Tag erfunden; dort gilt `precision`.
  */
 export function statusText(
   r: Recommendation,
@@ -17,6 +20,8 @@ export function statusText(
   const due = date(r.dueDate);
   // Nur Ergebnisse der Kinderregeln haben `overdueFrom`, als Tag oder null.
   const child = r.overdueFrom !== undefined;
+  const latestPrecision =
+    !child && r.timing === "follow_up" ? precision : "day";
 
   switch (r.status) {
     case "overdue": {
@@ -34,7 +39,7 @@ export function statusText(
       const until = r.recommendedUntilAge
         ? S.recommendedUntil(r.recommendedUntilAge)
         : r.latestDate
-          ? S.latest(formatDate(r.latestDate, "day"))
+          ? S.latest(formatDate(r.latestDate, latestPrecision))
           : "";
       return (inSeries ? S.doseDue(n) : S.dueNow) + until;
     }

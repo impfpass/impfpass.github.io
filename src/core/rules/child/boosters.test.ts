@@ -224,7 +224,7 @@ describe("polioBooster mit ungenauem Datum (S. 18)", () => {
 });
 
 // K25 aus der Gegenprüfung: 2, 3, 4 und 11 Monate war bis 2020 der normale Plan.
-describe("„zählt nicht mit“, wenn nur noch eine Auffrischung offen ist", () => {
+describe("„zählt nicht mit“, wenn nur noch eine Auffrischung offen ist (S. 8, Tab. 1B; Plan bis Epid. Bull. 26/2020)", () => {
   const OLD_PLAN = ["2010-10-08", "2010-11-08", "2010-12-08", "2011-09-01"];
   const at = (doses: Vaccination[]) =>
     evaluate(person("2010-08-08"), doses, [], "2026-12-23", RULEBOOK, {
