@@ -76,10 +76,13 @@ export function AnswersFields(props: {
   const audience = audienceOf(birthDate, today);
   const A = personTexts(audience).answers;
   const infant = today < addYears(birthDate, 1);
+  // Erwachsene fragt niemand danach. Eine gespeicherte Angabe steht trotzdem da,
+  // sonst ließe sie sich nicht löschen.
   const showPreterm =
     infant ||
-    (audience !== "adult" &&
-      (askPreterm || value.preterm === true || pretermChanged));
+    (audience !== "adult" && askPreterm) ||
+    value.preterm === true ||
+    pretermChanged;
   const showJobs = audience !== "pediatric";
 
   const jobs: { key: keyof Job; label: string }[] = [

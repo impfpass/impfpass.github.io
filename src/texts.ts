@@ -236,6 +236,9 @@ export const T = {
     title: "Angaben für Empfehlungen",
     intro:
       "Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. Diese Angaben bleiben auf diesem Gerät, du kannst sie später in den Einstellungen ändern.",
+    preterm: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
+    pretermHelp:
+      "Für Empfehlungen ab 18 Jahren spielt das keine Rolle. Du kannst die Angabe ausschalten.",
     chronic: "Ich habe eine chronische Erkrankung",
     chronicHelp:
       "Bei manchen Impfungen empfiehlt die STIKO Menschen mit bestimmten Grunderkrankungen, früher zu impfen. Ob das für dich gilt, entscheidet deine Ärztin oder dein Arzt. ImpfPass zeigt dir dafür Karten „Mit dem Arzt besprechen“.",
@@ -1079,7 +1082,6 @@ function childTexts(audience: Exclude<Audience, "adult">) {
   return {
     answers: {
       ...answers,
-      preterm: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
       pretermHelp:
         "Frühgeborene bekommen im 1. Lebensjahr eine zusätzliche Dosis mit 3 Monaten.",
       chronic: "Mein Kind hat eine chronische Erkrankung",

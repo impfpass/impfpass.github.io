@@ -479,6 +479,37 @@ describe("Angaben zum Kind", () => {
     expect(preterm()).toBeNull();
   });
 
+  it("Erwachsene löschen eine gespeicherte Frühgeburt; danach ist die Sicherung wieder Version 1", async () => {
+    await seed({
+      persons: [testPerson({ answers: { ...DEFAULT_ANSWERS, preterm: true } })],
+    });
+    const user = userEvent.setup();
+    const { data } = await show();
+    const version = async () =>
+      createBackup(await data().actions.exportData(), new Date()).version;
+    expect(await version()).toBe(2);
+
+    await user.click(preterm()!);
+    await waitFor(() =>
+      expect(data().person?.answers).toStrictEqual(DEFAULT_ANSWERS),
+    );
+    expect(preterm()?.getAttribute("aria-checked")).toBe("false");
+    const [stored] = await (await openRepository()).getPersons();
+    expect("preterm" in stored.answers).toBe(false);
+    expect(await version()).toBe(1);
+  });
+
+  it("ohne gespeicherte Angabe steht bei Erwachsenen nichts zur Frühgeburt", async () => {
+    await seed({});
+    await show();
+    expect(
+      screen.getByRole("switch", {
+        name: "Ich habe eine chronische Erkrankung",
+      }),
+    ).toBeTruthy();
+    expect(preterm()).toBeNull();
+  });
+
   it("ein geändertes Geburtsdatum ändert die Fragen sofort, auch vor dem Speichern", async () => {
     const answers = {
       ...DEFAULT_ANSWERS,

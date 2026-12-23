@@ -240,9 +240,29 @@ describe("Angaben zum Kind", () => {
     expect(preterm()?.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("Erwachsene sehen die Frage nach der Frühgeburt nie, auch nicht mit gespeicherter Angabe", () => {
-    render(<Harness askPreterm initial={answers({}, { preterm: true })} />);
+  it("Erwachsene fragt das Formular nicht nach der Frühgeburt", () => {
+    render(<Harness askPreterm />);
     expect(preterm()).toBeNull();
+  });
+
+  it("eine gespeicherte Frühgeburt können Erwachsene ausschalten; der Schalter bleibt danach stehen", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Harness initial={answers({}, { preterm: true })} onChange={onChange} />,
+    );
+    expect(preterm()?.getAttribute("aria-checked")).toBe("true");
+    expect(
+      document.getElementById(preterm()!.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe(
+      "Für Empfehlungen ab 18 Jahren spielt das keine Rolle. Du kannst die Angabe ausschalten.",
+    );
+
+    await user.click(preterm()!);
+    expect(onChange.mock.lastCall?.[0]).toStrictEqual(DEFAULT_ANSWERS);
+    expect(preterm()?.getAttribute("aria-checked")).toBe("false");
+    expect(document.activeElement).toBe(preterm());
   });
 
   it("Ankreuzen speichert preterm: true", async () => {
