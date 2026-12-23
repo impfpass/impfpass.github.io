@@ -74,7 +74,7 @@ Mit „Profile weitergeben“ wählst du ein oder mehrere Profile aus und tippst
 
 Auf dem anderen Handy wählst du unter Einstellungen, Profile, „Profile übernehmen“ und dann die Datei. Statt einer Profil-Datei geht auch eine Sicherung von ImpfPass. Vor dem Übernehmen zeigt ImpfPass jedes Profil der Datei, etwa „neu, 12 Impfungen“, „2 neue Impfungen“ oder „nichts Neues“, und du wählst aus, welche du übernimmst.
 
-Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an. Dort ist „zusammenlegen“ angekreuzt, und aus beiden wird ein Eintrag. Nimmst du das Häkchen weg, bleiben beide stehen.
+Ein Profil, das es auf dem Handy schon gibt, wird mit dem aus der Datei zusammengeführt, nicht ersetzt. Neue Impfungen kommen dazu. Wurde dieselbe Impfung auf beiden Handys geändert, gilt die neuere Änderung. Eine Antwort der Kinderarztpraxis bleibt dabei erhalten, außer sie wurde auf dem anderen Handy geändert oder zurückgenommen. Gelöscht wird beim Übernehmen nichts: Eine Impfung, die du auf einem Handy gelöscht hast, kommt beim nächsten Übernehmen von dem anderen Handy wieder. Hat jemand dieselbe Impfung auf beiden Handys getrennt eingetragen, zeigt die Vorschau sie als doppelt an. Dort ist „zusammenlegen“ angekreuzt, und aus beiden wird ein Eintrag. Nimmst du das Häkchen weg, bleiben beide stehen.
 
 Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eigenes Profil an und schickt es dem anderen. Oder einer legt beide Profile an und gibt sie an das Handy des anderen weiter. Mit den Profilen der Kinder geht es genauso, dann sehen beide Eltern denselben Stand, sobald sie die Datei übernommen haben. Von selbst gleichen sich die Handys nicht ab.
 
@@ -99,7 +99,7 @@ Manche Impfungen gehen nur bis zu einem bestimmten Alter. Steht in einer Zeile �
 Unter „In der Kinderarztpraxis besprechen“ stehen Fragen, die nur die Praxis beantworten kann. Es gibt zwei Arten:
 
 - Hat dein Kind eine chronische Erkrankung, nennt ImpfPass Impfungen, die die STIKO bei bestimmten Erkrankungen früher oder zusätzlich empfiehlt. Nach dem Gespräch tippst du auf „Praxis empfiehlt sie“ oder „Trifft nicht zu“.
-- „Mit der Kinderarztpraxis klären“ steht bei einer Impfung, wenn ImpfPass aus den Einträgen nicht ablesen kann, wie es weitergeht, etwa weil zwei Dosen zu dicht aufeinander folgten. Die Antwort trägst du mit „Keine weitere Dosis nötig“ oder „Noch eine Dosis nötig“ ein. Fehlen die beiden Knöpfe, steht auf der Karte, was zu tun ist.
+- „Mit der Kinderarztpraxis klären“ steht bei einer Impfung, wenn ImpfPass aus den Einträgen nicht ablesen kann, wie es weitergeht, etwa weil zwei Dosen zu dicht aufeinander folgten. Die Karte nennt die Dosis, um die es geht. Die Antwort trägst du mit „Keine weitere Dosis nötig“ oder „Noch eine Dosis nötig“ ein. Fehlen die beiden Knöpfe, steht auf der Karte, was zu tun ist.
 
 Hast du dich bei einer Antwort vertippt, hilft „Rückgängig“. Später änderst du sie auf der Seite der Impfung.
 
@@ -138,7 +138,7 @@ Auf welchem Tag ein Termin liegt, hängt von der Impfung ab:
 - Jährliche Impfungen wie die gegen Grippe: am eingestellten Saison-Tag, für die nächsten drei Saisons. Gilt die Empfehlung erst ab einem Tag mitten in der Saison, liegt der erste Termin vier Wochen vor diesem Tag, aber nicht vor dem Saison-Tag.
 - Was schon fällig ist: am nächsten Tag.
 
-Bei Babys sind oft mehrere Impfungen auf einmal dran. Liegen sie höchstens vier Wochen auseinander, legt ImpfPass dafür nur eine Erinnerung an, zum Beispiel „Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)“. An diesem Tag sind alle zusammen möglich. Kann eine Impfung nicht bis dahin warten, etwa die gegen Rotaviren, bekommt sie eine eigene Erinnerung. In den Notizen stehen die einzelnen Impfungen, bei Serien mit der Nummer der Dosis, und der späteste Tag, wenn es einen gibt. Kommt später eine Impfung zum selben Termin dazu, ändert sich der Eintrag in deinem Kalender nicht. Schau deshalb vor dem Termin in die Übersicht. Was erst nach dem 2. Geburtstag fällig wird, bekommt für jede Impfung eine eigene Erinnerung, nur die Sechsfach- oder Kombinationsimpfung bleibt eine.
+Bei Babys sind oft mehrere Impfungen auf einmal dran. Liegen sie höchstens vier Wochen auseinander, legt ImpfPass dafür nur eine Erinnerung an, zum Beispiel „Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)“. An diesem Tag sind alle zusammen möglich. Kann eine Impfung nicht bis dahin warten, etwa die gegen Rotaviren, bekommt sie eine eigene Erinnerung. In den Notizen stehen die einzelnen Impfungen, bei Serien mit der Nummer der Dosis, und der späteste Tag, wenn es einen gibt. Kommt später eine Impfung zum selben Termin dazu, ändert sich der Eintrag in deinem Kalender nicht. Schau deshalb vor dem Termin in die Übersicht. Fehlt nach einem Impftag noch etwas, das dort schon möglich war, legt ImpfPass dafür eine neue Erinnerung an. Was erst nach dem 2. Geburtstag fällig wird, bekommt für jede Impfung eine eigene Erinnerung, nur die Sechsfach- oder Kombinationsimpfung bleibt eine.
 
 Manche Impfungen empfiehlt die STIKO bei bestimmten Erkrankungen früher oder zusätzlich, und bei Kindern kann ImpfPass nicht immer beurteilen, ob noch eine Dosis fehlt. Solche offenen Fragen fasst ImpfPass je Profil in einem Termin „Beim nächsten Arztbesuch nach Impfungen fragen“ zusammen, der ebenfalls auf dem nächsten Tag liegt.
 
@@ -148,7 +148,7 @@ Der Kalender des iPhones ändert einen Termin nicht, den er schon kennt. Bekommt
 
 Stellst du später von „Kalender“ auf „Aus“ um, bleiben die Termine von ImpfPass in deinem Kalender. Die Einstellungen sagen dann, wie viele es noch sind. Über „Termine ansehen“ kommst du zu einer Liste unter „Noch in deinem Kalender“. Hast du die Termine gelöscht, tippst du dort auf „Im Kalender gelöscht“, und der Hinweis verschwindet.
 
-Ist alles übernommen, steht dort „Dein Kalender ist auf dem neuesten Stand“. Hat die Übernahme im Kalender nicht geklappt, gibt „Alle noch einmal speichern“ alle Erinnerungen erneut aus. Das iPhone erkennt Termine, die es schon hat, und legt sie kein zweites Mal an. Andere Kalender legen sie vielleicht doppelt an.
+Ist alles übernommen, steht dort „Für deinen Kalender gibt es keine neuen Termine“. Hat die Übernahme im Kalender nicht geklappt, gibt „Alle noch einmal speichern“ alle Erinnerungen erneut aus. Das iPhone erkennt Termine, die es schon hat, und legt sie kein zweites Mal an. Andere Kalender legen sie vielleicht doppelt an.
 
 Geprüft ist der Weg mit dem Kalender des iPhones. Auf anderen Geräten öffnest du die gespeicherte Datei mit deiner Kalender-App. Klappt das nicht, importierst du sie am PC in deinen Kalender; von dort kommen die Termine aufs Handy.
 

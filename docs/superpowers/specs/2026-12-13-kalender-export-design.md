@@ -399,7 +399,8 @@ sie in deinem Kalender.
   dem nächsten Speichern. Ein eigener Knopf ist nötig, weil es oft nur
   Wegfallendes gibt und dann nichts zu speichern ist)*.
 - Die beiden Abschnitte erscheinen nur, wenn sie etwas enthalten.
-- Ist nichts offen: „Dein Kalender ist auf dem neuesten Stand.“ Darunter
+- Ist nichts offen: „Für deinen Kalender gibt es keine neuen Termine.“ (bis 1.3
+  „Dein Kalender ist auf dem neuesten Stand.“) Darunter
   lassen sich alle aktuellen Erinnerungen noch einmal speichern, für den Fall,
   dass die Übernahme im Kalender abgebrochen wurde. Dazu der Hinweis, dass das
   iPhone vorhandene Termine erkennt und andere Kalender sie doppelt anlegen

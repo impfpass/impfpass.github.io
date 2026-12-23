@@ -169,8 +169,9 @@ eingehalten, wenn sie es sein können. Drei Einträge „2024“ sind drei Dosen
 an ihrem eigenen Tag. Lässt ein ungenaues Datum mehrere Reihenfolgen zu,
 probiert die App sie durch: Vollständig ist die Serie, wenn sie es in einer
 davon ist, geplant wird aus der mit den meisten zählenden Dosen. Trägt eine
-Dosis die Antwort „Noch eine Dosis nötig“, gilt nur die eingetragene
-Reihenfolge. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
+Dosis die Antwort „Noch eine Dosis nötig“, steht die Reihenfolge der Dosen fest,
+die es bei der Antwort schon gab. Eine später eingetragene kam danach, wenn ihr
+Zeitraum das zulässt. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
 möglichen Tag, und die Detailseite sagt, dass er ungefähr ist.
 
 **Fester Termin.** Kinderregeln nennen ein Fälligkeitsdatum, auch bei
@@ -184,6 +185,9 @@ ohne Datum, und werden nicht rot.
 2. Zeitfenster abgelaufen,
 3. unklar, solange keine Antwort der Praxis eingetragen ist,
 4. nächste Dosis nach Rechnung.
+
+Haben zwei Einträge desselben Tages verschiedene Antworten der Praxis, gilt
+„Noch eine Dosis nötig“.
 
 Läge die nächste Dosis erst nach dem Ende des Zeitfensters, gilt es schon jetzt
 als abgelaufen. „Möchte ich nicht“ und „Nicht nötig“ gehen allem vor.
@@ -332,11 +336,14 @@ Sechsfach-Impfung.
 - Erwachsene von 18 bis 24 ohne passende Dosis: orange, mit dem Zusatz
   „spätestens“ und dem Tag vor dem 25. Geburtstag. Ab 25 trifft die Empfehlung
   nicht mehr zu.
-- Unter 12 mit chronischer Erkrankung: Karte zum Besprechen.
+- Unter 12 mit chronischer Erkrankung: Karte zum Besprechen. Ohne eine solche
+  Angabe sagt die Detailseite, dass die Impfung bei manchen Erkrankungen früher
+  empfohlen ist (S. 16 und 29).
 
 **Nach „Praxis empfiehlt sie“** bei Meningokokken B ab 5 und ACWY unter 12: Die
 Impfung ist sofort fällig. Nach der ersten Dosis, die danach eingetragen wird,
-gilt sie als geschützt, mit dem Satz, dass die Praxis über weitere Dosen
+gilt Meningokokken B als geschützt, bei ACWY folgt der normale Plan für den
+12. Geburtstag. Dazu steht der Satz, dass die Praxis über weitere Dosen
 entscheidet. Die Zahl hängt von der Erkrankung ab.
 
 ### Masern/Mumps/Röteln und Windpocken
@@ -470,7 +477,12 @@ Entscheidungen oben hinaus *(Vorschläge Claude)*:
    Auffrischung nur eine Dosis ab dem 4. Geburtstag und mindestens 2 Jahre nach
    dem Abschluss, wie bei Kindern. Fehlt sie, ist sie 10 Jahre nach der letzten
    Dosis überfällig. Ohne diese Änderung würde aus „überfällig“ mit 17 ein
-   „geschützt“ mit 18.
+   „geschützt“ mit 18. Eine späte vierte Dosis zählt nicht als Auffrischung, wenn
+   vor der dritten Dosis IPV der lange Abstand fehlt: Dann hat erst sie die
+   Grundimmunisierung abgeschlossen. Der Abstand ist derselbe wie bei Kindern,
+   6 Monate, bei Beginn ab dem 5. Geburtstag 5. Schluckimpfung und Einträge ohne
+   Impfstoff bleiben vollständig, weil sich der Abstand dort nicht beurteilen
+   lässt.
 
 ## Unklare Fälle
 
@@ -818,7 +830,7 @@ später. Frag dann in der Kinderarztpraxis nach.“ (S. 12)
 | Gemeinsame Erinnerung, Titel | Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027) |
 | Beschreibung | Fällig ab 14.03.2027 laut STIKO: |
 | je Impfung eine Zeile | - Rotaviren, 1. Dosis (spätestens 08.04.2027) |
-| letzte Zeile, nur im Kalender | Was aktuell ansteht, zeigt ImpfPass. |
+| letzte Zeile, nur im Kalender | Bis zum Termin können weitere Impfungen dazukommen. Was aktuell ansteht, zeigt ImpfPass. |
 | Meningokokken ACWY von 18 bis 24, Beschreibung | Jetzt fällig, spätestens bis 09.05.2033 laut STIKO (Epid Bull 4/2026). |
 | Sechsfach- oder Kombinationsimpfung ab dem 2. Geburtstag, Titel | Anna: Kombinationsimpfung, 3. Dosis, Termin beim Arzt ausmachen |
 | Frage bei unklaren Fällen | Pneumokokken: Ist noch eine Dosis nötig? |
@@ -846,7 +858,8 @@ unterscheiden.
 Die Kennung entsteht aus dem Profil, dem Wort `appointment` und dem Termin der
 Gruppe. Bleibt der Termin, bleibt also auch der Eintrag im Kalender, wie er ist:
 Eine Dosis, die später dazukommt, meldet ImpfPass dort nicht neu. Darum endet
-die Beschreibung im Kalender mit „Was aktuell ansteht, zeigt ImpfPass.“ Das GTD
+die Beschreibung im Kalender mit „Bis zum Termin können weitere Impfungen
+dazukommen. Was aktuell ansteht, zeigt ImpfPass.“ Das GTD
 bekommt die neue Liste, solange die Aktion offen ist. Kennungen und Texte aller
 anderen Erinnerungen bleiben Zeichen für Zeichen gleich.
 
@@ -860,9 +873,13 @@ bleiben eigene Erinnerungen, ebenso alles ohne festes Datum.
 *Abweichung von dem, was ich in Frage 9 gesagt habe:* Bekommt ein Kind bei einem
 Termin nur einen Teil, kann sich der Termin des Rests ändern. Dann gibt es eine
 neue Erinnerung, und die alte gilt als erledigt, im Kalender wie im GTD. Bleibt
-der Termin gleich, behält der Kalendereintrag seinen alten Text. Ist die Aktion
-im GTD dann schon abgehakt, entsteht für den Rest keine neue; Übersicht und
-Profilliste zeigen ihn weiter.
+der Termin gleich, gibt es für den Rest trotzdem genau eine neue, wenn etwas
+davon an diesem Impftag schon möglich war. Dafür steht der Tag dieser Impfung als
+dritter Teil in der Kennung. Es zählt die erste Impfung ab dem frühesten Termin
+dessen, was noch offen ist; Grippe, COVID-19, HPV und Meningokokken ACWY zählen
+nicht. Wer nach Plan impft, bekommt dadurch keine Erinnerung mehr. Zwei Grenzen
+bleiben: Nach einem zweiten Teiltermin entsteht keine weitere, und wer die
+Impfung berichtigt oder löscht, landet wieder bei der alten Kennung.
 
 **Termine ab dem 2. Geburtstag** bekommen eine Erinnerung pro Impfung. Die
 Sechsfach- und die Kombinationsimpfung sind dabei eine, wenn eine Dosis offen

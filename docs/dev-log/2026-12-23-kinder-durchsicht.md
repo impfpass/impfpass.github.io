@@ -1,10 +1,9 @@
 # Kinder (1.4): Durchsicht vor der Release
 
-Stand 23.12.2026, nach den Korrekturen und der Übernahme in `main`. Diese Liste
-ist für den User: was vom freigegebenen Entwurf abweicht, welche Texte neu sind,
-was nach der ersten Durchsicht behoben wurde und was Claude beim Bauen
-festgelegt hat. Die Punkte, die offen bleiben, stehen in
-[2026-12-22-kinder.md](2026-12-22-kinder.md) unter „Offen“.
+Stand 23.12.2026, nach allen Korrekturen. Diese Liste ist für den User: was vom
+freigegebenen Entwurf abweicht, welche Texte neu sind, was behoben wurde und was
+Claude beim Bauen festgelegt hat. Was sich nicht ganz lösen ließ, steht in
+[2026-12-22-kinder.md](2026-12-22-kinder.md) unter „Die 43 Kleinigkeiten“.
 
 ## Was anders ist als im Entwurf
 
@@ -26,20 +25,19 @@ festgelegt hat. Die Punkte, die offen bleiben, stehen in
 5. **Mit 18 kommen offene Erinnerungen einmal neu.** Aus der gemeinsamen
    Erinnerung werden einzelne, weil die für Erwachsene bleiben, wie sie sind.
 
-Zwei Grenzen der gemeinsamen Erinnerung, die sich nur vor der Release ändern
-ließen:
+Seit den letzten Korrekturen auch das:
 
-- Im Kalender ändert sich ein gespeicherter Eintrag nicht mehr. Der für den
-  Termin mit 11 Monaten kann deshalb nur Masern und Windpocken nennen, wenn die
-  letzte Sechsfach-Dosis erst später dazukommt.
-- Ist die Aktion im GTD abgehakt und das Kind hat nur einen Teil bekommen,
-  entsteht für den Rest keine neue, solange der Termin gleich bleibt. Übersicht
-  und Profilliste zeigen ihn weiter.
-
-Beides ließe sich vermeiden, wenn die Impfungen in die Kennung der Erinnerung
-kämen. Dann müsste eine Familie aber bei jedem Kind mindestens zweimal Termine
-löschen und neu übernehmen, auch wenn alles nach Plan läuft. Vorschlag: so
-lassen.
+6. **Nur ein Teil geimpft.** Bekommt ein Kind bei einem Termin nur einen Teil,
+   entsteht für den Rest genau eine neue Erinnerung, auch wenn der Termin gleich
+   bleibt und die alte Aktion im GTD schon abgehakt ist. Der Entwurf hatte das
+   offen gelassen. Wer nach Plan impft, bekommt keine mehr als vorher.
+7. **Polio bei Erwachsenen.** Eine späte vierte Dosis des alten
+   Säuglings-Schemas zählt nicht mehr als Auffrischung, wenn vor der dritten
+   Dosis der lange Abstand fehlt. Sonst stünde mit 17 „Auffrischung fehlt“ und
+   mit 18 „geschützt“ da. Einige Erwachsene sehen dadurch zum ersten Mal, dass
+   die Auffrischung fehlt.
+8. **Meningokokken ACWY vor 12.** Nach einer Dosis auf Rat der Praxis folgt der
+   normale Plan mit 12. Im Entwurf galt sie bis dahin als geschützt.
 
 ## Neue Texte, die nicht im Entwurf standen
 
@@ -90,12 +88,32 @@ Seite einer Impfung:
   Auffrischung fehlt. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach
   der Grundimmunisierung.
 
+Aus den letzten Korrekturen:
+
+- Es geht um: Infanrix hexa, 14.07.2027 / Es geht um Hepatitis B: Engerix-B,
+  15.07.2027 (Karte „Mit der Kinderarztpraxis klären“)
+- Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender
+  Milz, empfiehlt die STIKO die Impfung schon früher. (Meningokokken ACWY,
+  Kinder unter 12)
+- Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt
+  den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass steht.
+  (bei Kindern „… im Impfpass deines Kindes steht“)
+- Zwischen der zweiten und der dritten Impfung lagen weniger als 6 Monate,
+  deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die
+  einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und
+  frühestens 2 Jahre nach der Grundimmunisierung. (Polio bei Erwachsenen)
+- Die Daten haben sich inzwischen geändert. Sieh dir die Vorschau bitte noch
+  einmal an. (Übernehmen eines Profils, wenn ein anderer Tab etwas geändert hat)
+
 Erinnerungen:
 
 - Anna: Impftermin beim Kinderarzt ausmachen (ab 14.12.2026)
 - Anna: Kombinationsimpfung, 3. Dosis, Termin beim Arzt ausmachen
 - Rotaviren: Ist die Impfung noch möglich?
-- Was aktuell ansteht, zeigt ImpfPass. (letzte Zeile, nur im Kalender)
+- Bis zum Termin können weitere Impfungen dazukommen. Was aktuell ansteht, zeigt
+  ImpfPass. (letzte Zeile, nur im Kalender)
+- Für deinen Kalender gibt es keine neuen Termine. (Kalenderseite, bisher „Dein
+  Kalender ist auf dem neuesten Stand.“)
 - Meningokokken ACWY von 18 bis 24: Jetzt fällig, spätestens bis 09.05.2033 laut
   STIKO …
 
@@ -217,14 +235,11 @@ als 4 Wochen auseinander, war es ein echtes Schnellschema, und die 4. Dosis blei
 fällig. Dasselbe gilt für Hepatitis A mit Twinrix. Das betrifft auch Erwachsene,
 bei denen heute „4. Dosis fällig“ steht.
 
-Die anderen 28 Punkte würde Claude zurückstellen, dazu 15, die bei den
-Korrekturen aufgefallen sind. Sie betreffen seltene Impfpässe, kleine
-Ungenauigkeiten in Texten, stark vergrößerte Schrift, sehr schnelles Tippen oder
-nur den Code. Keiner davon zeigt in einem gewöhnlichen Impfpass einen falschen
-Schutz.
+Die anderen 28 Punkte und 15, die bei den Korrekturen aufgefallen sind, hat der
+User am 23.12.2026 ebenfalls beheben lassen. Was sich dadurch ändert, steht in
+[2026-12-22-kinder.md](2026-12-22-kinder.md) unter „Die 43 Kleinigkeiten“.
 
-Dazu kommen zwei Kleinigkeiten, die nur die Tests betreffen und nicht unter
-„Offen“ stehen: Nicht jeder Text aus dem Entwurf ist durch einen Test
+Zwei Kleinigkeiten betreffen nur die Tests: Nicht jeder Text aus dem Entwurf ist durch einen Test
 festgehalten, und ein Test der Profilliste sagt nicht mehr, zu wessen Zeile die
 Markierung gehört.
 
@@ -243,14 +258,15 @@ Ungenaue Daten und Zählen:
    ersten Mal gespeichert wurde. Rückt das Datum bei einer Berichtigung in einen
    späteren Zeitraum, gilt der Tag der Berichtigung. Falls falsch: Die App fragt
    nach einer Dosis zu viel.
-3. Nach „Noch eine Dosis nötig“ zählt nur die eingetragene Reihenfolge. Falls
-   falsch: Ein Termin mehr als nötig.
+3. Nach „Noch eine Dosis nötig“ steht die Reihenfolge der Dosen fest, die es bei
+   der Antwort schon gab. Eine später eingetragene kam danach, wenn ihr Datum das
+   zulässt. Falls falsch: Ein Termin mehr als nötig.
 4. Altersgrenzen gelten als eingehalten, wenn sie eingehalten sein können. Falls
    falsch: Eine Serie gilt als vollständig, obwohl die erste Dosis Tage zu früh
    war.
 5. Eine Grippe- oder COVID-Impfung, von der nur das Jahr bekannt ist, zählt bei
    Kindern für die letzte mögliche Saison. Falls falsch: Eine Erinnerung fehlt.
-6. Die App prüft höchstens 24 Reihenfolgen. Falls falsch: Selten eine Dosis zu
+6. Die App prüft höchstens 120 Reihenfolgen. Falls falsch: Selten eine Dosis zu
    viel.
 7. Bei Frühgeborenen heißt es „von 3“, sobald die dritte Dosis erst nach 11
    Monaten möglich ist. Falls falsch: Eine Zahl im Text.
@@ -269,9 +285,9 @@ Einzelne Impfungen:
 11. Nach PPSV23 gilt der spätere Termin (6 Jahre), bei Kindern und bei
     Erwachsenen. Ein Eintrag ohne Impfstoff zählt nicht, wenn am selben Tag einer
     mit Impfstoff steht. Falls falsch: Ein Termin um Jahre verschoben.
-12. Meningokokken ACWY weisen bei gesunden Kindern unter 12 nicht darauf hin,
-    dass die Impfung bei manchen Erkrankungen früher kommt. Falls falsch: Ein
-    Satz fehlt.
+12. Meningokokken ACWY unter 12: Den Hinweis auf eine frühere Impfung bei manchen
+    Erkrankungen sieht, wer keine chronische Erkrankung angegeben hat. Falls
+    falsch: Ein Satz.
 13. Masern und Windpocken vor 9 Monaten zählen nicht. Falls falsch: Eine Dosis zu
     viel nach einer sehr frühen Impfung.
 14. Rotaviren haben keine Knöpfe zum Beantworten. Zwei Dosen ohne Impfstoff enden
@@ -282,9 +298,12 @@ Einzelne Impfungen:
     Eine Dosis zu viel.
 16. FSME bei Kindern nennt die Fachinformation des Kinderimpfstoffs. Falls
     falsch: Nur die Quelle.
-17. Polio bei Erwachsenen: Eine späte vierte Dosis des alten Säuglings-Schemas
-    zählt als Auffrischung. Falls falsch: Einigen fehlt der Hinweis auf eine
-    Auffrischung, wie bisher.
+17. Polio bei Erwachsenen: Eine späte vierte Dosis zählt nicht als Auffrischung,
+    wenn vor der dritten Dosis IPV der lange Abstand fehlt. Er ist derselbe wie
+    bei Kindern: 6 Monate, bei Beginn ab dem 5. Geburtstag 5. Schluckimpfung und
+    Einträge ohne Impfstoff bleiben vollständig. Die STIKO sagt nicht, wie eine
+    solche alte Serie bei Erwachsenen zu bewerten ist. Falls falsch: Die App
+    zeigt eine Auffrischung, die nicht nötig wäre.
 18. Hepatitis A wird bei Kindern vor dem 2. Geburtstag 4 Wochen vorher gelb.
     Falls falsch: Farbe einige Monate später.
 
@@ -334,8 +353,9 @@ Erinnerungen:
     Sechsfach-Impfung nur für eine offene Dosis. Falls falsch: Eine Bedingung.
 34. Auffrischungen heißen bei Kindern „…, Auffrischung“ wie bei Erwachsenen.
     Falls falsch: Ein Wort im Titel.
-35. Die Kennung der gemeinsamen Erinnerung besteht aus Profil und Termin. Falls
-    falsch: Nach der Release nicht mehr zu ändern (siehe oben).
+35. Die Kennung der gemeinsamen Erinnerung besteht aus Profil und Termin, dazu
+    der Tag der Impfung, wenn nur ein Teil gegeben wurde. Falls falsch: Nach der
+    Release nicht mehr zu ändern (siehe oben).
 36. Der Titel nennt den Termin, sonst wären zwei Einträge desselben Tages nicht zu
     unterscheiden. Falls falsch: Ein Text.
 37. Eine neue gemeinsame Erinnerung beginnt, sobald der Termin für eine Impfung
@@ -376,3 +396,18 @@ Bei den Korrekturen:
     kann eine Serie mit 17 unklar oder unvollständig sein und mit 18 als
     geschützt gelten. Mit genauen Daten ist das schon so, und der Entwurf lässt
     es zu. Falls falsch: „Geschützt“, obwohl eine Dosis fehlt.
+
+Bei den 43 Kleinigkeiten:
+
+50. „Noch eine Dosis nötig“ an einer früheren Dosis zählt bei Erwachsenen als
+    erledigt, wenn mindestens 5 Monate danach eine weitere gegeben wurde (S. 67).
+    Falls falsch: Eine Dosis zu viel.
+51. Stehen am selben Tag zwei Antworten der Praxis, gilt „Noch eine Dosis nötig“.
+    Falls falsch: Eine Dosis zu viel.
+52. Stehen am selben Tag zwei FSME-Impfstoffe, gilt der spätere Termin. Falls
+    falsch: Eine Auffrischung kommt 2 Jahre später als nötig.
+53. Fragt die App nach einer Antwort gleich noch einmal, reagieren die Knöpfe erst
+    nach 0,6 Sekunden. Falls falsch: Ein Tipp muss wiederholt werden.
+54. Bekommt ein Kind nur einen Teil, gibt es genau eine neue Erinnerung für den
+    Rest, nicht bei jedem weiteren Termin. Falls falsch: Eine Erinnerung fehlt,
+    die Übersicht zeigt es weiter.
