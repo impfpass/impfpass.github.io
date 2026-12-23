@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
@@ -222,6 +222,61 @@ it("die Zahl der Impfungen in der Rückfrage liest die Datenbank nicht erneut", 
   // Einmal beim Laden der App. Liest künftig ein anderer Abschnitt der
   // Einstellungen beim Öffnen, zählt das hier mit.
   expect(reads).toBe(1);
+});
+
+describe("Fokus nach dem Löschen", () => {
+  /** Löscht Ben; fertig ist es, wenn `finish` läuft. */
+  async function deleteBen() {
+    await seed({ persons: [testPerson(), ben] });
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    await renderWithData(<SettingsScreen />, "/einstellungen", {
+      open: async () => {
+        const repo = await openRepository();
+        return {
+          ...repo,
+          deletePerson: (id) => held.then(() => repo.deletePerson(id)),
+        };
+      },
+    });
+    await userEvent.click(
+      within(row("Ben")).getByRole("button", { name: "Löschen" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Löschen" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    return async () => {
+      await act(async () => finish());
+      await waitFor(() => expect(row("Ben")).toBeUndefined());
+    };
+  }
+  const heading = () => within(section()).getByRole("heading");
+
+  it("liegt er noch in der Zeile, geht er auf die Überschrift", async () => {
+    const finish = await deleteBen();
+    await waitFor(() =>
+      expect(row("Ben").contains(document.activeElement)).toBe(true),
+    );
+    await finish();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("ist er verloren, ebenso", async () => {
+    const finish = await deleteBen();
+    act(() => (document.activeElement as HTMLElement).blur());
+    await finish();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("ist man inzwischen woanders, bleibt er dort", async () => {
+    const finish = await deleteBen();
+    const link = screen.getByRole("link", { name: "Profil hinzufügen" });
+    act(() => link.focus());
+    await finish();
+    expect(document.activeElement).toBe(link);
+  });
 });
 
 it("scheitert das Löschen, bleibt das Profil mit einem Hinweis", async () => {

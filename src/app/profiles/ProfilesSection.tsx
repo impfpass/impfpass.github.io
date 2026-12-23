@@ -18,9 +18,11 @@ import { Button } from "@/components/ui/button";
 import type { Person } from "@/core/model";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { moveFocus } from "../moveFocus";
 import { LINK_CLASS } from "../settings/Section";
 
 const HEADING_ID = "settings-profiles";
+const nameIdOf = (p: Person) => `profile-name-${p.id}`;
 
 /** Abschnitt „Profile“ der Einstellungen: anzeigen, löschen, weitergeben. */
 export function ProfilesSection() {
@@ -44,12 +46,14 @@ export function ProfilesSection() {
     }
   }
 
-  async function remove(p: Person) {
+  async function remove(p: Person, dialog: Element | null) {
     setProblem(null);
+    const row = document.getElementById(nameIdOf(p))?.closest("li");
     try {
       await actions.deletePerson(p.id);
-      // Die Zeile samt Knopf ist weg; der Fokus geht an die Überschrift.
-      document.getElementById(HEADING_ID)?.focus();
+      // Zeile und Dialog verschwinden; lag der Fokus dort, geht er an die
+      // Überschrift.
+      moveFocus(document.getElementById(HEADING_ID), row, dialog);
     } catch {
       setProblem(T.profiles.deleteFailed);
     }
@@ -66,7 +70,7 @@ export function ProfilesSection() {
       </h2>
       <ul className="flex flex-col divide-y rounded-md border">
         {persons.map((p) => {
-          const nameId = `profile-name-${p.id}`;
+          const nameId = nameIdOf(p);
           const shown = p.id === person?.id;
           return (
             <li
@@ -125,7 +129,12 @@ export function ProfilesSection() {
                         <AlertDialogCancel>{T.common.cancel}</AlertDialogCancel>
                         <AlertDialogAction
                           variant="destructive"
-                          onClick={() => void remove(p)}
+                          onClick={(e) =>
+                            void remove(
+                              p,
+                              e.currentTarget.closest("[role=alertdialog]"),
+                            )
+                          }
                         >
                           {T.profiles.delete}
                         </AlertDialogAction>

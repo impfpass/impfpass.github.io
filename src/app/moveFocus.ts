@@ -1,13 +1,13 @@
 /**
  * Ist der Fokus verloren, etwa weil der angetippte Knopf verschwunden ist?
- * `leaving` ist ein Teil der Seite, der gerade verschwindet, aber noch da ist.
+ * `leaving` sind Teile der Seite, die gerade verschwinden, aber noch da sind.
  */
-export function focusLost(leaving?: Element | null): boolean {
+export function focusLost(...leaving: (Element | null | undefined)[]): boolean {
   const active = document.activeElement;
   return (
     active === null ||
     active === document.body ||
-    leaving?.contains(active) === true
+    leaving.some((part) => part?.contains(active))
   );
 }
 
@@ -20,7 +20,7 @@ export function focusLost(leaving?: Element | null): boolean {
  */
 export function moveFocus(
   to: HTMLElement | null | undefined,
-  leaving?: Element | null,
+  ...leaving: (Element | null | undefined)[]
 ): void {
-  if (focusLost(leaving)) to?.focus({ preventScroll: true });
+  if (focusLost(...leaving)) to?.focus({ preventScroll: true });
 }
