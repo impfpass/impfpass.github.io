@@ -7,7 +7,6 @@ import {
   ageReached,
   doseNotes,
   gapAfter,
-  gapPossible,
   isPossibleOrder,
   limitToOrder,
   possibleOrders,
@@ -56,13 +55,10 @@ function secondCountsFrom(first: Dose, birthDate: ISODate): ISODate {
   return first.to >= firstAge ? earlierOf(early, late) : early;
 }
 
-/** Zählende Dosen, höchstens zwei, und die bis dahin nicht zählenden je Grund. */
+/** Zählende Dosen, höchstens zwei, und die bis dahin nicht zählenden. */
 interface LiveCount {
   counted: Dose[];
-  /** Zu bald nach der 1. Dosis. */
-  tooSoon: number;
-  /** Vor dem Mindestalter oder, nach frühem Beginn, vor dem 1. Geburtstag. */
-  tooYoung: number;
+  notCounted: Dose[];
 }
 
 /**
@@ -88,50 +84,104 @@ function startingAt(
 
 function countLive(own: Dose[], birthDate: ISODate): LiveCount {
   const doses = own.filter((dose) => ageReached(dose, birthDate, MIN_AGE));
-  const underAge = own.length - doses.length;
-  if (doses.length === 0)
-    return { counted: [], tooSoon: 0, tooYoung: underAge };
-
-  const result = (
-    counted: Dose[],
-    skipped: Dose[],
-    isTooSoon: (dose: Dose) => boolean,
-  ): LiveCount => {
-    const tooSoon = skipped.filter(isTooSoon).length;
-    return { counted, tooSoon, tooYoung: underAge + skipped.length - tooSoon };
-  };
-
-  // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
-  // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
+  const underAge = own.filter((dose) => !doses.includes(dose));
   const orders = possibleOrders(doses);
   for (const start of doses.keys())
     for (const order of orders) {
       const limited = startingAt(start, order, birthDate);
       if (!limited) continue;
-      const first = limited[start];
-      const day = secondCountsFrom(first, birthDate);
+      const day = secondCountsFrom(limited[start], birthDate);
       const second = limited.findIndex(
         (dose, i) => i > start && reaches(dose, day),
       );
       if (second < 0) continue;
-      // Nach frühem Beginn schließt erst eine Dosis ab dem 1. Geburtstag ab.
-      const early =
-        startedEarly(first, birthDate) &&
-        limited[second].to >= addMonths(birthDate, SECOND_AGE_EARLY);
-      const { counted, tooSoon, tooYoung } = result(
-        [order[start], order[second]],
-        limited.slice(start + 1, second),
-        (dose) => !early || !gapAfter(first, dose, FOUR_WEEKS),
-      );
-      return { counted, tooSoon, tooYoung: tooYoung + start };
+      return {
+        counted: [order[start], order[second]],
+        notCounted: [
+          ...underAge,
+          ...order.slice(0, second).toSpliced(start, 1),
+        ],
+      };
     }
-  const [first, ...skipped] = orders[0];
-  const early = startedEarly(first, birthDate);
-  return result(
-    [first],
-    skipped,
-    (dose) => !early || !gapPossible(first, dose, FOUR_WEEKS),
-  );
+  const [first] = orders;
+  return {
+    counted: first.slice(0, 1),
+    notCounted: [...underAge, ...first.slice(1)],
+  };
+}
+
+type Reason = "gap" | "age" | "unknown";
+
+/**
+ * Warum `dose` nicht zählt, wenn `first` die 1. Dosis war. Der Abstand geht vor.
+ * Am Alter liegt es nur nach frühem Beginn: Dann schließt erst eine Dosis ab dem
+ * 1. Geburtstag ab.
+ */
+function reasonAfter(first: Dose, dose: Dose, birthDate: ISODate): Reason {
+  const firstAge = addMonths(birthDate, FIRST_AGE);
+  const birthday = addMonths(birthDate, SECOND_AGE_EARLY);
+  if (
+    !gapAfter(first, dose, FOUR_WEEKS) ||
+    first.from >= firstAge ||
+    dose.from >= birthday
+  )
+    return "gap";
+  return first.to < firstAge &&
+    dose.to < birthday &&
+    dose.from >= addInterval(first.to, FOUR_WEEKS)
+    ? "age"
+    : "unknown";
+}
+
+/** Der Grund, wenn er an jedem möglichen Tag der Dosen derselbe ist. */
+function reasonFor(dose: Dose, own: Dose[], birthDate: ISODate): Reason {
+  const minAge = addInterval(birthDate, MIN_AGE);
+  const old = own.filter((other) => other.to >= minAge);
+  if (!old.includes(dose)) return "age";
+
+  /** Als 1. Dosis lag sie vor allen anderen, die das Alter sicher hatten. */
+  const asFirst = (d: Dose): Dose => {
+    const ends = old
+      .filter((other) => other !== d && other.from >= minAge)
+      .map((other) => addDays(other.to, -1));
+    return {
+      ...d,
+      from: laterOf(d.from, minAge),
+      to: earlierOf(d.to, ...ends),
+    };
+  };
+  const reasons = new Set<Reason>();
+  for (const other of old) {
+    if (other.from < minAge) reasons.add("age");
+    if (other === dose) continue;
+    for (const [a, b] of [
+      [other, dose],
+      [dose, other],
+    ]) {
+      const first = asFirst(a);
+      const next = { ...b, from: laterOf(b.from, addDays(first.from, 1)) };
+      if (first.from <= first.to && next.from <= next.to)
+        reasons.add(reasonAfter(first, next, birthDate));
+    }
+  }
+  const [reason = "unknown", ...more] = reasons;
+  return more.length > 0 ? "unknown" : reason;
+}
+
+/** Hinweis auf die Dosen, die nicht zählen, je Grund einer. */
+function notCountedNotes(own: Dose[], notCounted: Dose[], birthDate: ISODate) {
+  const reasons = notCounted.map((dose) => reasonFor(dose, own, birthDate));
+  return (["gap", "age", "unknown"] as const).flatMap((reason): Note[] => {
+    const count = reasons.filter((r) => r === reason).length;
+    if (count === 0) return [];
+    return [
+      {
+        kind: "not_counted",
+        count,
+        ...(reason !== "gap" && { because: reason }),
+      },
+    ];
+  });
 }
 
 /** Termin und Ende des Zeitraums, noch ohne Abstand zu anderen Impfungen. */
@@ -199,7 +249,7 @@ export function liveSeries(
   opts: LiveOptions,
 ): RuleResult {
   const { birthDate } = ctx.person;
-  const { counted, tooSoon, tooYoung } = countLive(own, birthDate);
+  const { counted, notCounted } = countLive(own, birthDate);
   const first = counted.at(0);
   const next =
     counted.length === TOTAL
@@ -216,9 +266,13 @@ export function liveSeries(
   const notes: Note[] = [
     // Ist nichts mehr offen, gibt es keinen Abstand mehr einzuhalten.
     ...(next ? [{ kind: "mmr_varicella_gap" } as const] : []),
-    ...doseNotes([...own, ...(next?.after ?? [])], tooSoon, {
-      tooYoung,
-      others: tooClose ? [{ kind: "too_close", other: opts.other }] : [],
+    ...doseNotes([...own, ...(next?.after ?? [])], 0, {
+      others: [
+        ...notCountedNotes(own, notCounted, birthDate),
+        ...(tooClose
+          ? [{ kind: "too_close", other: opts.other } as const]
+          : []),
+      ],
     }),
   ];
   if (!next) return complete(undefined, { notes });

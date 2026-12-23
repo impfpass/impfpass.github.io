@@ -109,7 +109,12 @@ export function shownNotes(rec: Recommendation): Note[] {
   return notes.filter((note) => {
     switch (note.kind) {
       case "not_counted":
-        return !hidden && status !== "expired" && !isComplete(rec);
+        return (
+          note.because !== "unknown" &&
+          !hidden &&
+          status !== "expired" &&
+          !isComplete(rec)
+        );
       case "maybe_preterm":
         return !isComplete(rec);
       case "influenza_two_doses":

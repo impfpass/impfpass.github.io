@@ -595,13 +595,10 @@ describe("doseNotes (Entwurf, „Welche Dosen zählen“ und „Ungenaues Datum�
     expect(doseNotes(exact, 0)).toEqual([]);
   });
 
-  it("erst die nicht zählenden je Grund, dann die übrigen, zuletzt die ungenauen Daten", () => {
+  it("erst die nicht zählenden, dann die übrigen, zuletzt die ungenauen Daten", () => {
     const doses = [...exact, ...polio([ipv("2027-05-01", "month")])];
-    expect(
-      doseNotes(doses, 2, { tooYoung: 1, others: [{ kind: "spleen" }] }),
-    ).toEqual([
+    expect(doseNotes(doses, 2, { others: [{ kind: "spleen" }] })).toEqual([
       { kind: "not_counted", count: 2 },
-      { kind: "not_counted", count: 1, because: "age" },
       { kind: "spleen" },
       { kind: "imprecise" },
     ]);

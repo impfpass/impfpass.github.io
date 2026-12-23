@@ -130,8 +130,9 @@ export type Reason =
 
 /** Hinweis auf der Detailseite, zusätzlich zur Begründung. */
 export type Note =
-  // Zu wenig Abstand, mit „age“: Das Kind war dafür noch zu jung.
-  | { kind: "not_counted"; count: number; because?: "age" }
+  // Zu wenig Abstand, mit „age“: Das Kind war dafür noch zu jung. Bei „unknown“
+  // hängt der Grund vom genauen Tag ab, dann zeigt die Detailseite nichts.
+  | { kind: "not_counted"; count: number; because?: "age" | "unknown" }
   | { kind: "maybe_preterm" }
   | { kind: "imprecise" }
   // Die letzte Dosis kam für eine Auffrischung zu früh und verschiebt die nächste.

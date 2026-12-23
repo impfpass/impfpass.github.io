@@ -371,23 +371,20 @@ export function countDoses(
 }
 
 /**
- * Hinweise auf Dosen, die nicht zählen, und auf ungenaue Daten. `notCounted`
- * kamen zu früh nach der vorigen, für `tooYoung` war das Kind noch zu jung.
+ * Hinweise auf Dosen, die nicht zählen, weil sie zu früh nach der vorigen kamen,
+ * und auf ungenaue Daten.
  */
 export function doseNotes(
   doses: Dose[],
   notCounted: number,
   opts: {
-    tooYoung?: number;
     /** Weitere Hinweise, sie stehen vor dem auf ungenaue Daten. */
     others?: Note[];
   } = {},
 ): Note[] {
-  const { tooYoung = 0, others = [] } = opts;
+  const { others = [] } = opts;
   const notes: Note[] = [];
   if (notCounted > 0) notes.push({ kind: "not_counted", count: notCounted });
-  if (tooYoung > 0)
-    notes.push({ kind: "not_counted", count: tooYoung, because: "age" });
   notes.push(...others);
   if (doses.some((dose) => dose.v.datePrecision !== "day"))
     notes.push({ kind: "imprecise" });

@@ -22,6 +22,13 @@ const tooYoung = (count: number) => ({
   because: "age",
 });
 
+/** Der Grund hängt vom genauen Tag ab, die Detailseite sagt dann nichts. */
+const unknownReason = (count: number) => ({
+  kind: "not_counted",
+  count,
+  because: "unknown",
+});
+
 const notCounted = (result: RuleResult) =>
   result.notes?.filter((note) => note.kind === "not_counted");
 
@@ -316,26 +323,26 @@ describe.each<[string, Rule, string]>([
       expect(notCounted(at(shots(...dates), "2028-02-01"))).toEqual(expected);
     });
 
-    it("ungenaues Datum, Serie offen: Kann der Abstand gepasst haben, lag es am Alter", () => {
+    it("ungenaues Datum, Serie offen: Kann es am Alter oder am Abstand liegen, bleibt der Grund offen", () => {
       // „2027“ kann auch 4 Wochen nach dem 12. Januar gewesen sein, aber nicht
-      // nach dem 1. Geburtstag am 10. April.
+      // nach dem 1. Geburtstag am 10. April. Direkt danach wäre es der Abstand.
       const result = at(
         [year("2027"), ...shots("2027-01-12")],
         "2027-03-05",
         person("2026-04-10"),
       );
       expect(result.dose).toEqual({ number: 2, of: 2 });
-      expect(notCounted(result)).toEqual([tooYoung(1)]);
+      expect(notCounted(result)).toEqual([unknownReason(1)]);
     });
 
     it.each<[string, ISODate[]]>([
-      // „2028“ steht als 1. Dosis davor, also höchstens 19 Tage.
-      ["die Reihenfolge steht fest", ["2028-01-20", "2028-06-20"]],
+      // „2028“ kann davor gewesen sein, danach oder Monate später.
+      ["mit 10 Monaten", ["2028-01-20", "2028-06-20"]],
       // Der 13. März ist der Tag vor dem 1. Geburtstag. Er schließt nur ab, wenn
       // die 1. Dosis am 14. Februar war, mit 11 Monaten.
-      ["die 1. Dosis kam nicht früh", ["2028-02-20", "2028-03-13"]],
+      ["mit 11 Monaten", ["2028-02-20", "2028-03-13"]],
     ])(
-      "ungenaues Datum, Serie vollständig: %s, es war der Abstand",
+      "ungenaues Datum, Serie vollständig: Eine Dosis zu viel %s, der Grund bleibt offen",
       (_name, dates) => {
         const result = at(
           [year("2028"), ...shots(...dates)],
@@ -343,7 +350,7 @@ describe.each<[string, Rule, string]>([
           person("2027-03-14"),
         );
         expect(result).toMatchObject(complete);
-        expect(notCounted(result)).toEqual([tooSoon(1)]);
+        expect(notCounted(result)).toEqual([unknownReason(1)]);
       },
     );
 
@@ -476,41 +483,58 @@ describe.each<[string, Rule, string]>([
       expect(second("2029-01-01")).toMatchObject(complete);
     });
 
-    // Der Abstand ist nur dann der Grund, wenn er sicher zu kurz war.
-    it.each<[string, () => Vaccination[], object]>([
+    // Einen Grund nennt der Hinweis nur, wenn er an jedem möglichen Tag stimmt.
+    it.each<[string, () => Vaccination[], object[]]>([
       // Mit 11 Monaten am 14.12. begonnen, wäre der 11.01. der erste Tag.
-      ["zweimal 2027", () => [year("2027"), year("2027")], tooYoung(1)],
+      ["zweimal 2027", () => [year("2027"), year("2027")], [unknownReason(1)]],
       [
         "ein Tag und derselbe Monat",
         () => [month("2028-01"), ...shots("2028-01-20")],
-        tooSoon(1),
+        [tooSoon(1)],
       ],
       // „2027“ liegt vor dem 10.12. oder danach, begonnen wurde in jedem Fall mit
-      // 10 Monaten oder früher.
+      // 10 Monaten oder früher. Vom 10.12. bis zum 12.01. sind es 33 Tage.
       [
         "2027 und ein Tag mit 10 Monaten, dann vor dem 1. Geburtstag",
         () => [...shots("2027-12-10"), year("2027"), ...shots("2028-01-12")],
-        tooYoung(2),
+        [tooYoung(1), unknownReason(1)],
       ],
       [
         "zweimal 02/2030",
         () => [month("2030-02"), month("2030-02")],
-        tooSoon(1),
+        [tooSoon(1)],
       ],
+      // Am 01.12. wären es 40 Tage und das Alter der Grund, am 20.12. der Abstand.
       [
         "mit 10 oder 11 Monaten begonnen, dann vor dem 1. Geburtstag",
         () => [month("2027-12"), ...shots("2028-01-10")],
-        tooYoung(1),
+        [unknownReason(1)],
       ],
       [
         "ein Tag und derselbe Monat mit 10 Monaten",
         () => [month("2027-11"), ...shots("2027-11-20")],
-        tooSoon(1),
+        [tooSoon(1)],
+      ],
+      [
+        "mit 9 Monaten begonnen, dann vor dem 1. Geburtstag",
+        () => [month("2027-11"), ...shots("2028-01-10")],
+        [tooYoung(1)],
+      ],
+      // Am 14.10. war das Kind 9 Monate alt: Davor war eine von beiden zu früh.
+      [
+        "ein Tag und derselbe Monat mit 8 oder 9 Monaten",
+        () => [month("2027-10"), ...shots("2027-10-20")],
+        [unknownReason(1)],
+      ],
+      [
+        "sicher vor dem Alter von 9 Monaten",
+        () => [month("2027-09"), ...shots("2027-11-20")],
+        [tooYoung(1)],
       ],
     ])("offen, wenn es nicht sein kann: %s", (_name, doses, expected) => {
       const result = at(doses(), "2030-04-01");
       expect(result.dose).toEqual({ number: 2, of: 2 });
-      expect(notCounted(result)).toEqual([expected]);
+      expect(notCounted(result)).toEqual(expected);
     });
   });
 });
