@@ -123,12 +123,13 @@ export function ProfileSwitcher() {
                   onClick={() => void choose(p.id)}
                   className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
                 >
-                  {/* Passt der Stand nicht neben den Namen, rutscht er darunter. */}
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
-                    <span className="min-w-0 break-words">{p.name}</span>
+                  {/* Der Stand immer darunter, sonst stünde er je nach Länge des
+                      Namens mal daneben und mal darunter. */}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="break-words">{p.name}</span>
                     <span
                       className={cn(
-                        "flex items-center gap-1 whitespace-nowrap",
+                        "flex items-center gap-1",
                         !style && "text-muted-foreground",
                       )}
                     >
@@ -141,10 +142,9 @@ export function ProfileSwitcher() {
                       {status}
                     </span>
                   </span>
-                  {/* Platz auch ohne Häkchen, damit der Stand bündig steht. */}
-                  <span className="size-5 shrink-0">
-                    {shown && <Check aria-hidden="true" className="size-5" />}
-                  </span>
+                  {shown && (
+                    <Check aria-hidden="true" className="size-5 shrink-0" />
+                  )}
                 </button>
               </li>
             );
