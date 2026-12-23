@@ -323,19 +323,68 @@ describe("Antwort der Praxis", () => {
     expect(stored()).toEqual({});
   });
 
-  it("nennt je Bestandteil seine eigene Dosis", async () => {
-    await show("2027-08-20", {
-      shots: [
-        ["2027-03-14", HEXA],
-        ["2027-05-14", HEXA],
-        ["2027-07-14", "pentavac"],
-        ["2027-07-15", "engerix-b"],
-      ],
+  describe("hat ein Bestandteil eine eigene Dosis", () => {
+    const shots: Shots = [
+      ["2027-03-14", HEXA],
+      ["2027-05-14", HEXA],
+      ["2027-07-14", "pentavac"],
+      ["2027-07-15", "engerix-b"],
+    ];
+    const FOUR =
+      "Tetanus, Diphtherie, Keuchhusten, Polio, Hib: Pentavac, 14.07.2027";
+    const HEPATITIS = "Hepatitis B: Engerix-B, 15.07.2027";
+    const HEADING = "Antwort der Kinderarztpraxis zu diesen Dosen";
+    const group = (name: string) =>
+      within(
+        screen.getByRole("group", { name: (text) => text.endsWith(name) }),
+      );
+    const complete = (ids: string[]) =>
+      Object.fromEntries(ids.map((id) => [id, "complete" as const]));
+
+    it("steht sie mit ihrem Namen und eigenen Knöpfen da", async () => {
+      const { data } = await show("2027-08-20", { shots });
+      expect(texts(HEADING, "p")).toEqual([FOUR, HEPATITIS]);
+      expect(pressed()).toEqual(["Noch offen", "Noch offen"]);
+
+      await userEvent.click(
+        group(HEPATITIS).getByRole("button", {
+          name: "Keine weitere Dosis nötig",
+        }),
+      );
+      await waitFor(() =>
+        expect(data().vaccinations.map((v) => v.practice)).toEqual([
+          undefined,
+          undefined,
+          undefined,
+          complete(["hepatitis_b"]),
+        ]),
+      );
     });
-    expect(texts("Antwort der Kinderarztpraxis zu diesen Dosen", "p")).toEqual([
-      "Tetanus, Diphtherie, Keuchhusten, Polio, Hib: Pentavac, 14.07.2027",
-      "Hepatitis B: Engerix-B, 15.07.2027",
-    ]);
+
+    it("nimmt „Noch offen“ bei den übrigen seine Antwort nicht zurück, auch wenn sie gleich lautet", async () => {
+      const { data } = await show("2027-08-20", {
+        shots,
+        details: {
+          v3: { practice: complete(["td", "pertussis", "polio", "hib"]) },
+          v4: { practice: complete(["hepatitis_b"]) },
+        },
+      });
+      expect(title()).toBe("Sechsfach-Impfung");
+      expect(texts(HEADING, "p")).toEqual([FOUR, HEPATITIS]);
+
+      await userEvent.click(
+        group(FOUR).getByRole("button", { name: "Noch offen" }),
+      );
+      await waitFor(() =>
+        expect(data().vaccinations.map((v) => v.practice)).toEqual([
+          undefined,
+          undefined,
+          {},
+          complete(["hepatitis_b"]),
+        ]),
+      );
+      expect(document.activeElement?.textContent).toBe("Noch offen");
+    });
   });
 
   it("verschiedene Antworten stehen getrennt, jede mit eigenen Knöpfen", async () => {
