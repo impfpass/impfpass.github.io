@@ -1,5 +1,5 @@
 import { ageOrDoctor } from "../ageOrDoctor";
-import { dosesOf, nextInSeries } from "../helpers";
+import { dosesOf, nextInSeries, preferKnownProduct } from "../helpers";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 import { eb45 } from "./eb45";
@@ -20,9 +20,12 @@ export const zosterRule: Rule = {
   evaluate(ctx): RuleResult {
     // Zostavax (Lebendimpfstoff) zählt nicht (EB 4/2026, S. 25).
     // offen: Abstand zum Totimpfstoff nach früherer Zostavax-Impfung (EB 50/2018: 5 Jahre, RKI-FAQ 2025: 2 Monate), bis dahin wird Zostavax nur nicht gezählt.
-    const doses = dosesOf(ctx.vaccinations, "zoster", {
-      exclude: ["zostavax"],
-    });
+    // Ein Eintrag ohne Impfstoff vom selben Tag meint sie mit und zählt auch nicht.
+    const doses = dosesOf(
+      preferKnownProduct(ctx.vaccinations, "zoster"),
+      "zoster",
+      { exclude: ["zostavax"] },
+    );
     if (doses.length >= 2) {
       return {
         status: "protected",
