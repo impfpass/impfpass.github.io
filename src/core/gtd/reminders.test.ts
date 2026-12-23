@@ -5,7 +5,7 @@ import { eb45 } from "@/core/rules/recommendations/eb45";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
-import { person, shot } from "@/test/rules";
+import { onTimeUntilMay, person, shot } from "@/test/rules";
 import { applyHandoverAll, pendingChangesAll } from "./handover";
 import { remindersFor, type GtdReminder } from "./reminders";
 
@@ -392,7 +392,7 @@ describe("remindersFor", () => {
   });
 });
 
-describe("Übergabe, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
+describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
   const anna = person("2027-01-14");
   const remindersOn = (today: ISODate, vaccinations: Vaccination[]) =>
     remindersFor({
@@ -416,12 +416,9 @@ describe("Übergabe, wenn ein Kind nur einen Teil der Impfungen bekommt", () => 
   ).put;
   const refOn = (day: ISODate) => before.find((r) => r.day === day)?.ref;
 
-  /** Was am 20.03. zu übergeben ist, nachdem es am 14.03. diese Impfstoffe gab. */
-  function changesAfter(...products: string[]) {
-    const reminders = remindersOn(
-      "2027-03-20",
-      products.map((product) => shot("2027-03-14", product)),
-    );
+  /** Was am Tag `today` nach diesen Impfungen zu übergeben ist. */
+  function changesOn(today: ISODate, vaccinations: Vaccination[]) {
+    const reminders = remindersOn(today, vaccinations);
     const changes = pendingChangesAll(reminders, handedOver);
     // Keine Kennung zweimal, und nach der Übergabe ist nichts mehr offen.
     const refs = [...changes.upserts.map((r) => r.ref), ...changes.cancels];
@@ -433,6 +430,12 @@ describe("Übergabe, wenn ein Kind nur einen Teil der Impfungen bekommt", () => 
     });
     return changes;
   }
+  /** Am 20.03., nachdem es am 14.03. diese Impfstoffe gab. */
+  const changesAfter = (...products: string[]) =>
+    changesOn(
+      "2027-03-20",
+      products.map((product) => shot("2027-03-14", product)),
+    );
 
   it("behält der Rest seinen Termin, ändert sich die Aktion, die nächste Dosis ist neu", () => {
     const { upserts, cancels } = changesAfter("infanrix-hexa");
@@ -451,6 +454,21 @@ describe("Übergabe, wenn ein Kind nur einen Teil der Impfungen bekommt", () => 
       },
     ]);
     expect(cancels).toEqual([]);
+  });
+
+  it("kommen Dosen zu einem übergebenen Termin dazu, ändert sich die Aktion", () => {
+    const ref = refOn("2027-11-16");
+    expect(before.find((r) => r.ref === ref)?.description).toBe(
+      "Fällig ab 14.12.2027 laut STIKO:\n- Masern, Mumps, Röteln, 1. Dosis\n- Windpocken, 1. Dosis",
+    );
+    const { upserts } = changesOn("2027-05-15", onTimeUntilMay());
+    expect(upserts.filter((r) => r.ref === ref)).toMatchObject([
+      {
+        day: "2027-11-16",
+        description:
+          "Fällig ab 14.12.2027 laut STIKO:\n- Masern, Mumps, Röteln, 1. Dosis\n- Pneumokokken, 3. Dosis\n- Sechsfach-Impfung, 3. Dosis\n- Windpocken, 1. Dosis",
+      },
+    ]);
   });
 
   it("hat der Rest einen früheren Termin, ist er neu, und die alte Aktion wird zurückgezogen", () => {

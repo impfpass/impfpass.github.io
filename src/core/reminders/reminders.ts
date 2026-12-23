@@ -64,6 +64,8 @@ export interface ReminderTexts {
       dose: number | null,
       latest: string | null,
     ) => string;
+    /** Letzte Zeile, wenn das Ziel spätere Änderungen an der Liste nicht übernimmt. */
+    appointmentNote?: string;
     combinationTitle: (person: string, name: string, detail: string) => string;
     source: (edition: string) => string;
     checklist: readonly string[];
@@ -211,9 +213,12 @@ type Dated = Recommendation & { dueDate: ISODate };
 
 /**
  * Nächste Dosen, die vor dem 2. Geburtstag fällig werden oder wurden, je
- * Arzttermin eine Gruppe. Jährliche Impfungen bleiben eigene Erinnerungen. Die
- * Einteilung hängt nur an den Terminen, nicht am heutigen Tag, sonst gäbe es
- * täglich neue Erinnerungen.
+ * Arzttermin eine Gruppe. Jährliche Impfungen bleiben eigene Erinnerungen.
+ *
+ * Die Einteilung hängt nur an den Terminen, sonst gäbe es täglich neue
+ * Erinnerungen. Der heutige Tag wirkt nur mittelbar: Was abläuft oder unklar
+ * wird, verlässt seine Gruppe. Verschiebt sich dadurch ihr Termin, gibt es für
+ * das, was noch fehlt, einmal eine neue Erinnerung.
  */
 function appointments(recs: Recommendation[], birthDate: ISODate): Dated[][] {
   const together = (r: Recommendation): r is Dated =>
@@ -267,7 +272,11 @@ function appointment(
     personId,
     day: addDays(due, -EARLY_DAYS),
     title: I.appointmentTitle(personName, doctor),
-    description: [I.appointmentDue(date(due)), ...lines].join("\n"),
+    description: [
+      I.appointmentDue(date(due)),
+      ...lines,
+      ...(I.appointmentNote ? [I.appointmentNote] : []),
+    ].join("\n"),
     checklist: [...I.checklist],
   };
 }

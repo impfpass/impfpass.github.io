@@ -73,6 +73,15 @@ export function shot(
   ]);
 }
 
+/** Was ein am 14.01.2027 geborenes Kind nach Plan von Februar bis Mai bekommt. */
+export const onTimeUntilMay = (): Vaccination[] => [
+  shot("2027-02-25", "rotarix"),
+  shot("2027-03-25", "rotarix"),
+  ...["2027-03-14", "2027-05-14"].flatMap((date) =>
+    ["infanrix-hexa", "prevenar-20", "bexsero"].map((id) => shot(date, id)),
+  ),
+];
+
 /** Impfung ohne Impfstoff, nur mit Krankheiten. */
 export function freeShot(date: ISODate, diseases: DiseaseId[]): Vaccination {
   return vaccination(date, "day", null, "Freie Eingabe", diseases);

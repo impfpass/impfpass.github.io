@@ -161,6 +161,9 @@ function combinedParts(
   );
 }
 
+/** Letzte Zeile der gemeinsamen Erinnerungen im Kalender. */
+const NOTE = "Was aktuell ansteht, zeigt ImpfPass.";
+
 type Kind = "joint" | "combined" | "single" | "season" | "questions";
 
 /**
@@ -173,7 +176,8 @@ function explain(
 ): { kind: Kind; recs: Recommendation[] } | null {
   const { ref, title, description, day } = reminder;
   if (title.includes("Impftermin")) {
-    const [first, ...lines] = description.split("\n");
+    const [first, ...rest] = description.split("\n");
+    const lines = rest.filter((line) => line !== NOTE);
     const date = germanDate(/^Fällig ab ([\d.]+) laut STIKO:$/.exec(first)![1]);
     const cards = toCards(recs, child!.birthDate, child!.today);
     const covered = lines.flatMap((line) => {
@@ -284,6 +288,9 @@ it(
       const same =
         JSON.stringify(today.recommendations) ===
         JSON.stringify(tomorrow.recommendations);
+      // Tage, an denen etwas abläuft, unklar oder fällig wird, bleiben mit Absicht
+      // außen vor: Was wegfällt, kann den Termin seiner Gruppe verschieben. Der Rest
+      // bekommt dann einmal eine neue Erinnerung.
       if (same) compared += 1;
       for (const [target, run] of TARGETS) {
         const reminders = run(today);

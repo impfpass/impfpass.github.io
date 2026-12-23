@@ -12,7 +12,7 @@ import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation, RecommendationId } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
-import { freeShot, person, shot } from "@/test/rules";
+import { freeShot, onTimeUntilMay, person, shot } from "@/test/rules";
 import { T } from "@/texts";
 import { remindersFor, type Reminder, type RemindersInput } from "./reminders";
 
@@ -168,7 +168,10 @@ const infanrix = (...dates: ISODate[]) =>
 const refsOf = (reminders: Reminder[]) => reminders.map((r) => r.ref);
 const refsAndDays = (reminders: Reminder[]) =>
   reminders.map((r) => [r.ref, r.day]);
-const linesOf = (r: Reminder) => r.description.split("\n").slice(1);
+const linesOf = (r: Reminder) =>
+  r.description.split("\n").filter((line) => line.startsWith("- "));
+/** Letzte Zeile der gemeinsamen Erinnerungen, nur im Kalender. */
+const NOTE = "Was aktuell ansteht, zeigt ImpfPass.";
 const isJoint = (r: Reminder) => r.title.includes("Impftermin");
 const isQuestions = (r: Reminder) => r.title.includes("Arztbesuch");
 
@@ -211,12 +214,16 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       ]);
     });
 
+    // Einen Termin im Kalender ändert die App nicht mehr, das GTD bekommt die neue Liste.
+    const end = target === "Kalender" ? `\n${NOTE}` : "";
+
     it("Titel und Beschreibung", () => {
       const [rsv, first] = run(childInput("2027-01-20"));
       expect(first).toMatchObject({
         title: "Anna: Impftermin beim Kinderarzt ausmachen",
         description:
-          "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)\n- Sechsfach-Impfung, 1. Dosis",
+          "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)\n- Sechsfach-Impfung, 1. Dosis" +
+          end,
         checklist: [
           "Termin beim Arzt ausmachen",
           target === "GTD"
@@ -229,8 +236,24 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       expect(rsv).toMatchObject({
         title: "Anna: Impftermin beim Kinderarzt ausmachen",
         description:
-          "Fällig ab 14.01.2027 laut STIKO:\n- RSV-Schutz (Antikörper) (spätestens 31.03.2027)",
+          "Fällig ab 14.01.2027 laut STIKO:\n- RSV-Schutz (Antikörper) (spätestens 31.03.2027)" +
+          end,
       });
+    });
+
+    it(`der Satz „${NOTE}“ steht nur im Kalender, und dort nur in gemeinsamen Erinnerungen`, () => {
+      const vaccinations = infanrix("2029-04-01", "2029-06-01");
+      const who = person(BIRTH, {
+        chronicIllness: true,
+        job: { animalContact: true },
+      });
+      const all = run(childInput("2029-06-01", { vaccinations, who }));
+      const withNote = all.filter((r) => JSON.stringify(r).includes(NOTE));
+      expect(all.filter(isJoint)).toHaveLength(2);
+      expect(all.length).toBeGreaterThan(8);
+      expect(withNote).toEqual(
+        target === "Kalender" ? all.filter(isJoint) : [],
+      );
     });
 
     it("die Kennung hängt nur an Profil und Termin", () => {
@@ -689,7 +712,7 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
   });
 });
 
-describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
+describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
   const eventsAt = (today: ISODate, vaccinations: Vaccination[]) =>
     calendarEvents(
       remindersFor(childInput(today, { vaccinations }), T.calendar.reminders),
@@ -733,6 +756,7 @@ describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
           "2027-04-16",
           "Fällig ab 14.05.2027 laut STIKO:",
           "- Sechsfach-Impfung, 2. Dosis",
+          NOTE,
         ],
       ],
       remove: [],
@@ -751,6 +775,7 @@ describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
           "2027-03-21",
           "Fällig ab 25.02.2027 laut STIKO:",
           "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+          NOTE,
         ],
         [
           "2027-04-16",
@@ -758,9 +783,49 @@ describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
           "- Meningokokken B, 2. Dosis",
           "- Pneumokokken, 2. Dosis",
           "- Sechsfach-Impfung, 2. Dosis",
+          NOTE,
         ],
       ],
       // Sein Tag, der 14.02., ist vorbei, zu löschen ist nichts.
+      remove: [],
+      expired: 1,
+    });
+  });
+
+  it("kommen Dosen zu einem gespeicherten Termin dazu, ist er nicht neu; sein Text verweist auf ImpfPass", () => {
+    const january = {
+      today: "2027-01-21",
+      given: [shot("2027-01-14", "beyfortus")],
+    };
+    const saved = eventsAt(january.today, january.given).find(
+      (e) => e.date === "2027-11-16",
+    );
+    expect(saved?.notes.split("\n\n")[0].split("\n")).toEqual([
+      "Fällig ab 14.12.2027 laut STIKO:",
+      "- Masern, Mumps, Röteln, 1. Dosis",
+      "- Windpocken, 1. Dosis",
+      NOTE,
+    ]);
+
+    const may = { today: "2027-05-15", given: onTimeUntilMay() };
+    // Im Mai gehören auch die 3. Dosen zu diesem Termin.
+    const now = eventsAt(may.today, [...january.given, ...may.given]).find(
+      (e) => e.date === "2027-11-16",
+    );
+    expect(now?.uid).toBe(saved?.uid);
+    expect(now?.notes).toContain(
+      "\n- Pneumokokken, 3. Dosis\n- Sechsfach-Impfung, 3. Dosis\n",
+    );
+    // Neu ist nur der Termin danach, weg der für die 1. Dosen im März.
+    expect(changes(january, may)).toEqual({
+      add: [
+        [
+          "2027-12-17",
+          "Fällig ab 14.01.2028 laut STIKO:",
+          "- Meningokokken B, 3. Dosis",
+          NOTE,
+        ],
+      ],
       remove: [],
       expired: 1,
     });
@@ -780,6 +845,7 @@ describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
           "- Masern, Mumps, Röteln, 1. Dosis",
           "- Sechsfach-Impfung, 3. Dosis",
           "- Windpocken, 1. Dosis",
+          NOTE,
         ],
       ],
       remove: [["2027-11-16", "Anna: Impftermin beim Kinderarzt ausmachen"]],
