@@ -690,6 +690,7 @@ Hib, Hepatitis B“. Bei der Kombinationsimpfung fehlt der abweichende Teil.
 | Dosis einer Serie fällig | 1. Dosis fällig |
 | mit spätestem Termin | 1. Dosis fällig, spätestens 08.04.2027 |
 | Dosis überfällig | 2. Dosis überfällig seit 06/2027 |
+| überfällig, der späteste Termin kommt noch | 2. Dosis überfällig seit 05/2027, spätestens 01.07.2027 |
 | langer Zeitraum läuft | 1. Dosis fällig, empfohlen bis zum 15. Geburtstag |
 | ohne Dosis (ACWY, Auffrischung) | jetzt fällig, empfohlen bis zum 15. Geburtstag |
 | Auffrischung überfällig | überfällig seit 03/2034 |
@@ -698,7 +699,9 @@ Hib, Hepatitis B“. Bei der Kombinationsimpfung fehlt der abweichende Teil.
 
 „Spätestens“ steht bei Kindern und bei Meningokokken ACWY bis 25 auch in der
 Übersicht mit Tag. Bei Folgedosen von Erwachsenen ist es nur ein Höchstabstand,
-dort bleibt es beim Monat.
+dort bleibt es beim Monat. Auch wenn Rotaviren oder der RSV-Schutz schon
+überfällig sind, nennt die Zeile den letzten Tag. Bei FSME steht er dann nicht
+mehr da: Überfällig ist die Dosis dort erst, wenn er vorbei ist.
 
 „Empfohlen bis zum … Geburtstag“ steht bei Zeiträumen ab einem Jahr: 1. Dosis
 HPV (15.), Meningokokken ACWY (15.), 1. Auffrischung (7.), 2. Auffrischung und
@@ -717,7 +720,7 @@ den Beginn.
 | Auffrischung nach spätem Abschluss | Letzte Impfung am …. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach. (ohne genaues Datum: „Letzte Impfung 2031.“) |
 | Meningokokken ACWY | Die STIKO empfiehlt die Impfung allen im Alter von 12 bis 14 Jahren. Wer sie verpasst hat, holt sie bis zum 25. Geburtstag nach. |
 | ACWY, frühere Dosis eingetragen | Eine Meningokokken-Impfung vor dem 12. Geburtstag ersetzt diese nicht. |
-| HPV | Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3. |
+| HPV | Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3. Versäumte Impfungen werden bis zum 18. Geburtstag nachgeholt. |
 | HPV bei Erwachsenen | Eine begonnene HPV-Serie soll auch nach dem 18. Geburtstag vervollständigt werden. Klär vorher mit deiner Krankenkasse, ob sie die Kosten übernimmt. |
 | Rotaviren | Die 1. Dosis ist ab 6 Wochen möglich und soll bis zum Alter von 12 Wochen gegeben werden. |
 | RSV-Schutz | Das Baby bekommt einmal fertige Antikörper gespritzt. Sie schützen es in seiner ersten RSV-Saison, meist von Oktober bis März. |
@@ -812,6 +815,7 @@ später. Frag dann in der Kinderarztpraxis nach.“ (S. 12)
 | Beschreibung | Fällig ab 14.03.2027 laut STIKO: |
 | je Impfung eine Zeile | - Rotaviren, 1. Dosis (spätestens 08.04.2027) |
 | letzte Zeile, nur im Kalender | Was aktuell ansteht, zeigt ImpfPass. |
+| Meningokokken ACWY von 18 bis 24, Beschreibung | Jetzt fällig, spätestens bis 09.05.2033 laut STIKO (Epid Bull 4/2026). |
 | Sechsfach- oder Kombinationsimpfung ab dem 2. Geburtstag, Titel | Anna: Kombinationsimpfung, 3. Dosis, Termin beim Arzt ausmachen |
 | Frage bei unklaren Fällen | Pneumokokken: Ist noch eine Dosis nötig? |
 | Frage, wenn Rotaviren nach 12 Wochen noch nicht begonnen sind | Rotaviren: Ist die Impfung noch möglich? |
@@ -825,8 +829,12 @@ Gibt es Fragen beider Arten, stehen beide Beschreibungen hintereinander.
 werden nach Datum sortiert. Die früheste eröffnet eine Gruppe, alles, was
 höchstens 28 Tage später fällig wird, gehört dazu, dann beginnt die nächste
 Gruppe. Der Termin der Gruppe ist der späteste Fälligkeitstag darin, erinnert
-wird 28 Tage davor. Die Einteilung hängt nur von den Terminen ab, nicht vom
-heutigen Tag. Sonst gäbe es täglich neue Erinnerungen.
+wird 28 Tage davor. Er muss für jede Impfung der Gruppe passen. Läge er nach
+dem spätesten Termin einer von ihnen oder wäre sie dann schon überfällig,
+beginnt die nächste Gruppe früher. So bekommt die 3. Dosis RotaTeq ihre eigene
+Erinnerung und wartet nicht auf die Impfungen mit 4 Monaten. Die Einteilung
+hängt nur von den Terminen ab, nicht vom heutigen Tag. Sonst gäbe es täglich
+neue Erinnerungen.
 
 Der Titel nennt den Termin, sonst wären zwei Einträge desselben Tages nicht zu
 unterscheiden.
@@ -1001,17 +1009,22 @@ anders da oder fehlten:
 - **Grippe und COVID-19** nennen auf der Detailseite ihren Anlass.
 - **Unklare Fälle:** Eine beantwortete Karte bleibt mit „Rückgängig“ stehen.
 - **„Spätestens“** steht in der Übersicht mit Tag. Der Monat allein verschweigt
-  bis zu vier Wochen einer festen Grenze.
+  bis zu vier Wochen einer festen Grenze. Der Tag bleibt stehen, wenn Rotaviren
+  oder der RSV-Schutz überfällig sind, denn dann ist es am eiligsten. Auch die
+  Erinnerung an Meningokokken ACWY von 18 bis 24 nennt ihn.
 - **Neue Texte:** zu junges Kind, eine Dosis reicht, zwei Grippedosen, gegebener
   RSV-Schutz, „geimpft, weitere Dosen klärt die Praxis“, Datum vor der Geburt,
-  die Überschrift „… zu dieser Dosis“. Hinweise fallen weg, sobald sie nicht mehr
-  zum Stand passen.
+  die Überschrift „… zu dieser Dosis“, bei HPV das Nachholen bis 18. Hinweise
+  fallen weg, sobald sie nicht mehr zum Stand passen.
 - **Einrichtung:** Jeder Schritt beginnt oben.
 - **Einstellungen:** Den Satz zu den 4 Wochen sieht nur, wer ein Profil unter 18
   hat.
 - **Erinnerungen:** Der Termin steht im Titel, im Kalender endet die gemeinsame
   Erinnerung mit einem Verweis auf ImpfPass, zu spät begonnene Rotaviren haben
   eine eigene Frage, und mit 18 lösen einzelne Erinnerungen die gemeinsamen ab.
+  Eine neue Gruppe beginnt auch vor Ablauf der 28 Tage, wenn der Termin für eine
+  Impfung darin zu spät wäre. Vorher konnte eine Erinnerung einen Tag nennen, an
+  dem Rotaviren schon überfällig oder gar nicht mehr möglich waren.
 
 ## Was offen bleibt für den Bau
 

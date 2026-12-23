@@ -126,7 +126,7 @@ Kennst du von einer Impfung deines Kindes nur den Monat oder das Jahr, nimmt Imp
 
 ImpfPass kann dich über den Kalender deines Handys an Impfungen erinnern. Dazu wählst du unter Einstellungen, Erinnerungen, bei „Wohin sollen Erinnerungen gehen?“ die Möglichkeit „Kalender“. Mit „Aus“ gibt es keine Erinnerungen. Solange du nichts gewählt hast, steht auf der Übersicht die Zeile „An Impfungen erinnern lassen?“, die zu den Einstellungen führt.
 
-Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel beginnt mit dem Namen des Profils, etwa „Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen“. In den Notizen stehen, ab wann die Impfung fällig ist, und eine kurze Checkliste. Geht es um eine einzelne Impfung, nennen sie auch die Ausgabe der STIKO-Empfehlungen. Die Erinnerungen aller Profile kommen in eine Datei.
+Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel beginnt mit dem Namen des Profils, etwa „Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen“. In den Notizen stehen, ab wann die Impfung fällig ist, und eine kurze Checkliste. Die Erinnerungen aller Profile kommen in eine Datei.
 
 Auf welchem Tag ein Termin liegt, hängt von der Impfung ab:
 
@@ -136,7 +136,7 @@ Auf welchem Tag ein Termin liegt, hängt von der Impfung ab:
 - Jährliche Impfungen wie die gegen Grippe: am eingestellten Saison-Tag, für die nächsten drei Saisons. Gilt die Empfehlung erst ab einem Tag mitten in der Saison, liegt der erste Termin vier Wochen vor diesem Tag, aber nicht vor dem Saison-Tag.
 - Was schon fällig ist: am nächsten Tag.
 
-Bei Babys sind oft mehrere Impfungen auf einmal dran. Liegen sie höchstens vier Wochen auseinander, legt ImpfPass dafür nur eine Erinnerung an, zum Beispiel „Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)“. An diesem Tag sind alle zusammen möglich. In den Notizen stehen die einzelnen Impfungen, bei Serien mit der Nummer der Dosis, und der späteste Tag, wenn es einen gibt. Kommt später eine Impfung zum selben Termin dazu, ändert sich der Eintrag in deinem Kalender nicht. Schau deshalb vor dem Termin in die Übersicht. Was erst nach dem 2. Geburtstag fällig wird, bekommt für jede Impfung eine eigene Erinnerung, nur die Sechsfach- oder Kombinationsimpfung bleibt eine.
+Bei Babys sind oft mehrere Impfungen auf einmal dran. Liegen sie höchstens vier Wochen auseinander, legt ImpfPass dafür nur eine Erinnerung an, zum Beispiel „Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)“. An diesem Tag sind alle zusammen möglich. Kann eine Impfung nicht bis dahin warten, etwa die gegen Rotaviren, bekommt sie eine eigene Erinnerung. In den Notizen stehen die einzelnen Impfungen, bei Serien mit der Nummer der Dosis, und der späteste Tag, wenn es einen gibt. Kommt später eine Impfung zum selben Termin dazu, ändert sich der Eintrag in deinem Kalender nicht. Schau deshalb vor dem Termin in die Übersicht. Was erst nach dem 2. Geburtstag fällig wird, bekommt für jede Impfung eine eigene Erinnerung, nur die Sechsfach- oder Kombinationsimpfung bleibt eine.
 
 Manche Impfungen empfiehlt die STIKO bei bestimmten Erkrankungen früher oder zusätzlich, und bei Kindern kann ImpfPass nicht immer beurteilen, ob noch eine Dosis fehlt. Solche offenen Fragen fasst ImpfPass je Profil in einem Termin „Beim nächsten Arztbesuch nach Impfungen fragen“ zusammen, der ebenfalls auf dem nächsten Tag liegt.
 
