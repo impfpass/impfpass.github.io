@@ -171,7 +171,8 @@ probiert die App sie durch: Vollständig ist die Serie, wenn sie es in einer
 davon ist, geplant wird aus der mit den meisten zählenden Dosen. Trägt eine
 Dosis die Antwort „Noch eine Dosis nötig“, steht die Reihenfolge der Dosen fest,
 die es bei der Antwort schon gab. Eine später eingetragene kam danach, wenn ihr
-Zeitraum das zulässt. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
+Zeitraum das zulässt. Stehen zwei Einträge auf demselben Datum, kam der
+taggenaue zuerst, dann der mit Monat, dann der mit Jahr. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
 möglichen Tag, und die Detailseite sagt, dass er ungefähr ist.
 
 **Fester Termin.** Kinderregeln nennen ein Fälligkeitsdatum, auch bei
@@ -186,8 +187,8 @@ ohne Datum, und werden nicht rot.
 3. unklar, solange keine Antwort der Praxis eingetragen ist,
 4. nächste Dosis nach Rechnung.
 
-Haben zwei Einträge desselben Tages verschiedene Antworten der Praxis, gilt
-„Noch eine Dosis nötig“.
+Eine Antwort der Praxis gilt für alle Einträge desselben Tages. Sind es zwei
+verschiedene, gilt „Noch eine Dosis nötig“.
 
 Läge die nächste Dosis erst nach dem Ende des Zeitfensters, gilt es schon jetzt
 als abgelaufen. „Möchte ich nicht“ und „Nicht nötig“ gehen allem vor.
