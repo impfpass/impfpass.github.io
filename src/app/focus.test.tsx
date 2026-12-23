@@ -276,9 +276,10 @@ describe("Impfung speichern", () => {
     await seed({ persons: [testPerson()], vaccinations: [existing] });
     await show(<EntryForm existing={existing} />, "2026-11-27");
     await press("Speichern");
-    expect(focused()).toBe(
-      await screen.findByText("Die Impfung ist gespeichert."),
+    const confirmation = await screen.findByText(
+      "Die Impfung ist gespeichert.",
     );
+    expect(focused()).toBe(confirmation);
   });
 
   it("scheitert es, bleibt der Fokus auf „Speichern“", async () => {

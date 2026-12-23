@@ -256,7 +256,8 @@ describe("zu große Entwürfe", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Text kopieren" }),
     );
-    expect(writeText.mock.calls[0][0]).toBe((await file.text()).trim());
+    const text = (await file.text()).trim();
+    expect(writeText.mock.calls[0][0]).toBe(text);
   });
 });
 

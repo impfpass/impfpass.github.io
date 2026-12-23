@@ -103,7 +103,8 @@ describe("beantwortete Karte", () => {
     await seedChild({ shots: BOTH });
     await show();
     await tap(PCV_NAME, ANOTHER);
-    expect(document.activeElement).toBe(await screen.findByRole("status"));
+    const confirmation = await screen.findByRole("status");
+    expect(document.activeElement).toBe(confirmation);
 
     await tap(PCV_NAME, UNDO);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());

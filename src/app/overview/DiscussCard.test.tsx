@@ -231,7 +231,8 @@ describe("beantwortete Karte zum Besprechen", () => {
   it("der Fokus geht auf die Bestätigung, nach „Rückgängig“ auf die Karte", async () => {
     await show(ADULT);
     await tap("Grippe", ADULT.yes);
-    expect(document.activeElement).toBe(await screen.findByRole("status"));
+    const confirmation = await screen.findByRole("status");
+    expect(document.activeElement).toBe(confirmation);
     await tap("Grippe", UNDO);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(document.activeElement).toBe(card("Grippe"));
