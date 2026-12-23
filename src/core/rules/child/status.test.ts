@@ -11,6 +11,7 @@ import {
   earlierOf,
   expired,
   laterOf,
+  maybeIndicated,
   NOT_APPLICABLE,
   overdueAfter,
   unclear,
@@ -160,6 +161,30 @@ describe("Ergebnisse ohne Termin (Entwurf, „Reihenfolge“)", () => {
       },
       notes: [{ kind: "imprecise" }],
     });
+  });
+});
+
+describe("maybeIndicated: Kommt die Impfung wegen einer Erkrankung in Frage?", () => {
+  it.each<[Decision["kind"] | null, healthy: boolean, ill: boolean]>([
+    [null, false, true],
+    ["doctor_recommends", true, true],
+    ["doctor_not_applicable", false, false],
+    ["declined", false, true],
+  ])("Antwort %s: gesund %s, chronisch krank %s", (kind, healthy, ill) => {
+    const indicated = (chronicIllness: boolean) =>
+      maybeIndicated({
+        ...ctx("2032-03-01"),
+        person: person("2027-01-14", { chronicIllness }),
+        decision: kind
+          ? {
+              personId: kid.id,
+              recommendationId: "pneumococcal",
+              kind,
+              at: "2032-02-01T10:00:00.000Z",
+            }
+          : undefined,
+      });
+    expect([indicated(false), indicated(true)]).toEqual([healthy, ill]);
   });
 });
 

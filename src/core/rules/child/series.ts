@@ -25,6 +25,7 @@ import {
   earlierOf,
   expired,
   laterOf,
+  maybeIndicated,
   overdueAfter,
   unclear,
   withNotes,
@@ -590,11 +591,6 @@ export function openPrimary(
     ...withNotes(notes),
   };
 }
-
-/** Empfiehlt die Praxis die Impfung wegen einer Erkrankung, oder ist das offen? */
-const maybeIndicated = ({ person, decision }: RuleContext) =>
-  decision?.kind === "doctor_recommends" ||
-  (person.answers.chronicIllness && decision?.kind !== "doctor_not_applicable");
 
 /**
  * Bis wann nachgeholt wird, bei Babys nur, wenn die Dosis überfällig ist. Kommt

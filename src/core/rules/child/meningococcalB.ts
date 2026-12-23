@@ -22,6 +22,7 @@ import {
   complete,
   DISCUSS_CHRONIC,
   enteredAfter,
+  maybeIndicated,
   withNotes,
 } from "./status";
 
@@ -109,12 +110,9 @@ function afterWindow(ctx: RuleContext, result: RuleResult): RuleResult {
   if (recommended?.status === "protected") return recommended;
   if (result.status === "protected") return result;
   if (recommended) return recommended;
-  if (
-    !ctx.person.answers.chronicIllness ||
-    ctx.decision?.kind === "doctor_not_applicable"
-  )
-    return result;
-  return { ...DISCUSS_CHRONIC, source: MENINGOCOCCAL_INDICATION };
+  return maybeIndicated(ctx)
+    ? { ...DISCUSS_CHRONIC, source: MENINGOCOCCAL_INDICATION }
+    : result;
 }
 
 export const childMeningococcalBRule: Rule = {

@@ -113,6 +113,14 @@ export const DISCUSS_CHRONIC = {
   reason: { kind: "discuss", topic: "chronic", normalAge: null },
 } as const satisfies RuleResult;
 
+/**
+ * Kommt die Impfung wegen einer Erkrankung in Frage? Ja, wenn die Praxis sie
+ * empfiehlt oder bei chronischer Erkrankung noch nichts dazu gesagt hat.
+ */
+export const maybeIndicated = ({ person, decision }: RuleContext): boolean =>
+  decision?.kind === "doctor_recommends" ||
+  (person.answers.chronicIllness && decision?.kind !== "doctor_not_applicable");
+
 /** Ist die Dosis erst nach diesem Zeitpunkt eingetragen? */
 export const enteredAfter = (v: Vaccination, timestamp: string) =>
   Date.parse(v.createdAt) > Date.parse(timestamp);
