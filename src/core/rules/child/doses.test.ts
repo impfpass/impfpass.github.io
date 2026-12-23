@@ -53,7 +53,8 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
   it.each([
     ["2027-06-10T08:00:00.000Z", "2027-06-10"],
     ["2028-01-05T08:00:00.000Z", "2027-12-31"],
-    // Am ersten möglichen Tag gilt der Stempel noch, davor stimmt er nicht.
+    // Am ersten möglichen Tag gilt der Stempel noch, davor nicht. Die letzte
+    // Änderung liegt hier auch davor, dann bleibt das Ende des Zeitraums.
     ["2027-01-14T08:00:00.000Z", "2027-01-14"],
     ["2027-01-13T08:00:00.000Z", "2027-12-31"],
   ])(
@@ -82,11 +83,22 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     expect(polio([entry("2027-06-10T08:00:00.000Z")])).toMatchObject([
       { from: "2027-01-14", to: "2027-06-10" },
     ]);
-    // 2026 angelegt, das Datum später auf „2027“ berichtigt
-    expect(polio([entry("2026-11-26T10:00:00.000Z")])).toMatchObject([
-      { from: "2027-01-14", to: "2027-12-31" },
-    ]);
   });
+
+  it.each([
+    ["2027-08-10T08:00:00.000Z", "2027-08-10"],
+    ["2027-01-14T08:00:00.000Z", "2027-01-14"],
+    ["2028-01-05T08:00:00.000Z", "2027-12-31"],
+    ["2027-01-13T08:00:00.000Z", "2027-12-31"],
+  ])(
+    "2026 angelegt und später auf „2027“ geändert: Es gilt der Tag der letzten Änderung, %s → bis %s",
+    (updatedAt, to) => {
+      const createdAt = "2026-11-26T10:00:00.000Z";
+      expect(
+        polio([{ ...ipv("2027-01-01", "year"), createdAt, updatedAt }]),
+      ).toMatchObject([{ from: "2027-01-14", to }]);
+    },
+  );
 
   it("bei einem taggenauen Datum zählt der Tag der Eintragung nicht", () => {
     expect(

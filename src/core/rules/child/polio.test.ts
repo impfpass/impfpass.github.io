@@ -41,6 +41,22 @@ describe("childPolioRule", () => {
   });
 
   it.each([
+    ["2028-05-19", "discuss"],
+    ["2028-05-20", "protected"],
+  ])(
+    "ein auf „2028“ geänderter Eintrag schließt nur ab, wenn er beim Ändern schon 6 Monate nach der 2. Dosis liegen konnte (S. 40): geändert %s → %s",
+    (changedOn, status) => {
+      const changed = {
+        ...shot("2028-01-01", "infanrix-hexa", "year"),
+        createdAt: "2027-12-01T10:00:00.000Z",
+        updatedAt: `${changedOn}T10:00:00.000Z`,
+      };
+      const vaccinations = [...hexa("2027-09-14", "2027-11-20"), changed];
+      expect(polio(vaccinations, "2028-12-01").status).toBe(status);
+    },
+  );
+
+  it.each([
     ["2035-07-13", "protected"],
     ["2035-07-14", "soon"],
     ["2036-01-13", "soon"],
