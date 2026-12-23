@@ -1,4 +1,4 @@
-import type { ISODate, PracticeAnswer, Vaccination } from "../model";
+import type { DiseaseId, ISODate, PracticeAnswer, Vaccination } from "../model";
 import { reaches, toDose } from "./child/doses";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
@@ -51,31 +51,45 @@ function withDayAnswers(
 const LONG_GAP: Interval = { months: 5 };
 
 /**
+ * Kann `next` die Dosis sein, die die Praxis nach `dose` verlangt hat? Sie kam
+ * später, gegen dieselben Krankheiten und mit dem langen Abstand.
+ */
+export function followsUp(
+  next: Vaccination,
+  dose: Vaccination,
+  diseases: DiseaseId[],
+  { person, today }: RuleContext,
+): boolean {
+  return (
+    compareDoses(dose, next) < 0 &&
+    dose.diseases.every(
+      (d) => !diseases.includes(d) || next.diseases.includes(d),
+    ) &&
+    reaches(
+      toDose(next, person.birthDate, today),
+      addInterval(dose.date, LONG_GAP),
+    )
+  );
+}
+
+/**
  * Die Impfungen, die bei Erwachsenen für die Empfehlung zählen. Eine Dosis mit
- * „Noch eine Dosis nötig“ zählt erst, wenn die verlangte gegeben ist: eine
- * spätere gegen dieselben Krankheiten, die den langen Abstand gehabt haben kann.
- * Sonst schlösse eine Dosis die Serie ab, obwohl der Abstand weiter fehlt.
+ * „Noch eine Dosis nötig“ zählt erst, wenn die verlangte gegeben ist. Sonst
+ * schlösse eine Dosis die Serie ab, obwohl der lange Abstand weiter fehlt.
  */
 export function countingFor(
   { id, diseases }: Pick<Rule, "id" | "diseases">,
-  { person, vaccinations, today }: RuleContext,
+  ctx: RuleContext,
 ): Vaccination[] {
-  const all = withDayAnswers(vaccinations, id);
+  const all = withDayAnswers(ctx.vaccinations, id);
   const asksForMore = (v: Vaccination) => v.practice?.[id] === "another";
-  const followed = (dose: Vaccination) =>
-    all.some(
-      (v) =>
-        !asksForMore(v) &&
-        compareDoses(dose, v) < 0 &&
-        dose.diseases.every(
-          (d) => !diseases.includes(d) || v.diseases.includes(d),
-        ) &&
-        reaches(
-          toDose(v, person.birthDate, today),
-          addInterval(dose.date, LONG_GAP),
-        ),
-    );
-  return all.filter((v) => !asksForMore(v) || followed(v));
+  return all.filter(
+    (v) =>
+      !asksForMore(v) ||
+      all.some(
+        (next) => !asksForMore(next) && followsUp(next, v, diseases, ctx),
+      ),
+  );
 }
 
 /**

@@ -424,6 +424,25 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
   });
 
   it.each([
+    ["4 Wochen", "2010-04-10", "polio_booster"],
+    ["einen Tag zu wenig", "2010-08-09", "polio_booster"],
+    ["5 Monate", "2010-08-10", "complete"],
+  ])(
+    "Polio: Erst die Dosis mit dem langen Abstand schließt ab, davor gibt es keine Auffrischung: %s danach folgt die nächste",
+    (_name, next, kind) => {
+      const last = "2020-03-10";
+      const result = at(
+        revaxis("2010-02-10"),
+        revaxis("2010-03-10", another("polio")),
+        revaxis(next),
+        revaxis(last),
+      )("polio");
+      expect(result?.reason.kind).toBe(kind);
+      expect(result?.dueDate).toBe(kind === "complete" ? null : "2030-03-10");
+    },
+  );
+
+  it.each([
     ["5 Monate danach", revaxis("2022-07-10"), "2032-07-10"],
     ["einen Tag weniger", revaxis("2022-07-09"), "2023-01-09"],
     [

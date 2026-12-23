@@ -1,3 +1,4 @@
+import type { Vaccination } from "../../model";
 import { polioBoosterFrom } from "../child/boosters";
 import { reaches, toDose } from "../child/doses";
 import {
@@ -8,6 +9,7 @@ import {
   nextInSeries,
   precisionOf,
 } from "../helpers";
+import { followsUp } from "../practiceAnswer";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -40,12 +42,17 @@ export const polioRule: Rule = {
     // bekamen Babys vier im 1. Lebensjahr. Ob eine spätere die Auffrischung ist,
     // entscheidet bei ungenauem Datum der späteste mögliche Tag.
     const { birthDate } = ctx.person;
-    // Nach „Noch eine Dosis nötig“ schließt erst die nächste die Serie ab.
-    const third = doses[PRIMARY_DOSES - 1];
+    // Nach „Noch eine Dosis nötig“ schließt erst die verlangte die Serie ab.
+    const asksForMore = (v: Vaccination) => v.practice?.polio === "another";
     const closing =
-      doses
-        .slice(PRIMARY_DOSES - 1)
-        .find((v) => v.practice?.polio !== "another") ?? third;
+      doses.find(
+        (v, i) =>
+          i >= PRIMARY_DOSES - 1 &&
+          !asksForMore(v) &&
+          doses
+            .slice(0, i)
+            .every((d) => !asksForMore(d) || followsUp(v, d, ["polio"], ctx)),
+      ) ?? doses[PRIMARY_DOSES - 1];
     const boosterFrom = polioBoosterFrom(birthDate, closing.date);
     const boosted = doses.some((v) =>
       reaches(toDose(v, birthDate, ctx.today), boosterFrom),
