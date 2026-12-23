@@ -1,4 +1,4 @@
-import type { ISODate, Vaccination } from "@/core/model";
+import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
 import { person, shot } from "@/test/rules";
 import { rapidFourthDose } from "./rapidFourthDose";
 
@@ -143,5 +143,46 @@ describe("Schnellschema und ungenaue Daten", () => {
         });
       },
     );
+  });
+
+  describe("liegen die 2. und 3. Dosis keine 4 Wochen auseinander, war die Dosis „2009“ die erste (Epid Bull 27/2026, S. 62, Tab. 6: 0, 7, 21 Tage)", () => {
+    const at = (third: ISODate, precision: DatePrecision = "day") =>
+      rapid(
+        [
+          shot("2009-01-01", "twinrix", "year"),
+          shot("2009-03-15", "twinrix"),
+          shot(third, "twinrix", precision),
+        ],
+        "2027-06-01",
+      );
+
+    it("27 Tage: 4. Dosis 12 Monate nach der 1.", () => {
+      expect(at("2009-04-11")).toMatchObject({
+        dueDate: "2010-01-01",
+        dose: { number: 4, of: 4 },
+      });
+    });
+
+    it("28 Tage: kein Schnellschema", () => {
+      expect(at("2009-04-12")).toBeNull();
+    });
+
+    it("nur „April 2009“ kann 28 Tage später gewesen sein: kein Schnellschema", () => {
+      expect(at("2009-04-01", "month")).toBeNull();
+    });
+
+    it("„März 2009“ kann auch 28 Tage nach der genauen Dosis gewesen sein: 02.03. ja, 04.03. nein", () => {
+      const after = (exact: ISODate) =>
+        rapid(
+          [
+            shot("2009-01-01", "twinrix", "year"),
+            shot("2009-03-01", "twinrix", "month"),
+            shot(exact, "twinrix"),
+          ],
+          "2027-06-01",
+        );
+      expect(after("2009-03-02")).toBeNull();
+      expect(after("2009-03-04")).toMatchObject({ dueDate: "2010-01-01" });
+    });
   });
 });

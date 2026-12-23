@@ -118,6 +118,28 @@ describe("hepatitisARule", () => {
     });
   });
 
+  it("Hepatitis A: Twinrix-Schnellschema, von der 1. Dosis ist nur das Jahr bekannt (Epid Bull 27/2026, S. 62, Tab. 6)", () => {
+    const saved = "2026-11-30T10:00:00.000Z";
+    const doses = [
+      shot("2026-01-01", "twinrix", "year"),
+      shot("2026-03-08", "twinrix"),
+      shot("2026-03-22", "twinrix"),
+    ].map((v) => ({ ...v, createdAt: saved, updatedAt: saved }));
+    expect(
+      run(hepatitisARule, {
+        person: person("1985-05-05"),
+        vaccinations: doses,
+        today: "2026-12-23",
+      }),
+    ).toMatchObject({
+      status: "soon",
+      dueDate: "2027-01-01",
+      dose: { number: 4, of: 4 },
+      reason: { kind: "rapid" },
+      source: { page: 62, section: "Kap. 5.6.6 Impfschemata, Tab. 6" },
+    });
+  });
+
   it("Hepatitis A: gemischt, Twinrix und eine Einzeldosis ergeben 3. Dosis (Epid Bull 27/2026, S. 62)", () => {
     expect(
       check([shot("2026-01-01", "twinrix"), shot("2026-07-01", "havrix")]),
