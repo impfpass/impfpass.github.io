@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DatePrecision, ISODate } from "@/core/model";
 import { freeShot, person, run, shot } from "@/test/rules";
-import { FI_ENCEPUR } from "./fachinfo";
+import { FI_ENCEPUR, FI_FSME_IMMUN } from "./fachinfo";
 import { tbeRule } from "./tbe";
 
 const yes = (birth = "1980-01-01") => person(birth, { fsme: "yes" });
@@ -233,6 +233,52 @@ describe("tbeRule", () => {
       });
     }
   });
+
+  it.each<[string, ISODate[], ISODate, DatePrecision, object]>([
+    [
+      "2. Dosis nach FSME-IMMUN",
+      [],
+      "2026-05-04",
+      "day",
+      { dueDate: "2026-06-04", source: FI_FSME_IMMUN },
+    ],
+    [
+      "3. Dosis nach Encepur",
+      ["2026-04-01"],
+      "2026-05-04",
+      "day",
+      { dueDate: "2027-02-04", source: FI_ENCEPUR },
+    ],
+    [
+      "3. Dosis nach Encepur, beide nur mit dem Jahr bekannt",
+      [],
+      "2026-01-01",
+      "year",
+      { dueDate: "2026-10-01", source: FI_ENCEPUR },
+    ],
+    [
+      "2. Auffrischung mit 55 nach FSME-IMMUN",
+      ["2017-03-01", "2017-04-01", "2018-01-01"],
+      "2021-01-01",
+      "day",
+      { dueDate: "2026-01-01", source: FI_FSME_IMMUN },
+    ],
+  ])(
+    "FSME: Stehen Encepur und FSME-IMMUN an einem Tag, gilt der spätere Termin, gleich in welcher Folge sie in der Liste stehen (FI Encepur, FI FSME-IMMUN, 4.2): %s",
+    (_name, before, date, precision, expected) => {
+      const both = ["encepur", "fsme-immun"].map((id) =>
+        shot(date, id, precision),
+      );
+      for (const last of [both, both.toReversed()])
+        expect(
+          at(
+            [...before.map((day) => shot(day, "encepur")), ...last],
+            "2026-12-23",
+            yes("1966-01-01"),
+          ),
+        ).toMatchObject(expected);
+    },
+  );
 
   it("FSME: zwei genaue Einträge desselben Tages bleiben eine Dosis (FI FSME-IMMUN, 4.2)", () => {
     const sameDay = [1, 2].map(() => shot("2024-05-04", "fsme-immun"));
