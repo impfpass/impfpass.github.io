@@ -1236,6 +1236,13 @@ describe("Kind, geboren am 14.01.2027", () => {
         IMPRECISE,
       ],
       [
+        "eine zu frühe Auffrischung",
+        "td",
+        "2030-08-01",
+        { shots: [...FULL_SERIES, ["2030-07-14", "repevax"]] },
+        "Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran.",
+      ],
+      [
         "Pneumokokken werden bis 2 nachgeholt",
         "pneumococcal",
         "2028-06-01",
@@ -1471,6 +1478,25 @@ describe("Kind, geboren am 14.01.2027", () => {
           decisions: [{ recommendationId: "td", kind }],
         });
         expect(why()).toHaveLength(1);
+      },
+    );
+
+    it.each(["declined", "not_needed"] as const)(
+      "ausgeblendet (%s) steht nichts über eine zu frühe Auffrischung",
+      async (kind) => {
+        const child: Child = {
+          shots: [...FULL_SERIES, ["2030-07-14", "repevax"]],
+        };
+        const first = await openChild("td", "2032-08-01", child);
+        expect(why()).toHaveLength(2);
+        first.unmount();
+        await openChild("td", "2032-08-01", {
+          ...child,
+          decisions: [{ recommendationId: "td", kind }],
+        });
+        expect(why()).toEqual([
+          "Die STIKO empfiehlt diese Auffrischung im Alter von 5 bis 6 Jahren.",
+        ]);
       },
     );
 

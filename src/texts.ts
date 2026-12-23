@@ -1198,6 +1198,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
             `${uncountedDoses(count)}, weil dein Kind dafür noch zu jung war.`,
           maybePreterm:
             "Kam dein Kind vor der vollendeten 37. Schwangerschaftswoche zur Welt? Dann trag das bei den Angaben ein, ImpfPass rechnet dann anders.",
+          earlyBooster:
+            "Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran.",
           catchUpUntil: (age: number) =>
             `Fehlende Dosen werden nur bis zum ${age}. Geburtstag nachgeholt.`,
           menbContinued: `Die Impfung wurde im 1. Lebensjahr begonnen. Ab 2 Jahren können weniger Dosen reichen, das entscheidet die ${practice}.`,

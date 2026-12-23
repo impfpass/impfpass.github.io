@@ -113,6 +113,7 @@ export function shownNotes(rec: Recommendation): Note[] {
       case "maybe_preterm":
         return !isComplete(rec);
       case "influenza_two_doses":
+      case "early_booster":
       case "catch_up_until":
         return !hidden;
       case "imprecise":
@@ -142,6 +143,8 @@ export function noteText(note: Note, P: PersonTexts): string {
       return N.maybePreterm;
     case "imprecise":
       return N.imprecise;
+    case "early_booster":
+      return N.earlyBooster;
     case "catch_up_until":
       return N.catchUpUntil(note.age);
     case "menb_continued":

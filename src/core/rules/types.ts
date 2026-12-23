@@ -134,6 +134,8 @@ export type Note =
   | { kind: "not_counted"; count: number; because?: "age" }
   | { kind: "maybe_preterm" }
   | { kind: "imprecise" }
+  // Die letzte Dosis kam für eine Auffrischung zu früh und verschiebt die nächste.
+  | { kind: "early_booster" }
   // Fehlende Dosen werden nur bis zu diesem Geburtstag nachgeholt.
   | { kind: "catch_up_until"; age: number }
   | { kind: "menb_continued" }

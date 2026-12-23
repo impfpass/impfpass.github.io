@@ -615,7 +615,8 @@ export function primaryResult(
     const kept = opts.boosterFollows
       ? notes.filter((note) => note.kind !== "not_counted")
       : notes;
-    return { ...next(s.closing), ...withNotes(kept) };
+    const result = next(s.closing);
+    return { ...result, ...withNotes([...(result.notes ?? []), ...kept]) };
   }
 
   if (opts.until) {

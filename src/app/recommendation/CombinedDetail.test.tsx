@@ -128,6 +128,15 @@ it("geschützt: die Statuszeile nennt das früheste Ende, jede Gruppe ihren Grun
   expect(screen.queryByRole("button")).toBeNull();
 });
 
+it("geschützt nach einer zu frühen Auffrischung: Der Hinweis nennt nur die, deren Termin sie verschiebt", async () => {
+  await show("2030-08-01", { shots: [...FULL, ["2030-07-14", "repevax"]] });
+  expect(title()).toBe("Sechsfach-Impfung");
+  expect(screen.getByText("geschützt bis 14.07.2032")).toBeTruthy();
+  expect(texts("Warum", "p").at(-1)).toBe(
+    "Tetanus, Diphtherie, Keuchhusten: Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran.",
+  );
+});
+
 it("„Möchte ich nicht“ gilt für alle Bestandteile, „Wieder anzeigen“ holt alle zurück", async () => {
   const { data } = await show("2027-05-20", { shots: [["2027-03-14", HEXA]] });
   await press("Möchte ich nicht");
