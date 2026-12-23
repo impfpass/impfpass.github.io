@@ -10,7 +10,13 @@ import {
   isValidISODate,
   todayISO,
 } from "@/core/dates";
-import type { ISODate, Person, Vaccination } from "@/core/model";
+import type {
+  BloodGroup,
+  ISODate,
+  Person,
+  Rhesus,
+  Vaccination,
+} from "@/core/model";
 import { dateRangeIssue } from "@/core/validation";
 import { AnswersFields, type AnswersChange } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
@@ -48,23 +54,67 @@ function beforeBirthHint(
   );
 }
 
+/** Die Felder des Profils, wie sie im Formular stehen, auch leer. */
+interface ProfileFields {
+  name: string;
+  birthDate: string;
+  bloodGroup: BloodGroup | undefined;
+  rhesus: Rhesus | undefined;
+  rhesusFormula: string;
+}
+/** Was hier geändert und noch nicht gespeichert ist. */
+type ProfileEdits = Partial<ProfileFields>;
+
+const fieldsOf = (p: Person): ProfileFields => ({
+  name: p.name,
+  birthDate: p.birthDate,
+  bloodGroup: p.bloodGroup,
+  rhesus: p.rhesus,
+  rhesusFormula: p.rhesusFormula ?? "",
+});
+
+/**
+ * Nur das Geänderte: Den Rest kann inzwischen ein anderer Tab geändert haben.
+ */
+function withEdits(person: Person, edits: ProfileEdits): Person {
+  const { name, rhesusFormula, ...rest } = edits;
+  return {
+    ...person,
+    ...rest,
+    ...(name !== undefined && { name: name.trim() }),
+    ...(rhesusFormula !== undefined && {
+      rhesusFormula: rhesusFormula.trim() || undefined,
+    }),
+  };
+}
+
+/** Ohne das Gespeicherte; was man währenddessen weitertippt, bleibt. */
+const without = (edits: ProfileEdits, saved: ProfileEdits): ProfileEdits =>
+  Object.fromEntries(
+    Object.entries(edits).filter(
+      ([field, value]) =>
+        !(field in saved && saved[field as keyof ProfileEdits] === value),
+    ),
+  );
+
 function ProfileForm({
   person,
-  birthDate,
+  edits,
   birthDateHint,
-  onBirthDate,
+  onEdits,
 }: {
   person: Person;
-  /** So wie im Feld, auch leer oder noch nicht gespeichert. */
-  birthDate: string;
+  edits: ProfileEdits;
   birthDateHint: string | undefined;
-  onBirthDate(value: string): void;
+  onEdits(change: (edits: ProfileEdits) => ProfileEdits): void;
 }) {
   const { actions } = useAppData();
-  const [name, setName] = useState(person.name);
-  const [bloodGroup, setBloodGroup] = useState(person.bloodGroup);
-  const [rhesus, setRhesus] = useState(person.rhesus);
-  const [formula, setFormula] = useState(person.rhesusFormula ?? "");
+  const { name, birthDate, bloodGroup, rhesus, rhesusFormula } = {
+    ...fieldsOf(person),
+    ...edits,
+  };
+  const edit = (fields: ProfileEdits) =>
+    onEdits((all) => ({ ...all, ...fields }));
   const [errors, setErrors] = useState<PersonErrors>({});
   const [message, setMessage] = useState<string | null>(null);
 
@@ -78,14 +128,8 @@ function ProfileForm({
       return;
     }
     try {
-      await actions.updatePerson(person.id, (p) => ({
-        ...p,
-        name: name.trim(),
-        birthDate,
-        bloodGroup,
-        rhesus,
-        rhesusFormula: formula.trim() || undefined,
-      }));
+      await actions.updatePerson(person.id, (p) => withEdits(p, edits));
+      onEdits((all) => without(all, edits));
       setMessage(T.settings.saved);
     } catch {
       setMessage(T.common.saveFailed);
@@ -100,17 +144,17 @@ function ProfileForm({
         birthDate={birthDate}
         errors={errors}
         birthDateHint={birthDateHint}
-        onName={setName}
-        onBirthDate={onBirthDate}
+        onName={(value) => edit({ name: value })}
+        onBirthDate={(value) => edit({ birthDate: value })}
       />
       <BloodFields
         idPrefix="profile"
         group={bloodGroup}
         rhesus={rhesus}
-        formula={formula}
-        onGroup={setBloodGroup}
-        onRhesus={setRhesus}
-        onFormula={setFormula}
+        formula={rhesusFormula}
+        onGroup={(value) => edit({ bloodGroup: value })}
+        onRhesus={(value) => edit({ rhesus: value })}
+        onFormula={(value) => edit({ rhesusFormula: value })}
       />
       <Button type="submit" variant="outline">
         {T.settings.saveProfile}
@@ -182,22 +226,24 @@ function AnswersForm({
 
 /**
  * Profil und Angaben. Das Geburtsdatum im Feld steuert die Fragen schon vor dem
- * Speichern; ist es leer oder ungültig, gilt das gespeicherte.
+ * Speichern; ist es leer oder ungültig, gilt das gespeicherte. Ein Feld, das
+ * man nicht geändert hat, zeigt immer das gespeicherte.
  */
 function PersonSections({ person }: { person: Person }) {
   const { vaccinations } = useAppData();
-  const [birthDate, setBirthDate] = useState(person.birthDate);
+  const [edits, setEdits] = useState<ProfileEdits>({});
+  const birthDate = edits.birthDate ?? person.birthDate;
   const usable = isValidISODate(birthDate) && birthDate <= todayISO();
   return (
     <>
       <Section id="settings-profile" title={T.settings.profileOf(person.name)}>
         <ProfileForm
           person={person}
-          birthDate={birthDate}
+          edits={edits}
           birthDateHint={
             usable ? beforeBirthHint(vaccinations, birthDate) : undefined
           }
-          onBirthDate={setBirthDate}
+          onEdits={setEdits}
         />
       </Section>
       <Section id="settings-answers" title={T.settings.answersOf(person.name)}>

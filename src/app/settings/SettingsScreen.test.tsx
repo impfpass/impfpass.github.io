@@ -976,3 +976,94 @@ describe("Ziel der Erinnerungen", () => {
     expect(data().reminderTarget).toBeNull();
   });
 });
+
+// Zwei Tabs sind hier zwei Provider auf derselben Datenbank.
+describe("ändert ein anderer Tab das Profil, während die Einstellungen offen sind,", () => {
+  const field = (label: string) =>
+    screen.getByLabelText<HTMLInputElement>(label);
+  const changed = {
+    name: "Christa Neu",
+    birthDate: "1967-04-15",
+    rhesusFormula: "CCD.ee",
+  };
+  async function tabs() {
+    await seed({ persons: [testPerson({ rhesusFormula: "ccddee" })] });
+    const other = await renderWithData(null, "/einstellungen");
+    const here = await renderWithData(<SettingsScreen />, "/einstellungen");
+    return { user: userEvent.setup(), other: other.data, here: here.data };
+  }
+
+  it("schreibt „Profil speichern“ nur, was man hier geändert hat", async () => {
+    const { user, other, here } = await tabs();
+    await user.click(screen.getByRole("radio", { name: "A" }));
+    await act(() =>
+      other().actions.updatePerson("p1", (p) => ({ ...p, ...changed })),
+    );
+    await waitFor(() => expect(here().person).toMatchObject(changed));
+    // Die Felder zeigen, was gilt, und das hier Geänderte bleibt stehen.
+    expect(field("Name").value).toBe("Christa Neu");
+    expect(field("Geburtsdatum").value).toBe("1967-04-15");
+    expect(field("Rhesusformel").value).toBe("CCD.ee");
+    expect(
+      screen.getByRole("radio", { name: "A" }).getAttribute("aria-checked"),
+    ).toBe("true");
+
+    await user.click(screen.getByRole("button", { name: "Profil speichern" }));
+    await screen.findByText("Gespeichert.");
+    expect(here().person).toMatchObject({ ...changed, bloodGroup: "A" });
+  });
+
+  it("bleibt stehen und gilt, was man hier schon getippt hat", async () => {
+    const { user, other, here } = await tabs();
+    await user.type(field("Name"), " B.");
+    await user.clear(field("Rhesusformel"));
+    await act(() =>
+      other().actions.updatePerson("p1", (p) => ({ ...p, ...changed })),
+    );
+    await waitFor(() => expect(here().person).toMatchObject(changed));
+    expect(field("Name").value).toBe("Christa B.");
+    expect(field("Rhesusformel").value).toBe("");
+
+    await user.click(screen.getByRole("button", { name: "Profil speichern" }));
+    await screen.findByText("Gespeichert.");
+    expect(here().person).toMatchObject({
+      name: "Christa B.",
+      birthDate: "1967-04-15",
+    });
+    expect(here().person?.rhesusFormula).toBeUndefined();
+
+    // Nach dem Speichern ist nichts mehr geändert.
+    await act(() =>
+      other().actions.updatePerson("p1", (p) => ({ ...p, name: "Christa C." })),
+    );
+    await waitFor(() => expect(field("Name").value).toBe("Christa C."));
+  });
+});
+
+it("was man beim Speichern des Profils weitertippt, bleibt stehen", async () => {
+  await seed({ persons: [testPerson()] });
+  let finish = () => {};
+  const { data } = await renderWithData(<SettingsScreen />, "/einstellungen", {
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        savePerson: async (p) => {
+          await new Promise<void>((resolve) => (finish = resolve));
+          await repo.savePerson(p);
+        },
+      };
+    },
+  });
+  const name = screen.getByLabelText<HTMLInputElement>("Name");
+  const type = (value: string) => fireEvent.change(name, { target: { value } });
+  type("Christa B.");
+  fireEvent.click(screen.getByRole("radio", { name: "A" }));
+  fireEvent.click(screen.getByRole("button", { name: "Profil speichern" }));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+  type("Christa Berg");
+  await act(async () => finish());
+  await screen.findByText("Gespeichert.");
+  expect(data().person).toMatchObject({ name: "Christa B.", bloodGroup: "A" });
+  expect(name.value).toBe("Christa Berg");
+});
