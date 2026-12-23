@@ -354,6 +354,9 @@ export function AppDataProvider(props: {
   }, []);
 
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // Zählt nur Wiederherstellungen. Übernommene Profile ergänzen die Daten, eine
+  // wartende Änderung gilt danach dem übernommenen Stand.
+  const replaced = useRef(0);
   /**
    * Alles, was Personen oder Einstellungen schreibt, läuft nacheinander und
    * baut auf `latest` auf. Sonst überschriebe die zweite von zwei schnellen
@@ -361,12 +364,12 @@ export function AppDataProvider(props: {
    */
   const inTurn = useCallback(
     <T,>(run: (r: Repository) => Promise<T>): Promise<T> => {
-      const { restoreCount } = latest.current;
+      const before = replaced.current;
       const result = queue.current.then(() => {
         const now = latest.current;
         // Was vor dem Ersetzen aller Daten eingegeben wurde, gilt den alten.
         // Danach gespeichert, holte es sie zurück.
-        if (now.status === "stale" || now.restoreCount !== restoreCount) {
+        if (now.status === "stale" || replaced.current !== before) {
           throw new Error("Die Daten wurden inzwischen ersetzt");
         }
         if (!now.repo) throw new Error("Speicher ist noch nicht bereit");
@@ -862,6 +865,7 @@ export function AppDataProvider(props: {
           decisions: b.decisions,
           settings,
         });
+        replaced.current += 1;
         // replaceAll hat den Regel-Stand geleert (er gehört nicht in die
         // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD- und die
         // Kalender-Stände bleiben; für Profile, die die Sicherung nicht kennt,

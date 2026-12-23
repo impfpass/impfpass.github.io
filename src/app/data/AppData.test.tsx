@@ -1937,6 +1937,77 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
     });
   });
 
+  describe("während der Übernahme von Profilen", () => {
+    const newer = testPerson({
+      name: "Christa B.",
+      updatedAt: "2026-11-27T10:00:00.000Z",
+    });
+    const writes = {
+      persons: [newer],
+      vaccinations: [],
+      deleteVaccinationIds: [],
+      decisions: [],
+    };
+
+    it("wartet eine Angabe zur Person und gilt danach dem übernommenen Stand", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", v1);
+      const { importProfiles, updatePerson, updateSettings } = data().actions;
+      expect(
+        await together(
+          () => importProfiles(writes),
+          () => updatePerson("p1", chronic),
+          () => updateSettings(lead(3)),
+        ),
+      ).toEqual([true, true, true]);
+      expect(data().person).toMatchObject({
+        name: "Christa B.",
+        answers: { chronicIllness: true },
+      });
+      expect(data().settings.leadMonths).toBe(3);
+      expect(await stored()).toEqual({
+        persons: data().persons,
+        settings: data().settings,
+      });
+    });
+
+    it("scheitert die Angabe, wenn es das Profil danach nicht mehr gibt oder das Neuladen scheitert", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", {
+        ...v1,
+        open: async () => {
+          const repo = await openRepository();
+          return {
+            ...repo,
+            exportAll: vi
+              .fn(repo.exportAll)
+              .mockImplementationOnce(repo.exportAll)
+              .mockImplementationOnce(repo.exportAll)
+              .mockImplementationOnce(() =>
+                Promise.reject(new Error("kaputt")),
+              ),
+          };
+        },
+      });
+      const { importProfiles, deletePerson, updatePerson } = data().actions;
+      expect(
+        await together(
+          () => importProfiles(writes),
+          () => deletePerson("p2"),
+          () => updatePerson("p2", rename("Benno")),
+        ),
+      ).toEqual([true, true, false]);
+      expect(
+        await together(
+          () => importProfiles(writes),
+          () => updatePerson("p1", chronic),
+        ),
+      ).toEqual([false, false]);
+      expect(data().status).toBe("stale");
+      expect((await stored()).persons).toEqual([newer]);
+    });
+  });
+
   describe("während einer Wiederherstellung", () => {
     it("gilt danach genau die Sicherung, und die Stände der Erinnerungen bleiben", async () => {
       const gtdStates = [
