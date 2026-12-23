@@ -7,6 +7,7 @@ import {
 import { DEFAULT_SETTINGS, type Person } from "@/core/model";
 import { dbName } from "@/core/storage/db";
 import { openRepository } from "@/core/storage/repository";
+import { ReloadFailedError } from "./reloadFailed";
 import {
   renderWithData,
   seed,
@@ -195,6 +196,72 @@ it("eine Änderung, die während des Ladens kommt, geht nicht unter", async () =
   finish();
   const { data } = await b;
   await waitFor(() => expect(data().person?.name).toBe("Christa B."));
+});
+
+it("was man speichert, während die Änderung aus dem anderen Tab lädt, bleibt sichtbar", async () => {
+  await seed({});
+  const a = await tab();
+  // Das Nachladen hat schon gelesen, der Stand kommt aber noch nicht an.
+  let reads = 0;
+  let finish = () => {};
+  const loading = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const b = await renderWithData(null, "/", {
+    ...TODAY,
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        exportAll: async () => {
+          const read = await repo.exportAll();
+          reads += 1;
+          if (reads === 2) await loading;
+          return read;
+        },
+      };
+    },
+  });
+  await act(() =>
+    a.data().actions.updateSettings((s) => ({ ...s, leadMonths: 3 })),
+  );
+  await waitFor(() => expect(reads).toBe(2));
+  await act(async () => {
+    const saving = b.data().actions.saveVaccination(testVaccination());
+    // Zeit genug, um am Nachladen vorbei zu schreiben.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    finish();
+    await saving;
+  });
+  await waitFor(() => expect(b.data().settings.leadMonths).toBe(3));
+  expect(b.data().vaccinations.map((v) => v.id)).toEqual(["v1"]);
+});
+
+it("scheitert nur das eigene Neuladen, erfahren die anderen trotzdem davon", async () => {
+  await seed({});
+  const a = await tab();
+  let written = false;
+  const b = await renderWithData(null, "/", {
+    ...TODAY,
+    open: async () => {
+      const repo = await openRepository();
+      return {
+        ...repo,
+        applyProfileWrites: async (plan) => {
+          await repo.applyProfileWrites(plan);
+          written = true;
+        },
+        exportAll: () =>
+          written ? Promise.reject(new Error("kaputt")) : repo.exportAll(),
+      };
+    },
+  });
+  await act(() =>
+    expect(
+      b.data().actions.importProfiles(() => importOf(ben)),
+    ).rejects.toThrow(ReloadFailedError),
+  );
+  await waitFor(() => expect(a.data().persons).toHaveLength(2));
 });
 
 it("reißt die Verbindung zum Speicher ab, zeigt der Tab danach weiter sein Profil", async () => {
