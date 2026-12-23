@@ -741,6 +741,8 @@ export const T = {
     chooseFile: "Datei auswählen",
     importButton: "Übernehmen",
     previewTitle: "Profile in der Datei",
+    previewOutdated:
+      "Die Daten haben sich inzwischen geändert. Sieh dir die Vorschau bitte noch einmal an.",
     importNone: "Wähl mindestens ein Profil aus.",
     summaryNew: (count: number) =>
       count === 1 ? "neu, 1 Impfung" : `neu, ${count} Impfungen`,

@@ -6,7 +6,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/core/dates";
 import { MAX_BACKUP_BYTES } from "@/core/formats/backup";
-import { parseProfileSource, ProfileFileError } from "@/core/formats/profiles";
+import {
+  parseProfileSource,
+  ProfileFileError,
+  type ProfileData,
+} from "@/core/formats/profiles";
 import {
   hasChanges,
   planProfileImport,
@@ -20,7 +24,13 @@ import { vaccinationName } from "../format";
 
 type View =
   | { kind: "choose" }
-  | { kind: "preview"; plans: ProfilePlan[] }
+  | {
+      kind: "preview";
+      incoming: ProfileData;
+      plans: ProfilePlan[];
+      /** Die Vorschau hat sich beim Übernehmen als veraltet erwiesen. */
+      outdated: boolean;
+    }
   /** `changed` zählt nur Profile, an denen sich etwas geändert hat. */
   | { kind: "done"; changed: number; chosen: number };
 
@@ -42,6 +52,27 @@ function summary(plan: ProfilePlan): string {
     parts.push(T.profiles.summaryChangedDecisions(changedDecisions));
   if (plan.personNewer) parts.push(T.profiles.summaryDetails);
   return parts.join(", ");
+}
+
+/** Was die Vorschau zeigt, zum Vergleichen. */
+const shown = (plans: ProfilePlan[]) =>
+  JSON.stringify(
+    plans.map((plan) => [
+      summary(plan),
+      plan.sameNameAs?.name,
+      plan.duplicates.map((pair) => pair.incoming.id),
+      plan.ambiguous.length,
+    ]),
+  );
+
+/** Mit den heutigen Daten sähe die Vorschau anders aus, nämlich so. */
+class PreviewOutdatedError extends Error {
+  readonly plans: ProfilePlan[];
+  constructor(plans: ProfilePlan[]) {
+    super("The preview no longer matches the stored data.");
+    this.name = "PreviewOutdatedError";
+    this.plans = plans;
+  }
 }
 
 /**
@@ -81,7 +112,7 @@ export function ImportProfilesScreen() {
       const plans = planProfileImport(await actions.exportData(), incoming);
       setChosen(new Set(plans.map((p) => p.person.id)));
       setKeepBoth(new Set());
-      setView({ kind: "preview", plans });
+      setView({ kind: "preview", incoming, plans, outdated: false });
     } catch (err) {
       setError(
         err instanceof ProfileFileError ? err.message : T.profiles.importFailed,
@@ -96,7 +127,7 @@ export function ImportProfilesScreen() {
     return next;
   }
 
-  async function importChosen(plans: ProfilePlan[]) {
+  async function importChosen(incoming: ProfileData, plans: ProfilePlan[]) {
     const picked = plans.filter((p) => chosen.has(p.person.id));
     const personIds = picked.map((p) => p.person.id);
     if (personIds.length === 0) {
@@ -107,9 +138,15 @@ export function ImportProfilesScreen() {
     setBusy(true);
     const setup = person === null;
     try {
-      await actions.importProfiles(
-        profileWrites(plans, { personIds, keepBoth: [...keepBoth] }),
-      );
+      // Die Vorschau kennt den Stand von damals. Übernommen wird in den
+      // heutigen, sonst käme etwa eine zurückgenommene Antwort der Praxis
+      // wieder. Sähe die Vorschau damit anders aus, wird nichts übernommen.
+      await actions.importProfiles((stored) => {
+        const current = planProfileImport(stored, incoming);
+        if (shown(current) !== shown(plans))
+          throw new PreviewOutdatedError(current);
+        return profileWrites(current, { personIds, keepBoth: [...keepBoth] });
+      });
       // Bei der Einrichtung zeigt die App danach die Übersicht.
       if (setup) navigate("/");
       else
@@ -119,8 +156,15 @@ export function ImportProfilesScreen() {
           chosen: picked.length,
         });
     } catch (err) {
+      if (err instanceof PreviewOutdatedError)
+        setView({
+          kind: "preview",
+          incoming,
+          plans: err.plans,
+          outdated: true,
+        });
       // Gespeichert ist alles; die App bittet dann selbst ums Neuöffnen.
-      if (!(err instanceof ReloadFailedError))
+      else if (!(err instanceof ReloadFailedError))
         setError(T.profiles.importFailed);
     } finally {
       setBusy(false);
@@ -164,13 +208,19 @@ export function ImportProfilesScreen() {
       <input ref={input} type="file" className="hidden" onChange={onFile} />
       {view.kind === "preview" && (
         <>
-          <h2
-            ref={previewHeading}
-            tabIndex={-1}
-            className="text-lg font-semibold outline-none"
-          >
-            {T.profiles.previewTitle}
-          </h2>
+          <div className="flex flex-col gap-2">
+            <h2
+              ref={previewHeading}
+              tabIndex={-1}
+              aria-describedby={view.outdated ? "import-outdated" : undefined}
+              className="text-lg font-semibold outline-none"
+            >
+              {T.profiles.previewTitle}
+            </h2>
+            {view.outdated && (
+              <p id="import-outdated">{T.profiles.previewOutdated}</p>
+            )}
+          </div>
           <ul className="flex flex-col gap-4">
             {view.plans.map((plan) => {
               const id = `import-profile-${plan.person.id}`;
@@ -257,7 +307,7 @@ export function ImportProfilesScreen() {
             type="button"
             size="lg"
             disabled={busy}
-            onClick={() => void importChosen(view.plans)}
+            onClick={() => void importChosen(view.incoming, view.plans)}
           >
             {T.profiles.importButton}
           </Button>

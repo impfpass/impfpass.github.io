@@ -127,7 +127,7 @@ it("jeder Tab zeigt weiter sein Profil; ist es weg, das des anderen", async () =
 it("nach einer Übernahme und einer Wiederherstellung bauen sich die Formulare auch im anderen Tab neu auf", async () => {
   await seed({});
   const [a, b] = [await tab(), await tab()];
-  await act(() => a.data().actions.importProfiles(importOf(ben)));
+  await act(() => a.data().actions.importProfiles(() => importOf(ben)));
   await waitFor(() => expect(b.data().persons).toHaveLength(2));
   expect(b.data().restoreCount).toBe(1);
   await act(() => a.data().actions.restore(backup()));

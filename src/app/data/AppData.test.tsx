@@ -1238,12 +1238,12 @@ describe("mehrere Profile", () => {
     const benVaccination = testVaccination({ id: "b1", personId: "p2" });
 
     await act(() =>
-      data().actions.importProfiles({
+      data().actions.importProfiles(() => ({
         persons: [ben],
         vaccinations: [benVaccination],
         deleteVaccinationIds: [],
         decisions: [],
-      }),
+      })),
     );
     expect(data().persons.map((p) => p.id)).toEqual(["p1", "p2"]);
     expect(data().person?.id).toBe("p1");
@@ -1259,12 +1259,12 @@ describe("mehrere Profile", () => {
     expect(data().person).toBeNull();
 
     await act(() =>
-      data().actions.importProfiles({
+      data().actions.importProfiles(() => ({
         persons: [ben, testPerson()],
         vaccinations: [],
         deleteVaccinationIds: [],
         decisions: [],
-      }),
+      })),
     );
     expect(data().person?.id).toBe("p1");
   });
@@ -1958,7 +1958,7 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
       const { importProfiles, updatePerson, updateSettings } = data().actions;
       expect(
         await together(
-          () => importProfiles(writes),
+          () => importProfiles(() => writes),
           () => updatePerson("p1", chronic),
           () => updateSettings(lead(3)),
         ),
@@ -1995,14 +1995,14 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
       const { importProfiles, deletePerson, updatePerson } = data().actions;
       expect(
         await together(
-          () => importProfiles(writes),
+          () => importProfiles(() => writes),
           () => deletePerson("p2"),
           () => updatePerson("p2", rename("Benno")),
         ),
       ).toEqual([true, true, false]);
       expect(
         await together(
-          () => importProfiles(writes),
+          () => importProfiles(() => writes),
           () => updatePerson("p1", chronic),
         ),
       ).toEqual([false, false]);
@@ -2061,7 +2061,7 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
         const before = await repo.exportAll();
         const { importProfiles } = data().actions;
         await act(async () => {
-          const importing = importProfiles(writes);
+          const importing = importProfiles(() => writes);
           await waitFor(() => expect(reads).toBe(2));
           const changing = change(data().actions);
           // Zeit genug, um am Neuladen vorbei zu schreiben.
@@ -2310,12 +2310,12 @@ describe("Dringlichkeit aller Profile", () => {
     expect(data().urgencies.p2).toEqual(ORANGE);
 
     await act(() =>
-      data().actions.importProfiles({
+      data().actions.importProfiles(() => ({
         persons: [ben],
         vaccinations: [testVaccination({ id: "b1", personId: "p2" })],
         deleteVaccinationIds: [],
         decisions: [],
-      }),
+      })),
     );
     expect(data().person?.id).toBe("p1");
     expect(data().urgencies).toEqual({ p1: ORANGE, p2: NONE });

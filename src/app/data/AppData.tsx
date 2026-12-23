@@ -17,6 +17,7 @@ import {
 } from "@/core/calendar/events";
 import { todayISO } from "@/core/dates";
 import type { BackupFile } from "@/core/formats/backup";
+import type { ProfileData } from "@/core/formats/profiles";
 import type { GtdChanges } from "@/core/gtd/handover";
 import type { GtdReminder } from "@/core/gtd/reminders";
 import { gtdFeature } from "@/app/gtd/feature";
@@ -149,11 +150,12 @@ export interface AppData {
      */
     deletePerson(id: string): Promise<void>;
     /**
-     * Schreibt übernommene Profile (alle oder keine) und lädt neu. Scheitert
-     * erst das Neuladen, wirft es ReloadFailedError, und `status` wird
-     * `stale`.
+     * Schreibt übernommene Profile (alle oder keine) und lädt neu. `plan`
+     * bekommt dafür, was in diesem Moment gespeichert ist, auch aus anderen
+     * Tabs; wirft es, wird nichts geschrieben. Scheitert erst das Neuladen,
+     * wirft es ReloadFailedError, und `status` wird `stale`.
      */
-    importProfiles(w: ProfileWrites): Promise<void>;
+    importProfiles(plan: (stored: ProfileData) => ProfileWrites): Promise<void>;
     saveVaccination(v: Vaccination): Promise<void>;
     deleteVaccination(id: string): Promise<void>;
     /** Speichert alle oder keine; die Empfehlungen werden neu berechnet. */
@@ -781,10 +783,10 @@ export function AppDataProvider(props: {
     [write, apply, adoptStoredRuleState],
   );
 
-  const importProfiles = useCallback(
-    (w: ProfileWrites) =>
+  const importProfiles = useCallback<AppData["actions"]["importProfiles"]>(
+    (plan) =>
       write(async (r) => {
-        await r.applyProfileWrites(w);
+        await r.applyProfileWrites(plan);
         await reloadAll(r, "imported");
       }, "imported"),
     [write, reloadAll],
