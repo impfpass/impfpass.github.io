@@ -425,8 +425,8 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
 
   it.each([
     ["4 Wochen", "2010-04-10", "polio_booster"],
-    ["einen Tag zu wenig", "2010-08-09", "polio_booster"],
-    ["5 Monate", "2010-08-10", "complete"],
+    ["einen Tag zu wenig", "2010-09-09", "polio_booster"],
+    ["6 Monate", "2010-09-10", "complete"],
   ])(
     "Polio: Erst die Dosis mit dem langen Abstand schließt ab, davor gibt es keine Auffrischung: %s danach folgt die nächste",
     (_name, next, kind) => {

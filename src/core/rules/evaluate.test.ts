@@ -453,22 +453,31 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     );
   });
 
-  it("Polio: Nach drei Dosen dicht hintereinander fehlt trotz einer späten vierten die Auffrischung, am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68)", () => {
-    const four = [
-      shot("2009-03-10", "infanrix-hexa"),
-      shot("2009-04-10", "infanrix-hexa"),
-      shot("2009-05-10", "infanrix-hexa"),
-      shot("2014-02-01", "repevax"),
-    ];
-    const statusAt = (today: ISODate, vaccinations: Vaccination[]) =>
-      find(at(person("2009-01-10"), today, vaccinations), "polio")?.status;
-    for (const today of ["2027-01-09", "2027-01-10"]) {
-      expect(statusAt(today, four)).toBe("overdue");
-      expect(statusAt(today, [...four, shot("2020-03-01", "repevax")])).toBe(
-        "protected",
-      );
-    }
-  });
+  it.each<[string, ISODate[], boolean]>([
+    ["1 Monat", ["2009-03-10", "2009-04-10", "2009-05-10"], false],
+    [
+      "einen Tag weniger als 6 Monate",
+      ["2009-03-10", "2009-05-10", "2009-11-09"],
+      false,
+    ],
+    ["6 Monate", ["2009-03-10", "2009-05-10", "2009-11-10"], true],
+  ])(
+    "Polio: Ob eine späte vierte Dosis die Auffrischung ist, bleibt am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68): 3. Dosis %s nach der 2.",
+    (_name, baby, boosted) => {
+      const four = [
+        ...baby.map((date) => shot(date, "infanrix-hexa")),
+        shot("2014-02-01", "repevax"),
+      ];
+      const statusAt = (today: ISODate, vaccinations: Vaccination[]) =>
+        find(at(person("2009-01-10"), today, vaccinations), "polio")?.status;
+      for (const today of ["2027-01-09", "2027-01-10"]) {
+        expect(statusAt(today, four)).toBe(boosted ? "protected" : "overdue");
+        expect(statusAt(today, [...four, shot("2020-03-01", "repevax")])).toBe(
+          "protected",
+        );
+      }
+    },
+  );
 
   it("Hepatitis B mit einer Dosis „2009“ neben zwei genauen ist am 18. Geburtstag vollständig wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
     const vaccinations = [

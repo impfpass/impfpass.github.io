@@ -1,6 +1,9 @@
+import { addYears } from "../../dates";
 import type { Vaccination } from "../../model";
 import { polioBoosterFrom } from "../child/boosters";
-import { gapAfter, reaches, toDose } from "../child/doses";
+import { gapAfter, reaches, toDose, type Dose } from "../child/doses";
+import { PRIMARY_PLAN, type PlanRow } from "../child/series";
+import { laterOf } from "../child/status";
 import {
   addInterval,
   boosterStatus,
@@ -9,7 +12,7 @@ import {
   nextInSeries,
   precisionOf,
 } from "../helpers";
-import { followsUp, LONG_GAP } from "../practiceAnswer";
+import { followsUp } from "../practiceAnswer";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -23,17 +26,36 @@ const PRIMARY_DOSES = STEPS.length + 1;
 const isInjected = ({ productId }: Vaccination) =>
   productId !== null && productId !== "polio-oral";
 
+/** Kann eine der Dosen mit dem langen Abstand dieser Zeile nach allen anderen gekommen sein? */
+const lastFits = (doses: Dose[], { closing }: PlanRow) =>
+  doses.some((last) =>
+    doses.every(
+      (dose) =>
+        dose === last || gapAfter(dose, last, { months: closing?.months }),
+    ),
+  );
+
 /**
- * Kann die letzte dieser Dosen mit langem Abstand nach den anderen gekommen sein
- * (S. 32)? Bei ungenauem Datum kann jede die letzte gewesen sein. Verlangt wird
- * er nur bei IPV: Für die Schluckimpfung nennt die STIKO keinen, und ein Eintrag
- * ohne Impfstoff kann eine gewesen sein.
+ * Kann die letzte dieser Dosen die Grundimmunisierung abgeschlossen haben (S. 32)?
+ * Der lange Abstand davor kommt aus der Tabelle für Kinder, damit am 18. Geburtstag
+ * dasselbe gilt wie am Tag davor: 6 Monate, bei Beginn ab dem 5. Geburtstag 5.
+ * Verlangt wird er nur bei IPV: Für die Schluckimpfung nennt die STIKO keinen,
+ * und ein Eintrag ohne Impfstoff kann eine gewesen sein.
  */
 function longGapPossible(doses: Vaccination[], ctx: RuleContext): boolean {
   if (!doses.every(isInjected)) return true;
-  const periods = doses.map((v) => toDose(v, ctx.person.birthDate, ctx.today));
-  return periods.some((last) =>
-    periods.every((dose) => dose === last || gapAfter(dose, last, LONG_GAP)),
+  const { birthDate } = ctx.person;
+  const { infant, older } = PRIMARY_PLAN.rows;
+  const periods = doses.map((v) => toDose(v, birthDate, ctx.today));
+  if (lastFits(periods, infant)) return true;
+  // Bei ungenauem Datum genügt es, dass alle ab dem 5. Geburtstag gewesen sein können.
+  const birthday = addYears(birthDate, 5);
+  return (
+    periods.every((dose) => reaches(dose, birthday)) &&
+    lastFits(
+      periods.map((dose) => ({ ...dose, from: laterOf(dose.from, birthday) })),
+      older,
+    )
   );
 }
 

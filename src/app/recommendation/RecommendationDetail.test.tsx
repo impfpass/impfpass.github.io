@@ -1880,7 +1880,7 @@ describe("Erwachsene: neue Sätze", () => {
     await open("polio");
     expect(
       screen.getByText(
-        "Die ersten drei Impfungen lagen nah beieinander, deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
+        "Zwischen der zweiten und der dritten Impfung lagen weniger als 6 Monate, deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
       ),
     ).toBeTruthy();
   });
