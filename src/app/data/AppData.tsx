@@ -482,18 +482,16 @@ export function AppDataProvider(props: {
   useEffect(() => {
     let cancelled = false;
     let connected: Promise<void>;
+    // Jeder Tab behält beim Neuladen sein Profil; beim Start gibt es noch keins.
+    const shownId = () => {
+      const { persons, settings } = latest.current;
+      return activePerson(persons, settings.activePersonId)?.id;
+    };
     // Vor dem ersten Lesen: Was ein anderer Tab ab jetzt ändert, kommt an.
     const channel = connectTabs((change) => {
       if (change === "restored") replaced.current += 1;
       void connected
-        .then(() =>
-          inTurn((r) => {
-            // Jeder Tab behält sein Profil.
-            const { persons, settings } = latest.current;
-            const shown = activePerson(persons, settings.activePersonId);
-            return reloadAll(r, change, shown?.id);
-          }),
-        )
+        .then(() => inTurn((r) => reloadAll(r, change, shownId())))
         // Ohne Speicher gibt es nichts zu laden, und scheitert es, bittet die
         // App ums Neuöffnen.
         .catch(() => undefined);
@@ -509,7 +507,7 @@ export function AppDataProvider(props: {
             if (!cancelled) connected = connect();
           },
         });
-        const loaded = await loadAll(repo);
+        const loaded = await loadAll(repo, shownId());
         if (!cancelled) {
           adoptStoredRuleState(loaded.ruleState);
           apply((s) => ({ ...s, status: "ready", repo, ...loaded }));

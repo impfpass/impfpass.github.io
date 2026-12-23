@@ -16,7 +16,11 @@ import {
   type Vaccination,
 } from "@/core/model";
 import type { Rulebook } from "@/core/rules/types";
-import { openRepository, type Repository } from "@/core/storage/repository";
+import {
+  openRepository,
+  type DatabaseEvents,
+  type Repository,
+} from "@/core/storage/repository";
 import { shot } from "./rules";
 
 export function testPerson(overrides: Partial<Person> = {}): Person {
@@ -109,7 +113,7 @@ export async function renderWithData(
   options: {
     rulebook?: Rulebook;
     today?: ISODate;
-    open?: () => Promise<Repository>;
+    open?: (events?: DatabaseEvents) => Promise<Repository>;
   } = {},
 ) {
   window.location.hash = route;

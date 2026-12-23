@@ -197,6 +197,32 @@ it("eine Änderung, die während des Ladens kommt, geht nicht unter", async () =
   await waitFor(() => expect(data().person?.name).toBe("Christa B."));
 });
 
+it("reißt die Verbindung zum Speicher ab, zeigt der Tab danach weiter sein Profil", async () => {
+  await seed({ persons: [testPerson(), ben] });
+  const a = await tab();
+  let terminate = () => {};
+  let opened = 0;
+  const b = await renderWithData(null, "/", {
+    ...TODAY,
+    open: (events) => {
+      terminate = () => events?.onTerminated?.();
+      opened += 1;
+      return openRepository(events);
+    },
+  });
+  await act(() => a.data().actions.selectPerson("p2"));
+  await settle();
+  expect(b.data().person?.id).toBe("p1");
+
+  act(() => terminate());
+  await settle();
+  expect(opened).toBe(2);
+  expect(b.data().person?.id).toBe("p1");
+  // Ein neuer Tab beginnt mit dem zuletzt gewählten.
+  const c = await tab();
+  expect(c.data().person?.id).toBe("p2");
+});
+
 it("ohne BroadcastChannel läuft die App wie bisher", async () => {
   vi.stubGlobal("BroadcastChannel", undefined);
   await seed({});
