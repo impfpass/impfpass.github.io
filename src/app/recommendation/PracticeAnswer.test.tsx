@@ -67,7 +67,7 @@ it("Antwort der Praxis: zeigt die gewählte Antwort, „Noch offen“ nimmt sie 
 
   await press(OPEN);
   await waitFor(() => expect(pressed()).toEqual([OPEN]));
-  expect(stored()).toBeUndefined();
+  expect(stored()).toEqual({});
   expect(status()).toBe("discuss");
 });
 
@@ -141,9 +141,7 @@ it("mit 18 lässt sich eine gespeicherte Antwort ändern, und bis man die Seite 
   expect(pressed()).toEqual([ANOTHER]);
   await press(OPEN);
   await waitFor(() => expect(pressed()).toEqual([OPEN]));
-  expect(
-    data().vaccinations.find((v) => v.id === "v3")!.practice,
-  ).toBeUndefined();
+  expect(data().vaccinations.find((v) => v.id === "v3")!.practice).toEqual({});
   await press(ANOTHER);
   await waitFor(() => expect(pressed()).toEqual([ANOTHER]));
 });

@@ -750,8 +750,11 @@ describe("Karten mit mehreren Bestandteilen", () => {
     expect(statuses(data())).toEqual(all("future"));
     await act(() => data().actions.answerPractice(itemsFor("v3"), null));
     expect(statuses(data())).toEqual(all("discuss"));
-    for (const v of data().vaccinations)
-      expect(v).not.toHaveProperty("practice");
+    expect(data().vaccinations.map((v) => v.practice)).toEqual([
+      undefined,
+      undefined,
+      {},
+    ]);
   });
 
   it("zwei schnelle Antworten bleiben beide, im Zustand und im Speicher", async () => {

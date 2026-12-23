@@ -2,7 +2,7 @@ import { mergedCreatedAt } from "../createdAt";
 import type { ProfileData } from "../formats/profiles";
 import { isPossibleDuplicate } from "../import/duplicates";
 import type { Decision, Person, Vaccination } from "../model";
-import { keepPractice } from "../practice";
+import { inheritPractice } from "../practice";
 import type { ProfileWrites } from "../storage/repository";
 
 /** Eine Impfung der Datei, die wohl dieselbe ist wie eine auf dem Handy. */
@@ -25,7 +25,10 @@ export interface ProfilePlan {
   sameNameAs: Person | null;
   /** Ohne Treffer und nicht doppelt; enthält `ambiguous`. */
   added: Vaccination[];
-  /** Treffer über die Kennung, die Datei ist neuer. */
+  /**
+   * Treffer über die Kennung, die Datei ist neuer. Die Antwort der Praxis kann
+   * vom Handy sein (`inheritPractice`).
+   */
   changed: Vaccination[];
   /**
    * Eindeutige Paare, deren Zusammenlegen etwas ändert. Hat das Handy schon
@@ -84,11 +87,12 @@ export function planProfileImport(
       (v) => v.personId === person.id,
     );
 
-    const changed = theirs.filter((v) => {
+    const changed = theirs.flatMap((v) => {
       const existing = localById.get(v.id);
-      return (
-        existing !== undefined && time(v.updatedAt) > time(existing.updatedAt)
-      );
+      return existing !== undefined &&
+        time(v.updatedAt) > time(existing.updatedAt)
+        ? [inheritPractice(existing, v)]
+        : [];
     });
 
     const unmatched = theirs.filter((v) => !localById.has(v.id));
@@ -154,9 +158,8 @@ export function planProfileImport(
  * beiden Kennungen, das frühere createdAt, das zum Datum passt
  * (`mergedCreatedAt`). Bei gleichem Zeitpunkt gewinnt der Inhalt des Eintrags
  * mit der kleineren Kennung, damit zwei Handys in jeder Reihenfolge beim selben
- * Eintrag landen. Hat der neuere keine Antwort der Praxis, gilt die des älteren,
- * sofern sie zu ihm passt. `put` ist null, wenn das Ergebnis der vorhandene
- * Eintrag ist.
+ * Eintrag landen. Die Antwort der Praxis regelt `inheritPractice`. `put` ist
+ * null, wenn das Ergebnis der vorhandene Eintrag ist.
  */
 function mergePair({ incoming, local }: DuplicatePair): {
   put: Vaccination | null;
@@ -173,8 +176,7 @@ function mergePair({ incoming, local }: DuplicatePair): {
           ? incoming
           : local;
   const older = winner === incoming ? local : incoming;
-  const content =
-    winner.practice === undefined ? keepPractice(older, winner) : winner;
+  const content = inheritPractice(older, winner);
   const createdAt = mergedCreatedAt(winner, older);
   const deleteId = id === local.id ? null : local.id;
   if (

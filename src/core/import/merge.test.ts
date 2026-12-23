@@ -184,6 +184,11 @@ describe("resolveImport", () => {
       td: "complete",
     });
     expect(replaced(entry())).not.toHaveProperty("practice");
+    // Ebenso, dass eine zurückgenommen ist.
+    const back = existing({ practice: {} });
+    expect(
+      resolveImport([item(same, back)], ctx()).vaccinations[0].practice,
+    ).toEqual({});
   });
 
   it("legt Einträge ohne Dublette neu an", () => {

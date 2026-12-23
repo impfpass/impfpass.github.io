@@ -282,6 +282,14 @@ it("liest Version 1 und 2, beide Felder bleiben erhalten", () => {
   });
 });
 
+it("behält auch in Version 1, dass eine Antwort zurückgenommen ist", () => {
+  const back = parseBackup(
+    serializeBackup(createBackup(withPractice({}), now)),
+  );
+  expect(back.version).toBe(1);
+  expect(back.vaccinations[0].practice).toEqual({});
+});
+
 it("eine unbekannte Antwort der Praxis ist beschädigt", () => {
   const file = validFile();
   file.vaccinations[0].practice = { polio: "maybe" };

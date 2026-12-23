@@ -1,7 +1,16 @@
-import type { ProfileData } from "../formats/profiles";
-import { DEFAULT_ANSWERS } from "../model";
+import {
+  createProfileFile,
+  parseProfileSource,
+  serializeProfileFile,
+  type ProfileData,
+} from "../formats/profiles";
+import { DEFAULT_ANSWERS, DEFAULT_SETTINGS } from "../model";
 import type { Decision, Person, Vaccination } from "../model";
+import { withAnswer } from "../practice";
+import { evaluate } from "../rules/evaluate";
+import { RULEBOOK } from "../rules/rulebook";
 import type { ProfileWrites } from "../storage/repository";
+import { shot } from "@/test/rules";
 import {
   hasChanges,
   planProfileImport,
@@ -369,4 +378,132 @@ it("übernimmt beim Zusammenlegen zweier Einträge die Antwort des älteren, wen
       }),
     )[0],
   ).not.toHaveProperty("practice");
+});
+
+describe("die Antwort der Praxis an derselben Impfung auf zwei Handys", () => {
+  const complete = { influenza: "complete" as const };
+  /** Der Eintrag des Handys, nachdem es den der Datei übernommen hat. */
+  const merged = (local: Vaccination, incoming: Vaccination) => {
+    const p = person("p1");
+    const plans = planProfileImport(data([p], [local]), data([p], [incoming]));
+    return applied([local], profileWrites(plans, everything(plans)))[0];
+  };
+
+  it("bleibt, wenn der neuere Eintrag der Datei keine kennt", () => {
+    const mine = vacc("v1", { updatedAt: T1, practice: complete });
+    const theirs = vacc("v1", { updatedAt: T2, note: "Arm links" });
+    expect(merged(mine, theirs)).toEqual({ ...theirs, practice: complete });
+  });
+
+  it.each<[string, Partial<Vaccination>]>([
+    ["Datum", { date: "2026-10-04" }],
+    ["Genauigkeit", { datePrecision: "month", date: "2026-10-01" }],
+    ["Krankheiten", { diseases: ["influenza", "covid19"] }],
+  ])("entfällt bei anderem Wert: %s", (_, over) => {
+    const mine = vacc("v1", { updatedAt: T1, practice: complete });
+    const theirs = vacc("v1", { updatedAt: T2, ...over });
+    expect(merged(mine, theirs)).toEqual(theirs);
+  });
+
+  it.each([
+    ["eine andere Antwort", { influenza: "another" as const }],
+    ["eine zurückgenommene Antwort", {}],
+    ["die Antwort zu einer anderen Empfehlung", { td: "another" as const }],
+  ])("%s im neueren Eintrag gilt, wie sie ist", (_, practice) => {
+    const mine = vacc("v1", { updatedAt: T1, practice: complete });
+    const theirs = vacc("v1", { updatedAt: T2, practice });
+    expect(merged(mine, theirs)).toEqual(theirs);
+    // Auch bei zwei Einträgen derselben Impfung.
+    const pair = merged(mine, { ...theirs, id: "v2" });
+    expect(pair).toEqual(theirs);
+  });
+
+  it("dieselbe Datei ein zweites Mal ändert nichts, auch nach dem Zurücknehmen", () => {
+    const p = person("p1");
+    for (const [mine, theirs] of [
+      [
+        vacc("v1", { updatedAt: T1, practice: complete }),
+        vacc("v1", { updatedAt: T2 }),
+      ],
+      [
+        vacc("v1", { updatedAt: T1, practice: complete }),
+        vacc("v1", { updatedAt: T2, practice: {} }),
+      ],
+      [
+        vacc("v1", { updatedAt: T2 }),
+        vacc("v2", { updatedAt: T1, practice: {} }),
+      ],
+    ]) {
+      const once = merged(mine, theirs);
+      const [again] = planProfileImport(data([p], [once]), data([p], [theirs]));
+      expect(hasChanges(again)).toBe(false);
+    }
+  });
+
+  describe("von der Antwort bis zur Empfehlung, mit Datei", () => {
+    const child = person("p1", { birthDate: "2027-01-14" });
+    // Vor der letzten Dosis fehlt der lange Abstand: Die Praxis entscheidet.
+    const shared = ["2027-03-14", "2027-05-14", "2027-07-14"].map(
+      (date, i) => ({
+        ...shot(date, "infanrix-hexa"),
+        id: `v${i + 1}`,
+        personId: "p1",
+        createdAt: T0,
+        updatedAt: T0,
+      }),
+    );
+    const polio = {
+      recommendationId: "polio",
+      vaccinationId: "v3",
+      diseases: ["polio" as const],
+    };
+    const answer = (
+      phone: Vaccination[],
+      value: "complete" | null,
+      at: string,
+    ) => {
+      const [changed] = withAnswer(phone, [polio], value, at);
+      return phone.map((v) => (v.id === changed.id ? changed : v));
+    };
+    const imported = (phone: Vaccination[], other: Vaccination[]) => {
+      const file = createProfileFile(
+        {
+          persons: [child],
+          vaccinations: other,
+          decisions: [],
+          settings: DEFAULT_SETTINGS,
+        },
+        ["p1"],
+        new Date(T2),
+      );
+      const plans = planProfileImport(
+        data([child], phone),
+        parseProfileSource(serializeProfileFile(file)),
+      );
+      return applied(phone, profileWrites(plans, everything(plans)));
+    };
+    const status = (phone: Vaccination[]) =>
+      evaluate(child, phone, [], "2027-08-20", RULEBOOK, {
+        leadMonths: DEFAULT_SETTINGS.leadMonths,
+        seasonDay: DEFAULT_SETTINGS.seasonDay,
+      }).find((r) => r.id === "polio")?.status;
+
+    it("auf dem anderen Handy zurückgenommen: Die App fragt auch hier wieder", () => {
+      const a = answer(shared, "complete", T1);
+      const b = imported(shared, a);
+      expect([status(a), status(b)]).toEqual(["protected", "protected"]);
+      const back = answer(b, null, T2);
+      expect(status(imported(a, back))).toBe("discuss");
+    });
+
+    it("auf dem anderen Handy nur die Notiz geändert: Die Antwort hier bleibt", () => {
+      const a = answer(shared, "complete", T1);
+      const b = shared.map((v) =>
+        v.id === "v3" ? { ...v, note: "Arm links", updatedAt: T2 } : v,
+      );
+      const result = imported(a, b);
+      expect(result.find((v) => v.id === "v3")?.note).toBe("Arm links");
+      expect(status(result)).toBe("protected");
+    });
+  });
 });

@@ -23,6 +23,18 @@ export function keepPractice(old: Vaccination, next: Vaccination): Vaccination {
   return result;
 }
 
+/**
+ * `newer` ersetzt den älteren Eintrag derselben Dosis von einem anderen Handy.
+ * Kennt er keine Antwort der Praxis, gilt die des älteren, sofern sie zu ihm
+ * passt. Hat er eine oder ist seine zurückgenommen, bleibt es dabei: Sonst
+ * stünde hier weiter „geschützt“, obwohl jemand die Antwort berichtigt hat.
+ */
+export const inheritPractice = (
+  older: Vaccination,
+  newer: Vaccination,
+): Vaccination =>
+  newer.practice === undefined ? keepPractice(older, newer) : newer;
+
 /** Zu welcher Empfehlung und welcher eingetragenen Dosis eine Antwort gehört. */
 export interface AnswerTarget {
   recommendationId: string;
@@ -33,7 +45,7 @@ export interface AnswerTarget {
 
 /**
  * Die Impfungen, an denen sich mit dieser Antwort etwas ändert; `null` nimmt
- * sie zurück. Taggenaue Einträge eines Tages sind eine Dosis, und die Regeln
+ * sie zurück, nach der letzten bleibt ein leeres `practice`. Taggenaue Einträge eines Tages sind eine Dosis, und die Regeln
  * sehen nur einen davon. Deshalb steht die Antwort an jedem, der gegen eine
  * Krankheit der Empfehlung ist.
  */
@@ -65,8 +77,6 @@ export function withAnswer(
       if (answer === null) delete practice[id];
       else practice[id] = answer;
     }
-    const changed = keepCreatedAt(v, { ...v, practice, updatedAt: now });
-    if (Object.keys(practice).length === 0) delete changed.practice;
-    return [changed];
+    return [keepCreatedAt(v, { ...v, practice, updatedAt: now })];
   });
 }

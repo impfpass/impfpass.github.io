@@ -49,6 +49,14 @@ it("die Reihenfolge der Krankheiten spielt keine Rolle", () => {
   expect(keepPractice(answered, next).practice).toEqual({ polio: "another" });
 });
 
+it("dass eine Antwort zurückgenommen ist, bleibt ebenso, bis sich das Datum ändert", () => {
+  const back = vacc({ practice: {} });
+  expect(keepPractice(back, vacc({ batch: "X1" })).practice).toEqual({});
+  expect(keepPractice(back, vacc({ date: "2027-03-02" }))).not.toHaveProperty(
+    "practice",
+  );
+});
+
 it("ohne frühere Antwort kommt keine dazu", () => {
   expect(keepPractice(vacc(), vacc())).not.toHaveProperty("practice");
 });
@@ -122,7 +130,7 @@ describe("withAnswer", () => {
     expect(changed.map((v) => v.id)).toEqual(["v1"]);
   });
 
-  it("null nimmt nur diese Antwort zurück, die letzte nimmt `practice` mit", () => {
+  it("null nimmt nur diese Antwort zurück; nach der letzten sagt ein leeres `practice`, dass es eine gab", () => {
     const both = vacc({ practice: { polio: "another", td: "complete" } });
     const [one] = withAnswer([both], [polio], null, NOW);
     expect(one).toEqual({
@@ -131,7 +139,9 @@ describe("withAnswer", () => {
       updatedAt: NOW,
     });
     const [none] = withAnswer([one], [td], null, NOW);
-    expect(none).not.toHaveProperty("practice");
+    expect(none.practice).toEqual({});
+    // Ein zweites Zurücknehmen ändert nichts mehr.
+    expect(withAnswer([none], [td], null, NOW)).toEqual([]);
   });
 
   it("nennt nur Impfungen, an denen sich etwas ändert", () => {

@@ -275,7 +275,7 @@ describe("Antwort der Praxis", () => {
 
     await press("Noch offen");
     await waitFor(() => expect(pressed()).toEqual(["Noch offen"]));
-    expect(stored()).toBeUndefined();
+    expect(stored()).toEqual({});
   });
 
   it("nennt je Bestandteil seine eigene Dosis", async () => {
@@ -369,9 +369,9 @@ describe("die Antwort lässt sich auf der Seite berichtigen, auch wenn die Karte
     expect(pressed()).toEqual(["Noch offen"]);
     expect(document.activeElement?.textContent).toBe("Noch offen");
     expect(section("Bestandteile")).toBeTruthy();
-    expect(
-      data().vaccinations.find((v) => v.id === "v3")!.practice,
-    ).toBeUndefined();
+    expect(data().vaccinations.find((v) => v.id === "v3")!.practice).toEqual(
+      {},
+    );
   });
 
   it("galt sie nur für vier Bestandteile, stehen ihre Namen davor", async () => {
@@ -398,9 +398,9 @@ describe("die Antwort lässt sich auf der Seite berichtigen, auch wenn die Karte
     expect(pressed()).toEqual(["Keine weitere Dosis nötig"]);
     await press("Noch offen");
     await waitFor(() => expect(title()).toBe("Sechsfach-Impfung"));
-    expect(
-      data().vaccinations.find((v) => v.id === "v3")!.practice,
-    ).toBeUndefined();
+    expect(data().vaccinations.find((v) => v.id === "v3")!.practice).toEqual(
+      {},
+    );
   });
 
   it("scheitert das Speichern, steht der Fehler auch hier", async () => {

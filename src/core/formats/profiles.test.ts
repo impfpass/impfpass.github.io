@@ -198,6 +198,12 @@ it("liest Version 1 und 2, beide Felder bleiben erhalten", () => {
   const back = parseProfileSource(serializeProfileFile(file));
   expect(back.persons[0].answers.preterm).toBe(true);
   expect(back.vaccinations[0].practice).toEqual({ polio: "another" });
+  // Eine zurückgenommene Antwort bleibt in Version 1 erkennbar.
+  const none = createProfileFile(withPractice({}), ["p1"], NOW);
+  expect(none.version).toBe(1);
+  expect(
+    parseProfileSource(serializeProfileFile(none)).vaccinations[0].practice,
+  ).toEqual({});
   const old = createProfileFile(dataWith(), ["p1"], NOW);
   expect(parseProfileSource(serializeProfileFile(old)).persons).toEqual(
     old.persons,

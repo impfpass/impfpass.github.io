@@ -60,7 +60,11 @@ export interface Vaccination {
   batch?: string;
   doctor?: string;
   note?: string;
-  /** Antworten der Praxis, Schlüssel ist die Kennung der Empfehlung. */
+  /**
+   * Antworten der Praxis, Schlüssel ist die Kennung der Empfehlung. Leer heißt,
+   * es gab eine und sie ist zurückgenommen; ohne das Feld gab es hier noch keine.
+   * Beim Übernehmen von einem anderen Handy ist das ein Unterschied.
+   */
   practice?: Record<string, PracticeAnswer>;
   source: "manual" | "import";
   importId?: string;

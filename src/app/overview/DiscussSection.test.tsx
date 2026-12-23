@@ -139,7 +139,6 @@ describe("beantwortete Karte", () => {
   it("„Rückgängig“ nimmt die Antwort zurück, danach steht wieder die Frage da", async () => {
     await seedChild({ shots: HEXA_ONLY });
     const { data } = await show();
-    const before = data().vaccinations.map((v) => v.practice);
     await tap(SIX, COMPLETE);
     await screen.findByRole("status");
     expect(section("Geschützt").getByRole("link", { name: /Sechsfach/ }));
@@ -150,7 +149,9 @@ describe("beantwortete Karte", () => {
     expect(
       within(card(SIX)).getByText("Mit der Kinderarztpraxis klären"),
     ).toBeTruthy();
-    expect(data().vaccinations.map((v) => v.practice)).toEqual(before);
+    expect(
+      data().vaccinations.flatMap((v) => Object.keys(v.practice ?? {})),
+    ).toEqual([]);
     expect(screen.getAllByRole("link", { name: /Sechsfach/ })).toHaveLength(1);
     // Und noch einmal, mit der anderen Antwort.
     await tap(SIX, ANOTHER);
@@ -212,6 +213,8 @@ describe("beantwortete Karte", () => {
         hib: "complete",
         hepatitis_b: "complete",
       },
+      // Zurückgenommen.
+      {},
     ]);
   });
 
