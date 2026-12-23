@@ -77,6 +77,20 @@ describe("withAnswer", () => {
     ]);
   });
 
+  it("steht das Datum erst seit einer Berichtigung da, bleibt deren Tag, auch nach dem Zurücknehmen", () => {
+    // Am 01.12.2026 eingetragen, am 20.03.2027 auf „2027“ berichtigt.
+    const corrected = vacc({
+      date: "2027-01-01",
+      datePrecision: "year",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      updatedAt: "2027-03-20T10:00:00.000Z",
+    });
+    const [asked] = withAnswer([corrected], [polio], "another", NOW);
+    expect(asked.createdAt).toBe("2027-03-20T10:00:00.000Z");
+    const [back] = withAnswer([asked], [polio], null, "2027-09-01T09:00:00Z");
+    expect(back.createdAt).toBe("2027-03-20T10:00:00.000Z");
+  });
+
   it("gilt für jeden Eintrag des Tages gegen eine der Krankheiten, sonst für keinen", () => {
     const changed = withAnswer(
       [

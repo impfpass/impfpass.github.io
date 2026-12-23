@@ -64,6 +64,10 @@ export interface Vaccination {
   practice?: Record<string, PracticeAnswer>;
   source: "manual" | "import";
   importId?: string;
+  /**
+   * Seit wann die Dosis mit diesem Datum da steht: beim ersten Eintragen, oder
+   * als das Datum auf eine Zeit danach berichtigt wurde (`keepCreatedAt`).
+   */
   createdAt: string;
   updatedAt: string;
 }

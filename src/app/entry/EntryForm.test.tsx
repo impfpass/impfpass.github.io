@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { DEFAULT_SETTINGS } from "@/core/model";
+import { DEFAULT_SETTINGS, type Vaccination } from "@/core/model";
 import userEvent from "@testing-library/user-event";
 import { openRepository } from "@/core/storage/repository";
 import {
@@ -155,6 +155,66 @@ it("Bearbeiten ändert den vorhandenen Eintrag", async () => {
   expect(data().vaccinations[0].id).toBe("v1");
   expect(data().vaccinations[0].createdAt).toBe(existing.createdAt);
   expect(await screen.findByText("Sicherung speichern?")).toBeTruthy();
+});
+
+describe("Bearbeiten: seit wann die Dosis mit diesem Datum da steht", () => {
+  const createdAt = "2025-12-20T10:00:00.000Z";
+  const updatedAt = "2026-03-10T10:00:00.000Z";
+  type User = ReturnType<typeof userEvent.setup>;
+
+  async function edit(
+    over: Partial<Vaccination>,
+    change: (user: User) => Promise<void>,
+  ) {
+    const existing = testVaccination({ createdAt, updatedAt, ...over });
+    await seed({ persons: [testPerson()], vaccinations: [existing] });
+    const user = userEvent.setup();
+    const { data } = await renderWithData(
+      <EntryForm existing={existing} />,
+      "/impfungen/v1/bearbeiten",
+    );
+    await change(user);
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(data().vaccinations[0].updatedAt).not.toBe(updatedAt),
+    );
+    return data().vaccinations[0];
+  }
+
+  const retype = (label: string, value: string) => async (user: User) => {
+    const input = screen.getByLabelText(label);
+    await user.clear(input);
+    await user.type(input, value);
+  };
+  const year = (y: string) =>
+    ({ date: `${y}-01-01`, datePrecision: "year" }) as const;
+
+  it("Jahr geändert: ab jetzt, wenn es nach dem Eintragen beginnt", async () => {
+    const saved = await edit(year("2025"), retype("Jahr", "2026"));
+    expect(saved.date).toBe("2026-01-01");
+    expect(saved.createdAt).toBe(saved.updatedAt);
+  });
+
+  it("Jahr geändert, aber früher: wie bisher", async () => {
+    const saved = await edit(year("2025"), retype("Jahr", "2024"));
+    expect(saved.date).toBe("2024-01-01");
+    expect(saved.createdAt).toBe(createdAt);
+  });
+
+  it("nur eine Notiz an einem schon berichtigten Eintrag: seit der Berichtigung", async () => {
+    const saved = await edit(year("2026"), retype("Notiz", "links"));
+    expect(saved.note).toBe("links");
+    expect(saved.createdAt).toBe(updatedAt);
+  });
+
+  it("taggenau: genauso", async () => {
+    const saved = await edit(
+      { date: "2025-12-10" },
+      retype("Datum", "2026-02-10"),
+    );
+    expect(saved.date).toBe("2026-02-10");
+    expect(saved.createdAt).toBe(saved.updatedAt);
+  });
 });
 
 it("beim Wechsel der Genauigkeit bleiben Jahr und Monat des eingegebenen Datums", async () => {

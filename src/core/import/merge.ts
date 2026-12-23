@@ -1,3 +1,4 @@
+import { keepCreatedAt } from "../createdAt";
 import type { ISODate, TransferEntry, Vaccination } from "../model";
 import { keepPractice } from "../practice";
 import { dateRangeIssue } from "../validation";
@@ -81,10 +82,10 @@ export function replacementTargets(
 
 /**
  * Die zu speichernden Impfungen der gewählten Einträge. Ersetzt ein Eintrag
- * eine vorhandene Impfung, behält sie ihre ID und ihr Anlagedatum; die
- * Angaben vom PC gelten, Charge, Arzt und Notiz bleiben, wenn der PC-Eintrag
- * keine hat, ein genaueres Datum bleibt ebenso. Die Antwort der Praxis bleibt
- * bei gleichem Datum und gleichen Krankheiten.
+ * eine vorhandene Impfung, behält sie ihre ID; das Anlagedatum kommt aus
+ * `keepCreatedAt`. Die Angaben vom PC gelten, Charge, Arzt und Notiz bleiben,
+ * wenn der PC-Eintrag keine hat, ein genaueres Datum bleibt ebenso. Die Antwort
+ * der Praxis bleibt bei gleichem Datum und gleichen Krankheiten.
  */
 export function resolveImport(
   chosen: readonly ImportItem[],
@@ -109,7 +110,6 @@ function replaceWith(old: Vaccination, fresh: Vaccination): Vaccination {
     ...fresh,
     id: old.id,
     personId: old.personId,
-    createdAt: old.createdAt,
   };
   // Als mögliche Dublette stimmen beide Daten in der gröberen Genauigkeit
   // überein; das genauere geht nicht verloren.
@@ -120,5 +120,5 @@ function replaceWith(old: Vaccination, fresh: Vaccination): Vaccination {
   for (const key of ["batch", "doctor", "note"] as const) {
     if (v[key] === undefined && old[key] !== undefined) v[key] = old[key];
   }
-  return keepPractice(old, v);
+  return keepCreatedAt(old, keepPractice(old, v));
 }

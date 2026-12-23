@@ -7,6 +7,7 @@ import type {
   PracticeAnswer,
   Vaccination,
 } from "@/core/model";
+import { keepCreatedAt } from "@/core/createdAt";
 import { withAnswer } from "@/core/practice";
 import { freeShot, person, run, shot } from "@/test/rules";
 import { childHepatitisBRule } from "./child/hepatitisB";
@@ -586,6 +587,77 @@ describe("Antwort bei ungenauem Datum (Entwurf, „Unklare Fälle“)", () => {
       parts.map((id) => ({ id, status: "overdue" })),
     );
     expect(results(answer(asked, null))).toEqual(results(entries));
+  });
+
+  describe("später auf „2028“ berichtigt: Weiteres Speichern verschiebt die Grenze nicht (Epid Bull 4/2026, S. 40)", () => {
+    // Zuerst am 01.12.2027 gespeichert, am 19.03.2028 auf „2028“ geändert: Bis
+    // dahin lag die Dosis nie 6 Monate nach der vorigen.
+    const ids = ["td", "pertussis", "polio"] as const;
+    const kid = person("2020-01-14");
+    const [first, second] = ["2027-09-14", "2027-11-20"].map((date) =>
+      shot(date, "boostrix-polio"),
+    );
+    const typed: Vaccination = {
+      ...shot("2027-01-01", "boostrix-polio", "year"),
+      createdAt: "2027-12-01T10:00:00.000Z",
+      updatedAt: "2027-12-01T10:00:00.000Z",
+    };
+    const change = (
+      old: Vaccination,
+      next: Partial<Vaccination>,
+      now: string,
+    ) => keepCreatedAt(old, { ...old, ...next, updatedAt: now });
+    const corrected = {
+      date: "2028-01-01",
+      updatedAt: "2028-03-19T10:00:00.000Z",
+    };
+    const status = (last: Vaccination) => {
+      const rec = recommendations(kid, [first, second, last], today);
+      return ids.map((id) => rec(id)?.status);
+    };
+    const allUnclear = ["discuss", "discuss", "discuss"];
+
+    describe.each([
+      ["vor 1.4 berichtigt", { ...typed, ...corrected }],
+      ["jetzt berichtigt", change(typed, corrected, corrected.updatedAt)],
+    ])("%s", (_name, last) => {
+      const answerTd = (v: Vaccination, value: PracticeAnswer | null) =>
+        withAnswer(
+          [first, second, v],
+          [
+            {
+              recommendationId: "td",
+              vaccinationId: v.id,
+              diseases: ["tetanus", "diphtheria"],
+            },
+          ],
+          value,
+          later,
+        )[0];
+
+      it("vorher ist alles unklar", () => {
+        expect(status(last)).toEqual(allUnclear);
+      });
+
+      it("eine Notiz ändert nichts", () => {
+        expect(status(change(last, { note: "links" }, later))).toEqual(
+          allUnclear,
+        );
+      });
+
+      it("eine Antwort nur bei Tetanus und Diphtherie lässt die anderen unklar", () => {
+        const [td, ...others] = status(answerTd(last, "another"));
+        expect(td).not.toBe("discuss");
+        expect(td).not.toBe("protected");
+        expect(others).toEqual(["discuss", "discuss"]);
+      });
+
+      it("zurückgenommen ist wieder alles unklar", () => {
+        expect(status(answerTd(answerTd(last, "another"), null))).toEqual(
+          allUnclear,
+        );
+      });
+    });
   });
 
   it("eine geänderte Charge ändert nichts", () => {

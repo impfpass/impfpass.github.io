@@ -1,3 +1,4 @@
+import { mergedCreatedAt } from "../createdAt";
 import type { ProfileData } from "../formats/profiles";
 import { isPossibleDuplicate } from "../import/duplicates";
 import type { Decision, Person, Vaccination } from "../model";
@@ -150,11 +151,12 @@ export function planProfileImport(
 
 /**
  * Legt ein Paar zusammen: Inhalt des neueren Eintrags, die kleinere der
- * beiden Kennungen, das frühere createdAt. Bei gleichem Zeitpunkt gewinnt
- * der Inhalt des Eintrags mit der kleineren Kennung, damit zwei Handys in
- * jeder Reihenfolge beim selben Eintrag landen. Hat der neuere keine Antwort
- * der Praxis, gilt die des älteren, sofern sie zu ihm passt. `put` ist null,
- * wenn das Ergebnis der vorhandene Eintrag ist.
+ * beiden Kennungen, das frühere createdAt, das zum Datum passt
+ * (`mergedCreatedAt`). Bei gleichem Zeitpunkt gewinnt der Inhalt des Eintrags
+ * mit der kleineren Kennung, damit zwei Handys in jeder Reihenfolge beim selben
+ * Eintrag landen. Hat der neuere keine Antwort der Praxis, gilt die des älteren,
+ * sofern sie zu ihm passt. `put` ist null, wenn das Ergebnis der vorhandene
+ * Eintrag ist.
  */
 function mergePair({ incoming, local }: DuplicatePair): {
   put: Vaccination | null;
@@ -173,10 +175,7 @@ function mergePair({ incoming, local }: DuplicatePair): {
   const older = winner === incoming ? local : incoming;
   const content =
     winner.practice === undefined ? keepPractice(older, winner) : winner;
-  const createdAt =
-    time(incoming.createdAt) < time(local.createdAt)
-      ? incoming.createdAt
-      : local.createdAt;
+  const createdAt = mergedCreatedAt(winner, older);
   const deleteId = id === local.id ? null : local.id;
   if (
     deleteId === null &&

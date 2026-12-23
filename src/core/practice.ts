@@ -1,3 +1,4 @@
+import { keepCreatedAt } from "./createdAt";
 import type { DiseaseId, PracticeAnswer, Vaccination } from "./model";
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -64,7 +65,7 @@ export function withAnswer(
       if (answer === null) delete practice[id];
       else practice[id] = answer;
     }
-    const changed: Vaccination = { ...v, practice, updatedAt: now };
+    const changed = keepCreatedAt(v, { ...v, practice, updatedAt: now });
     if (Object.keys(practice).length === 0) delete changed.practice;
     return [changed];
   });

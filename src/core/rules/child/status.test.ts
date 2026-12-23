@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Decision, DiseaseId, ISODate } from "@/core/model";
+import { keepCreatedAt } from "@/core/createdAt";
+import type { Decision, DiseaseId, ISODate, Vaccination } from "@/core/model";
 import { freeShot, person } from "@/test/rules";
 import type { RuleContext } from "../types";
 import { eb4 } from "../recommendations/eb4";
@@ -206,6 +207,24 @@ describe("afterDoctor: Die Praxis empfiehlt sie, die Zahl der Dosen ist offen (S
       status: "protected",
       notes: [{ kind: "practice_open" }],
     });
+  });
+
+  it("ein älterer Eintrag zählt erst, wenn er danach auf ein späteres Datum geändert ist", () => {
+    const old = {
+      ...freeShot("2031-05-10", ["meningococcal_b"]),
+      createdAt: "2031-05-11T10:00:00.000Z",
+    };
+    const save = (change: Partial<Vaccination>) =>
+      after(
+        keepCreatedAt(old, {
+          ...old,
+          ...change,
+          updatedAt: "2032-02-20T10:00:00.000Z",
+        }).createdAt,
+      )?.status;
+    expect(save({ note: "links" })).toBe("due");
+    expect(save({ date: "2031-04-10" })).toBe("due");
+    expect(save({ date: "2032-02-19" })).toBe("protected");
   });
 
   it("vergleicht Zeitpunkte, auch mit anderer Zeitzone aus einer Sicherung", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { keepCreatedAt } from "@/core/createdAt";
 import type { ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { polioRule } from "./polio";
@@ -236,6 +237,31 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
     expect(at("2026-12-22", "2026-11-30")).toMatchObject(missing);
     expect(at("2026-11-30", "2026-12-01")).toMatchObject(missing);
     expect(at("2026-12-01", "2026-12-01")).toMatchObject(complete);
+  });
+
+  it("eine Notiz an einer auf „2026“ berichtigten Auffrischung verschiebt nichts (Epid Bull 4/2026, S. 18)", () => {
+    // Am 30.11.2026 berichtigt, als Auffrischung zählt sie erst ab dem 01.12.2026.
+    const corrected: Vaccination = {
+      ...shot("2026-01-01", "ipv-merieux", "year"),
+      createdAt: "2025-12-20T12:00:00.000Z",
+      updatedAt: "2026-11-30T12:00:00.000Z",
+    };
+    const noted = keepCreatedAt(corrected, {
+      ...corrected,
+      note: "links",
+      updatedAt: "2026-12-20T12:00:00.000Z",
+    });
+    for (const booster of [corrected, noted])
+      expect(
+        polio(
+          [...ipv("2024-05-01", "2024-06-01", "2024-12-01"), booster],
+          "2026-12-22",
+        ),
+      ).toMatchObject({
+        status: "protected",
+        dueDate: "2036-01-01",
+        reason: { kind: "polio_booster" },
+      });
   });
 
   it.each([

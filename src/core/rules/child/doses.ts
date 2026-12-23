@@ -34,9 +34,10 @@ export function toDose(
   // Liegt der ganze Zeitraum vor der Geburt, stimmt eines der Daten nicht;
   // dann bleibt er wie eingetragen, sonst läge `from` nach `to`.
   const from = v.date < birthDate && birthDate <= latest ? birthDate : v.date;
-  // Beim ersten Eintragen war die Dosis schon gegeben. Liegt der Tag vor `from`,
-  // wurde das Datum später berichtigt, dann gilt der Tag der letzten Änderung:
-  // Auch da war sie schon gegeben. Liegt auch der davor, ging die Uhr falsch.
+  // Beim Eintragen war die Dosis schon gegeben. Liegt der Tag vor `from`, wurde
+  // das Datum vor Version 1.4 berichtigt (seitdem hält `keepCreatedAt` den Tag
+  // fest), dann gilt der Tag der letzten Änderung: Auch da war sie schon
+  // gegeben. Liegt auch der davor, ging die Uhr falsch.
   const saved = [v.createdAt, v.updatedAt]
     .map((timestamp) => todayISO(new Date(timestamp)))
     .find((day) => day >= from);

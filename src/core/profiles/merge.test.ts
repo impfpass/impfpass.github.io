@@ -195,6 +195,25 @@ it("eine doppelt eingetragene Impfung wird zusammengelegt", () => {
   expect(w.deleteVaccinationIds).toEqual(["b-local"]);
 });
 
+it("zusammengelegt liegt createdAt nicht vor dem Zeitraum des Datums", () => {
+  // Vor 1.4 auf „12/2026“ berichtigt: updatedAt sagt, seit wann das Datum da steht.
+  const month = { date: "2026-12-01", datePrecision: "month" } as const;
+  const early = "2026-11-28T10:00:00.000Z";
+  const onA = vacc("x1", { ...month, createdAt: early, updatedAt: T0 });
+  const onB = vacc("x2", { ...month, createdAt: T1, updatedAt: T2 });
+  const p = person("p1");
+  const merged = (local: Vaccination, incoming: Vaccination) => {
+    const plans = planProfileImport(data([p], [local]), data([p], [incoming]));
+    return applied([local], profileWrites(plans, everything(plans)));
+  };
+  const result = [{ ...onB, id: "x1" }];
+  expect(merged(onA, onB)).toEqual(result);
+  expect(merged(onB, onA)).toEqual(result);
+  // Ein zweites Übernehmen ändert nichts mehr.
+  const [again] = planProfileImport(data([p], result), data([p], [onB]));
+  expect(hasChanges(again)).toBe(false);
+});
+
 it("zusammengelegt behält die kleinere vorhandene Kennung den neueren Inhalt", () => {
   const mine = vacc("a-local", { updatedAt: T1 });
   const theirs = vacc("b-file", { batch: "X1", updatedAt: T2 });

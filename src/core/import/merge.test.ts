@@ -230,6 +230,26 @@ describe("resolveImport", () => {
     ]);
   });
 
+  it("merkt sich, seit wann die Dosis mit diesem Datum da steht", () => {
+    const createdAt = "2025-12-20T10:00:00.000Z";
+    const updatedAt = "2026-03-10T10:00:00.000Z";
+    const since = (old: Partial<Vaccination>, fromPc: Partial<TransferEntry>) =>
+      resolveImport(
+        [item(entry(fromPc), existing({ ...old, createdAt, updatedAt }))],
+        ctx(),
+      ).vaccinations[0].createdAt;
+    const year = (y: string) =>
+      ({ date: `${y}-01-01`, datePrecision: "year" }) as const;
+    const day = { date: "2026-02-10", datePrecision: "day" } as const;
+    // Genauer als bisher und nach dem Eintragen: ab jetzt.
+    expect(since(year("2026"), day)).toBe(now.toISOString());
+    // Schon früher berichtigt, das Datum bleibt: seit der Berichtigung.
+    expect(since(year("2026"), year("2026"))).toBe(updatedAt);
+    expect(since(day, year("2026"))).toBe(updatedAt);
+    // Vor dem Eintragen gegeben: wie bisher.
+    expect(since(year("2025"), year("2025"))).toBe(createdAt);
+  });
+
   it("behält Charge, Praxis und Notiz, die der PC-Eintrag nicht hat", () => {
     const old = existing({
       batch: "ALT1",

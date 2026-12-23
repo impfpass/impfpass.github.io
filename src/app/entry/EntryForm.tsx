@@ -15,6 +15,7 @@ import {
 } from "@/core/catalog/diseases";
 import { getProduct, type Product } from "@/core/catalog/products";
 import { recognizeProduct, suggestProducts } from "@/core/catalog/recognize";
+import { keepCreatedAt } from "@/core/createdAt";
 import { normalizeToPrecision, todayISO } from "@/core/dates";
 import { suggestDoctors } from "@/core/doctors";
 import type { DatePrecision, Vaccination } from "@/core/model";
@@ -170,7 +171,7 @@ export function EntryForm({
       label: input.label || diseaseLabel(chosenDiseases),
       diseases: chosenDiseases,
       source: existing?.source ?? "manual",
-      createdAt: existing?.createdAt ?? now,
+      createdAt: now,
       updatedAt: now,
     };
     const extras = {
@@ -183,7 +184,9 @@ export function EntryForm({
       if (value !== undefined) Object.assign(v, { [key]: value });
     }
 
-    const next = existing ? keepPractice(existing, v) : v;
+    const next = existing
+      ? keepCreatedAt(existing, keepPractice(existing, v))
+      : v;
 
     setBusy(true);
     setFailed(false);
