@@ -2006,6 +2006,96 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
       expect(data().status).toBe("stale");
       expect((await stored()).persons).toEqual([newer]);
     });
+
+    describe("steht danach da, was man bis dahin geändert hat, wie es im Speicher ist:", () => {
+      const v2 = testVaccination({ id: "v2", date: "2024-03-01" });
+      const item = { recommendationId: "td", vaccinationId: "v1" };
+      type Actions = AppData["actions"];
+      const cases: [string, (a: Actions) => Promise<void>][] = [
+        ["eine Impfung", (a) => a.saveVaccination(v2)],
+        ["eine gelöschte Impfung", (a) => a.deleteVaccination("v1")],
+        ["Impfungen vom PC", (a) => a.importVaccinations([v2])],
+        [
+          "eine Entscheidung",
+          (a) => a.saveDecisions(["polio"], { kind: "declined" }),
+        ],
+        ["eine aufgehobene Entscheidung", (a) => a.deleteDecisions(["td"])],
+        [
+          "eine Antwort der Praxis",
+          (a) => a.answerPractice([item], "complete"),
+        ],
+      ];
+      it.each(cases)("%s", async (_name, change) => {
+        const repo = await seed({
+          vaccinations: [testVaccination()],
+          decisions: [
+            {
+              personId: "p1",
+              recommendationId: "td",
+              kind: "declined",
+              at: "2026-11-01T10:00:00.000Z",
+            },
+          ],
+        });
+        // Das Neuladen hat schon gelesen, der Stand kommt aber noch nicht an.
+        let reads = 0;
+        let finishReload = () => {};
+        const reloading = new Promise<void>((resolve) => {
+          finishReload = resolve;
+        });
+        const { data } = await renderWithData(null, "/", {
+          ...v1,
+          open: async () => ({
+            ...repo,
+            exportAll: async () => {
+              const read = await repo.exportAll();
+              reads += 1;
+              if (reads === 2) await reloading;
+              return read;
+            },
+          }),
+        });
+        const before = await repo.exportAll();
+        const { importProfiles } = data().actions;
+        await act(async () => {
+          const importing = importProfiles(writes);
+          await waitFor(() => expect(reads).toBe(2));
+          const changing = change(data().actions);
+          // Zeit genug, um am Neuladen vorbei zu schreiben.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          finishReload();
+          await Promise.all([importing, changing]);
+        });
+        const after = await repo.exportAll();
+        expect([after.vaccinations, after.decisions]).not.toEqual([
+          before.vaccinations,
+          before.decisions,
+        ]);
+        expect(data().vaccinations).toEqual(after.vaccinations);
+        // Die Reihenfolge ist egal, im Speicher steht sie nach dem Schlüssel.
+        expect(data().decisions).toHaveLength(after.decisions.length);
+        expect(data().decisions).toEqual(
+          expect.arrayContaining(after.decisions),
+        );
+      });
+    });
+
+    it("eine Impfung für ein inzwischen gelöschtes Profil wird nicht gespeichert", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", v1);
+      const { deletePerson, saveVaccination, importVaccinations } =
+        data().actions;
+      const late = testVaccination({ personId: "p2" });
+      expect(
+        await together(
+          () => deletePerson("p2"),
+          () => saveVaccination(late),
+          () => importVaccinations([late]),
+        ),
+      ).toEqual([true, false, false]);
+      const repo = await openRepository();
+      expect((await repo.exportAll()).vaccinations).toEqual([]);
+    });
   });
 
   describe("während einer Wiederherstellung", () => {
@@ -2119,6 +2209,33 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
         "Christa",
         "Benno",
       ]);
+    });
+
+    it("auch Impfungen und Entscheidungen von vorher kommen nicht zu den Daten der Sicherung", async () => {
+      await seed({ vaccinations: [testVaccination()] });
+      const { data } = await renderWithData(null, "/", v1);
+      const { restore, ...a } = data().actions;
+      const item = { recommendationId: "td", vaccinationId: "v1" };
+      expect(
+        await together(
+          () => a.saveDecisions(["td"], { kind: "declined" }),
+          () => restore(backup()),
+          () => a.saveVaccination(testVaccination({ id: "v2" })),
+          () => a.deleteVaccination("v1"),
+          () => a.importVaccinations([testVaccination({ id: "v3" })]),
+          () => a.saveDecisions(["td"], { kind: "declined" }),
+          () => a.deleteDecisions(["td"]),
+          () => a.answerPractice([item], "complete"),
+        ),
+      ).toEqual([true, true, false, false, false, false, false, false]);
+      const { vaccinations, decisions } = await (
+        await openRepository()
+      ).exportAll();
+      expect({ vaccinations, decisions }).toEqual({
+        vaccinations: [],
+        decisions: [],
+      });
+      expect(data()).toMatchObject({ vaccinations: [], decisions: [] });
     });
   });
 });

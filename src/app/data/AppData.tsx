@@ -358,9 +358,10 @@ export function AppDataProvider(props: {
   // wartende Änderung gilt danach dem übernommenen Stand.
   const replaced = useRef(0);
   /**
-   * Alles, was Personen oder Einstellungen schreibt, läuft nacheinander und
-   * baut auf `latest` auf. Sonst überschriebe die zweite von zwei schnellen
-   * Änderungen die erste mit dem Stand, den die Seite noch zeigte.
+   * Alles, was der User ändert, läuft nacheinander und baut auf `latest` auf.
+   * Sonst überschriebe die zweite von zwei schnellen Änderungen die erste mit
+   * dem Stand, den die Seite noch zeigte, und das Neuladen nach einer Übernahme
+   * alles, was währenddessen gespeichert wurde.
    */
   const inTurn = useCallback(
     <T,>(run: (r: Repository) => Promise<T>): Promise<T> => {
@@ -736,95 +737,112 @@ export function AppDataProvider(props: {
   );
 
   const saveVaccination = useCallback(
-    async (v: Vaccination) => {
-      await requireRepo().saveVaccination(v);
-      apply((s) => ({
-        ...s,
-        allVaccinations: [...s.allVaccinations.filter((x) => x.id !== v.id), v],
-      }));
-    },
-    [requireRepo, apply],
+    (v: Vaccination) =>
+      inTurn(async (r) => {
+        findPerson(latest.current, v.personId);
+        await r.saveVaccination(v);
+        apply((s) => ({
+          ...s,
+          allVaccinations: [
+            ...s.allVaccinations.filter((x) => x.id !== v.id),
+            v,
+          ],
+        }));
+      }),
+    [inTurn, apply],
   );
 
   const deleteVaccination = useCallback(
-    async (id: string) => {
-      await requireRepo().deleteVaccination(id);
-      apply((s) => ({
-        ...s,
-        allVaccinations: s.allVaccinations.filter((x) => x.id !== id),
-      }));
-    },
-    [requireRepo, apply],
+    (id: string) =>
+      inTurn(async (r) => {
+        await r.deleteVaccination(id);
+        apply((s) => ({
+          ...s,
+          allVaccinations: s.allVaccinations.filter((x) => x.id !== id),
+        }));
+      }),
+    [inTurn, apply],
   );
 
   const importVaccinations = useCallback(
     async (vs: Vaccination[]) => {
       if (vs.length === 0) return;
-      await requireRepo().addVaccinations(vs);
-      apply((s) => ({
-        ...s,
-        allVaccinations: withVaccinations(s.allVaccinations, vs),
-      }));
+      await inTurn(async (r) => {
+        for (const v of vs) findPerson(latest.current, v.personId);
+        await r.addVaccinations(vs);
+        apply((s) => ({
+          ...s,
+          allVaccinations: withVaccinations(s.allVaccinations, vs),
+        }));
+      });
     },
-    [requireRepo, apply],
+    [inTurn, apply],
   );
 
+  // Entscheidungen und Antworten gelten der Person, die beim Tippen dasteht.
   const saveDecisions = useCallback<AppData["actions"]["saveDecisions"]>(
     async (ids, { kind, reason }) => {
       const personId = requirePerson().id;
-      const at = new Date().toISOString();
-      const added = ids.map((recommendationId): Decision => ({
-        personId,
-        recommendationId,
-        kind,
-        at,
-        ...(reason !== undefined && { reason }),
-      }));
-      await requireRepo().saveDecisions(added);
-      apply((s) => ({
-        ...s,
-        allDecisions: [
-          ...withoutDecisions(s.allDecisions, personId, ids),
-          ...added,
-        ],
-      }));
+      await inTurn(async (r) => {
+        findPerson(latest.current, personId);
+        const at = new Date().toISOString();
+        const added = ids.map((recommendationId): Decision => ({
+          personId,
+          recommendationId,
+          kind,
+          at,
+          ...(reason !== undefined && { reason }),
+        }));
+        await r.saveDecisions(added);
+        apply((s) => ({
+          ...s,
+          allDecisions: [
+            ...withoutDecisions(s.allDecisions, personId, ids),
+            ...added,
+          ],
+        }));
+      });
     },
-    [requireRepo, requirePerson, apply],
+    [inTurn, requirePerson, apply],
   );
 
   const deleteDecisions = useCallback(
     async (ids: string[]) => {
       const personId = requirePerson().id;
-      await requireRepo().deleteDecisions(personId, ids);
-      apply((s) => ({
-        ...s,
-        allDecisions: withoutDecisions(s.allDecisions, personId, ids),
-      }));
+      await inTurn(async (r) => {
+        await r.deleteDecisions(personId, ids);
+        apply((s) => ({
+          ...s,
+          allDecisions: withoutDecisions(s.allDecisions, personId, ids),
+        }));
+      });
     },
-    [requireRepo, requirePerson, apply],
+    [inTurn, requirePerson, apply],
   );
 
   const answerPractice = useCallback<AppData["actions"]["answerPractice"]>(
     async (items, answer) => {
+      const personId = requirePerson().id;
       const targets = items.map((item) => ({
         ...item,
         diseases:
           recommendations.find((r) => r.id === item.recommendationId)
             ?.diseases ?? [],
       }));
-      // Aus der Datenbank, nicht vom letzten Rendern: Zwei schnelle Antworten
-      // können zu derselben Impfung gehören.
-      const changed = await requireRepo().updateVaccinations(
-        requirePerson().id,
-        (vs) => withAnswer(vs, targets, answer, new Date().toISOString()),
-      );
-      if (changed.length === 0) return;
-      apply((s) => ({
-        ...s,
-        allVaccinations: withVaccinations(s.allVaccinations, changed),
-      }));
+      await inTurn(async (r) => {
+        // Aus der Datenbank, nicht vom letzten Rendern: Zwei schnelle Antworten
+        // können zu derselben Impfung gehören.
+        const changed = await r.updateVaccinations(personId, (vs) =>
+          withAnswer(vs, targets, answer, new Date().toISOString()),
+        );
+        if (changed.length === 0) return;
+        apply((s) => ({
+          ...s,
+          allVaccinations: withVaccinations(s.allVaccinations, changed),
+        }));
+      });
     },
-    [requireRepo, requirePerson, recommendations, apply],
+    [inTurn, requirePerson, recommendations, apply],
   );
 
   const dismissNotices = useCallback(async () => {
