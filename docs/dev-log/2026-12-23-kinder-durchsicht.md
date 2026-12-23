@@ -207,14 +207,17 @@ Das ändert sich dadurch noch:
 - **Karten zum Besprechen (Punkt 18):** Sie bleiben nach der Antwort mit
   „Rückgängig“ stehen, bis man die Übersicht verlässt, auch bei Erwachsenen.
 
-**Hepatitis B, noch offen:** Diesen Fehler fand die letzte Prüfung. Er ist älter
-als 1.4 und ändert Ergebnisse für Erwachsene, deshalb entscheidet der User. Ist
-von drei Dosen eine nur mit dem Geburtsjahr eingetragen und liegen die beiden
-anderen nah beieinander, steht mit 17 „geschützt“ da und mit 18 „4. Dosis
-fällig“, mit der falschen Begründung, das sei ein Schnellschema gewesen. Claude
-würde das vor der Release beheben, es ist eine Zeile und ein Test.
+**Hepatitis B, zusätzlich behoben:** Diesen Fehler fand die letzte Prüfung, er
+ist älter als 1.4. War von drei Dosen eine nur mit dem Jahr eingetragen und lagen
+die beiden anderen nah beieinander, stand mit 17 „geschützt“ da und mit 18 „4.
+Dosis fällig“, mit der falschen Begründung, das sei ein Schnellschema gewesen.
+Jetzt gilt die Serie auch mit 18 als vollständig, wenn die ungenaue Dosis die
+letzte mit 4 Monaten Abstand gewesen sein kann. Liegen die beiden anderen weniger
+als 4 Wochen auseinander, war es ein echtes Schnellschema, und die 4. Dosis bleibt
+fällig. Dasselbe gilt für Hepatitis A mit Twinrix. Das betrifft auch Erwachsene,
+bei denen heute „4. Dosis fällig“ steht.
 
-Die anderen 28 Punkte würde Claude zurückstellen, dazu 13, die bei den
+Die anderen 28 Punkte würde Claude zurückstellen, dazu 15, die bei den
 Korrekturen aufgefallen sind. Sie betreffen seltene Impfpässe, kleine
 Ungenauigkeiten in Texten, stark vergrößerte Schrift, sehr schnelles Tippen oder
 nur den Code. Keiner davon zeigt in einem gewöhnlichen Impfpass einen falschen
@@ -368,3 +371,8 @@ Bei den Korrekturen:
     Eingabe noch einmal machen.
 48. Haben zwei Handys dieselbe Dosis, gilt der frühere Speichertag, der zum Datum
     passt. Falls falsch: Reihenfolge zweier Einträge eines Tages.
+49. Hepatitis A und B: Eine Dosis nur mit dem Jahr bekommt auch ab 18 im Zweifel
+    recht. Weil die App dort 4 statt 6 Monate vor der letzten Dosis verlangt,
+    kann eine Serie mit 17 unklar oder unvollständig sein und mit 18 als
+    geschützt gelten. Mit genauen Daten ist das schon so, und der Entwurf lässt
+    es zu. Falls falsch: „Geschützt“, obwohl eine Dosis fehlt.

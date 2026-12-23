@@ -1017,6 +1017,10 @@ anders da oder fehlten:
   Entwurf hatte beides als Grenze genannt.
 - **Rotaviren ohne Impfstoff:** Nach nur einer Dosis ist mit 28 statt 32 Wochen
   Schluss.
+- **Hepatitis A und B ab 18:** Eine Dosis nur mit dem Jahr macht aus einer
+  vollständigen Serie kein Schnellschema mehr, wenn sie die letzte mit 4 Monaten
+  Abstand gewesen sein kann und die beiden anderen mindestens 28 Tage
+  auseinanderliegen können.
 - **„Spätestens“** steht in der Übersicht mit Tag. Der Monat allein verschweigt
   bis zu vier Wochen einer festen Grenze. Der Tag bleibt stehen, wenn Rotaviren
   oder der RSV-Schutz überfällig sind, denn dann ist es am eiligsten. Auch die
