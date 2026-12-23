@@ -16,11 +16,13 @@ Die Sicherung ist eine JSON-Datei mit allen Angaben: alle Profile mit ihren Impf
 
 Die Profil-Datei, die „Profile weitergeben“ erstellt, ist ebenfalls eine JSON-Datei. Sie enthält nur die ausgewählten Profile mit ihren Impfungen und Entscheidungen, keine Einstellungen. Beim Übernehmen ersetzt ImpfPass nichts, sondern führt zusammen: Jede Impfung trägt eine feste Kennung und den Zeitpunkt ihrer letzten Änderung, bei zwei Fassungen derselben Impfung gilt die neuere. Auch die Profil-Datei prüft ImpfPass, bevor es etwas schreibt.
 
+Sicherungen und Profil-Dateien aus älteren Versionen liest ImpfPass weiter. Umgekehrt geht das nicht immer: Enthält eine Datei Angaben, die eine ältere Version noch nicht kennt, etwa eine Frühgeburt oder die Antwort der Praxis zu einer Dosis, bittet die ältere Version darum, die App zu aktualisieren.
+
 ## Regeln
 
-Die Empfehlungen beruhen auf einem Regelwerk, das aus den Empfehlungen der Ständigen Impfkommission (STIKO) abgeleitet ist. Die STIKO veröffentlicht ihre Empfehlungen im Epidemiologischen Bulletin des Robert Koch-Instituts (RKI). Für jede Impfung gibt es im Regelwerk eine eigene Regel mit ihrer Fundstelle: Ausgabe, Datum, Abschnitt und, wo es eine gibt, Seite. Die App zeigt diese Fundstelle bei jeder Empfehlung an.
+Die Empfehlungen beruhen auf einem Regelwerk, das aus den Empfehlungen der Ständigen Impfkommission (STIKO) abgeleitet ist. Die STIKO veröffentlicht ihre Empfehlungen im Epidemiologischen Bulletin des Robert Koch-Instituts (RKI). Für jede Impfung gibt es im Regelwerk eine eigene Regel mit ihrer Fundstelle: Ausgabe, Datum, Abschnitt und, wo es eine gibt, Seite. Bis zum 18. Geburtstag gelten die Regeln für Kinder und Jugendliche, danach die für Erwachsene. Die App zeigt die Fundstelle bei jeder Empfehlung an.
 
-Eine Regel berücksichtigt das Alter, die eingetragenen Impfungen und die Angaben für Empfehlungen, also chronische Erkrankungen, FSME-Risikogebiete, Beruf und Tierkontakt. Daraus ergibt sich, ob eine Impfung fällig, bald fällig, geschützt oder erst später dran ist. Jährliche Impfungen wie die gegen Grippe richten sich nach der Saison.
+Eine Regel berücksichtigt das Alter, die eingetragenen Impfungen und die Angaben für Empfehlungen, also chronische Erkrankungen, FSME-Risikogebiete, Beruf und Tierkontakt, bei Babys auch eine Frühgeburt. Daraus ergibt sich, ob eine Impfung überfällig, jetzt fällig oder bald fällig ist, ob der Schutz noch reicht oder ob sie erst später dran ist. Jährliche Impfungen wie die gegen Grippe richten sich nach der Saison. Kann eine Regel bei einem Kind nicht entscheiden, ob noch eine Dosis fehlt, rät die App nicht, sondern verweist an die Praxis.
 
 Welchen Stand der STIKO-Empfehlungen die App abbildet und welche Version das Regelwerk hat, steht in der App unter Einstellungen, Info, zusammen mit den verwendeten Quellen. Die STIKO-Empfehlungen erscheinen unter der Lizenz [Creative Commons Namensnennung 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.de).
 

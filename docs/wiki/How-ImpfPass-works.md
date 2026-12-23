@@ -16,11 +16,13 @@ The backup is a JSON file with everything: all profiles with their vaccinations 
 
 The profile file that "Profile weitergeben" (pass on profiles) creates is a JSON file too. It contains only the selected profiles with their vaccinations and decisions, no settings. Importing it replaces nothing but merges: each vaccination carries a fixed identifier and the time of its last change, and of two versions of the same vaccination the newer one wins. ImpfPass checks the profile file as well before writing anything.
 
+ImpfPass still reads backups and profile files from older versions. The other way round does not always work: if a file contains details that an older version does not know yet, such as a preterm birth or the practice's answer about a dose, the older version asks you to update the app.
+
 ## Rules
 
-The recommendations are based on a rulebook derived from the recommendations of Germany's Standing Committee on Vaccination (STIKO). STIKO publishes its recommendations in the Epidemiologisches Bulletin of the Robert Koch Institute (RKI). The rulebook has one rule per vaccination, each with its source: issue, date, section and, where available, page. The app shows this source with every recommendation.
+The recommendations are based on a rulebook derived from the recommendations of Germany's Standing Committee on Vaccination (STIKO). STIKO publishes its recommendations in the Epidemiologisches Bulletin of the Robert Koch Institute (RKI). The rulebook has one rule per vaccination, each with its source: issue, date, section and, where available, page. Until the 18th birthday the rules for children and teenagers apply, after that the ones for adults. The app shows the source with every recommendation.
 
-A rule takes into account age, the vaccinations entered and the details for recommendations, that is chronic illnesses, TBE risk areas, job and contact with animals. From these it follows whether a vaccination is due, due soon, protected or only due later. Yearly vaccinations such as flu follow the season.
+A rule takes into account age, the vaccinations entered and the details for recommendations, that is chronic illnesses, TBE risk areas, job and contact with animals, for babies also a preterm birth. From these it follows whether a vaccination is overdue, due now or due soon, whether the protection still lasts or whether it is only due later. Yearly vaccinations such as flu follow the season. If a rule cannot decide for a child whether another dose is missing, the app does not guess but refers you to the practice.
 
 Which state of the STIKO recommendations the app reflects and which version the rulebook has is shown in the app under settings, "Info", together with the sources used. The STIKO recommendations are published under the [Creative Commons Attribution 4.0 International licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 

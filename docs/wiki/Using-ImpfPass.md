@@ -16,7 +16,7 @@ Other browsers usually offer installation in their menu.
 
 ### Setup
 
-On first start, ImpfPass asks for your name and date of birth. Then come the "Angaben für Empfehlungen" (details for recommendations): whether you have a chronic illness, whether you spend time outdoors in TBE risk areas, and whether your job or contact with animals matters. These answers decide which recommendations apply to you, and you can change them later in the settings.
+On first start, ImpfPass asks for your name and date of birth. If you are setting the app up for your child, enter the child's name and date of birth. Then come the "Angaben für Empfehlungen" (details for recommendations): whether you have a chronic illness, whether you spend time outdoors in TBE risk areas, and whether your job or contact with animals matters. For children, the questions depend on their age (see [Children](#children)). These answers decide which recommendations apply, and you can change them later in the settings.
 
 Finally you choose how to start: "Einträge selbst eingeben" (enter vaccinations yourself) or "Alte Impfungen vom PC übernehmen" (import older vaccinations from the PC). If you already have an ImpfPass backup, you can restore it right here. If someone sent you profiles from another phone, import them here with "Profile übernehmen" (import profiles, see [Family profiles](#family-profiles)).
 
@@ -30,27 +30,41 @@ Under "Neue Impfung" (new vaccination) you add a vaccination. For the date you c
 
 ### Overview and recommendations
 
-The "Übersicht" (overview) sorts the STIKO recommendations into four groups: "Jetzt fällig" (due now), "Bald fällig" (due soon), "Geschützt" (protected) and "Später" (later). Each line names the disease and its state, such as "fällig ab …" (due from …) or "geschützt bis …" (protected until …). When a vaccination moves from protected to due soon is set in the settings under "Vorlauf" (lead time).
+The "Übersicht" (overview) sorts the STIKO recommendations into five groups: "Überfällig" (overdue), "Jetzt fällig" (due now), "Bald fällig" (due soon), "Geschützt" (protected) and "Später" (later). Each line names the disease and its state, such as "2. Dosis überfällig seit 06/2026" (2nd dose overdue since 06/2026), "fällig ab …" (due from …) or "geschützt bis …" (protected until …). What the groups mean is explained under [Colours of the overview](#colours-of-the-overview).
 
-<img src="images/handy-uebersicht.png" alt="Overview with the groups due now and due soon, with test data" width="300">
+<img src="images/handy-uebersicht.png" alt="Overview of a baby with the groups overdue, due now, due soon and protected, with test data" width="300">
 
 Tap a recommendation to see why it applies, its source in the Epidemiologisches Bulletin and the matching vaccinations you entered. Under "Deine Entscheidung" (your decision) you can hide a recommendation with "Möchte ich nicht" (I don't want it) or "Nicht nötig" (not needed), for example after having had the disease. "Wieder anzeigen" (show again) brings it back. Some recommendations depend on your doctor's assessment; you enter their answer there as well.
+
+### Colours of the overview
+
+Each group has a colour and a symbol of its own:
+
+- "Überfällig" (overdue), red with a triangle: the recommended period has passed and the vaccination is still missing. Make an appointment soon.
+- "Jetzt fällig" (due now), orange with an exclamation mark in a circle: it is time for the vaccination.
+- "Bald fällig" (due soon), yellow with a clock: time to make an appointment.
+- "Geschützt" (protected), green with a tick: nothing to do at the moment.
+- "Später" (later), grey with a dashed circle: the vaccination or the next dose only comes later.
+
+For children, a vaccination turns orange when the recommended period begins and red when it has passed. For adults, a vaccination that was never entered is listed under "Jetzt fällig". There, red marks a booster whose date has passed, and a further dose when more time has gone by since the previous one than recommended. Yearly vaccinations such as flu turn yellow on the season day and stay yellow until you enter the vaccination or the season is over.
+
+How early a vaccination turns yellow is set in the settings under "Vorlauf" (lead time). For everything due before the 2nd birthday it is always 4 weeks, because a baby's appointments follow each other closely.
 
 ### Settings
 
 - "Profile" (profiles): all profiles on this phone, plus "Profil hinzufügen" (add profile), "Profile weitergeben" (pass on profiles) and "Profile übernehmen" (import profiles)
 - "Profil von …" (profile of …): name, date of birth and, optionally, blood group of the profile shown
 - "Angaben von …" (details of …): the same questions as during setup, for the profile shown
-- "Erinnerungen" (reminders): where reminders go ("Aus", off, or "Kalender", calendar; see [Calendar reminders](#calendar-reminders)), "Vorlauf" (how many months before the due date a vaccination turns yellow) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
+- "Erinnerungen" (reminders): where reminders go ("Aus", off, or "Kalender", calendar; see [Calendar reminders](#calendar-reminders)), "Vorlauf" (how many months before the due date a vaccination turns yellow; before the 2nd birthday it is always 4 weeks) and "Saison-Tag" (season day, from when yearly vaccinations such as flu turn yellow)
 - "Impfungen übernehmen": receive vaccinations from the PC app
 - "Datensicherung": save and restore a backup
 - "Info": notes, state of the STIKO rules, sources, licences, version, "Tour ansehen" (view tour) and the link to this wiki
 
 ### Family profiles
 
-ImpfPass can keep the vaccination records of several adults on one phone, for example yours and your partner's. Each profile has its own vaccinations, details for recommendations and decisions. ImpfPass calculates recommendations from the age of 18.
+ImpfPass can keep the vaccination records of the whole family on one phone, for example yours, your partner's and your children's. Each profile has its own vaccinations, details for recommendations and decisions. What is different for a profile under 18 is explained under [Children](#children).
 
-The name of the profile shown is at the top of every page. Tap it to open "Wessen Impfpass?" (whose record?) with all profiles. Tapping a name shows that person's record, and it stays that way after a restart. From there you also get to "Profil hinzufügen" (add profile) and "Profile verwalten" (manage profiles).
+The name of the profile shown is at the top of every page. Tap it to open "Wessen Impfpass?" (whose record?) with all profiles and what is due for each (see [Profile list](#profile-list)). Tapping a name shows that person's record, and it stays that way after a restart. From there you also get to "Profil hinzufügen" (add profile) and "Profile verwalten" (manage profiles).
 
 "Profil hinzufügen" asks for name and date of birth and then for the details for recommendations. Under settings, "Profile", you find all profiles. The one shown is marked, the others have "Anzeigen" (show). If there is more than one profile, each has "Löschen" (delete). Before deleting, ImpfPass names the person and the number of vaccinations and asks first. Deleting removes the profile and all its vaccinations from this device; only a backup can bring it back.
 
@@ -60,7 +74,51 @@ On the other phone, choose "Profile übernehmen" (import profiles) under setting
 
 A profile that already exists on the phone is merged with the one from the file, not replaced. New vaccinations are added. If the same vaccination was changed on both phones, the newer change wins. Importing never deletes anything: a vaccination you deleted on one phone comes back the next time you import from the other phone. If the same vaccination was entered separately on both phones, the preview shows it as a duplicate. "Zusammenlegen" (merge) is ticked there and turns the two into one entry. If you untick it, both stay.
 
-So a couple can start in two ways: each person creates their own profile on their phone and sends it to the other. Or one person creates both profiles and passes them on to the other's phone.
+So a couple can start in two ways: each person creates their own profile on their phone and sends it to the other. Or one person creates both profiles and passes them on to the other's phone. The children's profiles work the same way: both parents see the same state once they have imported the file. The phones do not sync by themselves.
+
+### Profile list
+
+The list "Wessen Impfpass?" (whose record?) shows for each name what is due: "nichts fällig" (nothing due), "1 jetzt fällig" (1 due now) with the orange symbol or "2 überfällig" (2 overdue) with the red one. If something is overdue, the list names only that. This way you see who needs an appointment without opening each profile.
+
+It counts the lines listed under "Überfällig" and "Jetzt fällig" in the overview. The six-in-one vaccination counts as one. It does not count what is only due soon, what you still need to discuss with the practice, and yearly vaccinations such as flu. So even with "nichts fällig" it is worth looking at the overview now and then.
+
+A coloured dot next to the name at the top of the page means that something is due in another profile. It is red if something is overdue there, otherwise orange.
+
+### Children
+
+For a child, create a separate profile with "Profil hinzufügen" (add profile), or set ImpfPass up for the child right away on first start. The app then shows the STIKO recommendations for children and teenagers, from birth to the 18th birthday. The texts address the parents. Teenagers who keep their own profile still read "dein Kind" (your child) there.
+
+Which details ImpfPass asks for depends on age. In the first year of life, the app asks whether your child was born before 37 completed weeks of pregnancy, because preterm babies get an additional dose. It asks about chronic illnesses and contact with animals at any age, about TBE risk areas from the 1st birthday, and about work, for example in care or in a daycare centre, from the age of 15. If you have not answered the TBE question yet, it also appears on the overview from the 1st birthday.
+
+Babies are usually vaccinated against tetanus, diphtheria, whooping cough, polio, Hib and hepatitis B with a single injection. As long as your child is equally far with all of them, the overview shows them together as "Sechsfach-Impfung" (six-in-one vaccination) until the 5th birthday. If one of them drops out, for example because your child is already fully vaccinated against hepatitis B, the line is called "Kombinationsimpfung" (combination vaccination). If more drop out, all are listed separately. Tap the line to see each vaccination under "Bestandteile" (components). "Möchte ich nicht" (I don't want it) and "Nicht nötig" (not needed) on this page apply to all components.
+
+Some vaccinations are only given up to a certain age. If a line says "spätestens" (at the latest) with a date, for example for rotavirus, the vaccination should be given by then. What is no longer caught up at this age is collected at the very bottom under "Nicht mehr vorgesehen" (no longer planned). Tap it to see the vaccinations with the reason.
+
+"In der Kinderarztpraxis besprechen" (discuss with the paediatric practice) lists questions that only the practice can answer. There are two kinds:
+
+- If your child has a chronic illness, ImpfPass names vaccinations that STIKO recommends earlier or additionally for certain illnesses. After talking to the practice, tap "Praxis empfiehlt sie" (practice recommends it) or "Trifft nicht zu" (does not apply).
+- "Mit der Kinderarztpraxis klären" (clarify with the paediatric practice) appears on a vaccination when ImpfPass cannot tell from the entries how to continue, for example because two doses were too close together. Enter the answer with "Keine weitere Dosis nötig" (no further dose needed) or "Noch eine Dosis nötig" (one more dose needed). If you tapped the wrong one, use "Rückgängig" (undo). Later you can change the answer on the page of the vaccination. If the two buttons are missing, the card says what to do.
+
+From the age of 15, these texts say "Arztpraxis" (doctor's practice) instead of "Kinderarztpraxis".
+
+"RSV-Schutz (Antikörper)" (RSV protection, antibodies) is not a vaccination in the usual sense: the baby gets ready-made antibodies once for its first RSV season. If the mother was vaccinated against RSV at least 2 weeks before the birth, healthy babies usually do not need it. In that case choose "Nicht nötig" and the reason "Mutter in der Schwangerschaft geimpft" (mother vaccinated during pregnancy). The page for "Masern, Mumps, Röteln" (measles, mumps, rubella) says which proof daycare centres and schools require.
+
+On the 18th birthday, the recommendations for adults take over. Vaccinations, details and decisions are kept. An HPV series that was started is still completed after that, and the vaccination against meningococci ACWY can be caught up until the 25th birthday.
+
+### What ImpfPass cannot judge
+
+ImpfPass works with age, the vaccinations entered and your details. Some things the app does not know or does not take into account:
+
+- vaccinations for travel and during pregnancy
+- the check-ups for children in Germany (U1 to U9, J1)
+- the separate schedule for newborns whose mother has hepatitis B
+- whether a vaccine you entered was licensed for that age
+- whether someone lives in your household for whom flu or COVID-19 is particularly dangerous
+- the vaccination against hepatitis A because of a job, training or internship in care or a daycare centre
+
+If you only know the month or year of one of your child's vaccinations, ImpfPass assumes when in doubt that the interval to the previous one was right. The next date is then approximate as well. For adults and for TBE this is not always so: several entries of the same vaccination with the same year usually count as one dose only. So enter at least the month if you know it.
+
+The paediatric practice decides about your child's vaccination plan, your doctor about yours. If ImpfPass shows something other than what the practice tells you, the practice is right. If you set the app up for a baby and something is overdue, call soon: time is short for rotavirus and for RSV protection.
 
 ### Calendar reminders
 
@@ -72,10 +130,13 @@ The day of an event depends on the vaccination:
 
 - First vaccinations and boosters: the chosen lead time before the day the vaccination is due.
 - Further doses of a series: four weeks before the earliest day for the next dose.
+- Everything due for a child before the 2nd birthday, except yearly vaccinations: four weeks before.
 - Yearly vaccinations such as flu: on the chosen season day, for the next three seasons. If the recommendation only starts on a day in the middle of the season, the first event lies four weeks before that day, but not before the season day.
 - What is already due: on the next day.
 
-STIKO recommends some vaccinations earlier or additionally for people with certain illnesses. ImpfPass collects such open questions per profile in one event, "Beim nächsten Arztbesuch nach Impfungen fragen" (ask about vaccinations at the next doctor's visit), which also lands on the next day.
+Babies are often due for several vaccinations at once. If these are no more than four weeks apart, ImpfPass creates just one reminder for them, for example "Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)" (Anna: make a vaccination appointment with the paediatrician, from 14.03.2027). On that day all of them are possible together. The notes list the individual vaccinations, for series with the number of the dose, and the latest day if there is one. If another vaccination is added to the same appointment later, the event in your calendar does not change. So look at the overview before the appointment. What is only due after the 2nd birthday gets a separate reminder for each vaccination; only the six-in-one or combination vaccination stays one.
+
+STIKO recommends some vaccinations earlier or additionally for people with certain illnesses, and for children ImpfPass cannot always tell whether another dose is missing. ImpfPass collects such open questions per profile in one event, "Beim nächsten Arztbesuch nach Impfungen fragen" (ask about vaccinations at the next doctor's visit), which also lands on the next day.
 
 When there is something for the calendar, the overview and the entry form show a notice such as "2 Änderungen für deinen Kalender" (2 changes for your calendar). It leads to the page "In den Kalender übernehmen" (add to the calendar), which you also reach from the settings. "Neu für deinen Kalender" (new for your calendar) lists the events with title and day. "Kalenderdatei speichern" (save calendar file) writes them to a file (.ics). On an iPhone the calendar opens with a preview: tap "Alle hinzufügen" (add all) there and pick the calendar. ImpfPass then treats everything in the saved file as added, because the calendar does not report back.
 

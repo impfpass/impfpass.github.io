@@ -7,22 +7,24 @@ What the app offers over the paper card:
 - You see at a glance which diseases you are protected against.
 - All vaccinations can be sorted by date, vaccine or disease.
 - The app tells you when the next booster is due.
-- It shows which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you, each with its source.
+- It shows which vaccinations Germany's Standing Committee on Vaccination (STIKO) recommends for you and your children, each with its source.
 - When STIKO changes its recommendations, the new rules reach the app by themselves with the next update.
 - If you like, it puts reminders into your phone's calendar as events.
-- With family profiles, one phone also keeps the records of other adults, for example your partner's, and passes them to another phone as a file.
+- With family profiles, one phone keeps the records of the whole family, shows at a glance who has something due, and passes the profiles to another phone as a file.
 
 ## Who it is for
 
-ImpfPass is meant for adults in Germany. The app calculates recommendations from the age of 18. Vaccinations themselves can be entered for any age.
+ImpfPass is meant for adults and children in Germany. The app calculates recommendations from birth, for children and teenagers according to STIKO's schedule for their age. Parents keep the profile of a child.
 
-Recommendations do not depend on age alone. STIKO recommends some vaccinations only for certain people, for example with chronic illnesses, in certain jobs or in tick-borne encephalitis (TBE, German "FSME") risk areas. You answer these questions during setup and can change them later in the settings.
+Recommendations do not depend on age alone. STIKO recommends some vaccinations only for certain people, for example with chronic illnesses, in certain jobs, in tick-borne encephalitis (TBE, German "FSME") risk areas or after a preterm birth. You answer these questions during setup and can change them later in the settings.
 
 The app is in German. This wiki explains it in English.
 
 ## What ImpfPass is not
 
-ImpfPass does not replace medical advice. The rules in the app are derived from the published STIKO recommendations, and each one names its source. Whether a vaccination is right for you is something you decide with your doctor.
+ImpfPass does not replace medical advice. The rules in the app are derived from the published STIKO recommendations, and each one names its source. Whether a vaccination is right for you is something you decide with your doctor. The paediatric practice decides about a child's vaccination plan.
+
+The app does not calculate vaccinations for travel or during pregnancy. What else it does not take into account is listed under [What ImpfPass cannot judge](Using-ImpfPass#what-impfpass-cannot-judge).
 
 ImpfPass is not an official record either. The paper vaccination card or a medical document remains the proof.
 

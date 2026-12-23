@@ -146,7 +146,7 @@ export const T = {
     phone: (pcAddress: string) => [
       {
         title: "Dein Impfpass auf dem Handy",
-        text: "ImpfPass zeigt deine Impfungen und sagt dir, welche Impfungen die STIKO für dich empfiehlt. Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
+        text: "ImpfPass zeigt deine Impfungen und sagt dir, welche Impfungen die STIKO für dich und deine Kinder empfiehlt. Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
       },
       {
         title: "Impfungen eintragen",
@@ -154,7 +154,7 @@ export const T = {
       },
       {
         title: "Die Übersicht",
-        text: "Die Übersicht ordnet die Empfehlungen: jetzt fällig, bald fällig, geschützt, später. Jede Empfehlung nennt ihre Quelle im Epidemiologischen Bulletin.",
+        text: "Die Übersicht ordnet die Empfehlungen: überfällig, jetzt fällig, bald fällig, geschützt, später. Jede Empfehlung nennt ihre Quelle im Epidemiologischen Bulletin.",
       },
       {
         title: "Alte Impfungen vom PC",

@@ -220,3 +220,11 @@ it("ein Datum vor der Geburt heißt beim Eintragen und beim Übernehmen gleich",
   expect(T.entry.errors.dateBeforeBirth).toBe(text);
   expect(T.transfer.preview.dateBeforeBirth).toBe(text);
 });
+
+it("Tour: spricht auch Eltern an und nennt alle Gruppen der Übersicht der Reihe nach", () => {
+  const cards = T.tour.phone("impfpass.github.io/import/");
+  expect(cards[0].text).toContain("für dich und deine Kinder");
+  const groups = Object.values(T.overview.groups).map((g) => g.toLowerCase());
+  expect(groups).toHaveLength(5);
+  expect(cards[2].text).toContain(`: ${groups.join(", ")}.`);
+});

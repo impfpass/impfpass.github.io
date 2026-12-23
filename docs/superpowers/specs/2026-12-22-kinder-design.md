@@ -162,10 +162,16 @@ Beginn des empfohlenen Zeitraums, „überfällig“ (rot) ab seinem Ende.
   Masern/Mumps/Röteln) entscheidet die Krankheit mit den wenigsten Dosen (S. 16).
 
 **Ungenaues Datum** *(Festlegung Claude)*. „2024“ steht für jeden Tag des
-Jahres, frühestens den Tag der Geburt. Abstände und Altersgrenzen gelten als
-eingehalten, wenn sie es sein können. Drei Einträge „2024“ sind drei Dosen. Der
-nächste Termin rechnet wie bei Erwachsenen vom frühesten möglichen Tag, und die
-Detailseite sagt, dass er ungefähr ist.
+Jahres, frühestens den Tag der Geburt und spätestens den Tag, an dem jemand die
+Impfung eingetragen hat. Bei Rotaviren beginnt der Zeitraum erst mit 6 Wochen,
+vorher wird nicht geimpft (S. 34). Abstände und Altersgrenzen gelten als
+eingehalten, wenn sie es sein können. Drei Einträge „2024“ sind drei Dosen, jede
+an ihrem eigenen Tag. Lässt ein ungenaues Datum mehrere Reihenfolgen zu,
+probiert die App sie durch: Vollständig ist die Serie, wenn sie es in einer
+davon ist, geplant wird aus der mit den meisten zählenden Dosen. Trägt eine
+Dosis die Antwort „Noch eine Dosis nötig“, gilt nur die eingetragene
+Reihenfolge. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
+möglichen Tag, und die Detailseite sagt, dass er ungefähr ist.
 
 **Fester Termin.** Kinderregeln nennen ein Fälligkeitsdatum, auch bei
 überfälligen Impfungen. Die gemeinsame Erinnerung braucht es. Ausnahmen sind
@@ -293,8 +299,12 @@ Sechsfach-Impfung.
 - Ab 2 Jahren mit chronischer Erkrankung: Karte zum Besprechen. Nach ärztlicher
   Empfehlung eine Dosis PCV20, frühestens 1 Jahr nach einem
   Konjugat-Impfstoff (PCV10, PCV13, PCV15) und frühestens 6 Jahre nach PPSV23
-  (S. 17). So rechnet die Regel für Erwachsene schon. Eine Dosis PCV20 schließt
-  das ab.
+  (S. 17). Sind beide eingetragen, gilt der spätere der beiden Tage, vor dem
+  2. Geburtstag liegt der Termin nie. Eine Dosis PCV20 schließt das ab, wenn sie
+  ab dem 2. Geburtstag gegeben wurde oder zu einer vollständigen Serie gehört.
+- Eine Dosis ohne Impfstoff vor dem 2. Geburtstag zählt als
+  Konjugat-Impfstoff. PPSV23 gehört nie zur Serie, es ist erst ab 2 Jahren
+  zugelassen (S. 70).
 
 ### Meningokokken B
 
@@ -340,8 +350,8 @@ Claude)*:
 - 1. Dosis schon mit 9 oder 10 Monaten: 2. Dosis ab dem 1. Geburtstag,
   überfällig einen Monat später. Eine 2. Dosis vor dem 1. Geburtstag zählt dann
   nicht (S. 27: „zu Beginn des 2. Lebensjahres“).
-- Eine Masernimpfung vor dem Alter von 9 Monaten zählt nicht mit, danach
-  folgen zwei weitere (S. 27).
+- Eine Impfung gegen Masern oder Windpocken vor dem Alter von 9 Monaten zählt
+  nicht mit, danach folgen zwei weitere (S. 27, Windpocken S. 15 Tab. 2).
 - Beide Impfungen werden am selben Tag gegeben oder mit mindestens 4 Wochen
   Abstand (S. 35). Ist eine gegeben, verschiebt sich der Termin der anderen
   entsprechend. Lagen sie näher beieinander, zählen beide, und die Detailseite
@@ -414,9 +424,10 @@ Eine Dosis. Mittel sind Beyfortus (Nirsevimab) und Enflonsia (Clesrovimab).
   Frage mit Ja beantwortet ist.
 - **Hepatitis A:** nur begonnene Serien, wie bei Erwachsenen.
 - **Grippe:** ab 6 Monaten bei Tierkontakt, ab 15 Jahren bei Arbeit mit
-  Patienten, sonst nach ärztlicher Empfehlung. Bei chronischer Erkrankung vorher
-  eine Karte. Wer noch nie gegen Grippe geimpft wurde und unter 10 Jahre alt
-  ist, bekommt in der ersten Saison zwei Dosen im Abstand von 4 Wochen (S. 14).
+  Patienten, sonst nach ärztlicher Empfehlung. Den Anlass nennt die Detailseite,
+  bei COVID-19 ebenso. Bei chronischer Erkrankung vorher eine Karte. Wer noch
+  nie gegen Grippe geimpft wurde und unter 10 Jahre alt ist, bekommt in der
+  ersten Saison zwei Dosen im Abstand von 4 Wochen (S. 14).
 - **COVID-19:** ab 6 Monaten bei chronischer Erkrankung eine Karte, ab 15
   Jahren auch bei Arbeit mit Patienten. Wie viele Dosen ein Kind braucht, legt
   die Praxis fest; die App rechnet mit einer pro Saison.
@@ -480,7 +491,8 @@ ist, entscheidet die Kinderarztpraxis.
   schon, es würde aber auch die Auffrischungen ausblenden.
 - „Noch eine Dosis nötig“: Die Dosis gilt nicht als Abschluss. Die nächste ist
   nach dem vollen Abstand zur letzten fällig und schließt die Serie dann nach
-  den normalen Regeln ab.
+  den normalen Regeln ab. Das gilt auch nach dem 18. Geburtstag: Dann ist noch
+  eine Dosis 6 Monate nach der letzten fällig, bei HPV nach 3 Monaten.
 - Die Antwort gehört zur eingetragenen Dosis, nicht zur Empfehlung. So bleibt
   sie erhalten, wenn jemand später „Möchte ich nicht“ wählt oder der
   18. Geburtstag kommt, und sie verschwindet mit der Dosis. Ändert jemand Datum
@@ -491,7 +503,11 @@ ist, entscheidet die Kinderarztpraxis.
   nachzufragen.
 - Betrifft es mehrere Bestandteile gleich, ist es eine Karte, und die Antwort
   gilt für alle.
-- Die Antwort steht auf der Detailseite und lässt sich dort zurücknehmen.
+- Eine beantwortete Karte bleibt stehen, bis man die Übersicht verlässt, mit
+  „Gemerkt: …“ und „Rückgängig“. Sonst rückte die nächste Karte unter den
+  Finger.
+- Die Antwort steht danach auf der Detailseite und lässt sich dort zurücknehmen,
+  auch mit 18 und später.
 - In der Erinnerung „Beim nächsten Arztbesuch nach Impfungen fragen“ kommt der
   Fall als Frage dazu.
 
@@ -505,7 +521,7 @@ ist, entscheidet die Kinderarztpraxis.
 Jetzt fällig                                 (orange)
   ! Sechsfach-Impfung     2. Dosis fällig
       Tetanus, Diphtherie, Keuchhusten, Polio, Hib, Hepatitis B
-  ! Rotaviren             2. Dosis fällig, spätestens 07/2027
+  ! Rotaviren             2. Dosis fällig, spätestens 01.07.2027
 Bald fällig                                  (gelb)
 Geschützt                                    (grün)
 Später                                       (grau)
@@ -612,6 +628,10 @@ Was hier nicht steht, bleibt wie bei Erwachsenen.
 | Stelle | Text |
 |---|---|
 | Erster Start, neuer Satz am Ende | Richtest du ImpfPass für dein Kind ein, trag Name und Geburtsdatum des Kindes ein. |
+| Impfung vor der Geburt, beim Eintragen und beim Übernehmen vom PC (alle Profile) | Das Datum liegt vor dem Geburtsdatum. |
+
+Jeder Schritt der Einrichtung beginnt oben, und die Überschrift bekommt den
+Fokus.
 
 ### Angaben
 
@@ -645,6 +665,8 @@ Der Hinweis zu Betriebsarzt und Kosten steht nur ab 15.
 | Knöpfe dazu | Praxis empfiehlt sie · Trifft nicht zu |
 | Unklarer Fall | Mit der Kinderarztpraxis klären |
 | Knöpfe dazu | Keine weitere Dosis nötig · Noch eine Dosis nötig |
+| Nach der Antwort | Gemerkt: Keine weitere Dosis nötig. / Gemerkt: Noch eine Dosis nötig. |
+| Knopf dazu | Rückgängig |
 | Ausgeblendet | Möchte ich für mein Kind nicht |
 | Abgelaufen, Überschrift | Nicht mehr vorgesehen (1) |
 | Fußzeile, neuer Satz bei Kindern | Über den Impfplan deines Kindes entscheidet die Kinderarztpraxis. |
@@ -666,12 +688,17 @@ Hib, Hepatitis B“. Bei der Kombinationsimpfung fehlt der abweichende Teil.
 | Fall | Text |
 |---|---|
 | Dosis einer Serie fällig | 1. Dosis fällig |
-| mit spätestem Termin | 1. Dosis fällig, spätestens 04/2027 |
+| mit spätestem Termin | 1. Dosis fällig, spätestens 08.04.2027 |
 | Dosis überfällig | 2. Dosis überfällig seit 06/2027 |
 | langer Zeitraum läuft | 1. Dosis fällig, empfohlen bis zum 15. Geburtstag |
 | ohne Dosis (ACWY, Auffrischung) | jetzt fällig, empfohlen bis zum 15. Geburtstag |
 | Auffrischung überfällig | überfällig seit 03/2034 |
 | RSV-Schutz gegeben | gegeben, keine weitere Dosis vorgesehen |
+| nach „Praxis empfiehlt sie“ geimpft, Zahl der Dosen offen | geimpft, weitere Dosen klärt die Praxis |
+
+„Spätestens“ steht bei Kindern und bei Meningokokken ACWY bis 25 auch in der
+Übersicht mit Tag. Bei Folgedosen von Erwachsenen ist es nur ein Höchstabstand,
+dort bleibt es beim Monat.
 
 „Empfohlen bis zum … Geburtstag“ steht bei Zeiträumen ab einem Jahr: 1. Dosis
 HPV (15.), Meningokokken ACWY (15.), 1. Auffrischung (7.), 2. Auffrischung und
@@ -684,9 +711,10 @@ den Beginn.
 |---|---|
 | Serie nach Kalender | Die STIKO empfiehlt die Impfung im Alter von 2, 4 und 11 Monaten. Eingetragen ist 1 Dosis. |
 | Frühgeborene | Die STIKO empfiehlt die Impfung nach einer Frühgeburt im Alter von 2, 3, 4 und 11 Monaten. Eingetragen sind 2 Dosen. |
-| Nachholen | Eingetragen sind 1 von 3 Impfungen der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. |
+| Nachholen | Eingetragen ist 1 von 3 Impfungen der Grundimmunisierung. (ab zwei „Eingetragen sind“) Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. |
+| Nachholen, noch keine Dosis und nur eine nötig | Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis. |
 | Auffrischung nach Alter | Die STIKO empfiehlt diese Auffrischung im Alter von 5 bis 6 Jahren. |
-| Auffrischung nach spätem Abschluss | Letzte Impfung am …. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach. |
+| Auffrischung nach spätem Abschluss | Letzte Impfung am …. Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach. (ohne genaues Datum: „Letzte Impfung 2031.“) |
 | Meningokokken ACWY | Die STIKO empfiehlt die Impfung allen im Alter von 12 bis 14 Jahren. Wer sie verpasst hat, holt sie bis zum 25. Geburtstag nach. |
 | ACWY, frühere Dosis eingetragen | Eine Meningokokken-Impfung vor dem 12. Geburtstag ersetzt diese nicht. |
 | HPV | Die STIKO empfiehlt die Impfung allen im Alter von 9 bis 14 Jahren. Beginnt sie vor dem 15. Geburtstag, reichen 2 Dosen im Abstand von mindestens 5 Monaten, danach sind es 3. |
@@ -695,10 +723,14 @@ den Beginn.
 | RSV-Schutz | Das Baby bekommt einmal fertige Antikörper gespritzt. Sie schützen es in seiner ersten RSV-Saison, meist von Oktober bis März. |
 | RSV-Schutz, Mutter geimpft | Wurde die Mutter in dieser Schwangerschaft gegen RSV geimpft, und zwar mindestens 2 Wochen vor der Geburt, brauchen gesunde Babys den Schutz meist nicht. Wähle dann „Nicht nötig“. Frag bei Vorerkrankungen oder nach einer Frühgeburt in der Kinderarztpraxis nach. |
 | RSV-Schutz, nach Infektion | Hatte dein Kind schon eine nachgewiesene RSV-Infektion, entscheidet die Kinderarztpraxis, ob es den Schutz noch braucht. |
+| RSV-Schutz gegeben | Dein Kind hat den RSV-Schutz bekommen. Er wird nur einmal gegeben. |
 | Neuer Grund bei „Nicht nötig“ (nur RSV-Schutz) | Mutter in der Schwangerschaft geimpft |
+| Hinweis bei „Nicht nötig“ (nur RSV-Schutz) | Der RSV-Schutz erscheint dann nicht mehr unter den Empfehlungen. Mit „Wieder anzeigen“ holst du ihn zurück. |
+| Grippe, 2. Dosis in der ersten Saison | Kinder bis 9 Jahre, die zum ersten Mal gegen Grippe geimpft werden, bekommen 2 Dosen im Abstand von 4 Wochen. |
 | Windpocken und MMR | Impfungen gegen Masern, Mumps, Röteln und gegen Windpocken werden am selben Tag gegeben oder mit mindestens 4 Wochen Abstand. |
 | Dosis zählt nicht | Eine eingetragene Dosis zählt nicht mit, weil der Abstand zur vorigen zu kurz war. |
 | Mehrere zählen nicht | 2 eingetragene Dosen zählen nicht mit, weil der Abstand zur vorigen zu kurz war. |
+| Zu früh nach der Geburt | Eine eingetragene Dosis zählt nicht mit, weil dein Kind dafür noch zu jung war. (mehrere: „2 eingetragene Dosen zählen nicht mit, weil …“) |
 | Dosis zählt nicht, vielleicht Frühgeburt | Kam dein Kind vor der vollendeten 37. Schwangerschaftswoche zur Welt? Dann trag das bei den Angaben ein, ImpfPass rechnet dann anders. |
 | MMR und Windpocken zu dicht | Zwischen dieser Impfung und der gegen Windpocken lagen weniger als 4 Wochen. Frag in der Kinderarztpraxis nach, ob eine davon wiederholt werden soll. (bei Windpocken: „und der gegen Masern“) |
 | Hepatitis B, Arbeit mit Patienten oder Blut (ab 15) | Wegen der Tätigkeit deines Kindes kann eine weitere Dosis mit Blutkontrolle nötig sein. Frag beim Betriebsarzt oder in der Arztpraxis nach. |
@@ -711,7 +743,21 @@ den Beginn.
 | FSME | Empfohlen, weil sich dein Kind in FSME-Risikogebieten aufhält. |
 | Trifft nicht zu | Die STIKO empfiehlt diese Impfung für dein Kind derzeit nicht. |
 | Abgelehnt | Du möchtest diese Impfung für dein Kind nicht. Sie ist ausgeblendet. |
-| Antwort der Praxis | Antwort der Kinderarztpraxis |
+| Überschrift bei „Praxis empfiehlt sie“ und „Trifft nicht zu“ | Antwort der Kinderarztpraxis |
+| Überschrift bei der Antwort zu einem unklaren Fall | Antwort der Kinderarztpraxis zu dieser Dosis (mehrere: „zu diesen Dosen“; bei Erwachsenen: „Antwort deiner Ärztin oder deines Arztes zu dieser Dosis“) |
+
+Ein Hinweis steht nur da, wenn er zum Stand passt:
+
+- „Zählt nicht mit“ nur, solange eine Dosis der Serie offen ist. Eine
+  vollständige Grundimmunisierung braucht ihn nicht, auch wenn die Auffrischung
+  noch aussteht: Vier Dosen mit 2, 3, 4 und 11 Monaten waren bis Juni 2020 der
+  normale Plan.
+- Der Abstand zwischen Masern und Windpocken nur, solange eine Dosis offen ist.
+- „Ungenaues Datum“ nur, wenn es einen nächsten Termin gibt.
+- Der Hinweis auf die Impfung der Mutter nur, solange „Nicht nötig“ zur Wahl
+  steht.
+- Ausgeblendete Impfungen zeigen weder „zählt nicht mit“ noch „Ungenaues
+  Datum“ noch den Satz zu den zwei Grippedosen.
 
 Hinweis bei „Masern, Mumps, Röteln“, unter 18:
 
@@ -756,16 +802,19 @@ später. Frag dann in der Kinderarztpraxis nach.“ (S. 12)
 |---|---|
 | Profil | nichts fällig · 1 jetzt fällig · 2 überfällig |
 | Punkt im Kopf, zum Vorlesen | Bei einem anderen Profil ist etwas fällig. / … überfällig. |
-| Vorlauf, neuer Satz | Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen. |
+| Vorlauf, neuer Satz (sobald es ein Profil unter 18 gibt) | Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen. |
 
 ### Erinnerungen
 
 | Stelle | Text |
 |---|---|
-| Gemeinsame Erinnerung, Titel | Anna: Impftermin beim Kinderarzt ausmachen |
+| Gemeinsame Erinnerung, Titel | Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027) |
 | Beschreibung | Fällig ab 14.03.2027 laut STIKO: |
 | je Impfung eine Zeile | - Rotaviren, 1. Dosis (spätestens 08.04.2027) |
+| letzte Zeile, nur im Kalender | Was aktuell ansteht, zeigt ImpfPass. |
+| Sechsfach- oder Kombinationsimpfung ab dem 2. Geburtstag, Titel | Anna: Kombinationsimpfung, 3. Dosis, Termin beim Arzt ausmachen |
 | Frage bei unklaren Fällen | Pneumokokken: Ist noch eine Dosis nötig? |
+| Frage, wenn Rotaviren nach 12 Wochen noch nicht begonnen sind | Rotaviren: Ist die Impfung noch möglich? |
 | Beschreibung, nur unklare Fälle | Aus dem Impfpass lässt sich hier nicht ablesen, wie es weitergeht. Das entscheidet die Praxis. |
 
 Gibt es Fragen beider Arten, stehen beide Beschreibungen hintereinander.
@@ -779,9 +828,15 @@ Gruppe. Der Termin der Gruppe ist der späteste Fälligkeitstag darin, erinnert
 wird 28 Tage davor. Die Einteilung hängt nur von den Terminen ab, nicht vom
 heutigen Tag. Sonst gäbe es täglich neue Erinnerungen.
 
+Der Titel nennt den Termin, sonst wären zwei Einträge desselben Tages nicht zu
+unterscheiden.
+
 Die Kennung entsteht aus dem Profil, dem Wort `appointment` und dem Termin der
-Gruppe. Kennungen und Texte aller anderen Erinnerungen bleiben Zeichen für
-Zeichen gleich.
+Gruppe. Bleibt der Termin, bleibt also auch der Eintrag im Kalender, wie er ist:
+Eine Dosis, die später dazukommt, meldet ImpfPass dort nicht neu. Darum endet
+die Beschreibung im Kalender mit „Was aktuell ansteht, zeigt ImpfPass.“ Das GTD
+bekommt die neue Liste, solange die Aktion offen ist. Kennungen und Texte aller
+anderen Erinnerungen bleiben Zeichen für Zeichen gleich.
 
 Es zählt der Termin der Dosis, nicht das Alter des Kindes. Sonst bekämen am
 2. Geburtstag alle offenen Erinnerungen eine neue Kennung. Ein ungeimpftes
@@ -792,15 +847,23 @@ bleiben eigene Erinnerungen, ebenso alles ohne festes Datum.
 
 *Abweichung von dem, was ich in Frage 9 gesagt habe:* Bekommt ein Kind bei einem
 Termin nur einen Teil, kann sich der Termin des Rests ändern. Dann gibt es eine
-neue Erinnerung, und die alte gilt als erledigt, im Kalender wie im GTD.
+neue Erinnerung, und die alte gilt als erledigt, im Kalender wie im GTD. Bleibt
+der Termin gleich, behält der Kalendereintrag seinen alten Text. Ist die Aktion
+im GTD dann schon abgehakt, entsteht für den Rest keine neue; Übersicht und
+Profilliste zeigen ihn weiter.
 
 **Termine ab dem 2. Geburtstag** bekommen eine Erinnerung pro Impfung. Die
-Sechsfach- und die Kombinationsimpfung sind dabei eine, wenn ihre nächste Dosis
-denselben Termin hat und dieser vor dem 5. Geburtstag liegt. Ist die
-Sechsfach-Impfung vollständig, hat jeder Bestandteil seinen eigenen nächsten
-Termin und damit seine eigene Erinnerung: Tetanus/Diphtherie und Keuchhusten mit
-5, Polio mit 9 Jahren. 1. Dosen und Auffrischungen folgen dem eingestellten
-Vorlauf, weitere Dosen kommen wie heute 4 Wochen vorher.
+Sechsfach- und die Kombinationsimpfung sind dabei eine, wenn eine Dosis offen
+ist, die bei allen Bestandteilen denselben Termin hat, und dieser vor dem 5.
+Geburtstag liegt. Ist die Sechsfach-Impfung vollständig, hat jeder Bestandteil
+seinen eigenen nächsten Termin und damit seine eigene Erinnerung:
+Tetanus/Diphtherie und Keuchhusten mit 5, Polio mit 9 Jahren. 1. Dosen und
+Auffrischungen folgen dem eingestellten Vorlauf, weitere Dosen kommen wie heute
+4 Wochen vorher. Auffrischungen heißen wie bei Erwachsenen „…, Auffrischung“.
+
+**Mit dem 18. Geburtstag** lösen einzelne Erinnerungen die gemeinsamen ab, denn
+die Erinnerungen für Erwachsene bleiben, wie sie sind. Wer dann noch offene
+Impfungen aus der Babyzeit hat, bekommt sie einmal neu.
 
 „Nicht mehr vorgesehen“ erzeugt keine Erinnerung.
 
@@ -877,6 +940,10 @@ Felder und Werte dazu.
   Jugendlichen.
 - Bei ungenauem Datum nimmt die App im Zweifel an, dass ein Abstand gepasst hat.
   Die Dosis ist ja dokumentiert, nur der Tag fehlt.
+- Mehrere Einträge einer Impfung mit derselben Jahreszahl zählen bei FSME und
+  bei Erwachsenen als eine Dosis.
+- Bei Erwachsenen entscheidet bei Pneumokokken nur die letzte Dosis über den
+  Abstand. PPSV23 und danach PCV15 ergibt 1 Jahr statt 6.
 - RSV-Schutz und Rotaviren sind eilig. Wer die App erst nach Wochen einrichtet,
   sieht sie sofort als überfällig oder abgelaufen.
 
@@ -916,6 +983,34 @@ Felder und Werte dazu.
 
 Wiki-Texte, Tour und Release-Notizen legt Claude vor der Release im Wortlaut
 vor.
+
+## Beim Bau geändert
+
+Die Stellen oben sind schon berichtigt. Diese Punkte standen bei der Freigabe
+anders da oder fehlten:
+
+- **Ungenaues Datum** (Rechenregeln): Die App probiert mögliche Reihenfolgen
+  durch, und der Zeitraum endet am Tag der Eingabe. Rotaviren beginnen
+  frühestens mit 6 Wochen.
+- **Windpocken** vor dem Alter von 9 Monaten zählen so wenig mit wie Masern.
+- **Pneumokokken:** Dosen ohne Impfstoff, PPSV23, PCV20 und der früheste Termin
+  nach ärztlicher Empfehlung sind genauer geregelt.
+- **„Noch eine Dosis nötig“** wirkt über den 18. Geburtstag hinaus. Sonst stünde
+  dort „geschützt“, obwohl die Praxis etwas anderes gesagt hat.
+- **Grippe und COVID-19** nennen auf der Detailseite ihren Anlass.
+- **Unklare Fälle:** Eine beantwortete Karte bleibt mit „Rückgängig“ stehen.
+- **„Spätestens“** steht in der Übersicht mit Tag. Der Monat allein verschweigt
+  bis zu vier Wochen einer festen Grenze.
+- **Neue Texte:** zu junges Kind, eine Dosis reicht, zwei Grippedosen, gegebener
+  RSV-Schutz, „geimpft, weitere Dosen klärt die Praxis“, Datum vor der Geburt,
+  die Überschrift „… zu dieser Dosis“. Hinweise fallen weg, sobald sie nicht mehr
+  zum Stand passen.
+- **Einrichtung:** Jeder Schritt beginnt oben.
+- **Einstellungen:** Den Satz zu den 4 Wochen sieht nur, wer ein Profil unter 18
+  hat.
+- **Erinnerungen:** Der Termin steht im Titel, im Kalender endet die gemeinsame
+  Erinnerung mit einem Verweis auf ImpfPass, zu spät begonnene Rotaviren haben
+  eine eigene Frage, und mit 18 lösen einzelne Erinnerungen die gemeinsamen ab.
 
 ## Was offen bleibt für den Bau
 

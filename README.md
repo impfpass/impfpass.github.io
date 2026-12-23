@@ -4,13 +4,13 @@
 
 ImpfPass ist ein Impfpass für das Handy. Die Web-App zeigt die eigenen Impfungen sortiert nach Datum, Impfstoff oder Krankheit und nimmt neue Einträge auf. Alle Daten bleiben im Browser auf dem Gerät, es gibt keinen Server und keine Anfragen an Dritte.
 
-Eine Übersicht ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene nach „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Die Regeln sind aus den veröffentlichten STIKO-Empfehlungen abgeleitet, jede nennt ihre Fundstelle. Eine Sicherung als Datei nimmt alle Angaben mit, auch freiwillige wie die Blutgruppe.
+Eine Übersicht ordnet die Empfehlungen der Ständigen Impfkommission (STIKO) für Erwachsene und Kinder nach „Überfällig“, „Jetzt fällig“, „Bald fällig“, „Geschützt“ und „Später“. Die Regeln sind aus den veröffentlichten STIKO-Empfehlungen abgeleitet, jede nennt ihre Fundstelle. Eine Sicherung als Datei nimmt alle Angaben mit, auch freiwillige wie die Blutgruppe.
 
-Mit Familienprofilen führt ein Handy die Impfpässe mehrerer Erwachsener, etwa eines Paares. Profile lassen sich als Datei an ein anderes Handy weitergeben und werden dort mit vorhandenen zusammengeführt.
+Mit Familienprofilen führt ein Handy die Impfpässe der ganzen Familie, auch die der Kinder von der Geburt an. Die Profilliste zeigt, bei wem etwas fällig oder überfällig ist. Profile lassen sich als Datei an ein anderes Handy weitergeben und werden dort mit vorhandenen zusammengeführt.
 
 Auf Wunsch erinnert der Kalender des Handys an fällige Impfungen: ImpfPass gibt die Erinnerungen als Kalenderdatei (.ics) aus und merkt sich, welche Termine schon im Kalender stehen.
 
-ImpfPass ersetzt keine ärztliche Beratung.
+ImpfPass ersetzt keine ärztliche Beratung. Über den Impfplan eines Kindes entscheidet die Kinderarztpraxis.
 
 ImpfPass läuft auf dem iPhone ab iOS 16.4 und in aktuellen Versionen von Chrome, Edge, Firefox und Safari. Auf älteren Geräten erscheint ein Hinweis statt einer leeren Seite.
 
@@ -22,13 +22,13 @@ Eine ausführliche Anleitung auf Deutsch und Englisch steht im [Wiki](https://gi
 
 ## English
 
-ImpfPass is a vaccination record for your phone. The web app lists your vaccinations, takes new entries and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults by what is due. All data stays in the browser on your device; there is no server. A second app for the PC at https://impfpass.github.io/import/ imports older vaccinations from a paper vaccination card with the help of a chatbot. The apps are in German; the [wiki](https://github.com/impfpass/impfpass.github.io/wiki) explains them in English.
+ImpfPass is a vaccination record for your phone. The web app lists your vaccinations, takes new entries and sorts the recommendations of Germany's Standing Committee on Vaccination (STIKO) for adults and children by what is due. All data stays in the browser on your device; there is no server. A second app for the PC at https://impfpass.github.io/import/ imports older vaccinations from a paper vaccination card with the help of a chatbot. The apps are in German; the [wiki](https://github.com/impfpass/impfpass.github.io/wiki) explains them in English.
 
-With family profiles, one phone keeps the records of several adults, for example a couple. Profiles can be passed to another phone as a file, where they are merged with existing ones.
+With family profiles, one phone keeps the records of the whole family, including children from birth. The profile list shows who has something due or overdue. Profiles can be passed to another phone as a file, where they are merged with existing ones.
 
 If you like, your phone's calendar reminds you of vaccinations that are due: ImpfPass writes the reminders to a calendar file (.ics) and remembers which events are already in the calendar.
 
-ImpfPass does not replace medical advice.
+ImpfPass does not replace medical advice. The paediatric practice decides about a child's vaccination plan.
 
 ## Entwicklung
 
