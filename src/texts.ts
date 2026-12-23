@@ -543,6 +543,15 @@ export const T = {
     profileOf: (name: string) => `Profil von ${name}`,
     answersOf: (name: string) => `Angaben von ${name}`,
     saveProfile: "Profil speichern",
+    /** Unter dem Geburtsdatum; `date` ist das Datum der frühesten Impfung. */
+    vaccinatedBeforeBirth: (
+      count: number,
+      date: string,
+      precision: "day" | "month" | "year",
+    ) =>
+      count === 1
+        ? `Eine eingetragene Impfung (${date}) liegt vor diesem Geburtsdatum. Prüfe bitte beide Angaben.`
+        : `${count} eingetragene Impfungen liegen vor diesem Geburtsdatum, die früheste ist ${precision === "day" ? "vom" : "von"} ${date}. Prüfe bitte alle Angaben.`,
     saved: "Gespeichert.",
     answersIntro:
       "Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. Diese Angaben bleiben auf diesem Gerät.",

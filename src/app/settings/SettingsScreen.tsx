@@ -4,8 +4,14 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
-import { formatLocalDay, isValidISODate, todayISO } from "@/core/dates";
-import type { ISODate, Person } from "@/core/model";
+import {
+  formatDate,
+  formatLocalDay,
+  isValidISODate,
+  todayISO,
+} from "@/core/dates";
+import type { ISODate, Person, Vaccination } from "@/core/model";
+import { dateRangeIssue } from "@/core/validation";
 import { AnswersFields, type AnswersChange } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
 import { RemindersSection } from "./RemindersSection";
@@ -13,20 +19,45 @@ import { LINK_CLASS, Section } from "./Section";
 import { RestoreButton } from "../backup/RestoreButton";
 import { useSaveBackup } from "../backup/useSaveBackup";
 import { useAppData } from "../data/AppData";
+import { sortByDate } from "../list/grouping";
 import { ProfilesSection } from "../profiles/ProfilesSection";
 import { focusFirstError } from "../setup/focusFirstError";
 import { PersonFields } from "../setup/PersonFields";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
 import { T } from "@/texts";
 
+/** Hinweis, wenn eingetragene Impfungen vor diesem Geburtsdatum liegen. */
+function beforeBirthHint(
+  vaccinations: Vaccination[],
+  birthDate: ISODate,
+): string | undefined {
+  const before = sortByDate(
+    vaccinations.filter(
+      (v) =>
+        dateRangeIssue(v.date, v.datePrecision, birthDate, todayISO()) ===
+        "beforeBirth",
+    ),
+    "asc",
+  );
+  if (before.length === 0) return undefined;
+  const { date, datePrecision } = before[0];
+  return T.settings.vaccinatedBeforeBirth(
+    before.length,
+    formatDate(date, datePrecision),
+    datePrecision,
+  );
+}
+
 function ProfileForm({
   person,
   birthDate,
+  birthDateHint,
   onBirthDate,
 }: {
   person: Person;
   /** So wie im Feld, auch leer oder noch nicht gespeichert. */
   birthDate: string;
+  birthDateHint: string | undefined;
   onBirthDate(value: string): void;
 }) {
   const { actions } = useAppData();
@@ -68,6 +99,7 @@ function ProfileForm({
         name={name}
         birthDate={birthDate}
         errors={errors}
+        birthDateHint={birthDateHint}
         onName={setName}
         onBirthDate={onBirthDate}
       />
@@ -153,6 +185,7 @@ function AnswersForm({
  * Speichern; ist es leer oder ungültig, gilt das gespeicherte.
  */
 function PersonSections({ person }: { person: Person }) {
+  const { vaccinations } = useAppData();
   const [birthDate, setBirthDate] = useState(person.birthDate);
   const usable = isValidISODate(birthDate) && birthDate <= todayISO();
   return (
@@ -161,6 +194,9 @@ function PersonSections({ person }: { person: Person }) {
         <ProfileForm
           person={person}
           birthDate={birthDate}
+          birthDateHint={
+            usable ? beforeBirthHint(vaccinations, birthDate) : undefined
+          }
           onBirthDate={setBirthDate}
         />
       </Section>

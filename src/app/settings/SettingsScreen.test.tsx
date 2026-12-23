@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
@@ -8,6 +15,8 @@ import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
   type CalendarState,
+  type DatePrecision,
+  type Vaccination,
 } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
 import {
@@ -560,6 +569,94 @@ describe("Angaben zum Kind", () => {
     asksForAnna();
     await user.type(birth, "2026-12-23");
     asksForAnna();
+  });
+});
+
+describe("Geburtsdatum nach einer eingetragenen Impfung", () => {
+  const birth = () => screen.getByLabelText<HTMLInputElement>("Geburtsdatum");
+  const enter = (value: string) =>
+    fireEvent.change(birth(), { target: { value } });
+  /** Was ein Screenreader zum Feld vorliest. */
+  const description = () =>
+    (birth().getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+  const entry = (
+    id: string,
+    date: string,
+    datePrecision: DatePrecision = "day",
+  ) => testVaccination({ id, date, datePrecision });
+  const show = async (...vaccinations: Vaccination[]) => {
+    await seed({
+      persons: [
+        testPerson(),
+        testPerson({ id: "p2", createdAt: "2026-11-28T10:00:00.000Z" }),
+      ],
+      vaccinations: [
+        ...vaccinations,
+        { ...entry("ben", "1900-01-01"), personId: "p2" },
+      ],
+    });
+    return renderWithData(<SettingsScreen />, "/einstellungen");
+  };
+
+  it("steht der Hinweis am Feld, schon vor dem Speichern, und verhindert es nicht", async () => {
+    const { data } = await show(entry("v1", "2020-03-12"));
+    expect(description()).toBe("");
+    enter("2020-05-10");
+    expect(description()).toBe(
+      "Eine eingetragene Impfung (12.03.2020) liegt vor diesem Geburtsdatum. Prüfe bitte beide Angaben.",
+    );
+    expect(birth().hasAttribute("aria-invalid")).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Profil speichern" }));
+    await screen.findByText("Gespeichert.");
+    expect(data().person?.birthDate).toBe("2020-05-10");
+    expect(description()).toMatch(/^Eine eingetragene Impfung/);
+
+    enter("2020-03-12");
+    expect(description()).toBe("");
+  });
+
+  it.each<[string, Vaccination[], string]>([
+    [
+      "Monat",
+      [entry("v1", "2020-04-01", "month")],
+      "Eine eingetragene Impfung (04/2020) liegt vor diesem Geburtsdatum. Prüfe bitte beide Angaben.",
+    ],
+    [
+      "drei, die früheste nur mit Jahr",
+      [
+        entry("v1", "2020-03-12"),
+        entry("v2", "2019-01-01", "year"),
+        entry("v3", "2019-06-01", "month"),
+        entry("v4", "2021-01-01"),
+      ],
+      "3 eingetragene Impfungen liegen vor diesem Geburtsdatum, die früheste ist von 2019. Prüfe bitte alle Angaben.",
+    ],
+    [
+      "zwei, die früheste taggenau",
+      [entry("v1", "2020-04-20"), entry("v2", "2020-03-12")],
+      "2 eingetragene Impfungen liegen vor diesem Geburtsdatum, die früheste ist vom 12.03.2020. Prüfe bitte alle Angaben.",
+    ],
+    ["dasselbe Jahr", [entry("v1", "2020-01-01", "year")], ""],
+    ["derselbe Monat", [entry("v1", "2020-05-01", "month")], ""],
+    ["derselbe Tag", [entry("v1", "2020-05-10")], ""],
+  ])("geboren am 10.05.2020: %s", async (_, vaccinations, expected) => {
+    await show(...vaccinations);
+    enter("2020-05-10");
+    expect(description()).toBe(expected);
+  });
+
+  it.each([
+    ["leer", ""],
+    ["in der Zukunft", "2999-01-01"],
+  ])("ohne brauchbares Datum kein Hinweis: %s", async (_, value) => {
+    await show(entry("v1", "2020-03-12"));
+    enter(value);
+    expect(description()).toBe("");
   });
 });
 
