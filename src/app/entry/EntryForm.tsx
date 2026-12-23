@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -63,10 +63,13 @@ function ErrorText({ id, text }: { id: string; text?: string }) {
 /** Neue Impfung eintragen oder eine vorhandene bearbeiten. */
 export function EntryForm({
   existing,
+  headingRef,
   onAddAnother,
   onSaved,
 }: {
   existing?: Vaccination;
+  /** Bekommt die Überschrift des Formulars, um den Fokus darauf zu setzen. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   /** Nach dem Speichern ein leeres Formular für die nächste Impfung. */
   onAddAnother?: () => void;
   /** Nach erfolgreichem Speichern, wenn die Bestätigung erscheint. */
@@ -238,7 +241,13 @@ export function EntryForm({
 
   return (
     <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-2xl font-semibold outline-none"
+      >
+        {title}
+      </h1>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-medium">{T.entry.precision.label}</legend>

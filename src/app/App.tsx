@@ -20,6 +20,7 @@ import { LicensesScreen } from "./settings/LicensesScreen";
 import { LicenseTextsScreen } from "./settings/LicenseTextsScreen";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { SetupScreen } from "./setup/SetupScreen";
+import { useStepStart } from "./setup/useStepStart";
 import { ScrollPosition } from "./ScrollPosition";
 import { Shell } from "./Shell";
 import { StorageError } from "./StorageError";
@@ -37,6 +38,7 @@ function NewEntry({ reselect }: { reselect: number }) {
   const [round, setRound] = useState(0);
   const [saved, setSaved] = useState(false);
   const [seenReselect, setSeenReselect] = useState(reselect);
+  const heading = useStepStart(round);
   const next = () => {
     setRound((n) => n + 1);
     setSaved(false);
@@ -46,7 +48,12 @@ function NewEntry({ reselect }: { reselect: number }) {
     if (saved) next();
   }
   return (
-    <EntryForm key={round} onAddAnother={next} onSaved={() => setSaved(true)} />
+    <EntryForm
+      key={round}
+      headingRef={heading}
+      onAddAnother={next}
+      onSaved={() => setSaved(true)}
+    />
   );
 }
 

@@ -169,9 +169,12 @@ it("„Neue Impfung“ nach dem Speichern öffnet ein leeres Formular", async ()
   await user.click(screen.getByRole("button", { name: "Speichern" }));
   await screen.findByText("Die Impfung ist gespeichert.");
 
-  await user.click(screen.getByRole("link", { name: "Neue Impfung" }));
+  const tab = screen.getByRole("link", { name: "Neue Impfung" });
+  await user.click(tab);
 
   expect(screen.queryByText("Die Impfung ist gespeichert.")).toBeNull();
+  // Der Tab bleibt stehen und behält den Fokus.
+  expect(document.activeElement).toBe(tab);
   expect((screen.getByLabelText("Impfstoff") as HTMLInputElement).value).toBe(
     "",
   );
@@ -275,7 +278,7 @@ it("untere Navigation führt zu den Bereichen", async () => {
   expect(window.location.hash).toBe("#/einstellungen");
 });
 
-it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Formular", async () => {
+it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Formular, oben und mit dem Fokus auf der Überschrift", async () => {
   const user = userEvent.setup();
   render(<App tourOnStart={false} />);
   await setupUntilStart(user);
@@ -285,12 +288,20 @@ it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Fo
 
   await user.type(await screen.findByLabelText("Impfstoff"), "Shingrix");
   await user.click(screen.getByRole("button", { name: "Speichern" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Weitere Impfung eintragen" }),
-  );
+  const another = await screen.findByRole("button", {
+    name: "Weitere Impfung eintragen",
+  });
+  const scrollTo = vi.spyOn(window, "scrollTo");
+  await user.click(another);
 
   const label = (await screen.findByLabelText("Impfstoff")) as HTMLInputElement;
   expect(label.value).toBe("");
+  const heading = screen.getByRole("heading", { name: "Neue Impfung" });
+  expect(document.activeElement).toBe(heading);
+  expect(heading.tabIndex).toBe(-1);
+  expect(heading.className).toContain("outline-none");
+  expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  scrollTo.mockRestore();
 
   window.location.hash = "/impfungen";
   expect(await screen.findByText("Shingrix")).toBeTruthy();
