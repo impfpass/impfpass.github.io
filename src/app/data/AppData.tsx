@@ -48,6 +48,12 @@ import { RULEBOOK } from "@/core/rules/rulebook";
 import { nextRuleState } from "@/core/rules/ruleState";
 import type { Recommendation, Rulebook } from "@/core/rules/types";
 import {
+  connectTabs,
+  NO_TABS,
+  type OtherTabs,
+  type TabChange,
+} from "@/core/storage/otherTabs";
+import {
   openRepository,
   requestPersistence,
   type BackupData,
@@ -110,7 +116,8 @@ export interface AppData {
     remaining: CalendarExported[];
   };
   /**
-   * Zählt Wiederherstellungen und übernommene Profile seit dem Start.
+   * Zählt Wiederherstellungen und übernommene Profile seit dem Start, auch die
+   * in anderen Tabs.
    * Formulare mit eigenem Zustand bauen sich damit neu auf, auch wenn die
    * Person dieselbe bleibt.
    */
@@ -270,15 +277,21 @@ function withVaccinations(all: Vaccination[], vs: Vaccination[]) {
   ];
 }
 
-/** Lädt alle Profile; angezeigt wird `activePersonId` oder das erste. */
-async function loadAll(repo: Repository): Promise<Loaded> {
-  const [data, settings, gtdStates, calendarStates] = await Promise.all([
+/**
+ * Lädt alle Profile; angezeigt wird `keep`, wenn es das Profil gibt, sonst
+ * `activePersonId` oder das erste.
+ */
+async function loadAll(repo: Repository, keep?: string): Promise<Loaded> {
+  const [data, stored, gtdStates, calendarStates] = await Promise.all([
     repo.exportAll(),
     repo.getSettings(),
     repo.getAllGtdStates(),
     repo.getAllCalendarStates(),
   ]);
   const persons = [...data.persons].sort(byCreatedAt);
+  const settings = persons.some((p) => p.id === keep)
+    ? withActive(stored, keep)
+    : stored;
   const shown = activePerson(persons, settings.activePersonId);
   const ruleState = shown ? await repo.getRuleState(shown.id) : null;
   return {
@@ -382,6 +395,28 @@ export function AppDataProvider(props: {
     [],
   );
 
+  const tabs = useRef<OtherTabs>(NO_TABS);
+  /**
+   * Schreibt, was der User geändert hat: wie `inTurn`, danach laden die anderen
+   * Tabs neu. Was beim Laden entsteht, der Regel-Stand, geht nicht darüber,
+   * sonst meldeten sich die Tabs im Kreis.
+   */
+  const write = useCallback(
+    <T,>(
+      run: (r: Repository) => Promise<T>,
+      change: TabChange = "edited",
+    ): Promise<T> => {
+      const result = inTurn(run);
+      const tell = () => tabs.current.tell(change);
+      result.then(tell, (error: unknown) => {
+        // Hier scheiterte nur das Neuladen, gespeichert ist alles.
+        if (error instanceof ReloadFailedError) tell();
+      });
+      return result;
+    },
+    [inTurn],
+  );
+
   // Derselbe Stand wie `state.ruleState`, aber ohne neu zu rendern lesbar:
   // Der Abgleich unten baut auf ihm auf, ohne von `state.ruleState`
   // abzuhängen. Jede Zuweisung an `state.ruleState` setzt auch ihn.
@@ -422,8 +457,46 @@ export function AppDataProvider(props: {
     [apply],
   );
 
+  /** Alles neu lesen, nachdem es sich in der Datenbank geändert hat. */
+  const reloadAll = useCallback(
+    async (r: Repository, change: TabChange, keep?: string) => {
+      let loaded: Loaded;
+      try {
+        loaded = await loadAll(r, keep);
+      } catch (err) {
+        apply((s) => ({ ...s, status: "stale" }));
+        throw new ReloadFailedError(err);
+      }
+      adoptStoredRuleState(loaded.ruleState);
+      apply((s) => ({
+        ...s,
+        ...loaded,
+        restoreCount: s.restoreCount + (change === "edited" ? 0 : 1),
+      }));
+    },
+    [apply, adoptStoredRuleState],
+  );
+
   useEffect(() => {
     let cancelled = false;
+    let connected: Promise<void>;
+    // Vor dem ersten Lesen: Was ein anderer Tab ab jetzt ändert, kommt an.
+    const channel = connectTabs((change) => {
+      if (change === "restored") replaced.current += 1;
+      void connected
+        .then(() =>
+          inTurn((r) => {
+            // Jeder Tab behält sein Profil.
+            const { persons, settings } = latest.current;
+            const shown = activePerson(persons, settings.activePersonId);
+            return reloadAll(r, change, shown?.id);
+          }),
+        )
+        // Ohne Speicher gibt es nichts zu laden, und scheitert es, bittet die
+        // App ums Neuöffnen.
+        .catch(() => undefined);
+    });
+    tabs.current = channel;
     async function connect() {
       try {
         const repo = await open({
@@ -431,7 +504,7 @@ export function AppDataProvider(props: {
           // neu laden holt die neue Version auch hierher.
           onVersionChange: reload,
           onTerminated: () => {
-            if (!cancelled) void connect();
+            if (!cancelled) connected = connect();
           },
         });
         const loaded = await loadAll(repo);
@@ -446,11 +519,13 @@ export function AppDataProvider(props: {
         }
       }
     }
-    void connect();
+    connected = connect();
     return () => {
       cancelled = true;
+      tabs.current = NO_TABS;
+      channel.close();
     };
-  }, [open, reload, adoptStoredRuleState, apply]);
+  }, [open, reload, adoptStoredRuleState, apply, inTurn, reloadAll]);
 
   const { status, repo, persons, allVaccinations, allDecisions, settings } =
     state;
@@ -599,11 +674,6 @@ export function AppDataProvider(props: {
     });
   }, [status, repo, person, recommendations, rulebook, today, commitRuleState]);
 
-  const requireRepo = useCallback((): Repository => {
-    if (!repo) throw new Error("Speicher ist noch nicht bereit");
-    return repo;
-  }, [repo]);
-
   const requirePerson = useCallback((): Person => {
     if (!person) throw new Error("Es ist noch keine Person angelegt");
     return person;
@@ -611,7 +681,7 @@ export function AppDataProvider(props: {
 
   const createPerson = useCallback<AppData["actions"]["createPerson"]>(
     ({ name, birthDate, answers = DEFAULT_ANSWERS }) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         const now = new Date().toISOString();
         const person: Person = {
           id: crypto.randomUUID(),
@@ -635,12 +705,12 @@ export function AppDataProvider(props: {
         // nach einem Neustart zeigt die App dann das zuerst angelegte.
         await r.saveSettings(settings).catch(() => undefined);
       }),
-    [inTurn, apply, adoptStoredRuleState],
+    [write, apply, adoptStoredRuleState],
   );
 
   const updatePerson = useCallback<AppData["actions"]["updatePerson"]>(
     (id, change) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         const current = findPerson(latest.current, id);
         const next: Person = {
           ...change(current),
@@ -652,22 +722,22 @@ export function AppDataProvider(props: {
           persons: s.persons.map((x) => (x.id === id ? next : x)),
         }));
       }),
-    [inTurn, apply],
+    [write, apply],
   );
 
   const updateSettings = useCallback<AppData["actions"]["updateSettings"]>(
     (change) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         const settings = change(latest.current.settings);
         await r.saveSettings(settings);
         apply((s) => ({ ...s, settings }));
       }),
-    [inTurn, apply],
+    [write, apply],
   );
 
   const selectPerson = useCallback(
     (id: string) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         findPerson(latest.current, id);
         const ruleState = await r.getRuleState(id);
         const settings = withActive(latest.current.settings, id);
@@ -675,12 +745,12 @@ export function AppDataProvider(props: {
         adoptStoredRuleState(ruleState);
         apply((s) => ({ ...s, settings, ruleState }));
       }),
-    [inTurn, apply, adoptStoredRuleState],
+    [write, apply, adoptStoredRuleState],
   );
 
   const deletePerson = useCallback(
     (id: string) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         await r.deletePerson(id);
         const { persons, settings } = latest.current;
         const drop = (s: State): State => ({
@@ -708,37 +778,21 @@ export function AppDataProvider(props: {
         // angelegte Profil.
         await r.saveSettings(nextSettings).catch(() => undefined);
       }),
-    [inTurn, apply, adoptStoredRuleState],
-  );
-
-  /** Neu laden nach einem Schreiben, das schon geklappt hat. */
-  const reloadAfterWrite = useCallback(
-    async (r: Repository) => {
-      let loaded: Loaded;
-      try {
-        loaded = await loadAll(r);
-      } catch (err) {
-        apply((s) => ({ ...s, status: "stale" }));
-        throw new ReloadFailedError(err);
-      }
-      adoptStoredRuleState(loaded.ruleState);
-      apply((s) => ({ ...s, ...loaded, restoreCount: s.restoreCount + 1 }));
-    },
-    [apply, adoptStoredRuleState],
+    [write, apply, adoptStoredRuleState],
   );
 
   const importProfiles = useCallback(
     (w: ProfileWrites) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         await r.applyProfileWrites(w);
-        await reloadAfterWrite(r);
-      }),
-    [inTurn, reloadAfterWrite],
+        await reloadAll(r, "imported");
+      }, "imported"),
+    [write, reloadAll],
   );
 
   const saveVaccination = useCallback(
     (v: Vaccination) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         findPerson(latest.current, v.personId);
         await r.saveVaccination(v);
         apply((s) => ({
@@ -749,25 +803,25 @@ export function AppDataProvider(props: {
           ],
         }));
       }),
-    [inTurn, apply],
+    [write, apply],
   );
 
   const deleteVaccination = useCallback(
     (id: string) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         await r.deleteVaccination(id);
         apply((s) => ({
           ...s,
           allVaccinations: s.allVaccinations.filter((x) => x.id !== id),
         }));
       }),
-    [inTurn, apply],
+    [write, apply],
   );
 
   const importVaccinations = useCallback(
     async (vs: Vaccination[]) => {
       if (vs.length === 0) return;
-      await inTurn(async (r) => {
+      await write(async (r) => {
         for (const v of vs) findPerson(latest.current, v.personId);
         await r.addVaccinations(vs);
         apply((s) => ({
@@ -776,14 +830,14 @@ export function AppDataProvider(props: {
         }));
       });
     },
-    [inTurn, apply],
+    [write, apply],
   );
 
   // Entscheidungen und Antworten gelten der Person, die beim Tippen dasteht.
   const saveDecisions = useCallback<AppData["actions"]["saveDecisions"]>(
     async (ids, { kind, reason }) => {
       const personId = requirePerson().id;
-      await inTurn(async (r) => {
+      await write(async (r) => {
         findPerson(latest.current, personId);
         const at = new Date().toISOString();
         const added = ids.map((recommendationId): Decision => ({
@@ -803,13 +857,13 @@ export function AppDataProvider(props: {
         }));
       });
     },
-    [inTurn, requirePerson, apply],
+    [write, requirePerson, apply],
   );
 
   const deleteDecisions = useCallback(
     async (ids: string[]) => {
       const personId = requirePerson().id;
-      await inTurn(async (r) => {
+      await write(async (r) => {
         await r.deleteDecisions(personId, ids);
         apply((s) => ({
           ...s,
@@ -817,7 +871,7 @@ export function AppDataProvider(props: {
         }));
       });
     },
-    [inTurn, requirePerson, apply],
+    [write, requirePerson, apply],
   );
 
   const answerPractice = useCallback<AppData["actions"]["answerPractice"]>(
@@ -829,7 +883,7 @@ export function AppDataProvider(props: {
           recommendations.find((r) => r.id === item.recommendationId)
             ?.diseases ?? [],
       }));
-      await inTurn(async (r) => {
+      await write(async (r) => {
         // Aus der Datenbank, nicht vom letzten Rendern: Zwei schnelle Antworten
         // können zu derselben Impfung gehören.
         const changed = await r.updateVaccinations(personId, (vs) =>
@@ -842,18 +896,22 @@ export function AppDataProvider(props: {
         }));
       });
     },
-    [inTurn, requirePerson, recommendations, apply],
+    [write, requirePerson, recommendations, apply],
   );
 
-  const dismissNotices = useCallback(async () => {
-    const current = ruleLatest.current;
-    if (!current || current.notices.length === 0) return;
-    await commitRuleState(requireRepo(), { ...current, notices: [] });
-  }, [requireRepo, commitRuleState]);
+  const dismissNotices = useCallback(
+    () =>
+      write(async (r) => {
+        const current = ruleLatest.current;
+        if (!current || current.notices.length === 0) return;
+        await commitRuleState(r, { ...current, notices: [] });
+      }),
+    [write, commitRuleState],
+  );
 
   const restore = useCallback(
     (b: BackupFile) =>
-      inTurn(async (r) => {
+      write(async (r) => {
         // Der Installationshinweis gehört zum Gerät, nicht in die Sicherung.
         // Die Daten auf dem Gerät entsprechen danach genau dieser Sicherung.
         const device = await r.getSettings();
@@ -888,9 +946,9 @@ export function AppDataProvider(props: {
         // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD- und die
         // Kalender-Stände bleiben; für Profile, die die Sicherung nicht kennt,
         // ergeben sie Rückzüge und Termine zum Löschen.
-        await reloadAfterWrite(r);
-      }),
-    [inTurn, reloadAfterWrite],
+        await reloadAll(r, "restored");
+      }, "restored"),
+    [write, reloadAll],
   );
 
   /**
@@ -906,41 +964,48 @@ export function AppDataProvider(props: {
   }, []);
 
   const markHandedOver = useCallback(
-    async (changes: GtdChanges) => {
-      const { put, remove } = gtdFeature.applyHandoverAll(
-        gtdStates,
-        changes,
-        new Date().toISOString(),
-      );
-      await requireRepo().updateGtdStates(put, remove);
-      apply((s) => {
-        const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
-        for (const id of remove) byPerson.delete(id);
-        for (const g of put) byPerson.set(g.personId, g);
-        return { ...s, gtdStates: [...byPerson.values()] };
-      });
-    },
-    [requireRepo, gtdStates, apply],
+    (changes: GtdChanges) =>
+      write(async (r) => {
+        const { put, remove } = gtdFeature.applyHandoverAll(
+          latest.current.gtdStates,
+          changes,
+          new Date().toISOString(),
+        );
+        await r.updateGtdStates(put, remove);
+        apply((s) => {
+          const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
+          for (const id of remove) byPerson.delete(id);
+          for (const g of put) byPerson.set(g.personId, g);
+          return { ...s, gtdStates: [...byPerson.values()] };
+        });
+      }),
+    [write, apply],
   );
 
   /** Schreibt geänderte Kalender-Stände, erst in die Datenbank, dann hierher. */
   const updateCalendar = useCallback(
-    async (change: { add: CalendarEvent[]; drop: string[] }) => {
-      const { put, remove } = applyCalendarChanges(
-        calendarStates,
-        // Verstrichene Einträge ohne Erinnerung braucht niemand mehr.
-        { add: change.add, drop: [...change.drop, ...calendarChanges.expired] },
-        new Date().toISOString(),
-      );
-      await requireRepo().updateCalendarStates(put, remove);
-      apply((s) => {
-        const byPerson = new Map(s.calendarStates.map((c) => [c.personId, c]));
-        for (const id of remove) byPerson.delete(id);
-        for (const c of put) byPerson.set(c.personId, c);
-        return { ...s, calendarStates: [...byPerson.values()] };
-      });
-    },
-    [requireRepo, calendarStates, calendarChanges, apply],
+    (change: { add: CalendarEvent[]; drop: string[] }) =>
+      write(async (r) => {
+        const { put, remove } = applyCalendarChanges(
+          latest.current.calendarStates,
+          // Verstrichene Einträge ohne Erinnerung braucht niemand mehr.
+          {
+            add: change.add,
+            drop: [...change.drop, ...calendarChanges.expired],
+          },
+          new Date().toISOString(),
+        );
+        await r.updateCalendarStates(put, remove);
+        apply((s) => {
+          const byPerson = new Map(
+            s.calendarStates.map((c) => [c.personId, c]),
+          );
+          for (const id of remove) byPerson.delete(id);
+          for (const c of put) byPerson.set(c.personId, c);
+          return { ...s, calendarStates: [...byPerson.values()] };
+        });
+      }),
+    [write, calendarChanges, apply],
   );
   const markCalendarExported = useCallback(
     (events: CalendarEvent[]) => updateCalendar({ add: events, drop: [] }),

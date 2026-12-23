@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onTestFinished, vi } from "vitest";
 import { createBackup, serializeBackup } from "@/core/formats/backup";
@@ -7,7 +7,12 @@ import {
   openRepository,
   StorageUnavailableError,
 } from "@/core/storage/repository";
-import { seed, testPerson, testVaccination } from "@/test/helpers";
+import {
+  renderWithData,
+  seed,
+  testPerson,
+  testVaccination,
+} from "@/test/helpers";
 import { App } from "./App";
 
 /** Ersteinrichtung mit Name, Geburtsdatum und Angaben bis zur Wahl in Schritt 3. */
@@ -401,4 +406,38 @@ it("#/kalender zeigt die Seite „In den Kalender übernehmen“", async () => {
       name: "In den Kalender übernehmen",
     }),
   ).toBeTruthy();
+});
+
+describe("löscht ein anderer Tab das angezeigte Profil", () => {
+  // Sonst ginge das Eingegebene an das Profil, das danach erscheint.
+  it.each([
+    ["#/impfungen/neu", "Impfstoff"],
+    ["#/uebernehmen", "Text einfügen"],
+  ])("beginnt %s leer", async (hash, label) => {
+    await seed({
+      persons: [testPerson(), testPerson({ id: "p2", name: "Ben" })],
+      settings: { ...DEFAULT_SETTINGS, activePersonId: "p2" },
+    });
+    const user = userEvent.setup();
+    const otherTab = await renderWithData(null, hash);
+    render(<App tourOnStart={false} />);
+    const openText = async () => {
+      if (hash === "#/uebernehmen")
+        await user.click(await screen.findByRole("radio", { name: label }));
+    };
+    await openText();
+    await user.type(await screen.findByLabelText(label), "Boostrix");
+
+    await act(() =>
+      otherTab.data().actions.updatePerson("p1", (p) => ({ ...p })),
+    );
+    expect(await screen.findByDisplayValue("Boostrix")).toBeTruthy();
+    await act(() => otherTab.data().actions.deletePerson("p2"));
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue("Boostrix")).toBeNull(),
+    );
+    expect(
+      screen.getByRole("button", { name: /Profil wechseln.*Christa/ }),
+    ).toBeTruthy();
+  });
 });

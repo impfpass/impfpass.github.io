@@ -108,6 +108,9 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
     );
   }
 
+  // Seiten, auf denen man etwas eingibt, gehören zum Profil. Löscht ein anderer
+  // Tab es, ginge das Angefangene sonst an das Profil, das danach erscheint.
+  const { id: profile } = person;
   return (
     <>
       <Shell
@@ -123,7 +126,7 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
             <ListScreen />
           </Route>
           <Route path="/impfungen/neu">
-            <NewEntry reselect={reselectNew} />
+            <NewEntry key={profile} reselect={reselectNew} />
           </Route>
           <Route path="/impfungen/:id/bearbeiten">
             {(params) => <EditEntry id={params.id} />}
@@ -132,11 +135,14 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
             {(params) => <EntryDetail key={params.id} id={params.id} />}
           </Route>
           <Route path="/empfehlungen/sechsfach">
-            <CombinedDetail />
+            <CombinedDetail key={profile} />
           </Route>
           <Route path="/empfehlungen/:id">
             {(params) => (
-              <RecommendationDetail key={params.id} id={params.id} />
+              <RecommendationDetail
+                key={`${profile}-${params.id}`}
+                id={params.id}
+              />
             )}
           </Route>
           <Route path="/einstellungen">
@@ -155,7 +161,7 @@ function Screens({ tourOnStart }: { tourOnStart: boolean }) {
             <LicenseExplanationsScreen />
           </Route>
           <Route path="/uebernehmen">
-            <TransferScreen />
+            <TransferScreen key={profile} />
           </Route>
           <Route path="/profile/neu">
             <AddProfileScreen />
