@@ -2,7 +2,7 @@ import { addDays, addMonths, todayISO } from "../../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { addInterval, dosesOf, type Interval } from "../helpers";
 import type { Note, RuleContext } from "../types";
-import { earlierOf, laterOf } from "./status";
+import { earlierOf, enteredAfter, laterOf } from "./status";
 
 /** Eine Dosis mit dem frühesten und spätesten Tag, an dem sie gewesen sein kann. */
 export interface Dose {
@@ -57,12 +57,19 @@ function onePerDay(
     const preferred = sameDay.find(prefer);
     if (v !== (preferred ?? sameDay[0])) return [];
     const practice = { ...v.practice };
+    let { updatedAt } = v;
     for (const other of sameDay)
       for (const [id, answer] of Object.entries(other.practice ?? {})) {
-        if (answer === "another") practice[id] = answer;
-        else if (preferred) practice[id] ??= answer;
+        if (answer === "another") {
+          practice[id] = answer;
+          // Seit wann die Antwort da steht, braucht `enteredOrder`.
+          if (Date.parse(other.updatedAt) > Date.parse(updatedAt))
+            ({ updatedAt } = other);
+        } else if (preferred) practice[id] ??= answer;
       }
-    return [Object.keys(practice).length > 0 ? { ...v, practice } : v];
+    return [
+      Object.keys(practice).length > 0 ? { ...v, practice, updatedAt } : v,
+    ];
   });
 }
 
@@ -86,6 +93,54 @@ export function childDoses(
   return dosesOf(onePerDay(own, prefer), disease).map((v) =>
     toDose(v, ctx.person.birthDate, ctx.today),
   );
+}
+
+/** Die eingetragene Reihenfolge und welche Paare darin feststehen. */
+export interface EnteredOrder {
+  doses: Dose[];
+  /** Kam `a` sicher vor `b`? */
+  isFixed: (a: Dose, b: Dose) => boolean;
+}
+
+/**
+ * „Noch eine Dosis nötig“ gilt für die Einträge, die es bei der Antwort gab:
+ * Deren Reihenfolge steht damit fest. Eine später eingetragene Dosis kam nach
+ * der beantworteten, wenn ihr Zeitraum das zulässt; nach dem Datum allein stünde
+ * ein Eintrag „2027“ immer davor.
+ */
+export function enteredOrder(
+  doses: Dose[],
+  recommendation: string,
+): EnteredOrder {
+  const answered = doses
+    .filter((dose) => dose.v.practice?.[recommendation] === "another")
+    .sort((a, b) => Date.parse(a.v.updatedAt) - Date.parse(b.v.updatedAt));
+  const isNew = (dose: Dose, asked: Dose) =>
+    dose !== asked && enteredAfter(dose.v, asked.v.updatedAt);
+  const isNext = (dose: Dose, asked: Dose) =>
+    isNew(dose, asked) && dose.to > asked.from;
+
+  let order = doses;
+  for (const asked of answered) {
+    const before = order.slice(0, order.indexOf(asked));
+    const next = before.filter((dose) => isNext(dose, asked));
+    order = [
+      ...before.filter((dose) => !next.includes(dose)),
+      asked,
+      ...next,
+      ...order.slice(before.length + 1),
+    ];
+  }
+  return {
+    doses: order,
+    isFixed: (a, b) =>
+      order.indexOf(a) < order.indexOf(b) &&
+      answered.some((asked) =>
+        a === asked
+          ? !isNew(b, asked) || isNext(b, asked)
+          : !isNew(a, asked) && !isNew(b, asked),
+      ),
+  };
 }
 
 /**
@@ -129,12 +184,23 @@ export function possibleOrders(
   opts: {
     /** Bei verschiedenem Impfstoff zählt auch die Folge gleicher Zeiträume. */
     byProduct?: boolean;
+    /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
+    isFixed?: EnteredOrder["isFixed"];
   } = {},
 ): Dose[][] {
+  const { isFixed = () => false } = opts;
+  /** Steht für beide dasselbe fest? */
+  const sameFixed = (a: Dose, b: Dose) =>
+    doses.every(
+      (dose) =>
+        isFixed(dose, a) === isFixed(dose, b) &&
+        isFixed(a, dose) === isFixed(b, dose),
+    );
   const interchangeable = (a: Dose, b: Dose) =>
     a.from === b.from &&
     a.to === b.to &&
-    (!opts.byProduct || a.v.productId === b.v.productId);
+    (!opts.byProduct || a.v.productId === b.v.productId) &&
+    sameFixed(a, b);
   const latest = latestOrder(doses);
   if (!latest) return [doses];
   const orders: Dose[][] = [];
@@ -142,7 +208,10 @@ export function possibleOrders(
     if (rest.length === 0) orders.push(order);
     for (const [i, dose] of rest.entries()) {
       if (orders.length > MAX_ORDERS) return;
-      if (rest.slice(0, i).some((other) => interchangeable(other, dose)))
+      if (
+        rest.some((other) => isFixed(other, dose)) ||
+        rest.slice(0, i).some((other) => interchangeable(other, dose))
+      )
         continue;
       const others = rest.toSpliced(i, 1);
       const day = laterOf(dose.from, earliest);
@@ -151,6 +220,7 @@ export function possibleOrders(
     }
   };
   extend([], doses, "");
+  if (orders.length === 0) return [doses];
   if (orders.length <= MAX_ORDERS) return orders;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.

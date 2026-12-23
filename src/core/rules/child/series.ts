@@ -14,6 +14,7 @@ import type {
 import {
   countNext,
   doseNotes,
+  enteredOrder,
   limitToOrder,
   NO_DOSES,
   possibleOrders,
@@ -436,13 +437,13 @@ export function primarySeries(
   opts: PrimaryOptions,
 ): PrimaryState {
   const preterm = isPreterm(ctx, opts);
-  const last = doses.at(-1);
-  const saysAnother = (dose: Dose | undefined) =>
-    dose?.v.practice?.[opts.id] === "another";
-  const another = opts.another === true || saysAnother(last);
+  const entered = enteredOrder(doses, opts.id);
+  const last = entered.doses.at(-1);
+  const another =
+    opts.another === true || last?.v.practice?.[opts.id] === "another";
   // Die Praxis kannte alle Einträge bis zu ihrer Antwort. Sagt sie, dass eine
-  // Dosis fehlt, schließt auch keine andere Reihenfolge die Serie ab.
-  const orders = doses.some(saysAnother) ? [doses] : possibleOrders(doses);
+  // Dosis fehlt, schließt auch keine andere Reihenfolge von ihnen die Serie ab.
+  const orders = possibleOrders(entered.doses, entered);
   const walks = orders.map((order) => walk(order, ctx, opts));
   // Der früheste Tag der 1. Dosis bestimmt nur für den Termin die Zeile der
   // Tabelle. Vollständig ist die Serie auch, wenn sie es bei einem späteren
