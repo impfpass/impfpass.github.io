@@ -1,6 +1,6 @@
 import { addDays, addMonths, todayISO } from "../../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../../model";
-import { addInterval, dosesOf, type Interval } from "../helpers";
+import { addInterval, compareDoses, dosesOf, type Interval } from "../helpers";
 import type { Note, RuleContext } from "../types";
 import { earlierOf, enteredAfter, laterOf } from "./status";
 
@@ -72,7 +72,15 @@ function onePerDay(
   });
 }
 
-/** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
+/**
+ * Aufsteigend nach dem eingetragenen Datum. „2027“ und der 1. Januar 2027 sind
+ * zwei Dosen an verschiedenen Tagen, „2027“ kam also danach. `compareDoses` stellt
+ * die taggenaue nach hinten, dann passte eine feste Reihenfolge nie.
+ */
+export const byEnteredDate = (a: Vaccination, b: Vaccination) =>
+  a.date.localeCompare(b.date) || compareDoses(b, a);
+
+/** Dosen gegen die Krankheit in der Reihenfolge von `byEnteredDate`. */
 export function childDoses(
   ctx: RuleContext,
   disease: DiseaseId,
@@ -89,9 +97,9 @@ export function childDoses(
       v.diseases.includes(disease) &&
       !(v.productId !== null && exclude.includes(v.productId)),
   );
-  return dosesOf(onePerDay(own, prefer), disease).map((v) =>
-    toDose(v, ctx.person.birthDate, ctx.today),
-  );
+  return dosesOf(onePerDay(own, prefer), disease)
+    .toSorted(byEnteredDate)
+    .map((v) => toDose(v, ctx.person.birthDate, ctx.today));
 }
 
 /** Die eingetragene Reihenfolge und welche Paare darin feststehen. */

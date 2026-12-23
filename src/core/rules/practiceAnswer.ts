@@ -1,12 +1,11 @@
 import type { DiseaseId, ISODate, PracticeAnswer, Vaccination } from "../model";
-import { reaches, toDose } from "./child/doses";
+import { byEnteredDate, reaches, toDose } from "./child/doses";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
 import { childTdRule, tdAfterAnother } from "./child/td";
 import {
   addInterval,
-  compareDoses,
   impreciseNote,
   nextDoseStatus,
   precisionOf,
@@ -61,7 +60,7 @@ export function followsUp(
   { person, today }: RuleContext,
 ): boolean {
   return (
-    compareDoses(dose, next) < 0 &&
+    byEnteredDate(dose, next) < 0 &&
     dose.diseases.every(
       (d) => !diseases.includes(d) || next.diseases.includes(d),
     ) &&
@@ -106,13 +105,13 @@ export function afterAnother(
   const vaccinations = withDayAnswers(ctx.vaccinations, id);
   const doses = vaccinations
     .filter((v) => v.diseases.some((d) => child.diseases.includes(d)))
-    .toSorted(compareDoses);
+    .toSorted(byEnteredDate);
   const last = doses.at(-1);
   if (!last) return null;
-  // „2024“ und der 1. Januar 2024 sind verschiedene Dosen mit demselben Datum.
-  // Welche die letzte war, ist offen: Die Antwort an einer von beiden genügt.
+  // Welche von zwei Dosen „2024“ die letzte war, ist offen: Die Antwort an einer
+  // von beiden genügt.
   const answered = doses.find(
-    (v) => v.date === last.date && v.practice?.[id] === "another",
+    (v) => byEnteredDate(v, last) === 0 && v.practice?.[id] === "another",
   );
   if (!answered) return null;
 

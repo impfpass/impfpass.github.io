@@ -894,6 +894,26 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
     }
   });
 
+  it("„2028“ kam nach dem 01.01.2028, auch wenn die Antwort die Folge festlegt (S. 40)", () => {
+    // Stünde „2028“ davor, läge vor dem 01.07. nur der Neujahrstag, und die
+    // Serie wäre vollständig.
+    const year2028: Vaccination = {
+      ...year("2028"),
+      practice: { polio: "another" },
+    };
+    const july = ipv("2028-07-01");
+    for (const pair of [
+      ["2028-01-01", year2028],
+      [year2028, "2028-01-01"],
+    ])
+      expect(series(["2027-03-14", ...pair, july], "2028-08-01")).toMatchObject(
+        {
+          ...lastGap(6),
+          answerFor: july.id,
+        },
+      );
+  });
+
   describe("nach „Noch eine Dosis nötig“ mit Jahr eingetragen: Die Dosis kam nach der beantworteten (S. 40)", () => {
     const at = (entry: Vaccination, day: ISODate): Vaccination => ({
       ...entry,

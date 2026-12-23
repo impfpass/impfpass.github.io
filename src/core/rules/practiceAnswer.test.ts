@@ -483,19 +483,30 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
     });
   });
 
-  it("steht die Antwort an „2024“, verdeckt eine Dosis vom 1. Januar 2024 sie nicht, gleich in welcher Folge beide in der Liste stehen", () => {
+  describe("„2024“ und der 1. Januar 2024: „2024“ kam danach, mit 17 wie mit 18, gleich in welcher Folge beide in der Liste stehen (S. 40)", () => {
     const early = [revaxis("2023-10-10"), revaxis("2023-11-10")];
-    const pair = [
-      revaxis("2024-01-01"),
-      {
-        ...shot("2024-01-01", "revaxis", "year"),
-        practice: another("td"),
-      },
-    ];
-    for (const list of [pair, pair.toReversed()])
-      expect(at(...early, ...list)("td")).toMatchObject(
-        nextDose("2024-07-01", 4),
+    const newYear = (practice?: Answers) => revaxis("2024-01-01", practice);
+    const year = (practice?: Answers) => ({
+      ...shot("2024-01-01", "revaxis", "year"),
+      practice,
+    });
+    const td = (...pair: Vaccination[]) =>
+      ["2008-12-22", "2008-12-23"].flatMap((birthDate) =>
+        [pair, pair.toReversed()].map((list) =>
+          recommendations(person(birthDate), [...early, ...list], today)("td"),
+        ),
       );
+
+    it("steht die Antwort an „2024“, fehlt noch die Dosis danach", () => {
+      // 4 Wochen und 6 Monate nach Neujahr
+      for (const rec of td(newYear(), year(another("td"))))
+        expect(rec).toMatchObject(nextDose("2024-07-29", 5));
+    });
+
+    it("steht sie am 1. Januar, kann „2024“ die verlangte Dosis gewesen sein", () => {
+      for (const rec of td(newYear(another("td")), year()))
+        expect(rec).toMatchObject({ status: "protected", dose: null });
+    });
   });
 });
 
