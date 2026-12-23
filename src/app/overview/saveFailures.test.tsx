@@ -124,6 +124,12 @@ it("Karte zu einem unklaren Fall zeigt einen Fehler, wenn Speichern scheitert, u
     screen.getByRole("button", { name: "Keine weitere Dosis nötig" }),
   ).toBeTruthy();
   expect(screen.queryByRole("status")).toBeNull();
+  // Unter den Knöpfen: Sonst schöbe sie den anderen unter den Finger.
+  expect(
+    screen
+      .getByRole("group", { name: "Sechsfach-Impfung" })
+      .compareDocumentPosition(screen.getByRole("alert")),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 it("FSME-Karte ab dem 1. Geburtstag zeigt einen Fehler, wenn „Nein“ nicht gespeichert wird", async () => {

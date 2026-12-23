@@ -430,9 +430,7 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
     await userEvent.click(
       card.getByRole("button", { name: "Keine weitere Dosis nötig" }),
     );
-    await waitFor(() =>
-      expect(screen.queryByText("Mit der Kinderarztpraxis klären")).toBeNull(),
-    );
+    await screen.findByRole("status");
     expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual({
       td: "complete",
       pertussis: "complete",
@@ -470,9 +468,7 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Keine weitere Dosis nötig" }),
     );
-    await waitFor(() =>
-      expect(screen.queryByText("Mit der Kinderarztpraxis klären")).toBeNull(),
-    );
+    await screen.findByRole("status");
     expect(
       Object.fromEntries(
         data().vaccinations.map((v) => [

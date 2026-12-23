@@ -10,6 +10,7 @@ import { AnswersFields } from "../answers/AnswersFields";
 import { useAppData } from "../data/AppData";
 import { focusFirstError } from "../setup/focusFirstError";
 import { PersonFields } from "../setup/PersonFields";
+import { useStepStart } from "../setup/useStepStart";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
 
 const PREFIX = "new-profile";
@@ -25,6 +26,7 @@ export function AddProfileScreen() {
   const [answers, setAnswers] = useState<PersonAnswers>(DEFAULT_ANSWERS);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const heading = useStepStart(step);
 
   function next(e: FormEvent) {
     e.preventDefault();
@@ -54,7 +56,13 @@ export function AddProfileScreen() {
     return (
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold">{T.profiles.addTitle}</h1>
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="text-2xl font-semibold outline-none"
+          >
+            {T.profiles.addTitle}
+          </h1>
           <p>{T.profiles.addIntro}</p>
         </div>
         <form className="flex flex-col gap-5" onSubmit={next} noValidate>
@@ -77,7 +85,13 @@ export function AddProfileScreen() {
   return (
     <form className="flex flex-col gap-5" onSubmit={create} noValidate>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{T.answers.title}</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
+          {T.answers.title}
+        </h1>
         <p>{T.answers.intro}</p>
       </div>
       <AnswersFields

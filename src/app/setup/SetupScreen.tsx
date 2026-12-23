@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -14,6 +14,7 @@ import { isStandalone, shouldShowInstallHint } from "../installHintRules";
 import { T } from "@/texts";
 import { focusFirstError } from "./focusFirstError";
 import { PersonFields } from "./PersonFields";
+import { useStepStart } from "./useStepStart";
 import { validatePerson, type PersonErrors } from "./validatePerson";
 import { LINK_CLASS } from "../settings/Section";
 
@@ -27,18 +28,7 @@ export function SetupScreen() {
   const [answers, setAnswers] = useState<PersonAnswers>(DEFAULT_ANSWERS);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  // Ein Schritt ist für den Nutzer eine neue Seite, die Adresse bleibt aber
-  // gleich. Deshalb hier wie in ScrollPosition: oben beginnen. Sonst bliebe die
-  // Stelle des vorigen Schritts stehen, und der Fokus fiele auf body.
-  const shownStep = useRef(step);
-  useLayoutEffect(() => {
-    if (shownStep.current === step) return;
-    shownStep.current = step;
-    window.scrollTo(0, 0);
-    heading.current?.focus({ preventScroll: true });
-  }, [step]);
+  const heading = useStepStart(step);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

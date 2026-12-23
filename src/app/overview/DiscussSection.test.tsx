@@ -51,6 +51,7 @@ const buttons = (name: string) =>
   within(card(name))
     .getAllByRole("button")
     .map((b) => b.textContent);
+const visibility = (element: Element) => getComputedStyle(element).visibility;
 const order = () =>
   section(HEADING)
     .getAllByRole("group")
@@ -80,12 +81,13 @@ describe("beantwortete Karte", () => {
       expect(order()).toEqual([PCV_NAME, SIX]);
       expect(card(PCV_NAME).contains(status)).toBe(true);
       expect(buttons(PCV_NAME)).toEqual([UNDO]);
-      expect(
-        within(card(PCV_NAME)).queryByText("Mit der Kinderarztpraxis klären"),
-      ).toBeNull();
-      expect(
-        within(card(PCV_NAME)).queryByText(/lagen weniger als 6 Monate/),
-      ).toBeNull();
+      for (const text of [
+        "Mit der Kinderarztpraxis klären",
+        /lagen weniger als 6 Monate/,
+      ])
+        expect(visibility(within(card(PCV_NAME)).getByText(text))).toBe(
+          "hidden",
+        );
       // Die andere Karte fragt weiter.
       expect(buttons(SIX)).toEqual([COMPLETE, ANOTHER]);
       // Zugleich steht die Empfehlung in ihrer neuen Gruppe.
@@ -106,6 +108,31 @@ describe("beantwortete Karte", () => {
     await tap(PCV_NAME, UNDO);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(document.activeElement).toBe(card(PCV_NAME));
+    // Nach der Tastatur ist der Fokus zu sehen, wie bei den Knöpfen.
+    expect(card(PCV_NAME).className).toContain("focus-visible:ring-[3px]");
+  });
+
+  it("die alten Knöpfe halten unsichtbar ihren Platz, „Rückgängig“ steht darüber", async () => {
+    await seedChild({ shots: BOTH });
+    await show();
+    const all = () => [...card(PCV_NAME).querySelectorAll("button")];
+    const before = all();
+    await tap(PCV_NAME, ANOTHER);
+    await screen.findByRole("status");
+    expect(all().map((b) => [b.textContent, visibility(b)])).toEqual([
+      [UNDO, "visible"],
+      [COMPLETE, "hidden"],
+      [ANOTHER, "hidden"],
+    ]);
+    expect(all().slice(1)).toEqual(before);
+    // transition-all hielte sie nach der Antwort noch 150 ms sichtbar und
+    // antippbar.
+    for (const button of before)
+      expect(button.className).not.toContain("transition-all");
+
+    await tap(PCV_NAME, UNDO);
+    await waitFor(() => expect(all()).toEqual(before));
+    expect(before.map(visibility)).toEqual(["visible", "visible"]);
   });
 
   it("„Rückgängig“ nimmt die Antwort zurück, danach steht wieder die Frage da", async () => {
@@ -368,44 +395,109 @@ it("Hepatitis B mit chronischer Erkrankung: Bestätigung und neue Karte zum Besp
   problem.mockRestore();
 });
 
-describe("die Karten bleiben auf dem Bildschirm an ihrer Stelle", () => {
-  /** Höhe und Lage der Karten, jsdom rechnet kein Layout. */
-  let top = 0;
-  let height = 0;
-  beforeEach(() => {
-    vi.spyOn(
-      HTMLLIElement.prototype,
-      "getBoundingClientRect",
-    ).mockImplementation(() => new DOMRect(0, top, 300, height));
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+describe("ein zweites Tippen an derselben Stelle trifft keine andere Karte", () => {
+  const VIEW = 800;
+  /** Höhe über der Karte und darunter; jsdom rechnet kein Layout. */
+  let above = 0;
+  let below = 0;
+  let y = 0;
+  const space = (side: "marginTop" | "marginBottom") =>
+    parseFloat(card(PCV_NAME).style[side]) || 0;
+  const maxY = () =>
+    Math.max(
+      0,
+      above + space("marginTop") + space("marginBottom") + below - VIEW,
+    );
+  /** Wo die Knöpfe der Karte auf dem Bildschirm stehen. */
+  const place = () => above + space("marginTop") - y;
+
+  beforeEach(async () => {
+    [above, below, y] = [350, 5000, 0];
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        // Vom li aus: Die Knöpfe stehen immer gleich weit unter seinem Anfang.
+        return this.closest("li")
+          ? new DOMRect(0, place(), 300, 50)
+          : new DOMRect();
+      },
+    );
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => y);
+    vi.spyOn(window, "scrollTo").mockImplementation(((
+      _x: number,
+      to: number,
+    ) => {
+      y = Math.min(Math.max(0, to), maxY());
+    }) as typeof window.scrollTo);
+    await seedChild({ shots: BOTH });
+    await show();
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("die beantwortete Karte ist mindestens so hoch wie die Frage", async () => {
-    await seedChild({ shots: BOTH });
-    await show();
-    height = 380;
-    await tap(PCV_NAME, ANOTHER);
-    await screen.findByRole("status");
-    expect(card(PCV_NAME).style.minHeight).toBe("380px");
-    expect(card(SIX).style.minHeight).toBe("");
+  /** Tippt; bis das Ergebnis da ist, ändert sich die Höhe über oder unter der Karte. */
+  async function tapWhile(button: string, change: () => void) {
+    const element = within(card(PCV_NAME)).getByRole("button", {
+      name: button,
+    });
+    act(() => {
+      element.click();
+      change();
+      // Der Browser rollt nie weiter als bis zum Ende der Seite.
+      y = Math.min(y, maxY());
+    });
+    await waitFor(() =>
+      expect(buttons(PCV_NAME)).toHaveLength(button === UNDO ? 2 : 1),
+    );
+  }
+
+  it("ändert sich darüber nichts, rollt die Seite nicht", async () => {
+    await tapWhile(ANOTHER, () => {});
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(card(PCV_NAME).style.marginTop).toBe("");
   });
 
-  it("erscheint darüber etwas, rollt die Seite um so viel mit", async () => {
-    await seedChild({ shots: BOTH });
-    await show();
-    top = 200;
-    await tap(PCV_NAME, ANOTHER);
-    await screen.findByRole("status");
-    expect(window.scrollTo).not.toHaveBeenCalled();
+  it("erscheint oder verschwindet darüber etwas, rollt die Seite um so viel mit", async () => {
+    await tapWhile(ANOTHER, () => (above += 150));
+    expect([y, place()]).toEqual([150, 350]);
+    await tapWhile(UNDO, () => (above -= 150));
+    expect([y, place()]).toEqual([0, 350]);
+    expect(space("marginTop")).toBe(0);
+  });
 
-    const button = within(card(PCV_NAME)).getByRole("button", { name: UNDO });
-    act(() => {
-      button.click();
-      // Bis die Antwort gespeichert ist, steht über der Karte ein Hinweis mehr.
-      top = 330;
-    });
-    await waitFor(() => expect(buttons(PCV_NAME)).toHaveLength(2));
-    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 130);
+  it.each([ANOTHER, UNDO])(
+    "„%s“ ganz oben auf der Seite: Verschwindet darüber etwas, füllt Abstand die Lücke",
+    async (button) => {
+      if (button === UNDO) await tapWhile(ANOTHER, () => {});
+      const before = place();
+      await tapWhile(button, () => (above -= 150));
+      expect(y).toBe(0);
+      expect(place()).toBe(before);
+      expect(space("marginTop")).toBe(150);
+    },
+  );
+
+  it("reicht das Rollen nur für einen Teil, füllt der Abstand den Rest", async () => {
+    y = 60;
+    const before = place();
+    await tapWhile(ANOTHER, () => (above -= 150));
+    expect([y, space("marginTop")]).toEqual([0, 90]);
+    expect(place()).toBe(before);
+  });
+
+  it("der Abstand gilt bis zum nächsten Tippen auf die Karte", async () => {
+    await tapWhile(ANOTHER, () => (above -= 150));
+    expect(space("marginTop")).toBe(150);
+    const before = place();
+    await tapWhile(UNDO, () => (above += 150));
+    expect(space("marginTop")).toBe(0);
+    expect([y, place()]).toEqual([0, before]);
+  });
+
+  it("ganz unten auf der Seite: Wird sie darunter kürzer, kommt der Abstand unter die Karte", async () => {
+    [above, below] = [1000, 500];
+    y = maxY();
+    const before = place();
+    await tapWhile(ANOTHER, () => (below -= 120));
+    expect(place()).toBe(before);
+    expect([space("marginTop"), space("marginBottom")]).toEqual([0, 120]);
   });
 });
