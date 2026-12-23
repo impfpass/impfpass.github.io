@@ -104,11 +104,15 @@ function closedByPcv20(ctx: RuleContext): boolean {
   );
 }
 
+/** Ohne Impfstoff kann es ab dem 2. Geburtstag PPSV23 gewesen sein, davor nicht. */
+const maybePpsv23 = ({ v, from }: Dose, ctx: RuleContext) =>
+  v.productId === null && from >= secondBirthday(ctx);
+
 /** Wie viele Jahre nach dieser Dosis PCV20 frühestens kommt. */
-function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
-  // Vor dem 2. Geburtstag kann eine Dosis ohne Impfstoff nicht PPSV23 gewesen sein.
+function intervalYears(dose: Dose, ctx: RuleContext): number {
+  const { v } = dose;
   const conjugate =
-    hasPcv20([v]) || (v.productId === null && from < secondBirthday(ctx));
+    hasPcv20([v]) || (v.productId === null && !maybePpsv23(dose, ctx));
   return conjugate ? 1 : pcv20IntervalYears(v);
 }
 
@@ -135,7 +139,14 @@ function recommendedResult(ctx: RuleContext): RuleResult {
         dueDate: birthday,
       }),
     overdueFrom: null,
-    ...withNotes(doseNotes(latest ? [latest.dose] : [], 0)),
+    ...withNotes(
+      doseNotes(latest ? [latest.dose] : [], 0, {
+        others:
+          latest && maybePpsv23(latest.dose, ctx)
+            ? [{ kind: "pneumococcal_product" }]
+            : [],
+      }),
+    ),
   };
 }
 
