@@ -194,21 +194,21 @@ const BABY_DISEASES: DiseaseId[] = [
   "tbe",
 ];
 
-/** Der Tag der letzten dieser Impfungen seit dem Erinnerungstag, als Teil der Kennung. */
+/** Der Tag der ersten dieser Impfungen seit dem Termin, als Teil der Kennung. */
 const partlyGiven = (
   { vaccinations, today }: NonNullable<RemindersInput["child"]>,
-  day: ISODate,
+  due: ISODate,
 ): ISODate[] =>
   vaccinations
     .filter(
       (v) =>
-        v.date >= day &&
+        v.date >= due &&
         v.date <= today &&
         v.diseases.some((disease) => BABY_DISEASES.includes(disease)),
     )
     .map((v) => v.date)
     .sort()
-    .slice(-1);
+    .slice(0, 1);
 
 type Kind = "joint" | "combined" | "single" | "season" | "questions";
 
@@ -234,9 +234,8 @@ function explain(
         : recs.filter((r) => T.rec.names[r.id] === name);
     });
     const dates = dueDatesOf(covered);
-    const dayOf = addDays(date, -28);
-    return ref === refOf("appointment", date, ...partlyGiven(child!, dayOf)) &&
-      day === dayOf &&
+    return ref === refOf("appointment", date, ...partlyGiven(child!, date)) &&
+      day === addDays(date, -28) &&
       dates.at(-1) === date &&
       dates[0] >= day
       ? { kind: "joint", recs: covered }

@@ -465,58 +465,66 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
     expect(cancels).toEqual(old.sort());
   });
 
-  it("vom ersten Teil bis zum Rest: je Impftag eine Aktion, dazwischen ändert sich nichts", () => {
+  it("vom ersten Teil bis zum Rest: einmal eine neue Aktion, danach ändert sich nur ihr Text", () => {
+    const linesOf = (r: GtdReminder) => r.description.split("\n").slice(1);
     let states = handedOver;
-    /** Übergibt, was am Tag `today` ansteht, und sagt, was das war. */
+    const lines = new Map(before.map((r) => [r.ref, linesOf(r)]));
+    /** Übergibt, was am Tag `today` ansteht: Zeilen neuer, geänderter und weggefallener Aktionen. */
     const handOver = (today: ISODate, vaccinations: Vaccination[]) => {
       const reminders = remindersOn(today, vaccinations);
-      const handedOverAt = new Map(
-        states.flatMap((s) => s.handedOver.map((h) => [h.ref, h.at])),
-      );
-      const changes = pendingChangesAll(reminders, states);
-      const at = `${today}T10:00:00.000Z`;
-      const { put } = applyHandoverAll(states, changes, at);
-      if (put.length > 0) states = put;
-      return {
-        lines: changes.upserts.map((r) => r.description.split("\n").slice(1)),
-        // Wann die zurückgezogenen Aktionen übergeben wurden.
-        cancelled: changes.cancels.map((ref) =>
-          handedOverAt.get(ref)?.slice(0, 10),
-        ),
+      const { upserts, cancels } = pendingChangesAll(reminders, states);
+      const result = {
+        added: upserts.filter((r) => !lines.has(r.ref)).map(linesOf),
+        changed: upserts.filter((r) => lines.has(r.ref)).map(linesOf),
+        gone: cancels.map((ref) => lines.get(ref)),
       };
+      const { put } = applyHandoverAll(states, { upserts, cancels }, AT);
+      if (put.length > 0) states = put;
+      for (const r of upserts) lines.set(r.ref, linesOf(r));
+      return result;
     };
-    const first = [shot("2027-03-14", "infanrix-hexa")];
-    const rest = ["prevenar-20", "bexsero", "rotarix"].map((id) =>
-      shot("2027-03-29", id),
-    );
-    const REST = [
+    const NOTHING = { added: [], changed: [], gone: [] };
+    const RSV_LINES = ["- RSV-Schutz (Antikörper) (spätestens 31.03.2027)"];
+    const [MEN_B, PNEUMO, ROTA] = [
       "- Meningokokken B, 1. Dosis",
       "- Pneumokokken, 1. Dosis",
       "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
     ];
+    const SIX = "- Sechsfach-Impfung, 2. Dosis";
 
-    expect(handOver("2027-03-14", first)).toEqual({
-      lines: [
-        ["- RSV-Schutz (Antikörper) (spätestens 31.03.2027)"],
-        REST,
-        ["- Sechsfach-Impfung, 2. Dosis"],
-      ],
-      cancelled: ["2027-01-20", "2027-01-20"],
+    const given = [shot("2027-03-14", "infanrix-hexa")];
+    const first = handOver("2027-03-14", given);
+    expect(first.added).toEqual([RSV_LINES, [MEN_B, PNEUMO, ROTA], [SIX]]);
+    expect(first.changed).toEqual([]);
+    expect(first.gone).toHaveLength(2);
+    expect(first.gone).toEqual(
+      expect.arrayContaining([
+        RSV_LINES,
+        [MEN_B, PNEUMO, ROTA, "- Sechsfach-Impfung, 1. Dosis"],
+      ]),
+    );
+    expect(handOver("2027-03-27", given)).toEqual(NOTHING);
+
+    // Nachgetragen, gegeben vor dem Termin: Weg fällt nur der RSV-Schutz.
+    given.push(shot("2027-01-20", "beyfortus"));
+    expect(handOver("2027-03-27", given)).toEqual({
+      ...NOTHING,
+      gone: [RSV_LINES],
     });
-    expect(handOver("2027-03-28", first)).toEqual({ lines: [], cancelled: [] });
-    // Nachgetragen, gegeben vor dem Erinnerungstag: Weg fällt nur der RSV-Schutz.
-    const old = shot("2027-01-20", "beyfortus");
-    expect(handOver("2027-03-28", [old, ...first])).toEqual({
-      lines: [],
-      cancelled: ["2027-03-14"],
+
+    // Noch einmal nur ein Teil: dieselbe Aktion mit kürzerer Liste. Die 2. Dosen
+    // haben jetzt einen späteren gemeinsamen Termin.
+    given.push(shot("2027-03-28", "prevenar-20"));
+    expect(handOver("2027-03-28", given)).toEqual({
+      added: [["- Pneumokokken, 2. Dosis", SIX]],
+      changed: [[MEN_B, ROTA]],
+      gone: [[SIX]],
     });
-    const { lines, cancelled } = handOver("2027-03-29", [
-      old,
-      ...first,
-      ...rest,
-    ]);
-    expect(cancelled).toContain("2027-03-14");
-    expect(lines.flat().join()).not.toContain("1. Dosis");
+
+    given.push(shot("2027-03-29", "bexsero"), shot("2027-03-29", "rotarix"));
+    const last = handOver("2027-03-29", given);
+    expect(last.gone).toContainEqual([MEN_B, ROTA]);
+    expect(last.added.flat().join()).not.toContain("1. Dosis");
   });
 
   it("kommen Dosen zu einem übergebenen Termin dazu, ändert sich die Aktion", () => {
