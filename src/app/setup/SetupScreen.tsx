@@ -150,7 +150,8 @@ export function SetupScreen() {
             >
               {T.setup.startImport}
             </Button>
-            <p id="setup-start-import-help">
+            {/* Die Adresse darin ist breiter als die Karte auf schmalen Handys. */}
+            <p id="setup-start-import-help" className="break-words">
               {T.setup.startImportHelp(
                 importPageAddress(import.meta.env.BASE_URL),
               )}

@@ -118,7 +118,7 @@ export function AnswerCard({
               variant={variant}
               // transition-all hielte die Knöpfe nach der Antwort noch kurz
               // sichtbar.
-              className="transition-colors"
+              className="h-auto min-h-11 max-w-full transition-colors whitespace-normal"
               onClick={() => run(save)}
             >
               {label}
