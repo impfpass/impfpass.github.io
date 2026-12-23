@@ -46,7 +46,11 @@ Each group has a colour and a symbol of its own:
 - "Geschützt" (protected), green with a tick: nothing to do at the moment.
 - "Später" (later), grey with a dashed circle: the vaccination or the next dose only comes later.
 
-For children, a vaccination turns orange when the recommended period begins and red when it has passed. For adults, a vaccination that was never entered is listed under "Jetzt fällig". There, red marks a booster whose date has passed, and a further dose when more time has gone by since the previous one than recommended. Yearly vaccinations such as flu turn yellow on the season day and stay yellow until you enter the vaccination or the season is over.
+For children, a vaccination turns orange when the recommended period begins and red when it has passed.
+
+For adults, a vaccination that was never entered does not turn red. If it is recommended for your age, it is listed under "Jetzt fällig". Only the one against whooping cough usually waits for the next tetanus appointment. For adults, red marks a booster whose date has passed, and a further dose when more time has gone by since the previous one than recommended.
+
+Yearly vaccinations such as flu turn neither orange nor red. They turn yellow on the season day and stay yellow until you enter the vaccination or the season is over.
 
 How early a vaccination turns yellow is set in the settings under "Vorlauf" (lead time). For everything due before the 2nd birthday it is always 4 weeks, because a baby's appointments follow each other closely.
 
@@ -88,7 +92,7 @@ A coloured dot next to the name at the top of the page means that something is d
 
 For a child, create a separate profile with "Profil hinzufügen" (add profile), or set ImpfPass up for the child right away on first start. The app then shows the STIKO recommendations for children and teenagers, from birth to the 18th birthday. The texts address the parents. Teenagers who keep their own profile still read "dein Kind" (your child) there.
 
-Which details ImpfPass asks for depends on age. In the first year of life, the app asks whether your child was born before 37 completed weeks of pregnancy, because preterm babies get an additional dose. It asks about chronic illnesses and contact with animals at any age, about TBE risk areas from the 1st birthday, and about work, for example in care or in a daycare centre, from the age of 15. If you have not answered the TBE question yet, it also appears on the overview from the 1st birthday.
+Which details ImpfPass asks for depends on age. In the first year of life, the app asks whether your child was born before 37 completed weeks of pregnancy, because preterm babies get an additional dose. It asks about chronic illnesses and contact with animals at any age, about TBE risk areas from the 1st birthday, and about work, for example in care or in a daycare centre, from the age of 15. If you have not answered the TBE question yet or chose "Weiß ich nicht" (I don't know), it also appears on the overview from the 1st birthday.
 
 Babies are usually vaccinated against tetanus, diphtheria, whooping cough, polio, Hib and hepatitis B with a single injection. As long as your child is equally far with all of them, the overview shows them together as "Sechsfach-Impfung" (six-in-one vaccination) until the 5th birthday. If one of them drops out, for example because your child is already fully vaccinated against hepatitis B, the line is called "Kombinationsimpfung" (combination vaccination). If more drop out, all are listed separately. Tap the line to see each vaccination under "Bestandteile" (components). "Möchte ich nicht" (I don't want it) and "Nicht nötig" (not needed) on this page apply to all components.
 
@@ -118,13 +122,13 @@ ImpfPass works with age, the vaccinations entered and your details. Some things 
 
 If you only know the month or year of one of your child's vaccinations, ImpfPass assumes when in doubt that the interval to the previous one was right. The next date is then approximate as well. For adults and for TBE this is not always so: several entries of the same vaccination with the same year usually count as one dose only. So enter at least the month if you know it.
 
-The paediatric practice decides about your child's vaccination plan, your doctor about yours. If ImpfPass shows something other than what the practice tells you, the practice is right. If you set the app up for a baby and something is overdue, call soon: time is short for rotavirus and for RSV protection.
+The paediatric practice decides about your child's vaccination plan, your doctor about yours. If ImpfPass shows something other than what the practice tells you, the practice is right. If you set the app up for a baby and something is due or overdue, call soon: time is short for rotavirus and for RSV protection.
 
 ### Calendar reminders
 
 ImpfPass can remind you of vaccinations through your phone's calendar. Under settings, "Erinnerungen" (reminders), choose "Kalender" (calendar) at "Wohin sollen Erinnerungen gehen?" (where should reminders go?). "Aus" (off) means no reminders. As long as you have chosen nothing, the overview shows the line "An Impfungen erinnern lassen?" (get reminders for vaccinations?), which leads to the settings.
 
-Each reminder is an all-day event with an alert at 9 am. Its title starts with the name of the profile, for example "Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen" (Anna: flu vaccination, season 2027/28, make an appointment with the doctor). The notes say from when the vaccination is due, name the issue of the STIKO recommendations and hold a short checklist. The reminders of all profiles go into one file.
+Each reminder is an all-day event with an alert at 9 am. Its title starts with the name of the profile, for example "Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen" (Anna: flu vaccination, season 2027/28, make an appointment with the doctor). The notes say from when the vaccination is due and hold a short checklist. If the reminder is about a single vaccination, they also name the issue of the STIKO recommendations. The reminders of all profiles go into one file.
 
 The day of an event depends on the vaccination:
 

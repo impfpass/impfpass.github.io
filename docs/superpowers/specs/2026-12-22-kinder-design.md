@@ -941,7 +941,8 @@ Felder und Werte dazu.
 - Bei ungenauem Datum nimmt die App im Zweifel an, dass ein Abstand gepasst hat.
   Die Dosis ist ja dokumentiert, nur der Tag fehlt.
 - Mehrere Einträge einer Impfung mit derselben Jahreszahl zählen bei FSME und
-  bei Erwachsenen als eine Dosis.
+  bei Erwachsenen als eine Dosis. Nur bei Hepatitis A, Hepatitis B und HPV zählt
+  auch bei Erwachsenen jeder Eintrag.
 - Bei Erwachsenen entscheidet bei Pneumokokken nur die letzte Dosis über den
   Abstand. PPSV23 und danach PCV15 ergibt 1 Jahr statt 6.
 - RSV-Schutz und Rotaviren sind eilig. Wer die App erst nach Wochen einrichtet,

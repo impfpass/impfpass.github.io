@@ -44,7 +44,11 @@ Jede Gruppe hat eine Farbe und ein eigenes Zeichen:
 - „Geschützt“, grün mit Häkchen: Im Moment ist nichts zu tun.
 - „Später“, grau mit gestricheltem Kreis: Die Impfung oder die nächste Dosis kommt erst später.
 
-Bei Kindern wird eine Impfung orange, sobald der empfohlene Zeitraum beginnt, und rot, wenn er vorbei ist. Bei Erwachsenen steht eine Impfung, die noch nie eingetragen wurde, unter „Jetzt fällig“. Rot wird dort eine Auffrischung, deren Termin vorbei ist, und eine weitere Dosis, wenn seit der vorigen mehr Zeit vergangen ist als empfohlen. Jährliche Impfungen wie die gegen Grippe werden am Saison-Tag gelb und bleiben es, bis du die Impfung einträgst oder die Saison vorbei ist.
+Bei Kindern wird eine Impfung orange, sobald der empfohlene Zeitraum beginnt, und rot, wenn er vorbei ist.
+
+Bei Erwachsenen wird eine Impfung, die noch nie eingetragen wurde, nicht rot. Ist sie für dein Alter empfohlen, steht sie unter „Jetzt fällig“. Nur die gegen Keuchhusten wartet meist auf den nächsten Termin gegen Tetanus. Rot wird bei Erwachsenen eine Auffrischung, deren Termin vorbei ist, und eine weitere Dosis, wenn seit der vorigen mehr Zeit vergangen ist als empfohlen.
+
+Jährliche Impfungen wie die gegen Grippe werden weder orange noch rot. Sie werden am Saison-Tag gelb und bleiben es, bis du die Impfung einträgst oder die Saison vorbei ist.
 
 Wie früh eine Impfung gelb wird, stellst du in den Einstellungen unter „Vorlauf“ ein. Bei allem, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen, weil die Termine bei Babys dicht aufeinander folgen.
 
@@ -86,7 +90,7 @@ Ein farbiger Punkt neben dem Namen oben auf der Seite heißt, dass bei einem and
 
 Für ein Kind legst du mit „Profil hinzufügen“ ein eigenes Profil an, oder du richtest ImpfPass beim ersten Start gleich für das Kind ein. Die App zeigt dann die Empfehlungen der STIKO für Kinder und Jugendliche, von der Geburt bis zum 18. Geburtstag. Die Texte sprechen die Eltern an. Führen Jugendliche ihr Profil selbst, lesen sie dort trotzdem „dein Kind“.
 
-Welche Angaben ImpfPass abfragt, hängt vom Alter ab. Im 1. Lebensjahr fragt die App, ob dein Kind vor der vollendeten 37. Schwangerschaftswoche geboren ist, denn Frühgeborene bekommen eine zusätzliche Dosis. Nach chronischen Erkrankungen und Kontakt zu Tieren fragt sie in jedem Alter, nach FSME-Risikogebieten ab dem 1. Geburtstag und nach der Arbeit, etwa in der Pflege oder einer Kita, ab 15 Jahren. Hast du die FSME-Frage noch nicht beantwortet, steht sie ab dem 1. Geburtstag auch auf der Übersicht.
+Welche Angaben ImpfPass abfragt, hängt vom Alter ab. Im 1. Lebensjahr fragt die App, ob dein Kind vor der vollendeten 37. Schwangerschaftswoche geboren ist, denn Frühgeborene bekommen eine zusätzliche Dosis. Nach chronischen Erkrankungen und Kontakt zu Tieren fragt sie in jedem Alter, nach FSME-Risikogebieten ab dem 1. Geburtstag und nach der Arbeit, etwa in der Pflege oder einer Kita, ab 15 Jahren. Hast du die FSME-Frage noch nicht beantwortet oder „Weiß ich nicht“ gewählt, steht sie ab dem 1. Geburtstag auch auf der Übersicht.
 
 Gegen Tetanus, Diphtherie, Keuchhusten, Polio, Hib und Hepatitis B werden Babys meist mit einer einzigen Spritze geimpft. Solange dein Kind bei allen gleich weit ist, stehen sie bis zum 5. Geburtstag zusammen als „Sechsfach-Impfung“ in der Übersicht. Fällt eine davon heraus, zum Beispiel weil dein Kind gegen Hepatitis B schon vollständig geimpft ist, heißt die Zeile „Kombinationsimpfung“. Fehlen noch mehr, stehen alle einzeln da. Tippst du die Zeile an, siehst du unter „Bestandteile“ jede Impfung für sich. „Möchte ich nicht“ und „Nicht nötig“ gelten auf dieser Seite für alle Bestandteile.
 
@@ -116,13 +120,13 @@ ImpfPass rechnet mit dem Alter, den eingetragenen Impfungen und deinen Angaben. 
 
 Kennst du von einer Impfung deines Kindes nur den Monat oder das Jahr, nimmt ImpfPass im Zweifel an, dass der Abstand zur vorigen gepasst hat. Der nächste Termin ist dann ebenfalls ungefähr. Bei Erwachsenen und bei FSME gilt das nicht immer: Mehrere Einträge derselben Impfung mit demselben Jahr zählen dort meist nur als eine Dosis. Trag deshalb wenigstens den Monat ein, wenn du ihn kennst.
 
-Über den Impfplan deines Kindes entscheidet die Kinderarztpraxis, über deinen deine Ärztin oder dein Arzt. Zeigt ImpfPass etwas anderes an, als die Praxis dir sagt, gilt die Praxis. Richtest du die App für ein Baby ein und ist etwas überfällig, ruf bald an: Bei Rotaviren und beim RSV-Schutz ist die Zeit knapp.
+Über den Impfplan deines Kindes entscheidet die Kinderarztpraxis, über deinen deine Ärztin oder dein Arzt. Zeigt ImpfPass etwas anderes an, als die Praxis dir sagt, gilt die Praxis. Richtest du die App für ein Baby ein und ist etwas fällig oder überfällig, ruf bald an: Bei Rotaviren und beim RSV-Schutz ist die Zeit knapp.
 
 ### Erinnerungen im Kalender
 
 ImpfPass kann dich über den Kalender deines Handys an Impfungen erinnern. Dazu wählst du unter Einstellungen, Erinnerungen, bei „Wohin sollen Erinnerungen gehen?“ die Möglichkeit „Kalender“. Mit „Aus“ gibt es keine Erinnerungen. Solange du nichts gewählt hast, steht auf der Übersicht die Zeile „An Impfungen erinnern lassen?“, die zu den Einstellungen führt.
 
-Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel beginnt mit dem Namen des Profils, etwa „Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen“. In den Notizen stehen, ab wann die Impfung fällig ist, die Ausgabe der STIKO-Empfehlungen und eine kurze Checkliste. Die Erinnerungen aller Profile kommen in eine Datei.
+Jede Erinnerung ist ein ganztägiger Termin mit einem Hinweis um 9 Uhr. Sein Titel beginnt mit dem Namen des Profils, etwa „Anna: Impfung gegen Grippe, Saison 2027/28, Termin beim Arzt ausmachen“. In den Notizen stehen, ab wann die Impfung fällig ist, und eine kurze Checkliste. Geht es um eine einzelne Impfung, nennen sie auch die Ausgabe der STIKO-Empfehlungen. Die Erinnerungen aller Profile kommen in eine Datei.
 
 Auf welchem Tag ein Termin liegt, hängt von der Impfung ab:
 
