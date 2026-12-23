@@ -9,7 +9,12 @@ import {
 } from "./child/doses";
 import { FOUR_WEEKS } from "./child/series";
 import { laterOf } from "./child/status";
-import { addInterval, nextDoseStatus } from "./helpers";
+import {
+  addInterval,
+  impreciseNote,
+  nextDoseStatus,
+  precisionOf,
+} from "./helpers";
 import type { RuleContext, RuleResult } from "./types";
 
 const LONG_GAP_MONTHS = 4;
@@ -40,7 +45,7 @@ export function rapidFourthDose(
   ctx: RuleContext,
 ): Pick<
   RuleResult,
-  "status" | "dueDate" | "latestDate" | "dose" | "timing"
+  "status" | "dueDate" | "latestDate" | "dose" | "timing" | "notes"
 > | null {
   if (doses.length !== 3) return null;
   const [first, second, third] = doses;
@@ -54,5 +59,6 @@ export function rapidFourthDose(
     latestDate: null,
     dose: { number: 4, of: 4 },
     timing: "follow_up",
+    ...impreciseNote(precisionOf(first)),
   };
 }

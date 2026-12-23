@@ -1,4 +1,5 @@
 import type {
+  DatePrecision,
   Decision,
   ISODate,
   Person,
@@ -391,6 +392,65 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     expect(next("2045-01-13")).toEqual(expected("protected"));
     // Bei Erwachsenen kommt Keuchhusten mit der nächsten Td-Impfung.
     expect(next("2045-01-14")).toEqual(expected("future"));
+  });
+
+  describe("offene Serie bei Erwachsenen: Hängt der Termin an einer ungenauen Dosis, sagt das ein Hinweis (Epid Bull 4/2026, S. 11, S. 13, S. 68)", () => {
+    const who = person("1975-05-05", {
+      fsme: "yes",
+      job: { patients: true },
+    });
+    const notesOf = (id: RecommendationId, ...vaccinations: Vaccination[]) => {
+      const rec = find(at(who, "2026-12-23", vaccinations), id);
+      expect(rec?.dueDate).toEqual(expect.any(String));
+      return rec?.notes;
+    };
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+      ["tbe", "encepur"],
+      ["mmr", "priorix"],
+      ["varicella", "varivax"],
+      ["zoster", "shingrix"],
+    ])("%s", (id, productId) => {
+      for (const precision of ["year", "month"] as const)
+        expect(notesOf(id, shot("2026-01-01", productId, precision))).toEqual([
+          { kind: "imprecise" },
+        ]);
+      expect(notesOf(id, shot("2026-01-01", productId))).toBeUndefined();
+    });
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+      ["tbe", "encepur"],
+    ])("%s: Eine frühere ungenaue Dosis ändert nichts", (id, productId) => {
+      expect(
+        notesOf(
+          id,
+          shot("2026-01-01", productId, "month"),
+          shot("2026-03-01", productId),
+        ),
+      ).toBeUndefined();
+    });
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+    ])(
+      "%s nach dem Schnellschema: Der Termin hängt an der 1. Dosis (Epid Bull 27/2026, S. 62, S. 66)",
+      (id, productId) => {
+        const rapid = (first: DatePrecision, third: DatePrecision) =>
+          notesOf(
+            id,
+            shot("2026-02-01", productId, first),
+            shot("2026-03-10", productId),
+            shot("2026-04-01", productId, third),
+          );
+        expect(rapid("month", "day")).toEqual([{ kind: "imprecise" }]);
+        expect(rapid("day", "month")).toBeUndefined();
+      },
+    );
   });
 
   it("Polio: Nach drei Dosen dicht hintereinander fehlt trotz einer späten vierten die Auffrischung, am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68)", () => {

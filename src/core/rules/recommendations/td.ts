@@ -51,7 +51,6 @@ export const tdRule: Rule = {
           given: doses.length,
           total: SERIES_TOTAL,
         },
-        ...(last && impreciseNote(precisionOf(last))),
       };
     }
     const precision = precisionOf(last);

@@ -117,9 +117,13 @@ export function nextInSeries(
   steps: { min: Interval; max?: Interval }[],
   today: ISODate,
   leadMonths: number,
-): Pick<RuleResult, "status" | "dueDate" | "latestDate" | "dose" | "timing"> {
+): Pick<
+  RuleResult,
+  "status" | "dueDate" | "latestDate" | "dose" | "timing" | "notes"
+> {
   const total = steps.length + 1;
-  if (doses.length === 0) {
+  const last = doses.at(-1);
+  if (!last) {
     return {
       status: "due",
       dueDate: null,
@@ -129,15 +133,15 @@ export function nextInSeries(
     };
   }
   const step = steps[doses.length - 1];
-  const last = doses[doses.length - 1].date;
-  const earliest = addInterval(last, step.min);
-  const latest = step.max ? addInterval(last, step.max) : null;
+  const earliest = addInterval(last.date, step.min);
+  const latest = step.max ? addInterval(last.date, step.max) : null;
   return {
     status: nextDoseStatus(earliest, latest, today, leadMonths),
     dueDate: earliest,
     latestDate: latest,
     dose: { number: doses.length + 1, of: total },
     timing: "follow_up",
+    ...impreciseNote(precisionOf(last)),
   };
 }
 

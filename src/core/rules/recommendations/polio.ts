@@ -56,7 +56,6 @@ export const polioRule: Rule = {
           given: doses.length,
           total: PRIMARY_DOSES,
         },
-        ...(last && impreciseNote(precisionOf(last))),
       };
     }
     // Mehr als drei Dosen können auch nur die Grundimmunisierung sein: Früher
