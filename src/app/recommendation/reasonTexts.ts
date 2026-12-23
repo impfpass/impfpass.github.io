@@ -87,9 +87,10 @@ export function reasonTexts(
   }
 }
 
-/** Auch bei einer Karte zum Besprechen kann die Serie vollständig sein. */
+/** Auch ausgeblendet oder zum Besprechen kann die Serie vollständig sein. */
 const isComplete = ({ status, reason }: Recommendation) =>
   status === "protected" ||
+  reason.kind === "complete" ||
   (reason.kind === "discuss" &&
     reason.topic !== "unclear" &&
     reason.complete === true);

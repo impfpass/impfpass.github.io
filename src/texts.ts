@@ -1132,6 +1132,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
             given === 0 && total === 1
               ? "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis."
               : `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
+          started: (given: number, total: number) =>
+            `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)}. Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.`,
           boosterAge: (from: number, to: number) =>
             `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
           boosterRange: (lastDate: string, exact = true) =>

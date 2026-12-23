@@ -1346,6 +1346,42 @@ describe("Kind, geboren am 14.01.2027", () => {
     });
 
     it.each(["declined", "not_needed"] as const)(
+      "ausgeblendet (%s) und vollständig: nichts zur Frühgeburt",
+      async (kind) => {
+        const { data } = await openChild("pneumococcal", "2027-12-20", {
+          shots: [
+            ["2027-03-14", "prevenar-20"],
+            ["2027-04-14", "prevenar-20"],
+            ["2027-05-14", "prevenar-20"],
+            ["2027-12-14", "prevenar-20"],
+          ],
+          decisions: [{ recommendationId: "pneumococcal", kind }],
+        });
+        const rec = data().recommendations.find((r) => r.id === "pneumococcal");
+        expect(rec).toMatchObject({
+          status: kind,
+          reason: { kind: "complete" },
+        });
+        expect(why()).toEqual([COMPLETE]);
+      },
+    );
+
+    it.each([
+      ["twinrix", 3],
+      ["havrix", 2],
+    ] as const)(
+      "Hepatitis A mit einer Dosis %s: „Eingetragen ist 1 von %i“",
+      async (product, total) => {
+        await openChild("hepatitis_a", "2030-02-01", {
+          shots: [["2030-01-10", product]],
+        });
+        expect(why()[0]).toBe(
+          `Eingetragen ist 1 von ${total} Impfungen. Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.`,
+        );
+      },
+    );
+
+    it.each(["declined", "not_needed"] as const)(
       "ausgeblendet (%s) steht nichts über den nächsten Termin",
       async (kind) => {
         const child: Child = { shots: [["2027-03-01", HEXA, "month"]] };

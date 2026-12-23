@@ -126,6 +126,17 @@ it("Nachholen: zählt die Impfungen der Grundimmunisierung; reicht eine und fehl
   );
 });
 
+it("angefangene Serie: „ist“ bei einer Impfung; der Text für Erwachsene bleibt", () => {
+  const rest =
+    "Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.";
+  expect(R.started(1, 3)).toBe(`Eingetragen ist 1 von 3 Impfungen. ${rest}`);
+  expect(R.started(1, 2)).toBe(`Eingetragen ist 1 von 2 Impfungen. ${rest}`);
+  expect(R.started(2, 3)).toBe(`Eingetragen sind 2 von 3 Impfungen. ${rest}`);
+  expect(T.rec.detail.reason.started(1, 3)).toBe(
+    `Eingetragen sind 1 von 3 Impfungen. ${rest}`,
+  );
+});
+
 it("letzte Impfung: „am“ steht nur vor einem Tag", () => {
   expect(R.booster("01.02.2036", 10)).toBe(
     "Letzte Impfung am 01.02.2036. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.",
