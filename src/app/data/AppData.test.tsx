@@ -7,6 +7,7 @@ import {
   parseBackup,
   serializeBackup,
 } from "@/core/formats/backup";
+import { gtdFeature } from "@/app/gtd/feature";
 import { applyHandoverAll, pendingChangesAll } from "@/core/gtd/handover";
 import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
 import {
@@ -1694,5 +1695,102 @@ describe("Ziel der Erinnerungen und Kalender", () => {
       );
       expect(data().reminderTarget).toBe("off");
     });
+  });
+});
+
+describe("Dringlichkeit aller Profile", () => {
+  const CHILD_BORN = "2020-03-15";
+  const anna = testPerson({
+    id: "p2",
+    name: "Anna",
+    birthDate: CHILD_BORN,
+    createdAt: "2026-11-28T10:00:00.000Z",
+  });
+  const overdueRule = testRule("hib", () => ({ ...DUE, status: "overdue" }));
+  const rulebook: Rulebook = { ...V1, childRules: [overdueRule] };
+  const options = { rulebook, today: TODAY };
+  const OFF: Settings = { ...GTD_SETTINGS, reminderTarget: "off" };
+  const ORANGE = { light: "orange", count: 1 };
+  const RED = { light: "red", count: 1 };
+  const NONE = { light: null, count: 0 };
+
+  it("wertet auch bei Erinnerungen „Aus“ alle Profile aus, ohne Erinnerungen zu erzeugen", async () => {
+    await seed({ persons: [testPerson(), anna], settings: OFF });
+    const { data } = await renderWithData(null, "/", options);
+    expect(data().urgencies).toEqual({ p1: ORANGE, p2: RED });
+    expect(data().calendar.events).toEqual([]);
+    expect(data().calendar.changes).toEqual({
+      add: [],
+      remove: [],
+      expired: [],
+    });
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+  });
+
+  it("Erwachsene und Kinder nebeneinander: jedes Profil nach seiner Liste, ohne Impfungen oder mit", async () => {
+    await seed({
+      persons: [testPerson(), anna],
+      vaccinations: [testVaccination()],
+    });
+    const { data } = await renderWithData(null, "/", options);
+    expect(data().urgencies).toEqual({ p1: NONE, p2: RED });
+
+    await act(() => data().actions.selectPerson("p2"));
+    expect(data().urgencies).toEqual({ p1: NONE, p2: RED });
+  });
+
+  it("mit 18 gilt die Liste für Erwachsene", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2038, 2, 14, 12, 0));
+      await seed({ persons: [testPerson(), anna] });
+      const { data } = await renderWithData(null, "/", { rulebook });
+      expect(data().urgencies.p2).toEqual(RED);
+
+      vi.setSystemTime(new Date(2038, 2, 15, 12, 0));
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(data().urgencies.p2).toEqual(ORANGE);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("neue Einträge eines anderen Profils ändern dessen Dringlichkeit", async () => {
+    const ben = testPerson({ ...anna, name: "Ben", birthDate: "1970-02-01" });
+    await seed({ persons: [testPerson(), ben], settings: OFF });
+    const { data } = await renderWithData(null, "/", options);
+    expect(data().urgencies.p2).toEqual(ORANGE);
+
+    await act(() =>
+      data().actions.importProfiles({
+        persons: [ben],
+        vaccinations: [testVaccination({ id: "b1", personId: "p2" })],
+        deleteVaccinationIds: [],
+        decisions: [],
+      }),
+    );
+    expect(data().person?.id).toBe("p1");
+    expect(data().urgencies).toEqual({ p1: ORANGE, p2: NONE });
+  });
+
+  it("gibt den Erinnerungen nur bei Profilen unter 18 Geburtsdatum und Tag mit", async () => {
+    const spy = vi.spyOn(gtdFeature, "remindersFor");
+    try {
+      await seed({ persons: [testPerson(), anna], settings: GTD_SETTINGS });
+      await renderWithData(null, "/", options);
+      const inputs = new Map(
+        spy.mock.calls.map(([input]) => [input.personId, input]),
+      );
+      expect(inputs.get("p1")).not.toHaveProperty("child");
+      expect(inputs.get("p2")?.child).toEqual({
+        birthDate: CHILD_BORN,
+        today: TODAY,
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

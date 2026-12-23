@@ -56,6 +56,7 @@ import {
   type Repository,
 } from "@/core/storage/repository";
 import { T } from "@/texts";
+import { urgencyOf, type Urgency } from "../overview/urgency";
 import { ReloadFailedError } from "./reloadFailed";
 
 export interface AppData {
@@ -68,6 +69,8 @@ export interface AppData {
   persons: Person[];
   /** Zahl der Impfungen je Profil, nach `personId`; ohne Impfungen fehlt es. */
   vaccinationCounts: ReadonlyMap<string, number>;
+  /** Dringlichkeit je Profil, nach `personId`; jedes Profil hat einen Eintrag. */
+  urgencies: Record<string, Urgency>;
   /** Das angezeigte Profil; die folgenden Angaben beziehen sich auf es. */
   person: Person | null;
   vaccinations: Vaccination[];
@@ -443,32 +446,32 @@ export function AppDataProvider(props: {
   const { gtdStates, calendarStates } = state;
   const target = targetOf(settings, gtdFeature.available);
 
-  // Die Empfehlungen aller Profile, einmal ausgewertet für beide Ziele. Bei
-  // „Aus“ braucht niemand die der übrigen Profile.
+  // Die Empfehlungen aller Profile, einmal ausgewertet für die Dringlichkeit
+  // und beide Ziele, deshalb auch bei „Aus“. In der Reihenfolge von `persons`.
   const evaluated = useMemo(
     () =>
-      target === "off"
-        ? []
-        : persons.map((p) => ({
-            personId: p.id,
-            personName: p.name,
-            recommendations:
-              p.id === person?.id
-                ? recommendations
-                : evaluate(
-                    p,
-                    allVaccinations.filter((v) => v.personId === p.id),
-                    allDecisions.filter((d) => d.personId === p.id),
-                    today,
-                    rulebook,
-                    { leadMonths, seasonDay },
-                  ),
-            leadMonths,
-            seasonDay,
-            rulebook,
-          })),
+      persons.map((p) => ({
+        personId: p.id,
+        personName: p.name,
+        recommendations:
+          p.id === person?.id
+            ? recommendations
+            : evaluate(
+                p,
+                allVaccinations.filter((v) => v.personId === p.id),
+                allDecisions.filter((d) => d.personId === p.id),
+                today,
+                rulebook,
+                { leadMonths, seasonDay },
+              ),
+        leadMonths,
+        seasonDay,
+        rulebook,
+        ...(isChild(p.birthDate, today) && {
+          child: { birthDate: p.birthDate, today },
+        }),
+      })),
     [
-      target,
       persons,
       person,
       recommendations,
@@ -479,6 +482,16 @@ export function AppDataProvider(props: {
       seasonDay,
       rulebook,
     ],
+  );
+  const urgencies = useMemo(
+    () =>
+      Object.fromEntries(
+        persons.map((p, i) => [
+          p.id,
+          urgencyOf(evaluated[i].recommendations, p.birthDate, today),
+        ]),
+      ),
+    [persons, evaluated, today],
   );
   const gtd = useMemo(() => {
     if (target !== "gtd")
@@ -889,6 +902,7 @@ export function AppDataProvider(props: {
       status,
       persons,
       vaccinationCounts,
+      urgencies,
       person,
       vaccinations,
       decisions,
@@ -928,6 +942,7 @@ export function AppDataProvider(props: {
       status,
       persons,
       vaccinationCounts,
+      urgencies,
       person,
       vaccinations,
       decisions,

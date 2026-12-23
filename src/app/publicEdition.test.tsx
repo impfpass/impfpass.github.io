@@ -280,13 +280,13 @@ describe("Erinnerungen in der öffentlichen Fassung", () => {
     expect(evaluated()).toContain("p2");
   });
 
-  it("bei Ziel Aus wertet die App nur das angezeigte Profil aus", async () => {
+  it("bei Ziel Aus wertet die App alle Profile aus, für die Dringlichkeit", async () => {
     await seed({
       persons,
       settings: { ...DEFAULT_SETTINGS, reminderTarget: "off" },
     });
     await show("#/", "Übersicht");
     expect(evaluated()).toContain("p1");
-    expect(evaluated()).not.toContain("p2");
+    expect(evaluated()).toContain("p2");
   });
 });

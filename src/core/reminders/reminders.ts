@@ -64,6 +64,8 @@ export interface RemindersInput {
   leadMonths: number;
   seasonDay: string;
   rulebook: Rulebook;
+  /** Nur bei Profilen unter 18. */
+  child?: { birthDate: ISODate; today: ISODate };
 }
 
 /** Status, die eine Erinnerung ergeben, sofern es einen nächsten Termin gibt. */
