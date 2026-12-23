@@ -46,25 +46,38 @@ export function AnswerCard({
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   // Wo die Knöpfe zur Antwort beim Tippen auf dem Bildschirm standen.
   const tappedAt = useRef<number | null>(null);
+  const [saves, setSaves] = useState(0);
 
-  // Mit der Antwort kommt oder geht auch etwas über und unter der Karte, etwa
-  // der Hinweis auf Erinnerungen. Die Karte bleibt trotzdem unter dem Finger,
-  // sonst träfe ein zweites Tippen eine andere. Der angetippte Knopf ist jetzt
-  // weg, der Fokus fiele auf body.
+  // Der angetippte Knopf ist weg, der Fokus fiele auf body.
   useLayoutEffect(() => {
     const element = cardRef.current;
-    if (!element || !choicesRef.current || tappedAt.current === null) return;
-    holdPlace(element, choicesRef.current, tappedAt.current);
-    tappedAt.current = null;
+    if (tappedAt.current === null) return;
     // Die ganze Karte: Die Knöpfe zur Antwort sind nur unsichtbar, nicht weg,
     // und Safari gibt beim Tippen auf einen Knopf der Karte den Fokus.
     moveFocus(confirmationRef.current ?? element, element);
   }, [answered?.text]);
 
+  // Mit der Antwort kommt oder geht auch etwas über und unter der Karte, etwa
+  // der Hinweis auf Erinnerungen. Die Karte bleibt trotzdem unter dem Finger,
+  // sonst träfe ein zweites Tippen eine andere. `saves`: Fragt die Karte gleich
+  // zur nächsten Dosis weiter, gibt es keine Bestätigung.
+  useLayoutEffect(() => {
+    if (!cardRef.current || !choicesRef.current || tappedAt.current === null)
+      return;
+    holdPlace(cardRef.current, choicesRef.current, tappedAt.current);
+    tappedAt.current = null;
+  }, [answered?.text, saves]);
+
   const run = (save: () => Promise<void>) => {
     tappedAt.current = choicesRef.current?.getBoundingClientRect().top ?? null;
     setFailed(false);
-    save().catch(() => setFailed(true));
+    save().then(
+      () => setSaves((n) => n + 1),
+      () => {
+        tappedAt.current = null;
+        setFailed(true);
+      },
+    );
   };
   // Beantwortet halten Frage und Knöpfe unsichtbar ihren Platz: So rückt nichts
   // nach, auch wenn sich die Breite ändert, und unter dem Finger ist es leer.

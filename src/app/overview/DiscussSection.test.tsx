@@ -377,6 +377,37 @@ describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
     expect(buttons(TD)).toEqual([COMPLETE, ANOTHER]);
   });
 
+  it("erscheint dabei etwas über der Karte, rollt die Seite mit; der Fokus bleibt auf dem Knopf", async () => {
+    let above = 350;
+    let y = 0;
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+        .mockImplementation(() => new DOMRect(0, above - y, 300, 50)),
+      vi.spyOn(window, "scrollY", "get").mockImplementation(() => y),
+      vi.spyOn(window, "scrollTo").mockImplementation(((
+        _x: number,
+        to: number,
+      ) => {
+        y = to;
+      }) as typeof window.scrollTo),
+    ];
+    const { data } = await showSplitTd({}, "2032-02-01");
+    const button = within(card(TD)).getByRole("button", { name: COMPLETE });
+    act(() => {
+      button.focus();
+      button.click();
+      above += 150;
+    });
+    await waitFor(() =>
+      expect(data().vaccinations.some((v) => v.practice?.td)).toBe(true),
+    );
+    expect(buttons(TD)).toEqual([COMPLETE, ANOTHER]);
+    await waitFor(() => expect(y).toBe(150));
+    expect(document.activeElement).toBe(button);
+    for (const spy of spies) spy.mockRestore();
+  });
+
   it("in einer zusammengefassten Karte: Die Bestätigung nennt nur die geklärten Bestandteile", async () => {
     await showSplitTd({}, "2027-10-20");
     await tap(SIX, COMPLETE);
