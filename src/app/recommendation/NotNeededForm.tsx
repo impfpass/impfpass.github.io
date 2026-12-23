@@ -10,7 +10,10 @@ export function NotNeededForm({
   onSave,
   onCancel,
 }: {
-  /** Beim RSV-Schutz zählt die Impfung der Mutter, nicht eine Erkrankung. */
+  /**
+   * Beim RSV-Schutz zählt die Impfung der Mutter, nicht eine Erkrankung. Er wird
+   * nur einmal gegeben, ein Bluttest belegt nichts.
+   */
   rsvAntibody?: boolean;
   onSave: (reason: string) => void;
   onCancel: () => void;
@@ -18,8 +21,7 @@ export function NotNeededForm({
   const D = usePersonTexts().rec.detail;
   const NN = D.notNeededReasons;
   const choices = [
-    rsvAntibody ? NN.motherVaccinated : NN.illness,
-    NN.serology,
+    ...(rsvAntibody ? [NN.motherVaccinated] : [NN.illness, NN.serology]),
     NN.otherCard,
     NN.other,
   ];
@@ -41,7 +43,9 @@ export function NotNeededForm({
   return (
     <fieldset className="flex flex-col gap-1 rounded-lg border p-3">
       <legend className="px-1 font-medium">{NN.legend}</legend>
-      <p className="text-muted-foreground">{D.notNeededHint}</p>
+      <p className="text-muted-foreground">
+        {rsvAntibody ? D.notNeededHintRsvAntibody : D.notNeededHint}
+      </p>
       {choices.map((c) => (
         <label key={c} className="flex min-h-11 items-center gap-3">
           <input

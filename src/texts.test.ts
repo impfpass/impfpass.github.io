@@ -214,3 +214,9 @@ it("MMR und Windpocken zu dicht: nennt die jeweils andere Impfung", () => {
   );
   expect(N.tooClose("measles")).toMatch(/und der gegen Masern lagen/);
 });
+
+it("ein Datum vor der Geburt heißt beim Eintragen und beim Übernehmen gleich", () => {
+  const text = "Das Datum liegt vor dem Geburtsdatum.";
+  expect(T.entry.errors.dateBeforeBirth).toBe(text);
+  expect(T.transfer.preview.dateBeforeBirth).toBe(text);
+});

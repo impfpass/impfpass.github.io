@@ -43,7 +43,8 @@ export function reasonTexts(
     case "indication":
       return [R[r.indication]];
     case "complete":
-      return [R.complete];
+      // Der RSV-Schutz ist eine einzelne Gabe, keine Impfserie.
+      return [rec.id === "rsv_antibody" ? R.rsvAntibodyGiven : R.complete];
     case "long_protection":
       return [R.longProtection];
     case "discuss": {
@@ -105,6 +106,8 @@ export function shownNotes(rec: Recommendation): Note[] {
         return !hidden && status !== "expired" && !isComplete(rec);
       case "maybe_preterm":
         return !isComplete(rec);
+      case "influenza_two_doses":
+        return !hidden;
       case "imprecise":
         // Der Satz spricht vom nächsten Termin.
         return dueDate !== null && !hidden;
@@ -154,5 +157,7 @@ export function noteText(note: Note, P: PersonTexts): string {
       return N.rsvInfection;
     case "spleen":
       return N.spleen;
+    case "influenza_two_doses":
+      return N.influenzaTwoDoses;
   }
 }

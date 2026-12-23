@@ -72,8 +72,10 @@ const REMINDER_ITEMS = {
   seasonYearly: (label: string) => `Jährliche Impfung für die Saison ${label}`,
   seasonEarliest: (date: string) => `, frühestens ab ${date}`,
   // Kinder: alles, was bei einem Arzttermin zusammen fällig ist
-  appointmentTitle: (person: string, doctor: boolean) =>
-    `${person}: Impftermin beim ${doctor ? "Arzt" : "Kinderarzt"} ausmachen`,
+  // Mit dem Termin im Titel, sonst wären zwei Einträge eines Tages nicht zu
+  // unterscheiden.
+  appointmentTitle: (person: string, doctor: boolean, date: string) =>
+    `${person}: Impftermin beim ${doctor ? "Arzt" : "Kinderarzt"} ausmachen (ab ${date})`,
   appointmentDue: (date: string) => `Fällig ab ${date} laut STIKO:`,
   appointmentLine: (name: string, dose: number | null, latest: string | null) =>
     `- ${name}${dose === null ? "" : `, ${dose}. Dosis`}${latest === null ? "" : ` (spätestens ${latest})`}`,
@@ -507,7 +509,7 @@ export const T = {
     errors: {
       dateMissing: "Bitte ein Datum angeben.",
       dateFuture: "Das Datum liegt in der Zukunft.",
-      dateBeforeBirth: "Das Datum liegt vor deinem Geburtstag.",
+      dateBeforeBirth: "Das Datum liegt vor dem Geburtsdatum.",
       productMissing:
         "Bitte einen Impfstoff wählen oder mindestens eine Krankheit angeben.",
     },
@@ -955,7 +957,7 @@ So füllst du die Felder:
         `Ersetzt den vorhandenen Eintrag: ${label}, ${date}.`,
       addedAgain: (label: string, date: string) =>
         `Kommt neu dazu, weil ein anderer Eintrag ${label}, ${date} schon ersetzt.`,
-      dateBeforeBirth: "Das Datum liegt vor deinem Geburtsdatum.",
+      dateBeforeBirth: "Das Datum liegt vor dem Geburtsdatum.",
       dateFuture: "Das Datum liegt in der Zukunft.",
       import: (k: number) => `${vaccinationCount(k)} übernehmen`,
     },
@@ -1124,6 +1126,9 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           `Antwort der ${practice} ${toDoses(doses)}`,
         declinedText:
           "Du möchtest diese Impfung für dein Kind nicht. Sie ist ausgeblendet.",
+        /** Nur beim RSV-Schutz, statt `notNeededHint`. */
+        notNeededHintRsvAntibody:
+          "Der RSV-Schutz erscheint dann nicht mehr unter den Empfehlungen. Mit „Wieder anzeigen“ holst du ihn zurück.",
         /** Seite der Sechsfach-Impfung: Überschrift, und der Satz, wenn die Karte zerfallen ist. */
         parts: "Bestandteile",
         partsSeparate: "Diese Impfungen stehen in der Übersicht jetzt einzeln.",
@@ -1155,6 +1160,9 @@ function childTexts(audience: Exclude<Audience, "adult">) {
             `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
           boosterRange: (lastDate: string, exact = true) =>
             `${lastVaccination(lastDate, exact)} Die STIKO empfiehlt die nächste Auffrischung 5 bis 10 Jahre danach.`,
+          /** Statt `complete`, wenn der RSV-Schutz eingetragen ist. */
+          rsvAntibodyGiven:
+            "Dein Kind hat den RSV-Schutz bekommen. Er wird nur einmal gegeben.",
           rotavirus:
             "Die 1. Dosis ist ab 6 Wochen möglich und soll bis zum Alter von 12 Wochen gegeben werden.",
           rsvAntibody:
@@ -1194,6 +1202,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           earlyDaycare: `Kommt dein Kind schon früher in eine Kita, kann die 1. Impfung ab 9 Monaten sinnvoll sein. Besprich das mit der ${practice}.`,
           motherVaccinated: `Wurde die Mutter in dieser Schwangerschaft gegen RSV geimpft, und zwar mindestens 2 Wochen vor der Geburt, brauchen gesunde Babys den Schutz meist nicht. Wähle dann „Nicht nötig“. Frag bei Vorerkrankungen oder nach einer Frühgeburt in der ${practice} nach.`,
           rsvInfection: `Hatte dein Kind schon eine nachgewiesene RSV-Infektion, entscheidet die ${practice}, ob es den Schutz noch braucht.`,
+          influenzaTwoDoses:
+            "Kinder bis 9 Jahre, die zum ersten Mal gegen Grippe geimpft werden, bekommen 2 Dosen im Abstand von 4 Wochen.",
           spleen: `Fehlt die Milz oder arbeitet sie nicht richtig, empfiehlt die STIKO eine Dosis auch später. Frag dann in der ${practice} nach.`,
         },
       },

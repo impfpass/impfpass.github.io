@@ -899,7 +899,7 @@ it("ein Datum vor dem Geburtsdatum des Profils ist markiert und abgewählt", asy
   await paste(user, textOf(early));
 
   expect(
-    await screen.findByText("Das Datum liegt vor deinem Geburtsdatum."),
+    await screen.findByText("Das Datum liegt vor dem Geburtsdatum."),
   ).toBeTruthy();
   expect(checkbox(/14\.03\.1967 Pocken/).checked).toBe(false);
   expect(checkbox(/1975 Pocken/).checked).toBe(true);

@@ -147,7 +147,7 @@ it("Daten vor dem Geburtsdatum oder in der Zukunft sind markiert und abgewählt"
   );
 
   expect(
-    screen.getByText("Das Datum liegt vor deinem Geburtsdatum."),
+    screen.getByText("Das Datum liegt vor dem Geburtsdatum."),
   ).toBeTruthy();
   expect(screen.getByText("Das Datum liegt in der Zukunft.")).toBeTruthy();
   expect(checkbox(/Pocken/).checked).toBe(false);

@@ -2,7 +2,10 @@ import { formatDate } from "@/core/dates";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 
-/** Statuszeile einer Empfehlung; Übersicht mit Monat, Detail mit Tag. */
+/**
+ * Statuszeile einer Empfehlung; Übersicht mit Monat, Detail mit Tag. Der letzte
+ * mögliche Tag steht immer mit Tag, danach ist es zu spät.
+ */
 export function statusText(
   r: Recommendation,
   precision: "month" | "day" = "month",
@@ -31,7 +34,7 @@ export function statusText(
       const until = r.recommendedUntilAge
         ? S.recommendedUntil(r.recommendedUntilAge)
         : r.latestDate
-          ? S.latest(date(r.latestDate))
+          ? S.latest(formatDate(r.latestDate, "day"))
           : "";
       return (inSeries ? S.doseDue(n) : S.dueNow) + until;
     }

@@ -99,7 +99,7 @@ it("Datum vor dem Geburtstag wird abgelehnt", async () => {
   await user.click(screen.getByRole("button", { name: "Speichern" }));
 
   expect(
-    await screen.findByText("Das Datum liegt vor deinem Geburtstag."),
+    await screen.findByText("Das Datum liegt vor dem Geburtsdatum."),
   ).toBeTruthy();
   expect(data().vaccinations).toHaveLength(0);
 });

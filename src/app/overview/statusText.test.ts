@@ -38,7 +38,7 @@ it.each<[string, Partial<Recommendation>, string]>([
   [
     "due ACWY bei Erwachsenen mit spätestens",
     { status: "due", latestDate: "2030-03-09" },
-    "jetzt fällig, spätestens 03/2030",
+    "jetzt fällig, spätestens 09.03.2030",
   ],
   [
     "due follow_up",
@@ -53,7 +53,7 @@ it.each<[string, Partial<Recommendation>, string]>([
       dose: { number: 2, of: 3 },
       latestDate: "2027-05-01",
     },
-    "2. Dosis fällig, spätestens 05/2027",
+    "2. Dosis fällig, spätestens 01.05.2027",
   ],
   [
     "overdue follow_up ohne vergangenes spätestens",
@@ -184,7 +184,7 @@ it.each<[string, Partial<Recommendation>, string]>([
   [
     "Dosis fällig mit spätestem Termin",
     { status: "due", dose: dose(1), latestDate: "2027-04-08" },
-    "1. Dosis fällig, spätestens 04/2027",
+    "1. Dosis fällig, spätestens 08.04.2027",
   ],
   [
     "Dosis fällig im langen Zeitraum",
@@ -204,7 +204,7 @@ it.each<[string, Partial<Recommendation>, string]>([
   [
     "ohne Dosis mit spätestem Termin (RSV-Schutz)",
     { id: "rsv_antibody", status: "due", latestDate: "2027-03-31" },
-    "jetzt fällig, spätestens 03/2027",
+    "jetzt fällig, spätestens 31.03.2027",
   ],
   ["nie überfällig", { status: "due", overdueFrom: null }, "jetzt fällig"],
   [

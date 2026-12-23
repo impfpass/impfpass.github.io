@@ -220,7 +220,7 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
     it("Titel und Beschreibung", () => {
       const [rsv, first] = run(childInput("2027-01-20"));
       expect(first).toMatchObject({
-        title: "Anna: Impftermin beim Kinderarzt ausmachen",
+        title: "Anna: Impftermin beim Kinderarzt ausmachen (ab 14.03.2027)",
         description:
           "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)\n- Sechsfach-Impfung, 1. Dosis" +
           end,
@@ -234,7 +234,7 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       });
       // Auch eine einzige Impfung ist eine gemeinsame Erinnerung.
       expect(rsv).toMatchObject({
-        title: "Anna: Impftermin beim Kinderarzt ausmachen",
+        title: "Anna: Impftermin beim Kinderarzt ausmachen (ab 14.01.2027)",
         description:
           "Fällig ab 14.01.2027 laut STIKO:\n- RSV-Schutz (Antikörper) (spätestens 31.03.2027)" +
           end,
@@ -291,10 +291,12 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
     it("ab 15 heißt es „beim Arzt“, die Kennung bleibt", () => {
       const before = joint(childInput("2042-01-13"));
       const after = joint(childInput("2042-01-14"));
-      const pediatric = "Anna: Impftermin beim Kinderarzt ausmachen";
-      const doctor = "Anna: Impftermin beim Arzt ausmachen";
-      expect(before.map((r) => r.title)).toEqual([pediatric, pediatric]);
-      expect(after.map((r) => r.title)).toEqual([doctor, doctor]);
+      const titles = (who: string) =>
+        ["14.03.2027", "14.12.2027"].map(
+          (day) => `Anna: Impftermin beim ${who} ausmachen (ab ${day})`,
+        );
+      expect(before.map((r) => r.title)).toEqual(titles("Kinderarzt"));
+      expect(after.map((r) => r.title)).toEqual(titles("Arzt"));
       expect(refsOf(before)).toEqual([
         refOf("appointment", "2027-03-14"),
         refOf("appointment", "2027-12-14"),
@@ -851,7 +853,12 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
           NOTE,
         ],
       ],
-      remove: [["2027-11-16", "Anna: Impftermin beim Kinderarzt ausmachen"]],
+      remove: [
+        [
+          "2027-11-16",
+          "Anna: Impftermin beim Kinderarzt ausmachen (ab 14.12.2027)",
+        ],
+      ],
       // Der Termin für die 2. Dosis
       expired: 1,
     });
@@ -960,4 +967,51 @@ it("ohne child ist die Ausgabe unverändert", () => {
   expect(
     remindersFor({ ...adult, child: undefined }, T.calendar.reminders),
   ).toEqual(reminders);
+});
+
+describe("Titel der gemeinsamen Erinnerung nennt den Termin", () => {
+  const BORN = "2026-10-14";
+  const TODAY = "2026-12-23";
+  const emil = (vaccinations: Vaccination[]): RemindersInput => ({
+    ...input(
+      evaluate(person(BORN), vaccinations, [], TODAY, RULEBOOK, {
+        leadMonths: 6,
+        seasonDay: "09-01",
+      }),
+    ),
+    personName: "Emil",
+    child: { birthDate: BORN, today: TODAY },
+  });
+  const title = (day: string) =>
+    `Emil: Impftermin beim Kinderarzt ausmachen (ab ${day})`;
+
+  describe.each(TARGETS)("Ziel %s", (_, run) => {
+    const events = (vaccinations: Vaccination[]) =>
+      calendarEvents(run(emil(vaccinations)), TODAY);
+
+    it("alle Termine eines Tages heißen verschieden", () => {
+      const all = events([]);
+      const tomorrow = all.filter((e) => e.date === "2026-12-24");
+      expect(tomorrow.map((e) => e.title)).toEqual(
+        expect.arrayContaining([title("14.10.2026"), title("14.12.2026")]),
+      );
+      expect(new Set(all.map((e) => `${e.date} ${e.title}`)).size).toBe(
+        all.length,
+      );
+    });
+
+    it("zum Löschen wird genau der erledigte Termin genannt", () => {
+      const { put } = applyCalendarChanges(
+        [],
+        { add: events([]), drop: [] },
+        "2026-12-23T10:00:00.000Z",
+      );
+      const { remove } = pendingCalendarChanges(
+        events([shot("2026-12-22", "beyfortus")]),
+        put,
+        TODAY,
+      );
+      expect(remove.map((e) => e.title)).toEqual([title("14.10.2026")]);
+    });
+  });
 });

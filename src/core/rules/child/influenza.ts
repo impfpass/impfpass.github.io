@@ -13,7 +13,7 @@ import type { Rule, RuleContext, RuleResult } from "../types";
 import { childDoses, countDoses, doseNotes, type Dose } from "./doses";
 import { childSeasonResult, seasonDate } from "./season";
 import { FOUR_WEEKS } from "./series";
-import { childStatus, earlierOf, laterOf, withNotes } from "./status";
+import { childStatus, earlierOf, laterOf } from "./status";
 
 /** Wer bei der ersten Impfung jünger ist, bekommt in dieser Saison zwei Dosen (S. 14). */
 const ONE_DOSE_FROM_AGE = 10;
@@ -45,7 +45,10 @@ function secondDose(
     timing: "follow_up",
     reason: { ...reason, label: seasonLabel(season) },
     seasonFrom: seasonStart(season + 1, seasonDay),
-    ...withNotes(doseNotes(doses, notCounted.length)),
+    notes: [
+      { kind: "influenza_two_doses" },
+      ...doseNotes(doses, notCounted.length),
+    ],
   };
 }
 

@@ -1481,10 +1481,14 @@ describe("Kind, geboren am 14.01.2027", () => {
         .map((radio) => (radio as HTMLInputElement).value),
     ).toEqual([
       "Mutter in der Schwangerschaft geimpft",
-      "Immunität per Bluttest belegt",
       "In einem anderen Impfpass belegt",
       "Anderer Grund",
     ]);
+    expect(
+      screen.getByText(
+        "Der RSV-Schutz erscheint dann nicht mehr unter den Empfehlungen. Mit „Wieder anzeigen“ holst du ihn zurück.",
+      ),
+    ).toBeTruthy();
     await user.click(
       screen.getByLabelText("Mutter in der Schwangerschaft geimpft"),
     );
@@ -1498,6 +1502,48 @@ describe("Kind, geboren am 14.01.2027", () => {
       recommendationId: "rsv_antibody",
       kind: "not_needed",
     });
+  });
+
+  it("Grippe: Solange die 2. Dosis offen ist, steht der Grund für zwei Dosen dabei", async () => {
+    const TWO =
+      "Kinder bis 9 Jahre, die zum ersten Mal gegen Grippe geimpft werden, bekommen 2 Dosen im Abstand von 4 Wochen.";
+    const flu = {
+      ...job({ animalContact: true }),
+      shots: [["2027-10-05", "influvac"]] as Child["shots"],
+    };
+    const first = await openChild("influenza", "2027-10-10", flu);
+    expect(why()).toEqual([
+      "Jährliche Impfung, Saison 2027/28.",
+      expect.anything(),
+      TWO,
+    ]);
+    first.unmount();
+    await openChild("influenza", "2028-10-10", flu);
+    expect(why()).not.toContain(TWO);
+  });
+
+  it("RSV-Schutz gegeben: er wird nur einmal gegeben", async () => {
+    await openChild("rsv_antibody", "2027-01-20", {
+      shots: [["2027-01-15", "beyfortus"]],
+    });
+    expect(why()).toEqual([
+      "Dein Kind hat den RSV-Schutz bekommen. Er wird nur einmal gegeben.",
+    ]);
+  });
+
+  it("RSV-Schutz: ein gespeicherter Grund „Bluttest“ bleibt lesbar", async () => {
+    await openChild("rsv_antibody", "2027-01-20", {
+      decisions: [
+        {
+          recommendationId: "rsv_antibody",
+          kind: "not_needed",
+          reason: "Immunität per Bluttest belegt",
+        },
+      ],
+    });
+    expect(
+      screen.getByText("Nicht nötig: Immunität per Bluttest belegt"),
+    ).toBeTruthy();
   });
 
   describe("RSV-Schutz eines Babys, geboren am 10.05.2027", () => {

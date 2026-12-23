@@ -57,7 +57,7 @@ export interface ReminderTexts {
     latest: (date: string) => string;
     seasonYearly: (label: string) => string;
     seasonEarliest: (date: string) => string;
-    appointmentTitle: (person: string, doctor: boolean) => string;
+    appointmentTitle: (person: string, doctor: boolean, date: string) => string;
     appointmentDue: (date: string) => string;
     appointmentLine: (
       name: string,
@@ -271,7 +271,7 @@ function appointment(
     ref: refOf(personId, ["appointment", due]),
     personId,
     day: addDays(due, -EARLY_DAYS),
-    title: I.appointmentTitle(personName, doctor),
+    title: I.appointmentTitle(personName, doctor, date(due)),
     description: [
       I.appointmentDue(date(due)),
       ...lines,

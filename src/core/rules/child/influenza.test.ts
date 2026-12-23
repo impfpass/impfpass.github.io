@@ -55,6 +55,9 @@ const season = (
   reason: { kind: "season", label, causes },
 });
 
+/** Steht auf der Detailseite, solange die 2. Dosis offen ist. */
+const TWO_DOSES = { kind: "influenza_two_doses" };
+
 /** 2. Dosis in der ersten Saison, die im Herbst `y` beginnt. */
 const second = (
   status: string,
@@ -70,6 +73,7 @@ const second = (
   timing: "follow_up",
   reason: { kind: "season", label: `${y}/${(y + 1) % 100}`, causes },
   seasonFrom: `${y + 1}-09-01`,
+  notes: [TWO_DOSES],
 });
 
 describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
@@ -134,7 +138,7 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
       );
       expect(at(["2027-10-05", "2027-11-01"], "2027-11-02")).toEqual({
         ...second("soon", "2027-11-29", 2027),
-        notes: [{ kind: "not_counted", count: 1 }],
+        notes: [TWO_DOSES, { kind: "not_counted", count: 1 }],
       });
     });
 
@@ -194,14 +198,14 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
     it("nur der Monat: gerechnet wird ab dem Ersten", () => {
       expect(at([month("2027-10")], "2027-10-29")).toEqual({
         ...second("due", "2027-10-29", 2027),
-        notes,
+        notes: [TWO_DOSES, ...notes],
       });
       expect(at([month("2027-10"), "2027-10-29"], "2027-11-05")).toEqual(
         season("protected", "2028-09-01", "2027/28"),
       );
       expect(at([month("2027-10"), "2027-10-28"], "2027-11-05")).toEqual({
         ...second("soon", "2027-11-25", 2027),
-        notes: [{ kind: "not_counted", count: 1 }, ...notes],
+        notes: [TWO_DOSES, { kind: "not_counted", count: 1 }, ...notes],
       });
     });
 
@@ -209,7 +213,7 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
       // „2027“ kann seit August 2027 gewesen sein, also in der Saison 2027/28.
       expect(at([year("2027")], "2027-10-01")).toEqual({
         ...second("due", "2027-08-29", 2027),
-        notes,
+        notes: [TWO_DOSES, ...notes],
       });
       expect(at([year("2027"), year("2027")], "2027-10-01")).toEqual(
         season("protected", "2028-09-01", "2027/28"),
@@ -236,12 +240,12 @@ describe("childInfluenzaRule (S. 14 und 15, Tab. 2 Influenza)", () => {
       );
       expect(at([month("2036-12")], "2037-02-20")).toEqual({
         ...second("due", "2036-12-29", 2036),
-        notes,
+        notes: [TWO_DOSES, ...notes],
       });
     });
 
     it("war das Kind bei einer Dosis sicher 9, dann auch bei der ersten (S. 14)", () => {
-      const twice = [{ kind: "not_counted", count: 1 }, ...notes];
+      const twice = [TWO_DOSES, { kind: "not_counted", count: 1 }, ...notes];
       expect(at(["2037-01-05", month("2037-01")], "2037-02-10")).toEqual({
         ...second("due", "2037-02-02", 2036),
         notes: twice,

@@ -140,7 +140,9 @@ export type Note =
   | { kind: "early_daycare" }
   | { kind: "mother_vaccinated" }
   | { kind: "rsv_infection" }
-  | { kind: "spleen" };
+  | { kind: "spleen" }
+  // Erste Grippeimpfung eines Kindes: Die 2. Dosis ist noch offen.
+  | { kind: "influenza_two_doses" };
 
 export interface SourceRef {
   edition: string;

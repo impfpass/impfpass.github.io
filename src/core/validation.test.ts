@@ -37,7 +37,7 @@ it("heute ist erlaubt", () => {
 it("vor Geburt", () => {
   expect(
     validateEntry({ ...base, date: "1967-03-14" }, birth, today).date,
-  ).toBe("Das Datum liegt vor deinem Geburtstag.");
+  ).toBe("Das Datum liegt vor dem Geburtsdatum.");
 });
 
 it("Jahr der Geburt ist erlaubt, wenn nur das Jahr bekannt ist", () => {
@@ -81,7 +81,7 @@ it("Genauigkeit gilt auch für die Zukunft", () => {
       birth,
       today,
     ).date,
-  ).toBe("Das Datum liegt vor deinem Geburtstag.");
+  ).toBe("Das Datum liegt vor dem Geburtsdatum.");
 });
 
 it("ohne Impfstoff und ohne Krankheit", () => {
