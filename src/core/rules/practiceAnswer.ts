@@ -3,6 +3,7 @@ import { byEnteredDate, reaches, toDose } from "./child/doses";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
+import { enteredAfter } from "./child/status";
 import { childTdRule, tdAfterAnother } from "./child/td";
 import {
   addInterval,
@@ -50,6 +51,19 @@ function withDayAnswers(
 const LONG_GAP: Interval = { months: 5 };
 
 /**
+ * Kam `next` nach der beantworteten `dose`? Eine „2024“, die erst nach der
+ * Antwort eingetragen ist, kam danach, auch wenn ihr Datum davor steht.
+ */
+export const cameAfter = (
+  next: Vaccination,
+  dose: Vaccination,
+  { person, today }: RuleContext,
+): boolean =>
+  byEnteredDate(dose, next) < 0 ||
+  (enteredAfter(next, dose.updatedAt) &&
+    toDose(next, person.birthDate, today).to > dose.date);
+
+/**
  * Kann `next` die Dosis sein, die die Praxis nach `dose` verlangt hat? Sie kam
  * später, gegen dieselben Krankheiten und mit dem langen Abstand.
  */
@@ -57,15 +71,15 @@ export function followsUp(
   next: Vaccination,
   dose: Vaccination,
   diseases: DiseaseId[],
-  { person, today }: RuleContext,
+  ctx: RuleContext,
 ): boolean {
   return (
-    byEnteredDate(dose, next) < 0 &&
+    cameAfter(next, dose, ctx) &&
     dose.diseases.every(
       (d) => !diseases.includes(d) || next.diseases.includes(d),
     ) &&
     reaches(
-      toDose(next, person.birthDate, today),
+      toDose(next, ctx.person.birthDate, ctx.today),
       addInterval(dose.date, LONG_GAP),
     )
   );
@@ -109,9 +123,12 @@ export function afterAnother(
   const last = doses.at(-1);
   if (!last) return null;
   // Welche von zwei Dosen „2024“ die letzte war, ist offen: Die Antwort an einer
-  // von beiden genügt.
+  // von beiden genügt. Erst nach der Antwort eingetragen, ist es die verlangte.
   const answered = doses.find(
-    (v) => byEnteredDate(v, last) === 0 && v.practice?.[id] === "another",
+    (v) =>
+      byEnteredDate(v, last) === 0 &&
+      v.practice?.[id] === "another" &&
+      !enteredAfter(last, v.updatedAt),
   );
   if (!answered) return null;
 
