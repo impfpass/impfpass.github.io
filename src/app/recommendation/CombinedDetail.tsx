@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
-import { COMBINED_IDS, leading, toCards } from "@/core/rules/combine";
+import { cardName, COMBINED_IDS, leading, toCards } from "@/core/rules/combine";
 import type { Recommendation } from "@/core/rules/types";
 import { T } from "@/texts";
 import { BackLink } from "../BackLink";
 import { useAppData } from "../data/AppData";
-import { cardName } from "../overview/cardText";
 import { statusText } from "../overview/statusText";
 import { usePersonTexts } from "../usePersonTexts";
 import {

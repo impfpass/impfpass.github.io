@@ -1,8 +1,7 @@
 import type { DiseaseId } from "@/core/catalog/diseases";
 import type { Vaccination } from "@/core/model";
-import { leading, partsOf, type Card } from "@/core/rules/combine";
+import { cardName, leading, partsOf, type Card } from "@/core/rules/combine";
 import type { Recommendation } from "@/core/rules/types";
-import { cardName } from "./cardText";
 import { lastByDisease } from "./lastByDisease";
 
 export type Light = "red" | "orange" | "yellow" | "green" | "grey";

@@ -1,17 +1,10 @@
 import type { Card } from "@/core/rules/combine";
 import { T } from "@/texts";
 
-const C = T.rec.combined;
-const PART_NAMES: Record<string, string> = C.parts;
+const PART_NAMES: Record<string, string> = T.rec.combined.parts;
 
 /** Kurzer Name eines Bestandteils der Sechsfach-Impfung. */
 export const partName = (id: string): string => PART_NAMES[id] ?? id;
-
-/** Der angezeigte Name einer Karte. */
-export const cardName = (card: Card): string =>
-  card.kind === "combined"
-    ? C[card.name]
-    : (T.rec.names[card.rec.id] ?? card.rec.id);
 
 /** Die Zeile unter dem Namen einer zusammengefassten Karte, sonst null. */
 export const cardParts = (card: Card): string | null =>

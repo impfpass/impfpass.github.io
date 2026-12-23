@@ -11,7 +11,10 @@ import type {
 } from "../types";
 
 /** Liegt ein Termin davor, gelten die kurzen Fristen für Babys. */
-function beforeSecondBirthday(date: ISODate, birthDate: ISODate): boolean {
+export function beforeSecondBirthday(
+  date: ISODate,
+  birthDate: ISODate,
+): boolean {
   return date < addYears(birthDate, 2);
 }
 

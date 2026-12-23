@@ -71,6 +71,15 @@ const REMINDER_ITEMS = {
   latest: (date: string) => `, spätestens bis ${date}`,
   seasonYearly: (label: string) => `Jährliche Impfung für die Saison ${label}`,
   seasonEarliest: (date: string) => `, frühestens ab ${date}`,
+  // Kinder: alles, was bei einem Arzttermin zusammen fällig ist
+  appointmentTitle: (person: string, doctor: boolean) =>
+    `${person}: Impftermin beim ${doctor ? "Arzt" : "Kinderarzt"} ausmachen`,
+  appointmentDue: (date: string) => `Fällig ab ${date} laut STIKO:`,
+  appointmentLine: (name: string, dose: number | null, latest: string | null) =>
+    `- ${name}${dose === null ? "" : `, ${dose}. Dosis`}${latest === null ? "" : ` (spätestens ${latest})`}`,
+  // Sechsfach- oder Kombinationsimpfung ab dem 2. Geburtstag
+  combinationTitle: (person: string, name: string, detail: string) =>
+    `${person}: ${name}${detail}, Termin beim Arzt ausmachen`,
 };
 
 const REMINDER_QUESTIONS = {
@@ -82,6 +91,9 @@ const REMINDER_QUESTIONS = {
   earlier: (name: string) => `${name} schon jetzt?`,
   illness: (name: string) => `${name} wegen einer Erkrankung?`,
   serology: (name: string) => `${name}: Bluttest, ob Schutz besteht?`,
+  unclear: (name: string) => `${name}: Ist noch eine Dosis nötig?`,
+  unclearDescription:
+    "Aus dem Impfpass lässt sich hier nicht ablesen, wie es weitergeht. Das entscheidet die Praxis.",
   answer: "Antworten in ImpfPass eintragen",
 };
 

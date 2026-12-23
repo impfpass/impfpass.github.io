@@ -1,7 +1,19 @@
 import { T } from "@/texts";
-import { addDays, addMonths, formatDate } from "../dates";
+import { addDays, addMonths, addYears, formatDate } from "../dates";
 import { sha256Hex } from "../formats/sha256";
 import type { ISODate } from "../model";
+import { audienceOf, rulesFor } from "../rules/audience";
+import { beforeSecondBirthday } from "../rules/child/status";
+import {
+  cardName,
+  combine,
+  COMBINED_UNTIL_AGE,
+  isUnclear,
+  leading,
+  partsOf,
+  toCards,
+  type Card,
+} from "../rules/combine";
 import { seasonLabel } from "../rules/season";
 import type {
   Recommendation,
@@ -44,6 +56,14 @@ export interface ReminderTexts {
     latest: (date: string) => string;
     seasonYearly: (label: string) => string;
     seasonEarliest: (date: string) => string;
+    appointmentTitle: (person: string, doctor: boolean) => string;
+    appointmentDue: (date: string) => string;
+    appointmentLine: (
+      name: string,
+      dose: number | null,
+      latest: string | null,
+    ) => string;
+    combinationTitle: (person: string, name: string, detail: string) => string;
     source: (edition: string) => string;
     checklist: readonly string[];
   };
@@ -53,6 +73,8 @@ export interface ReminderTexts {
     earlier: (name: string) => string;
     illness: (name: string) => string;
     serology: (name: string) => string;
+    unclear: (name: string) => string;
+    unclearDescription: string;
     answer: string;
   };
 }
@@ -73,9 +95,14 @@ const ACTIVE: RecStatus[] = ["protected", "soon", "due", "overdue", "future"];
 const SEASONS = 3;
 /** Folgedosen und späte Saisontermine: 4 Wochen vorher (Spec 9.1). */
 const EARLY_DAYS = 28;
+/** So weit liegen die Termine höchstens auseinander, die ein Arzttermin abdeckt. */
+const APPOINTMENT_DAYS = 28;
 
 const date = (d: ISODate) => formatDate(d, "day");
 const nameOf = (id: string) => T.rec.names[id] ?? id;
+const cardOf = (rec: Recommendation): Card => ({ kind: "single", rec });
+const byCardName = (a: Card, b: Card) =>
+  cardName(a).localeCompare(cardName(b), "de");
 
 /**
  * Die Bildung der ref darf sich nie ändern, sonst entstehen in der GTD-App
@@ -171,28 +198,160 @@ function seasons(
   });
 }
 
+type Child = NonNullable<RemindersInput["child"]>;
+type Dated = Recommendation & { dueDate: ISODate };
+
+/**
+ * Nächste Dosen, die vor dem 2. Geburtstag fällig werden oder wurden, je
+ * Arzttermin eine Gruppe. Jährliche Impfungen bleiben eigene Erinnerungen. Die
+ * Einteilung hängt nur an den Terminen, nicht am heutigen Tag, sonst gäbe es
+ * täglich neue Erinnerungen.
+ */
+function appointments(recs: Recommendation[], birthDate: ISODate): Dated[][] {
+  const together = (r: Recommendation): r is Dated =>
+    ACTIVE.includes(r.status) &&
+    r.timing !== "season" &&
+    r.seasonFrom === undefined &&
+    r.dueDate !== null &&
+    beforeSecondBirthday(r.dueDate, birthDate);
+  const byDueDate = recs
+    .filter(together)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const groups: Dated[][] = [];
+  for (const r of byDueDate) {
+    const group = groups.at(-1);
+    if (group && r.dueDate <= addDays(group[0].dueDate, APPOINTMENT_DAYS))
+      group.push(r);
+    else groups.push([r]);
+  }
+  return groups;
+}
+
+/** Eine Erinnerung für alles, was bei einem Arzttermin fällig ist. */
+function appointment(
+  input: RemindersInput,
+  child: Child,
+  group: Dated[],
+  I: ReminderTexts["items"],
+): Reminder {
+  const { personId, personName, recommendations } = input;
+  const due = group[group.length - 1].dueDate;
+  const own = new Set<Recommendation>(group);
+  const inGroup = (r: Recommendation) => own.has(r);
+  const lines = toCards(recommendations, child.birthDate, child.today)
+    .flatMap((card) =>
+      partsOf(card).every(inGroup)
+        ? card
+        : partsOf(card).filter(inGroup).map(cardOf),
+    )
+    .sort(byCardName)
+    .map((card) => {
+      const { dose, latestDate } = leading(card);
+      return I.appointmentLine(
+        cardName(card),
+        dose?.number ?? null,
+        latestDate && date(latestDate),
+      );
+    });
+  const doctor = audienceOf(child.birthDate, child.today) === "doctor";
+  return {
+    ref: refOf(personId, ["appointment", due]),
+    personId,
+    day: addDays(due, -EARLY_DAYS),
+    title: I.appointmentTitle(personName, doctor),
+    description: [I.appointmentDue(date(due)), ...lines].join("\n"),
+    checklist: [...I.checklist],
+  };
+}
+
+/**
+ * Die offene Dosis der Sechsfach- oder Kombinationsimpfung, die ab dem 2. und
+ * vor dem 5. Geburtstag fällig wird. Es zählt der Termin, nicht das Alter des
+ * Kindes, sonst bekäme die Erinnerung am 5. Geburtstag eine neue Kennung. Sind
+ * die Bestandteile geschützt, hat jeder seinen eigenen nächsten Termin.
+ */
+function combinedDose(
+  { personId, personName, recommendations, leadMonths }: RemindersInput,
+  { birthDate }: Child,
+  I: ReminderTexts["items"],
+): { parts: Recommendation[]; reminder: Reminder } | null {
+  const card = combine(recommendations).find((c) => c.kind === "combined");
+  if (!card) return null;
+  const r = leading(card);
+  if (
+    !ACTIVE.includes(r.status) ||
+    r.status === "protected" ||
+    !r.dose ||
+    !r.dueDate ||
+    beforeSecondBirthday(r.dueDate, birthDate) ||
+    r.dueDate >= addYears(birthDate, COMBINED_UNTIL_AGE)
+  )
+    return null;
+  const { number } = r.dose;
+  const one = single(personId, personName, r, r.source, leadMonths, I);
+  return (
+    one && {
+      parts: card.parts,
+      reminder: {
+        ...one,
+        ref: refOf(personId, ["combination", number, r.dueDate]),
+        title: I.combinationTitle(personName, cardName(card), I.dose(number)),
+      },
+    }
+  );
+}
+
+/**
+ * Die Erinnerungen eines Kindes, die mehrere Empfehlungen zusammenfassen, und
+ * die Empfehlungen, die damit erledigt sind.
+ */
+function bundled(
+  input: RemindersInput,
+  child: Child,
+  I: ReminderTexts["items"],
+): { reminders: Reminder[]; covered: Set<Recommendation> } {
+  const groups = appointments(input.recommendations, child.birthDate);
+  const combined = combinedDose(input, child, I);
+  return {
+    reminders: [
+      ...groups.map((group) => appointment(input, child, group, I)),
+      ...(combined ? [combined.reminder] : []),
+    ],
+    covered: new Set([...groups.flat(), ...(combined?.parts ?? [])]),
+  };
+}
+
 /** Sammelaktion; die ref hängt an der Menge der Fragen (Plan 4, Entscheidung 6). */
 function questions(
-  personId: string,
-  personName: string,
+  { personId, personName, recommendations, child }: RemindersInput,
   open: Recommendation[],
   Q: ReminderTexts["questions"],
 ): Reminder {
   const ids = open.map((r) => r.id as string).sort();
-  const asked = [...open]
-    .sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), "de"))
-    .map((r) => {
-      const name = nameOf(r.id);
-      if (r.reason.kind === "discuss" && r.reason.topic === "serology")
-        return Q.serology(name);
-      return ageOf(r) !== null ? Q.earlier(name) : Q.illness(name);
-    });
+  // Was die App bei einem Kind nicht beurteilen kann, ist je Karte eine Frage.
+  const cards = child
+    ? toCards(recommendations, child.birthDate, child.today).filter(
+        (card) => leading(card).status === "discuss",
+      )
+    : open.map(cardOf);
+  const unclear = child ? cards.filter(isUnclear) : [];
+  const asked = [...cards].sort(byCardName).map((card) => {
+    const r = leading(card);
+    const name = cardName(card);
+    if (unclear.includes(card)) return Q.unclear(name);
+    if (r.reason.kind === "discuss" && r.reason.topic === "serology")
+      return Q.serology(name);
+    return ageOf(r) !== null ? Q.earlier(name) : Q.illness(name);
+  });
   return {
     ref: refOf(personId, ["doctor-questions", ids.join(",")]),
     personId,
     day: null,
     title: Q.title(personName),
-    description: Q.description(personName),
+    description: [
+      ...(unclear.length < cards.length ? [Q.description(personName)] : []),
+      ...(unclear.length > 0 ? [Q.unclearDescription] : []),
+    ].join(" "),
     checklist: [...asked, Q.answer],
   };
 }
@@ -213,9 +372,15 @@ export function remindersFor(
     leadMonths,
     seasonDay,
     rulebook,
+    child,
   } = input;
-  const result: Reminder[] = [];
+  const joint = child ? bundled(input, child, texts.items) : null;
+  const rules = child
+    ? rulesFor(rulebook, child.birthDate, child.today)
+    : rulebook.rules;
+  const result: Reminder[] = joint ? [...joint.reminders] : [];
   for (const r of recommendations) {
+    if (joint?.covered.has(r)) continue;
     const byAge =
       r.status === "discuss" && ageOf(r) !== null && r.dueDate !== null;
     if (!ACTIVE.includes(r.status) && !byAge) continue;
@@ -223,7 +388,7 @@ export function remindersFor(
     // Erinnerung nach Alter nennt die der Regel nach Alter, damit das
     // Umschalten der Grunderkrankung sie nicht ändert.
     const source = byAge
-      ? (rulebook.rules.find((rule) => rule.id === r.id)?.source ?? r.source)
+      ? (rules.find((rule) => rule.id === r.id)?.source ?? r.source)
       : r.source;
     if (r.timing === "season")
       result.push(
@@ -239,11 +404,22 @@ export function remindersFor(
         texts.items,
       );
       if (one) result.push(one);
+      // Die 2. Grippedosis in der ersten Saison; die nächsten Saisons bleiben.
+      if (child && r.seasonFrom)
+        result.push(
+          ...seasons(
+            personId,
+            personName,
+            { ...r, dueDate: r.seasonFrom },
+            source,
+            seasonDay,
+            texts.items,
+          ),
+        );
     }
   }
   const open = recommendations.filter((r) => r.status === "discuss");
-  if (open.length > 0)
-    result.push(questions(personId, personName, open, texts.questions));
+  if (open.length > 0) result.push(questions(input, open, texts.questions));
   return result.sort((a, b) => {
     if (a.day !== b.day) {
       if (a.day === null) return -1;

@@ -1,3 +1,4 @@
+import { T } from "@/texts";
 import { addYears } from "../dates";
 import type { ISODate } from "../model";
 import type { Recommendation, RecommendationId, UnclearCause } from "./types";
@@ -21,7 +22,7 @@ export const COMBINED_IDS: readonly RecommendationId[] = [
 ];
 
 /** Bis zu diesem Geburtstag zeigt die App zusammengefasste Karten. */
-const COMBINED_UNTIL_AGE = 5;
+export const COMBINED_UNTIL_AGE = 5;
 
 const single = (rec: Recommendation): Card => ({ kind: "single", rec });
 
@@ -98,6 +99,12 @@ export function toCards(
 
 export const partsOf = (card: Card): Recommendation[] =>
   card.kind === "single" ? [card.rec] : card.parts;
+
+/** Der angezeigte Name einer Karte, in Übersicht und Erinnerungen derselbe. */
+export const cardName = (card: Card): string =>
+  card.kind === "combined"
+    ? T.rec.combined[card.name]
+    : (T.rec.names[card.rec.id] ?? card.rec.id);
 
 /**
  * Die Empfehlung, nach der sich Farbe und Statuszeile einer Karte richten. Nur

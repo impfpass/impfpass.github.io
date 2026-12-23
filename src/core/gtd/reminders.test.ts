@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { ISODate, Vaccination } from "@/core/model";
 import { evaluate } from "@/core/rules/evaluate";
 import { eb45 } from "@/core/rules/recommendations/eb45";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
-import { person } from "@/test/rules";
+import { person, shot } from "@/test/rules";
+import { applyHandoverAll, pendingChangesAll } from "./handover";
 import { remindersFor, type GtdReminder } from "./reminders";
 
 const CHECKLIST = [
@@ -387,5 +389,80 @@ describe("remindersFor", () => {
       "2026-09-01",
       "2029-11-04",
     ]);
+  });
+});
+
+describe("Übergabe, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
+  const anna = person("2027-01-14");
+  const remindersOn = (today: ISODate, vaccinations: Vaccination[]) =>
+    remindersFor({
+      personId: "p1",
+      personName: "Anna",
+      recommendations: evaluate(anna, vaccinations, [], today, RULEBOOK, {
+        leadMonths: 6,
+        seasonDay: "09-01",
+      }),
+      leadMonths: 6,
+      seasonDay: "09-01",
+      rulebook: RULEBOOK,
+      child: { birthDate: anna.birthDate, today },
+    });
+  const before = remindersOn("2027-01-20", []);
+  const AT = "2027-01-20T10:00:00.000Z";
+  const handedOver = applyHandoverAll(
+    [],
+    { upserts: before, cancels: [] },
+    AT,
+  ).put;
+  const refOn = (day: ISODate) => before.find((r) => r.day === day)?.ref;
+
+  /** Was am 20.03. zu übergeben ist, nachdem es am 14.03. diese Impfstoffe gab. */
+  function changesAfter(...products: string[]) {
+    const reminders = remindersOn(
+      "2027-03-20",
+      products.map((product) => shot("2027-03-14", product)),
+    );
+    const changes = pendingChangesAll(reminders, handedOver);
+    // Keine Kennung zweimal, und nach der Übergabe ist nichts mehr offen.
+    const refs = [...changes.upserts.map((r) => r.ref), ...changes.cancels];
+    expect(new Set(refs).size).toBe(refs.length);
+    const { put } = applyHandoverAll(handedOver, changes, AT);
+    expect(pendingChangesAll(reminders, put)).toEqual({
+      upserts: [],
+      cancels: [],
+    });
+    return changes;
+  }
+
+  it("behält der Rest seinen Termin, ändert sich die Aktion, die nächste Dosis ist neu", () => {
+    const { upserts, cancels } = changesAfter("infanrix-hexa");
+    expect(upserts).toMatchObject([
+      {
+        ref: refOn("2027-02-14"),
+        day: "2027-02-14",
+        description:
+          "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+        checklist: CHECKLIST,
+      },
+      {
+        day: "2027-04-16",
+        description:
+          "Fällig ab 14.05.2027 laut STIKO:\n- Sechsfach-Impfung, 2. Dosis",
+      },
+    ]);
+    expect(cancels).toEqual([]);
+  });
+
+  it("hat der Rest einen früheren Termin, ist er neu, und die alte Aktion wird zurückgezogen", () => {
+    const { upserts, cancels } = changesAfter(
+      "infanrix-hexa",
+      "prevenar-20",
+      "bexsero",
+    );
+    expect(upserts.map((r) => [r.day, r.description.split("\n")[0]])).toEqual([
+      ["2027-01-28", "Fällig ab 25.02.2027 laut STIKO:"],
+      ["2027-04-16", "Fällig ab 14.05.2027 laut STIKO:"],
+    ]);
+    expect(cancels).toEqual([refOn("2027-02-14")]);
   });
 });

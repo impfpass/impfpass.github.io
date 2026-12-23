@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
-import type { Card } from "@/core/rules/combine";
-import { cardHref, cardName, cardParts } from "./cardText";
+import { cardName, type Card } from "@/core/rules/combine";
+import { cardHref, cardParts } from "./cardText";
 
 /**
  * Name einer Karte, bei einer zusammengefassten darunter die Bestandteile.

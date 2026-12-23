@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { Vaccination } from "@/core/model";
+import type { Decision, ISODate, Person, Vaccination } from "@/core/model";
+import {
+  applyCalendarChanges,
+  calendarEvents,
+  pendingCalendarChanges,
+} from "@/core/calendar/events";
+import { sha256Hex } from "@/core/formats/sha256";
 import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
 import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
-import type { Recommendation } from "@/core/rules/types";
+import type { Recommendation, RecommendationId } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
 import { person, shot } from "@/test/rules";
 import { T } from "@/texts";
-import { remindersFor } from "./reminders";
+import { remindersFor, type Reminder, type RemindersInput } from "./reminders";
 
 const input = (recommendations: Recommendation[]) => ({
   personId: "p1",
@@ -117,4 +123,708 @@ describe("Empfehlungen eines Kindes", () => {
     expect(expired.map((r) => r.id)).toEqual(["hib", "rotavirus"]);
     expect(remindersFor(input(expired), T.calendar.reminders)).toEqual([]);
   });
+});
+
+// Anna, geboren 2027-01-14, nichts eingetragen
+const BIRTH = "2027-01-14";
+const ANNA = person(BIRTH);
+
+/** Die Bildung der Kennung noch einmal, damit eine Änderung auffällt. */
+const refOf = (...key: (string | number | null)[]) =>
+  `ip-${sha256Hex(JSON.stringify(["p1", ...key])).slice(0, 16)}`;
+
+/** Die Eingabe, wie `AppData.tsx` sie für ein Profil unter 18 zusammenstellt. */
+function childInput(
+  today: ISODate,
+  options: {
+    vaccinations?: Vaccination[];
+    decisions?: Decision[];
+    who?: Person;
+    leadMonths?: number;
+  } = {},
+): RemindersInput {
+  const { vaccinations = [], decisions = [], who = ANNA } = options;
+  const lead = { leadMonths: options.leadMonths ?? 6, seasonDay: "09-01" };
+  return {
+    ...input(evaluate(who, vaccinations, decisions, today, RULEBOOK, lead)),
+    ...lead,
+    child: { birthDate: who.birthDate, today },
+  };
+}
+
+/** Dieselbe Eingabe mit selbst gebauten Empfehlungen. */
+const withRecs = (
+  today: ISODate,
+  recommendations: Recommendation[],
+): RemindersInput => ({
+  ...input(recommendations),
+  child: { birthDate: BIRTH, today },
+});
+
+const infanrix = (...dates: ISODate[]) =>
+  dates.map((date) => shot(date, "infanrix-hexa"));
+
+const refsOf = (reminders: Reminder[]) => reminders.map((r) => r.ref);
+const refsAndDays = (reminders: Reminder[]) =>
+  reminders.map((r) => [r.ref, r.day]);
+const linesOf = (r: Reminder) => r.description.split("\n").slice(1);
+const isJoint = (r: Reminder) => r.title.includes("Impftermin");
+const isQuestions = (r: Reminder) => r.title.includes("Arztbesuch");
+
+const TARGETS: [string, (input: RemindersInput) => Reminder[]][] = [
+  ["Kalender", (i) => remindersFor(i, T.calendar.reminders)],
+  ["GTD", gtdRemindersFor],
+];
+
+describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
+  const joint = (i: RemindersInput) => run(i).filter(isJoint);
+  const withRef = (i: RemindersInput, ref: string) =>
+    run(i).filter((r) => r.ref === ref);
+
+  describe("vor dem 2. Geburtstag eine Erinnerung je Arzttermin", () => {
+    it("fasst zusammen, was höchstens 28 Tage nach dem frühesten Termin fällig wird", () => {
+      expect(refsAndDays(run(childInput("2027-01-20")))).toEqual([
+        [refOf("appointment", "2027-01-14"), "2026-12-17"],
+        [refOf("appointment", "2027-03-14"), "2027-02-14"],
+        [refOf("appointment", "2027-12-14"), "2027-11-16"],
+        [refOf("hpv", 1, "2036-01-14"), "2035-07-14"],
+        [refOf("meningococcal_acwy", null, "2039-01-14"), "2038-07-14"],
+      ]);
+    });
+
+    it("die 28 Tage zählen ab dem frühesten Termin, der letzte Tag gehört noch dazu", () => {
+      const reminders = joint(
+        withRecs("2027-01-20", [
+          rec({ id: "mmr", dueDate: "2027-04-27" }), // 28 Tage nach dem 30.03.
+          rec({ id: "varicella", dueDate: "2027-04-28" }),
+          rec({ id: "rotavirus", dueDate: "2027-03-01" }),
+          rec({ id: "pneumococcal", dueDate: "2027-03-20" }),
+          rec({ id: "meningococcal_b", dueDate: "2027-03-29" }), // 28 Tage nach dem 01.03.
+          rec({ id: "hepatitis_a", dueDate: "2027-03-30" }),
+        ]),
+      );
+      expect(reminders.map((r) => [r.day, linesOf(r)])).toEqual([
+        ["2027-03-01", ["- Meningokokken B", "- Pneumokokken", "- Rotaviren"]],
+        ["2027-03-30", ["- Hepatitis A", "- Masern, Mumps, Röteln"]],
+        ["2027-03-31", ["- Windpocken"]],
+      ]);
+    });
+
+    it("Titel und Beschreibung", () => {
+      const [rsv, first] = run(childInput("2027-01-20"));
+      expect(first).toMatchObject({
+        title: "Anna: Impftermin beim Kinderarzt ausmachen",
+        description:
+          "Fällig ab 14.03.2027 laut STIKO:\n- Meningokokken B, 1. Dosis\n- Pneumokokken, 1. Dosis\n- Rotaviren, 1. Dosis (spätestens 08.04.2027)\n- Sechsfach-Impfung, 1. Dosis",
+        checklist: [
+          "Termin beim Arzt ausmachen",
+          target === "GTD"
+            ? "Termin als Kalender-Aktion eintragen, Impfpass mitnehmen"
+            : "Impfpass zum Termin mitnehmen",
+          "Nach der Impfung in ImpfPass eintragen",
+        ],
+      });
+      // Auch eine einzige Impfung ist eine gemeinsame Erinnerung.
+      expect(rsv).toMatchObject({
+        title: "Anna: Impftermin beim Kinderarzt ausmachen",
+        description:
+          "Fällig ab 14.01.2027 laut STIKO:\n- RSV-Schutz (Antikörper) (spätestens 31.03.2027)",
+      });
+    });
+
+    it("die Kennung hängt nur an Profil und Termin", () => {
+      const at = childInput("2027-01-20");
+      const ref = "ip-1ada241f7432daec"; // mit SHA-256 nachgerechnet
+      expect(refOf("appointment", "2027-03-14")).toBe(ref);
+      expect(refsOf(run(at))).toContain(ref);
+      expect(refsAndDays(run(childInput("2027-01-21")))).toEqual(
+        refsAndDays(run(at)),
+      );
+      expect(refsOf(run({ ...at, personName: "Ben" }))).toEqual(
+        refsOf(run(at)),
+      );
+      expect(refsOf(run({ ...at, personId: "p2" }))).not.toContain(ref);
+      // Fällt etwas weg, das den Termin nicht verschiebt, bleibt sie auch.
+      const fewer = at.recommendations.filter((r) => r.id !== "rotavirus");
+      expect(
+        withRef({ ...at, recommendations: fewer }, ref).map(linesOf),
+      ).toEqual([
+        [
+          "- Meningokokken B, 1. Dosis",
+          "- Pneumokokken, 1. Dosis",
+          "- Sechsfach-Impfung, 1. Dosis",
+        ],
+      ]);
+    });
+
+    it("Überfälliges bleibt mit seinem Termin dabei", () => {
+      expect(refsAndDays(joint(childInput("2028-03-20")))).toEqual([
+        [refOf("appointment", "2027-03-14"), "2027-02-14"],
+        [refOf("appointment", "2027-12-14"), "2027-11-16"],
+      ]);
+    });
+
+    it("ab 15 heißt es „beim Arzt“, die Kennung bleibt", () => {
+      const before = joint(childInput("2042-01-13"));
+      const after = joint(childInput("2042-01-14"));
+      const pediatric = "Anna: Impftermin beim Kinderarzt ausmachen";
+      const doctor = "Anna: Impftermin beim Arzt ausmachen";
+      expect(before.map((r) => r.title)).toEqual([pediatric, pediatric]);
+      expect(after.map((r) => r.title)).toEqual([doctor, doctor]);
+      expect(refsOf(before)).toEqual([
+        refOf("appointment", "2027-03-14"),
+        refOf("appointment", "2027-12-14"),
+      ]);
+      expect(refsOf(after)).toEqual(refsOf(before));
+    });
+
+    it.each([
+      ["nie geimpft", []],
+      ["zwei Dosen gegeben", infanrix("2027-03-14", "2027-05-14")],
+    ])(
+      "am 2. Geburtstag bleiben die Kennungen offener Erinnerungen: %s",
+      (_, vaccinations) => {
+        const before = run(childInput("2029-01-13", { vaccinations }));
+        const after = run(childInput("2029-01-14", { vaccinations }));
+        expect(before.filter(isJoint)).toHaveLength(2);
+        expect(refsAndDays(after)).toEqual(refsAndDays(before));
+      },
+    );
+
+    it("am Tag vor dem 2. Geburtstag fällig: gemeinsam, am Geburtstag selbst: einzeln", () => {
+      const reminders = run(
+        withRecs("2028-10-01", [
+          rec({ id: "tbe", dueDate: "2029-01-13" }),
+          rec({ id: "hepatitis_a", dueDate: "2029-01-14" }),
+        ]),
+      );
+      expect(refsOf(reminders).sort()).toEqual(
+        [
+          refOf("appointment", "2029-01-13"),
+          refOf("hepatitis_a", null, "2029-01-14"),
+        ].sort(),
+      );
+    });
+
+    it("ungeimpft am 5. Geburtstag: gemeinsame Erinnerung mit gleicher Kennung, die Zeilen nennen einzelne Impfungen", () => {
+      const lines = (today: ISODate) =>
+        withRef(childInput(today), refOf("appointment", "2027-03-14")).map(
+          linesOf,
+        );
+      expect(lines("2032-01-13")).toEqual([
+        ["- Meningokokken B, 1. Dosis", "- Sechsfach-Impfung, 1. Dosis"],
+      ]);
+      expect(lines("2032-01-14")).toEqual([
+        [
+          "- Hepatitis B, 1. Dosis",
+          "- Keuchhusten, 1. Dosis",
+          "- Kinderlähmung (Polio), 1. Dosis",
+          "- Tetanus und Diphtherie, 1. Dosis",
+        ],
+      ]);
+    });
+
+    it("liegen Teile einer Karte in verschiedenen Terminen, stehen sie einzeln da", () => {
+      const part = (id: RecommendationId, dueDate: ISODate | null) =>
+        rec({ id, status: "protected", dueDate });
+      const reminders = joint(
+        withRecs("2027-02-01", [
+          part("td", "2027-06-01"),
+          part("pertussis", "2027-06-01"),
+          part("polio", "2027-09-01"),
+          part("hib", "2027-09-01"),
+          part("hepatitis_b", null),
+        ]),
+      );
+      expect(reminders.map(linesOf)).toEqual([
+        ["- Keuchhusten", "- Tetanus und Diphtherie"],
+        ["- Hib", "- Kinderlähmung (Polio)"],
+      ]);
+    });
+
+    it("Abgelehntes und Karten zum Besprechen gehören nicht dazu", () => {
+      const [, first] = joint(
+        childInput("2027-01-20", {
+          decisions: [
+            {
+              personId: "p1",
+              recommendationId: "hepatitis_b",
+              kind: "declined",
+              at: "2027-01-15T10:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      expect(linesOf(first)).toContain("- Kombinationsimpfung, 1. Dosis");
+      expect(first.description).not.toContain("Hepatitis B");
+      const discuss = rec({
+        id: "tbe",
+        status: "discuss",
+        dueDate: "2028-06-01",
+        reason: { kind: "discuss", topic: "chronic", normalAge: 1 },
+      });
+      const reminders = run(withRecs("2027-01-20", [discuss]));
+      expect(reminders.filter(isJoint)).toEqual([]);
+      expect(refsOf(reminders)).toContain(refOf("tbe", null, "2028-06-01"));
+    });
+  });
+
+  describe("ab dem 2. Geburtstag eine Erinnerung je Impfung", () => {
+    const PARTS = ["td", "pertussis", "polio", "hepatitis_b", "hib"] as const;
+    // Hib ist mit der 1. Dosis abgeschlossen.
+    const catchUp = infanrix("2029-04-01", "2029-06-01");
+    const REF = "ip-405bcae52aceabd6"; // mit SHA-256 nachgerechnet
+
+    it("3. Dosis am 01.12.2029: eine Erinnerung für die vier offenen Bestandteile, 28 Tage vorher", () => {
+      const at = childInput("2029-06-01", { vaccinations: catchUp });
+      expect(refOf("combination", 3, "2029-12-01")).toBe(REF);
+      expect(withRef(at, REF)).toMatchObject([
+        {
+          day: "2029-11-03",
+          title:
+            "Anna: Kombinationsimpfung, 3. Dosis, Termin beim Arzt ausmachen",
+          description:
+            target === "GTD"
+              ? "Frühestens ab 01.12.2029 laut STIKO, Stand Epid Bull 4/2026."
+              : "Frühestens ab 01.12.2029 laut STIKO (Epid Bull 4/2026).",
+        },
+      ]);
+      expect(withRef(at, REF)[0].checklist).toHaveLength(3);
+      const refs = refsOf(run(at));
+      for (const id of PARTS)
+        expect(refs).not.toContain(refOf(id, 3, "2029-12-01"));
+    });
+
+    it("am 5. Geburtstag bleibt die Kennung dieser Erinnerung gleich", () => {
+      const at = (today: ISODate) =>
+        run(childInput(today, { vaccinations: catchUp }));
+      const before = at("2032-01-13");
+      const after = at("2032-01-14");
+      expect(refsOf(before)).toContain(REF);
+      expect(after.find((r) => r.ref === REF)).toEqual(
+        before.find((r) => r.ref === REF),
+      );
+      // Meningokokken B vom 14.03.2027 sind ab heute nicht mehr vorgesehen.
+      const menB = refOf("appointment", "2027-03-14");
+      expect(refsOf(before)).toContain(menB);
+      expect(refsAndDays(after)).toEqual(
+        refsAndDays(before).filter(([ref]) => ref !== menB),
+      );
+    });
+
+    const second = (id: RecommendationId, dueDate: ISODate) =>
+      rec({
+        id,
+        dose: { number: 2, of: 3 },
+        timing: "follow_up",
+        dueDate,
+      });
+
+    it("vor dem 5. Geburtstag fällig: eine Erinnerung, ab dem Geburtstag jeder Bestandteil einzeln", () => {
+      const at = (dueDate: ISODate) =>
+        run(
+          withRecs(
+            "2031-10-01",
+            PARTS.map((id) => second(id, dueDate)),
+          ),
+        );
+      expect(at("2032-01-13")).toMatchObject([
+        {
+          ref: refOf("combination", 2, "2032-01-13"),
+          title:
+            "Anna: Sechsfach-Impfung, 2. Dosis, Termin beim Arzt ausmachen",
+        },
+      ]);
+      expect(refsOf(at("2032-01-14")).sort()).toEqual(
+        PARTS.map((id) => refOf(id, 2, "2032-01-14")).sort(),
+      );
+    });
+
+    it("eine geschützte Karte wird nicht zusammengefasst, auch bei gleichem Termin", () => {
+      const reminders = run(
+        withRecs(
+          "2029-10-01",
+          PARTS.map((id) => ({
+            ...second(id, "2029-12-01"),
+            status: "protected",
+          })),
+        ),
+      );
+      expect(refsOf(reminders).sort()).toEqual(
+        PARTS.map((id) => refOf(id, 2, "2029-12-01")).sort(),
+      );
+    });
+
+    it("ein Bestandteil mit anderem Termin behält seine eigene Erinnerung", () => {
+      const reminders = run(
+        withRecs("2029-10-01", [
+          ...PARTS.slice(0, 4).map((id) => second(id, "2029-12-01")),
+          second("hib", "2030-01-01"),
+        ]),
+      );
+      expect(refsAndDays(reminders)).toEqual([
+        [refOf("combination", 2, "2029-12-01"), "2029-11-03"],
+        [refOf("hib", 2, "2030-01-01"), "2029-12-04"],
+      ]);
+    });
+
+    // Nach Plan geimpft: Alle fünf sind „geschützt“ und damit eine Karte.
+    const complete = infanrix("2027-03-14", "2027-05-14", "2027-12-14");
+
+    it.each([
+      [6, "2031-07-14", "2035-07-14"],
+      [3, "2031-10-14", "2035-10-14"],
+    ])(
+      "Auffrischungen mit 5 und 9 Jahren kommen einzeln, mit dem eingestellten Vorlauf: %i Monate",
+      (leadMonths, with5, with9) => {
+        const at = childInput("2029-02-01", {
+          vaccinations: complete,
+          leadMonths,
+        });
+        const daysOf = (ref: string) => withRef(at, ref).map((r) => r.day);
+        expect(daysOf(refOf("td", null, "2032-01-14"))).toEqual([with5]);
+        expect(daysOf(refOf("pertussis", null, "2032-01-14"))).toEqual([with5]);
+        expect(daysOf(refOf("polio", null, "2036-01-14"))).toEqual([with9]);
+      },
+    );
+
+    it("Abgelaufenes und „geschützt ohne Termin“ ergeben nichts", () => {
+      const at = childInput("2032-01-14", { vaccinations: complete });
+      const silent = at.recommendations.filter(
+        (r) =>
+          r.status === "expired" ||
+          (r.status === "protected" && r.dueDate === null),
+      );
+      expect(silent.map((r) => `${r.id} ${r.status}`)).toEqual([
+        "hib protected",
+        "hepatitis_b protected",
+        "pneumococcal expired",
+        "meningococcal_b expired",
+        "rotavirus expired",
+      ]);
+      expect(run({ ...at, recommendations: silent })).toEqual([]);
+    });
+  });
+
+  describe("jährliche Impfungen", () => {
+    const who = person(BIRTH, { job: { animalContact: true } });
+    const flu = (today: ISODate, ...dates: ISODate[]) =>
+      run(
+        childInput(today, {
+          who,
+          vaccinations: dates.map((date) => shot(date, "influvac")),
+        }),
+      ).filter((r) => r.title.includes("Grippe"));
+    const season = (label: string) => refOf("influenza", null, label);
+
+    it("Grippe bleibt eine eigene Erinnerung; bei ausstehender 2. Dosis bleiben die nächsten Saisons mit gleicher Kennung", () => {
+      expect(refsAndDays(flu("2027-09-10"))).toEqual([
+        [season("2027/28"), "2027-09-01"],
+        [season("2028/29"), "2028-09-01"],
+        [season("2029/30"), "2029-09-01"],
+      ]);
+      const pending = flu("2027-10-10", "2027-10-05");
+      expect(refsAndDays(pending)).toEqual([
+        [refOf("influenza", 2, "2027-11-02"), "2027-10-05"],
+        [season("2028/29"), "2028-09-01"],
+        [season("2029/30"), "2029-09-01"],
+        [season("2030/31"), "2030-09-01"],
+      ]);
+      expect(pending[0].title).toBe(
+        "Anna: Impfung gegen Grippe, 2. Dosis, Termin beim Arzt ausmachen",
+      );
+      // Mit der 2. Dosis entfällt nur deren Erinnerung.
+      expect(flu("2027-11-10", "2027-10-05", "2027-11-02")).toEqual(
+        pending.slice(1),
+      );
+    });
+
+    it("keine gemeinsame Erinnerung nennt Grippe oder COVID-19", () => {
+      const at = childInput("2027-10-10", {
+        who,
+        vaccinations: [shot("2027-10-05", "influvac")],
+        decisions: [
+          {
+            personId: "p1",
+            recommendationId: "covid19",
+            kind: "doctor_recommends",
+            at: "2027-08-01T10:00:00.000Z",
+          },
+        ],
+      });
+      const text = JSON.stringify(joint(at));
+      expect(text).toContain("Sechsfach-Impfung");
+      expect(text).not.toMatch(/Grippe|COVID/);
+      expect(refsOf(run(at))).toContain(refOf("covid19", null, "2027/28"));
+    });
+  });
+
+  describe("Fragen an die Praxis", () => {
+    const UNCLEAR =
+      "Aus dem Impfpass lässt sich hier nicht ablesen, wie es weitergeht. Das entscheidet die Praxis.";
+    const CHRONIC =
+      "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für Anna gilt, entscheidet die Ärztin oder der Arzt.";
+    const ANSWER = "Antworten in ImpfPass eintragen";
+    // Mit 2, 4 und 6 Monaten: Der Abstand vor der letzten Dosis ist zu kurz.
+    const DATES = ["2027-03-14", "2027-05-14", "2027-07-14"];
+    const pneumococcal = DATES.map((date) => shot(date, "prevenar-20"));
+    const ill = person(BIRTH, { chronicIllness: true });
+    const questionsAt = (options: Parameters<typeof childInput>[1]) =>
+      run(childInput("2027-08-01", options)).filter(isQuestions);
+
+    it("unklare Fälle: Frage „Pneumokokken: Ist noch eine Dosis nötig?“, eigene Beschreibung", () => {
+      expect(questionsAt({ vaccinations: pneumococcal })).toEqual([
+        {
+          ref: refOf("doctor-questions", "pneumococcal"),
+          personId: "p1",
+          day: null,
+          title: "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
+          description: UNCLEAR,
+          checklist: ["Pneumokokken: Ist noch eine Dosis nötig?", ANSWER],
+        },
+      ]);
+    });
+
+    it("bei beiden Arten stehen beide Beschreibungen hintereinander", () => {
+      expect(
+        questionsAt({ vaccinations: pneumococcal, who: ill }),
+      ).toMatchObject([
+        {
+          ref: refOf(
+            "doctor-questions",
+            "covid19,influenza,meningococcal_acwy,pneumococcal",
+          ),
+          description: `${CHRONIC} ${UNCLEAR}`,
+          checklist: [
+            "COVID-19 wegen einer Erkrankung?",
+            "Grippe wegen einer Erkrankung?",
+            "Meningokokken ACWY schon jetzt?",
+            "Pneumokokken: Ist noch eine Dosis nötig?",
+            ANSWER,
+          ],
+        },
+      ]);
+    });
+
+    it("ohne unklaren Fall bleibt die Beschreibung, wie sie ist", () => {
+      expect(questionsAt({ who: ill })).toMatchObject([
+        { description: CHRONIC },
+      ]);
+    });
+
+    it("unklare Sechsfach-Impfung ergibt eine Frage", () => {
+      expect(questionsAt({ vaccinations: infanrix(...DATES) })).toMatchObject([
+        {
+          // Die Kennung nennt weiter alle fünf Empfehlungen.
+          ref: refOf("doctor-questions", "hepatitis_b,hib,pertussis,polio,td"),
+          description: UNCLEAR,
+          checklist: ["Sechsfach-Impfung: Ist noch eine Dosis nötig?", ANSWER],
+        },
+      ]);
+    });
+  });
+});
+
+describe("Kalender, wenn ein Kind nur einen Teil der Impfungen bekommt", () => {
+  const eventsAt = (today: ISODate, vaccinations: Vaccination[]) =>
+    calendarEvents(
+      remindersFor(childInput(today, { vaccinations }), T.calendar.reminders),
+      today,
+    );
+
+  /** Alles steht seit `before` im Kalender. Was ist nach den Impfungen anders? */
+  function changes(
+    before: { today: ISODate; given: Vaccination[] },
+    after: { today: ISODate; given: Vaccination[] },
+  ) {
+    const { put } = applyCalendarChanges(
+      [],
+      { add: eventsAt(before.today, before.given), drop: [] },
+      "2027-01-20T10:00:00.000Z",
+    );
+    const { add, remove, expired } = pendingCalendarChanges(
+      eventsAt(after.today, [...before.given, ...after.given]),
+      put,
+      after.today,
+    );
+    const uids = [...add, ...remove].map((e) => e.uid).concat(expired);
+    expect(new Set(uids).size).toBe(uids.length);
+    return {
+      add: add.map((e) => [e.date, ...e.notes.split("\n\n")[0].split("\n")]),
+      remove: remove.map((e) => [e.date, e.title]),
+      expired: expired.length,
+    };
+  }
+  const NOTHING = { today: "2027-01-20", given: [] };
+
+  it("behält der Rest seinen Termin, ist nur die nächste Dosis neu", () => {
+    expect(
+      changes(NOTHING, {
+        today: "2027-03-20",
+        given: infanrix("2027-03-14"),
+      }),
+    ).toEqual({
+      add: [
+        [
+          "2027-04-16",
+          "Fällig ab 14.05.2027 laut STIKO:",
+          "- Sechsfach-Impfung, 2. Dosis",
+        ],
+      ],
+      remove: [],
+      expired: 0,
+    });
+  });
+
+  it("hat der Rest einen früheren Termin, ist er neu, und der alte fällt weg", () => {
+    // Nur die Rotaviren fehlen noch, sie waren am 25.02. fällig.
+    const given = ["infanrix-hexa", "prevenar-20", "bexsero"].map((id) =>
+      shot("2027-03-14", id),
+    );
+    expect(changes(NOTHING, { today: "2027-03-20", given })).toEqual({
+      add: [
+        [
+          "2027-03-21",
+          "Fällig ab 25.02.2027 laut STIKO:",
+          "- Rotaviren, 1. Dosis (spätestens 08.04.2027)",
+        ],
+        [
+          "2027-04-16",
+          "Fällig ab 14.05.2027 laut STIKO:",
+          "- Meningokokken B, 2. Dosis",
+          "- Pneumokokken, 2. Dosis",
+          "- Sechsfach-Impfung, 2. Dosis",
+        ],
+      ],
+      // Sein Tag, der 14.02., ist vorbei, zu löschen ist nichts.
+      remove: [],
+      expired: 1,
+    });
+  });
+
+  it("eine späte Dosis verschiebt einen künftigen Termin: ein neuer, der alte zum Löschen", () => {
+    expect(
+      changes(
+        { today: "2027-06-01", given: infanrix("2027-03-14") },
+        { today: "2027-07-01", given: infanrix("2027-07-01") },
+      ),
+    ).toEqual({
+      add: [
+        [
+          "2027-12-04",
+          "Fällig ab 01.01.2028 laut STIKO:",
+          "- Masern, Mumps, Röteln, 1. Dosis",
+          "- Sechsfach-Impfung, 3. Dosis",
+          "- Windpocken, 1. Dosis",
+        ],
+      ],
+      remove: [["2027-11-16", "Anna: Impftermin beim Kinderarzt ausmachen"]],
+      // Der Termin für die 2. Dosis
+      expired: 1,
+    });
+  });
+});
+
+/** Kennung, Tag, Titel und Beschreibung, festgehalten vor den Erinnerungen für Kinder. */
+const ADULT: [string, ISODate | null, string, string][] = [
+  [
+    "ip-32664d05dd97ce3b",
+    null,
+    "Anna: Beim nächsten Arztbesuch nach Impfungen fragen",
+    "Die STIKO empfiehlt diese Impfungen bei manchen Erkrankungen früher oder zusätzlich. Ob das für Anna gilt, entscheidet die Ärztin oder der Arzt.",
+  ],
+  [
+    "ip-c2aec4976a8547ce",
+    "2020-05-04",
+    "Anna: Impfung gegen Tetanus und Diphtherie, 2. Dosis, Termin beim Arzt ausmachen",
+    "Frühestens ab 01.06.2020, spätestens bis 29.06.2020 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-e0b3dc5eddba3931",
+    "2020-05-07",
+    "Anna: Impfung gegen Kinderlähmung (Polio), 2. Dosis, Termin beim Arzt ausmachen",
+    "Frühestens ab 04.06.2020 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-2bf42484ebf3c4fa",
+    "2029-11-04",
+    "Anna: Impfung gegen Gürtelrose, 1. Dosis, Termin beim Arzt ausmachen",
+    "Fällig ab 04.05.2030 (60. Geburtstag) laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-b319b0ddcd78166a",
+    "2029-11-04",
+    "Anna: Impfung gegen Pneumokokken, Termin beim Arzt ausmachen",
+    "Fällig ab 04.05.2030 (60. Geburtstag) laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-1fb98ef16aa6f3ca",
+    "2030-09-01",
+    "Anna: Impfung gegen Grippe, Saison 2030/31, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2030/31 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-c36557b9bcba32ed",
+    "2031-09-01",
+    "Anna: Impfung gegen Grippe, Saison 2031/32, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2031/32 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-55be1044183bbe93",
+    "2032-09-01",
+    "Anna: Impfung gegen Grippe, Saison 2032/33, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2032/33 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-57939117e6f77182",
+    "2044-11-04",
+    "Anna: Impfung gegen RSV, Termin beim Arzt ausmachen",
+    "Fällig ab 04.05.2045 (75. Geburtstag) laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "ip-98ad4882a2319ca3",
+    "2045-09-01",
+    "Anna: Impfung gegen COVID-19, Saison 2045/46, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2045/46 laut STIKO (Epid Bull 28/2026).",
+  ],
+  [
+    "ip-199715182ae17270",
+    "2046-09-01",
+    "Anna: Impfung gegen COVID-19, Saison 2046/47, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2046/47 laut STIKO (Epid Bull 28/2026).",
+  ],
+  [
+    "ip-2caed2aacf5a52fb",
+    "2047-09-01",
+    "Anna: Impfung gegen COVID-19, Saison 2047/48, Termin beim Arzt ausmachen",
+    "Jährliche Impfung für die Saison 2047/48 laut STIKO (Epid Bull 28/2026).",
+  ],
+];
+
+it("ohne child ist die Ausgabe unverändert", () => {
+  const adult = input(
+    evaluate(
+      person("1970-05-04", { chronicIllness: true }),
+      [shot("2020-05-04", "boostrix-polio"), shot("2026-10-01", "influvac")],
+      [],
+      "2026-12-23",
+      RULEBOOK,
+      { leadMonths: 6, seasonDay: "09-01" },
+    ),
+  );
+  const reminders = remindersFor(adult, T.calendar.reminders);
+  expect(reminders.map((r) => [r.ref, r.day, r.title, r.description])).toEqual(
+    ADULT,
+  );
+  expect(reminders[0].checklist).toEqual([
+    "COVID-19 schon jetzt?",
+    "Grippe schon jetzt?",
+    "Gürtelrose schon jetzt?",
+    "Hepatitis B wegen einer Erkrankung?",
+    "Pneumokokken schon jetzt?",
+    "Antworten in ImpfPass eintragen",
+  ]);
+  expect(
+    remindersFor({ ...adult, child: undefined }, T.calendar.reminders),
+  ).toEqual(reminders);
 });
