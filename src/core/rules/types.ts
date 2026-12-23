@@ -120,7 +120,9 @@ export type Reason =
     }
   | { kind: "booster_age"; from: number; to: number }
   | ({ kind: "booster_range"; lastDate: ISODate } & LastPrecision)
-  | { kind: "polio_booster" }
+  // Mit `lateClosing` sieht eine späte Dosis wie die Auffrischung aus, schloss
+  // aber erst die Grundimmunisierung ab.
+  | { kind: "polio_booster"; lateClosing?: true }
   | { kind: "acwy" }
   | { kind: "hpv"; adult: boolean }
   | { kind: "rotavirus" }

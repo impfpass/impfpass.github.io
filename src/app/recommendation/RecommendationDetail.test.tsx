@@ -1870,6 +1870,21 @@ describe("Erwachsene: neue Sätze", () => {
     ).toBeTruthy();
   });
 
+  it("Polio: Die späte vierte Dosis schloss erst die Grundimmunisierung ab", async () => {
+    await adult("2000-01-14", [
+      ["2000-03-14", "infanrix-hexa"],
+      ["2000-04-14", "infanrix-hexa"],
+      ["2000-05-14", "infanrix-hexa"],
+      ["2005-06-01", "repevax"],
+    ]);
+    await open("polio");
+    expect(
+      screen.getByText(
+        "Die ersten drei Impfungen lagen nah beieinander, deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("Meningokokken ACWY bis zum 25. Geburtstag, mit dem Hinweis auf die frühere Dosis", async () => {
     await adult("2006-05-10", [["2010-06-01", "nimenrix"]]);
     await open("meningococcal_acwy");

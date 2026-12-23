@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { keepCreatedAt } from "@/core/createdAt";
 import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { polioRule } from "./polio";
 
 const p = person("1967-03-01");
@@ -186,6 +186,96 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
     expect(
       polio([...infant(), ...ipv("1974-05-05", "1975-01-01")]),
     ).toMatchObject(complete);
+  });
+
+  describe("lagen vor der 3. Dosis IPV keine 5 Monate, schließt erst eine spätere die Grundimmunisierung ab (Epid Bull 4/2026, S. 32, S. 67)", () => {
+    const [first, second, third] = ipv(
+      "1970-07-05",
+      "1970-08-05",
+      "1970-09-05",
+    );
+    const lateFourth = ipv("1975-06-01");
+    const answered = (v: Vaccination, polio: "another" | "complete") => ({
+      ...v,
+      practice: { polio },
+    });
+    /** Die späte Dosis wäre sonst die Auffrischung, das nennt die Seite. */
+    const openLate = (dueDate: ISODate) => ({
+      ...open(dueDate),
+      reason: { kind: "polio_booster", lateClosing: true },
+    });
+
+    it("eine späte 4. Dosis ist noch keine Auffrischung, erst eine 2 Jahre danach", () => {
+      const four = [first, second, third, ...lateFourth];
+      expect(polio(four)).toMatchObject(openLate("1985-06-01"));
+      expect(polio([...four, ...ipv("1977-05-31")])).toMatchObject(
+        openLate("1987-05-31"),
+      );
+      expect(polio([...four, ...ipv("1977-06-01")])).toMatchObject(complete);
+    });
+
+    it.each([
+      ["1971-01-04", openLate("1985-06-01")],
+      ["1971-01-05", complete],
+    ])(
+      "die Grenze sind 5 Monate nach der 2.: 3. Dosis %s",
+      (date, expected) => {
+        expect(
+          polio([first, second, ...ipv(date), ...lateFourth]),
+        ).toMatchObject(expected);
+      },
+    );
+
+    it("fehlt die späte Dosis noch, nennt der Grund nur die Auffrischung", () => {
+      expect(polio(infant()).reason).toEqual({ kind: "polio_booster" });
+    });
+
+    it("mit Schluckimpfung oder ohne Impfstoff bleibt es bei „vollständig“, der Eintrag zeigt nicht, welcher Abstand galt", () => {
+      for (const early of [
+        shot("1970-07-05", "polio-oral"),
+        freeShot("1970-07-05", ["polio"]),
+      ])
+        expect(polio([early, second, third, ...lateFourth])).toMatchObject(
+          complete,
+        );
+    });
+
+    it("steht am selben Tag auch ein Eintrag ohne Impfstoff, zählt der mit Impfstoff, gleich in welcher Folge sie in der Liste stehen", () => {
+      const free = freeShot("1970-07-05", ["polio"]);
+      const rest = [second, third, ...lateFourth];
+      for (const day of [
+        [free, first],
+        [first, free],
+      ])
+        expect(polio([...day, ...rest])).toMatchObject(openLate("1985-06-01"));
+    });
+
+    it("kann eine Dosis „1970“ 5 Monate nach den anderen gewesen sein, schloss sie ab", () => {
+      const year = (savedOn: ISODate): Vaccination => ({
+        ...shot("1970-01-01", "ipv-merieux", "year"),
+        createdAt: `${savedOn}T12:00:00.000Z`,
+        updatedAt: `${savedOn}T12:00:00.000Z`,
+      });
+      const at = (savedOn: ISODate) =>
+        polio([year(savedOn), first, ...ipv("1970-07-20"), ...lateFourth]);
+      expect(at("1970-12-20")).toMatchObject(complete);
+      expect(at("1970-12-19")).toMatchObject(openLate("1985-06-01"));
+    });
+
+    it("sagt die Praxis „Keine weitere Dosis nötig“, schloss diese Dosis ab, auch nach „Noch eine Dosis nötig“ (Entwurf, „Unklare Fälle“)", () => {
+      expect(
+        polio([first, second, answered(third, "complete"), ...lateFourth]),
+      ).toMatchObject(complete);
+      expect(
+        polio([
+          first,
+          second,
+          answered(third, "another"),
+          ...ipv("1970-10-05").map((v) => answered(v, "complete")),
+          ...lateFourth,
+        ]),
+      ).toMatchObject(complete);
+    });
   });
 
   it("nur das Jahr bekannt: „1974“ kann nach dem 4. Geburtstag liegen und zählt (Epid Bull 4/2026, S. 18)", () => {

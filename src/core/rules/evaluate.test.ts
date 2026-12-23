@@ -393,6 +393,23 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     expect(next("2045-01-14")).toEqual(expected("future"));
   });
 
+  it("Polio: Nach drei Dosen dicht hintereinander fehlt trotz einer späten vierten die Auffrischung, am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68)", () => {
+    const four = [
+      shot("2009-03-10", "infanrix-hexa"),
+      shot("2009-04-10", "infanrix-hexa"),
+      shot("2009-05-10", "infanrix-hexa"),
+      shot("2014-02-01", "repevax"),
+    ];
+    const statusAt = (today: ISODate, vaccinations: Vaccination[]) =>
+      find(at(person("2009-01-10"), today, vaccinations), "polio")?.status;
+    for (const today of ["2027-01-09", "2027-01-10"]) {
+      expect(statusAt(today, four)).toBe("overdue");
+      expect(statusAt(today, [...four, shot("2020-03-01", "repevax")])).toBe(
+        "protected",
+      );
+    }
+  });
+
   it("Hepatitis B mit einer Dosis „2009“ neben zwei genauen ist am 18. Geburtstag vollständig wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
     const vaccinations = [
       shot("2009-01-01", "infanrix-hexa", "year"),

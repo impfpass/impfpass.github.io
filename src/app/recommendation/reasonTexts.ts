@@ -78,7 +78,7 @@ export function reasonTexts(
         ),
       ];
     case "polio_booster":
-      return [R.polioBooster];
+      return [r.lateClosing ? R.polioLateClosing : R.polioBooster];
     case "acwy":
       return [R.acwy];
     case "hpv":
