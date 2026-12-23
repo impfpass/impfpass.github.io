@@ -1876,6 +1876,82 @@ describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () 
     expect((await stored()).persons.map((p) => p.id)).toEqual(["p1"]);
   });
 
+  describe("Lesen für eine Sicherung, eine Profil-Datei oder die Übernahme", () => {
+    it("enthält beide Änderungen, die beim Aufruf noch warten", async () => {
+      await seed({});
+      const { data } = await renderWithData(null, "/", v1);
+      const { updatePerson, updateSettings, exportData } = data().actions;
+      const read = await act(async () => {
+        void updatePerson("p1", rename("Christa B."));
+        void updatePerson("p1", chronic);
+        void updateSettings(lead(3));
+        return exportData();
+      });
+      expect(read.persons).toEqual([data().person]);
+      expect(read.persons[0]).toMatchObject({
+        name: "Christa B.",
+        answers: { chronicIllness: true },
+      });
+      expect(read.settings.leadMonths).toBe(3);
+    });
+
+    it("gelingt auch, wenn eine Änderung davor scheitert, und enthält die nächste", async () => {
+      await seed({});
+      const { data } = await renderWithData(null, "/", {
+        ...v1,
+        open: async () => {
+          const repo = await openRepository();
+          return { ...repo, savePerson: failOnce(repo.savePerson) };
+        },
+      });
+      const { updatePerson, exportData } = data().actions;
+      const [first, second, read] = await act(() =>
+        Promise.allSettled([
+          updatePerson("p1", rename("Christa B.")),
+          updatePerson("p1", chronic),
+          exportData(),
+        ]),
+      );
+      expect([first.status, second.status]).toEqual(["rejected", "fulfilled"]);
+      expect(read).toMatchObject({
+        status: "fulfilled",
+        value: {
+          persons: [{ name: "Christa", answers: { chronicIllness: true } }],
+        },
+      });
+    });
+
+    it("nach einer wartenden Wiederherstellung kommen deren Daten", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", v1);
+      const { restore, exportData } = data().actions;
+      const read = await act(async () => {
+        void restore(backup());
+        return exportData();
+      });
+      expect(read.persons).toEqual([testPerson()]);
+      expect(read.settings.leadMonths).toBe(9);
+    });
+
+    it("wartet nicht auf Änderungen, die erst nach dem Aufruf kommen", async () => {
+      await seed({});
+      const { data } = await renderWithData(null, "/", {
+        ...v1,
+        open: async () => ({
+          ...(await openRepository()),
+          savePerson: () => new Promise<void>(() => {}),
+        }),
+      });
+      const { updatePerson, exportData } = data().actions;
+      const read = await act(async () => {
+        const reading = exportData();
+        void updatePerson("p1", rename("nie gespeichert"));
+        return reading;
+      });
+      expect(read.persons).toEqual([testPerson()]);
+    });
+  });
+
   describe("während einer Wiederherstellung", () => {
     it("gilt danach genau die Sicherung, und die Stände der Erinnerungen bleiben", async () => {
       const gtdStates = [

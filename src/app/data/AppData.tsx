@@ -885,10 +885,17 @@ export function AppDataProvider(props: {
     [inTurn, reloadAfterWrite],
   );
 
-  const exportData = useCallback(
-    () => requireRepo().exportAll(),
-    [requireRepo],
-  );
+  /**
+   * Liest erst, wenn alles fertig ist, was beim Aufruf schon wartet. Sonst
+   * fehlte in der Sicherung, was die Seite schon zeigt. `queue` meldet nie
+   * einen Fehler: Scheitert etwas davor, sagt es das selbst.
+   */
+  const exportData = useCallback(async () => {
+    await queue.current;
+    const { repo } = latest.current;
+    if (!repo) throw new Error("Speicher ist noch nicht bereit");
+    return repo.exportAll();
+  }, []);
 
   const markHandedOver = useCallback(
     async (changes: GtdChanges) => {

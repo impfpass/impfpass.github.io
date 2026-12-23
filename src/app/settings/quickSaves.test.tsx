@@ -5,10 +5,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { parseBackup } from "@/core/formats/backup";
 import { DEFAULT_SETTINGS } from "@/core/model";
 import { openRepository, type Repository } from "@/core/storage/repository";
+import { saveFile } from "@/lib/saveFile";
 import { renderWithData, seed, testPerson } from "@/test/helpers";
 import { SettingsScreen } from "./SettingsScreen";
+
+vi.mock("@/lib/saveFile", () => ({ saveFile: vi.fn() }));
 
 const ALERT = "Speichern hat nicht geklappt. Bitte versuche es noch einmal.";
 const CHRONIC = "Ich habe eine chronische Erkrankung";
@@ -176,5 +180,28 @@ describe("zwei Angaben, während das Speichern der ersten noch läuft", () => {
       chronicIllness: true,
       fsme: "open",
     });
+  });
+});
+
+it("eine Sicherung, während zwei Angaben noch warten, enthält beide", async () => {
+  await seed({});
+  vi.mocked(saveFile).mockResolvedValue("downloaded");
+  const { waiting, savePerson } = heldBack();
+  await show((repo) => ({ savePerson: savePerson(repo) }));
+  fireEvent.click(chronic());
+  fireEvent.click(fsme("Ja"));
+  fireEvent.click(screen.getByRole("button", { name: "Sicherung speichern" }));
+
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await act(async () => waiting[0].run());
+  await waitFor(() => expect(waiting).toHaveLength(2));
+  expect(saveFile).not.toHaveBeenCalled();
+  await act(async () => waiting[1].run());
+
+  await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+  const file = vi.mocked(saveFile).mock.calls[0][0];
+  expect(parseBackup(await file.text()).persons[0].answers).toMatchObject({
+    chronicIllness: true,
+    fsme: "yes",
   });
 });

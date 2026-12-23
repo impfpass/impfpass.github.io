@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBackup, serializeBackup } from "@/core/formats/backup";
 import {
@@ -417,4 +417,51 @@ it("meldet eine zu große Datei und eine unlesbare", async () => {
     ),
   );
   expect(screen.queryByRole("button", { name: "Übernehmen" })).toBeNull();
+});
+
+it("eine Änderung, die noch gespeichert wird, ist neuer als die Datei und bleibt", async () => {
+  await seed({});
+  const user = userEvent.setup();
+  let finish = () => {};
+  const { data } = await renderWithData(
+    <ImportProfilesScreen />,
+    "/profile/uebernehmen",
+    {
+      open: async () => {
+        const repo = await openRepository();
+        return {
+          ...repo,
+          savePerson: async (p) => {
+            await new Promise<void>((resolve) => (finish = resolve));
+            await repo.savePerson(p);
+          },
+        };
+      },
+    },
+  );
+  let saving: Promise<void> | undefined;
+  act(() => {
+    saving = data().actions.updatePerson("p1", (p) => ({
+      ...p,
+      name: "Christa B.",
+    }));
+  });
+
+  const file = profileFile([
+    testPerson({ bloodGroup: "A", updatedAt: "2026-11-27T10:00:00.000Z" }),
+  ]);
+  const text = vi.spyOn(file, "text");
+  await upload(user, file);
+  // Erst fertig speichern, wenn die Datei gelesen ist und der Vergleich mit
+  // dem Speicher ansteht.
+  await waitFor(() => expect(text).toHaveBeenCalled());
+  await act(() => text.mock.results[0].value);
+  await act(async () => {
+    finish();
+    await saving;
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Übernehmen" }));
+  await screen.findByRole("status");
+  expect(data().person?.name).toBe("Christa B.");
 });
