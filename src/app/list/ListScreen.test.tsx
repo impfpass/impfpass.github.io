@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ListSort } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
@@ -8,6 +8,7 @@ import {
   testPerson,
   testVaccination,
 } from "@/test/helpers";
+import { WHOLE_WORDS } from "@/lib/wholeWords";
 import { ListScreen } from "./ListScreen";
 
 it("Sortierung wird gespeichert und nach Löschen ist der Eintrag überall weg", async () => {
@@ -164,4 +165,16 @@ it("leere Liste lädt zum Eintragen ein", async () => {
       .getByRole("link", { name: "Impfung eintragen" })
       .getAttribute("href"),
   ).toBe("#/impfungen/neu");
+});
+
+it("bricht in den Sortierknöpfen kein Wort, auch nicht bei großer Schrift auf schmalen Handys", async () => {
+  await seed({ vaccinations: [testVaccination()] });
+  await renderWithData(<ListScreen />, "/impfungen");
+  const group = screen.getByRole("group", { name: "Sortierung" });
+  expect(group.className.split(" ")).toContain("flex-wrap");
+  for (const button of within(group).getAllByRole("button")) {
+    const classes = button.className.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(WHOLE_WORDS.split(" ")));
+    expect(classes).not.toContain("wrap-anywhere");
+  }
 });

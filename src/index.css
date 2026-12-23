@@ -143,10 +143,10 @@ html {
   }
   /* Bei großer Schrift ist auf schmalen Handys ein Wort breiter als der Platz.
      Die Handy-App (index.html) trennt es in Überschriften und Knöpfen; kurze
-     Namen in Zeilen bekommen dafür `hyphens-auto`. Fließtext trennt sie nicht,
-     er bricht ein Wort nur, wenn es allein nicht in die Zeile passt. */
-  [data-app="phone"]
-    :is(h1, h2, h3, [data-slot="button"], [data-slot="toggle-group-item"]) {
+     Namen in Zeilen bekommen dafür `hyphens-auto`. Die Möglichkeiten einer
+     `ChoiceGroup` bleiben ganz (`WHOLE_WORDS`). Fließtext trennt sie nicht, er
+     bricht ein Wort nur, wenn es allein nicht in die Zeile passt. */
+  [data-app="phone"] :is(h1, h2, h3, [data-slot="button"]) {
     @apply hyphens-auto;
   }
 }

@@ -1,13 +1,7 @@
 import type { ComponentProps } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-
-/** Tailwind braucht die Klassennamen ausgeschrieben. */
-const COLUMNS: Partial<Record<number, string>> = {
-  2: "grid-cols-2",
-  3: "grid-cols-3",
-  4: "grid-cols-4",
-};
+import { WHOLE_WORDS } from "@/lib/wholeWords";
 
 type Labelling = Pick<
   ComponentProps<typeof ToggleGroup>,
@@ -34,7 +28,8 @@ type ChoiceGroupProps<T extends string> = Labelling & {
 
 /**
  * Auswahl aus zwei bis vier Möglichkeiten als Reihe gleich breiter
- * Tipp-Flächen. Jede ist mindestens 44 px hoch, der Text darf umbrechen.
+ * Tipp-Flächen. Jede ist mindestens 44 px hoch, der Text darf zwischen den
+ * Wörtern umbrechen. Ist die Reihe zu schmal, wird sie zu zweien.
  * Ohne `clearable` lässt sich eine Wahl nur wechseln, nicht aufheben.
  */
 export function ChoiceGroup<T extends string>(props: ChoiceGroupProps<T>) {
@@ -56,14 +51,14 @@ export function ChoiceGroup<T extends string>(props: ChoiceGroupProps<T>) {
       aria-label={props["aria-label"]}
       aria-labelledby={props["aria-labelledby"]}
       aria-describedby={props["aria-describedby"]}
-      className={cn("grid w-full", COLUMNS[options.length])}
+      className="w-full flex-wrap items-stretch"
     >
       {options.map((o) => (
         <ToggleGroupItem
           key={o.value}
           value={o.value}
           className={cn(
-            "w-full",
+            WHOLE_WORDS,
             // Gewählt wie ein gedrückter Knopf. Mit dem Fokus gehört der Rand
             // dem Fokusring, sonst ginge er auf der dunklen Fläche unter.
             "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:not-focus-visible:border-primary",

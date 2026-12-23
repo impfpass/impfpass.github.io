@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { WHOLE_WORDS } from "@/lib/wholeWords";
 import { ChoiceGroup } from "./ChoiceGroup";
 
 type Choice = "a" | "b" | "c";
@@ -114,21 +115,18 @@ it("die gewählte Fläche hat die Farben eines gedrückten Knopfs, auch unter de
   expect(chosen.filter((name) => name.includes("accent"))).toEqual([]);
 });
 
-it("verteilt die Möglichkeiten auf gleich breite Spalten", () => {
-  const { rerender } = render(
-    <ChoiceGroup options={OPTIONS} value="a" onChange={() => {}} />,
+it("bricht kein Wort: Ist die Reihe zu schmal, rutscht eine Möglichkeit in die nächste Zeile", () => {
+  // jsdom kennt kein Layout, geprüft sind die Klassen, die dafür sorgen.
+  render(<ChoiceGroup options={OPTIONS} value="a" onChange={() => {}} />);
+  const classes = (e: Element) => e.className.split(" ");
+  expect(classes(screen.getByRole("radiogroup"))).toEqual(
+    expect.arrayContaining(["flex", "flex-wrap"]),
   );
-  expect(screen.getByRole("radiogroup").className).toMatch(/\bgrid-cols-3\b/);
-  rerender(
-    <ChoiceGroup options={OPTIONS.slice(0, 2)} value="a" onChange={() => {}} />,
-  );
-  expect(screen.getByRole("radiogroup").className).toMatch(/\bgrid-cols-2\b/);
-  rerender(
-    <ChoiceGroup
-      options={[...OPTIONS, { value: "d", label: "Vierte" }]}
-      value="a"
-      onChange={() => {}}
-    />,
-  );
-  expect(screen.getByRole("radiogroup").className).toMatch(/\bgrid-cols-4\b/);
+  for (const radio of screen.getAllByRole("radio")) {
+    expect(classes(radio)).toEqual(
+      expect.arrayContaining(WHOLE_WORDS.split(" ")),
+    );
+    expect(classes(radio)).not.toContain("wrap-anywhere");
+    expect(classes(radio)).not.toContain("min-w-0");
+  }
 });

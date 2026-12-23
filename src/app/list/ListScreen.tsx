@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import type { ListSort, Vaccination } from "@/core/model";
+import { WHOLE_WORDS } from "@/lib/wholeWords";
 import { useAppData } from "../data/AppData";
 import { T } from "@/texts";
 import { groupByDisease, groupByProduct, sortByDate } from "./grouping";
@@ -86,7 +87,7 @@ export function ListScreen() {
         <div
           role="group"
           aria-label={T.list.sort.label}
-          className="grid w-full grid-cols-3 gap-2"
+          className="flex w-full flex-wrap gap-2"
         >
           {SORT_KEYS.map((s) => (
             <Button
@@ -95,6 +96,7 @@ export function ListScreen() {
               variant={s.key === sortKey ? "default" : "outline"}
               aria-pressed={s.key === sortKey}
               onClick={() => choose(s.key)}
+              className={WHOLE_WORDS}
             >
               {s.label}
             </Button>
