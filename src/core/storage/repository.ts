@@ -55,8 +55,14 @@ export interface Repository {
    * sind.
    */
   deletePerson(personId: string): Promise<void>;
-  /** Alle oder keine Schreibvorgänge, in einer einzigen Transaktion. */
-  applyProfileWrites(w: ProfileWrites): Promise<void>;
+  /**
+   * Liest alle Profile und schreibt, was `plan` daraus macht, alles oder
+   * nichts und in einer Transaktion: Dazwischen kann auch ein anderer Tab
+   * nichts ändern. Wirft `plan`, bleibt alles, wie es ist.
+   */
+  applyProfileWrites(
+    plan: (stored: Omit<BackupData, "settings">) => ProfileWrites,
+  ): Promise<void>;
   getVaccinations(personId: string): Promise<Vaccination[]>;
   saveVaccination(v: Vaccination): Promise<void>;
   deleteVaccination(id: string): Promise<void>;
@@ -180,13 +186,19 @@ function createRepository(db: ImpfPassDatabase): Repository {
         tx.done,
       ]);
     },
-    applyProfileWrites: async (w) => {
+    applyProfileWrites: async (plan) => {
       const tx = db.transaction(
         ["persons", "vaccinations", "decisions"],
         "readwrite",
       );
+      const [persons, vaccinations, decisions] = await Promise.all([
+        tx.objectStore("persons").getAll(),
+        tx.objectStore("vaccinations").getAll(),
+        tx.objectStore("decisions").getAll(),
+      ]);
       const requests: Promise<unknown>[] = [];
       try {
+        const w = plan({ persons, vaccinations, decisions });
         for (const p of w.persons) {
           requests.push(tx.objectStore("persons").put(p));
         }

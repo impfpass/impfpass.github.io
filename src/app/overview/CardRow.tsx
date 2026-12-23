@@ -11,10 +11,12 @@ export function CardName({ card, id }: { card: Card; id?: string }) {
   const parts = cardParts(card);
   return (
     <>
-      <span id={id} className="font-medium">
+      <span id={id} className="font-medium hyphens-auto">
         {cardName(card)}
       </span>
-      {parts && <span className="text-muted-foreground">{parts}</span>}
+      {parts && (
+        <span className="text-muted-foreground hyphens-auto">{parts}</span>
+      )}
     </>
   );
 }

@@ -741,6 +741,8 @@ export const T = {
     chooseFile: "Datei auswählen",
     importButton: "Übernehmen",
     previewTitle: "Profile in der Datei",
+    previewOutdated:
+      "Die Daten haben sich inzwischen geändert. Sieh dir die Vorschau bitte noch einmal an.",
     importNone: "Wähl mindestens ein Profil aus.",
     summaryNew: (count: number) =>
       count === 1 ? "neu, 1 Impfung" : `neu, ${count} Impfungen`,
@@ -1153,6 +1155,12 @@ function childTexts(audience: Exclude<Audience, "adult">) {
       /** Karte zu einem Fall, den die App nicht beurteilen kann. */
       unclear: {
         title: `Mit der ${practice} klären`,
+        /**
+         * Die Dosis, zu der die Frage gehört. `parts` nennt die Bestandteile
+         * („Hib: “), wenn sie nicht für alle der Karte gilt, sonst ist es leer.
+         */
+        about: (parts: string, dose: string) =>
+          `Es geht um${parts === "" ? ": " : ` ${parts}`}${dose}`,
         complete: "Keine weitere Dosis nötig",
         another: "Noch eine Dosis nötig",
         /** Steht nach der Antwort an der Stelle der Frage. */

@@ -16,7 +16,7 @@ export function LinkRow({
         href={href}
         className="flex min-h-11 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent"
       >
-        <span className="min-w-0 flex-1">{children}</span>
+        <span className="min-w-0 flex-1 hyphens-auto">{children}</span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
       </Link>
     </li>

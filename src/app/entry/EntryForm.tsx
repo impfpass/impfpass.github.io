@@ -381,7 +381,9 @@ export function EntryForm({
                       onChange={(e) => toggleDisease(d, e.target.checked)}
                     />
                     <span className="flex min-w-0 flex-col">
-                      <span id={nameId}>{DISEASES[d].name}</span>
+                      <span id={nameId} className="hyphens-auto">
+                        {DISEASES[d].name}
+                      </span>
                       {hint && (
                         <span
                           id={`${nameId}-hint`}

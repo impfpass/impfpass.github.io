@@ -45,9 +45,9 @@ export interface AnswerTarget {
 
 /**
  * Die Impfungen, an denen sich mit dieser Antwort etwas ändert; `null` nimmt
- * sie zurück, nach der letzten bleibt ein leeres `practice`. Taggenaue Einträge eines Tages sind eine Dosis, und die Regeln
- * sehen nur einen davon. Deshalb steht die Antwort an jedem, der gegen eine
- * Krankheit der Empfehlung ist.
+ * sie zurück, nach der letzten bleibt ein leeres `practice`. Taggenaue Einträge
+ * eines Tages sind eine Dosis, und die Regeln sehen nur einen davon. Deshalb
+ * steht die Antwort an jedem, der gegen eine Krankheit der Empfehlung ist.
  */
 export function withAnswer(
   vaccinations: Vaccination[],

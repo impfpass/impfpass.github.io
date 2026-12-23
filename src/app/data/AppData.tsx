@@ -17,6 +17,7 @@ import {
 } from "@/core/calendar/events";
 import { todayISO } from "@/core/dates";
 import type { BackupFile } from "@/core/formats/backup";
+import type { ProfileData } from "@/core/formats/profiles";
 import type { GtdChanges } from "@/core/gtd/handover";
 import type { GtdReminder } from "@/core/gtd/reminders";
 import { gtdFeature } from "@/app/gtd/feature";
@@ -149,11 +150,12 @@ export interface AppData {
      */
     deletePerson(id: string): Promise<void>;
     /**
-     * Schreibt übernommene Profile (alle oder keine) und lädt neu. Scheitert
-     * erst das Neuladen, wirft es ReloadFailedError, und `status` wird
-     * `stale`.
+     * Schreibt übernommene Profile (alle oder keine) und lädt neu. `plan`
+     * bekommt dafür, was in diesem Moment gespeichert ist, auch aus anderen
+     * Tabs; wirft es, wird nichts geschrieben. Scheitert erst das Neuladen,
+     * wirft es ReloadFailedError, und `status` wird `stale`.
      */
-    importProfiles(w: ProfileWrites): Promise<void>;
+    importProfiles(plan: (stored: ProfileData) => ProfileWrites): Promise<void>;
     saveVaccination(v: Vaccination): Promise<void>;
     deleteVaccination(id: string): Promise<void>;
     /** Speichert alle oder keine; die Empfehlungen werden neu berechnet. */
@@ -480,18 +482,16 @@ export function AppDataProvider(props: {
   useEffect(() => {
     let cancelled = false;
     let connected: Promise<void>;
+    // Jeder Tab behält beim Neuladen sein Profil; beim Start gibt es noch keins.
+    const shownId = () => {
+      const { persons, settings } = latest.current;
+      return activePerson(persons, settings.activePersonId)?.id;
+    };
     // Vor dem ersten Lesen: Was ein anderer Tab ab jetzt ändert, kommt an.
     const channel = connectTabs((change) => {
       if (change === "restored") replaced.current += 1;
       void connected
-        .then(() =>
-          inTurn((r) => {
-            // Jeder Tab behält sein Profil.
-            const { persons, settings } = latest.current;
-            const shown = activePerson(persons, settings.activePersonId);
-            return reloadAll(r, change, shown?.id);
-          }),
-        )
+        .then(() => inTurn((r) => reloadAll(r, change, shownId())))
         // Ohne Speicher gibt es nichts zu laden, und scheitert es, bittet die
         // App ums Neuöffnen.
         .catch(() => undefined);
@@ -507,7 +507,7 @@ export function AppDataProvider(props: {
             if (!cancelled) connected = connect();
           },
         });
-        const loaded = await loadAll(repo);
+        const loaded = await loadAll(repo, shownId());
         if (!cancelled) {
           adoptStoredRuleState(loaded.ruleState);
           apply((s) => ({ ...s, status: "ready", repo, ...loaded }));
@@ -784,10 +784,10 @@ export function AppDataProvider(props: {
     [write, apply, adoptStoredRuleState],
   );
 
-  const importProfiles = useCallback(
-    (w: ProfileWrites) =>
+  const importProfiles = useCallback<AppData["actions"]["importProfiles"]>(
+    (plan) =>
       write(async (r) => {
-        await r.applyProfileWrites(w);
+        await r.applyProfileWrites(plan);
         await reloadAll(r, "imported");
       }, "imported"),
     [write, reloadAll],

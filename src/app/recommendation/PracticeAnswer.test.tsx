@@ -1,10 +1,18 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { AppDataProvider } from "@/app/data/AppData";
 import { DEFAULT_ANSWERS, type Vaccination } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
+import { ASKING_PER_DOSE } from "@/test/askingPerDose";
 import { renderWithData, seedChild } from "@/test/helpers";
 import type { shot } from "@/test/rules";
 import { RecommendationDetail } from "./RecommendationDetail";
@@ -69,6 +77,46 @@ it("Antwort der Praxis: zeigt die gewählte Antwort, „Noch offen“ nimmt sie 
   await waitFor(() => expect(pressed()).toEqual([OPEN]));
   expect(stored()).toEqual({});
   expect(status()).toBe("discuss");
+});
+
+it("fragt die Seite gleich nach einer anderen Dosis, beantwortet ein Doppeltipp sie nicht mit", async () => {
+  let clock = 5000;
+  const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+  await seedChild({ shots: UNCLEAR });
+  const { data } = await renderWithData(<RecommendationDetail id="td" />, "/", {
+    today: "2032-02-01",
+    rulebook: ASKING_PER_DOSE,
+  });
+  const answered = () =>
+    data().vaccinations.flatMap((v) => (v.practice?.td ? [v.id] : []));
+  const dose = () =>
+    screen.getByRole("group", { name: /^Antwort de/ }).previousElementSibling
+      ?.textContent;
+  expect(dose()).toBe("Infanrix hexa, 14.07.2027");
+  await press(COMPLETE);
+  await waitFor(() => expect(dose()).toBe("Infanrix hexa, 14.05.2027"));
+  expect(answered()).toEqual(["v3"]);
+
+  clock += 599;
+  await press(COMPLETE);
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+  expect(answered()).toEqual(["v3"]);
+  expect(document.activeElement?.textContent).toBe(COMPLETE);
+
+  clock += 1;
+  await press(COMPLETE);
+  await waitFor(() => expect(answered()).toEqual(["v2", "v3"]));
+  now.mockRestore();
+});
+
+it("eine gehaltene Eingabetaste antwortet nur einmal", async () => {
+  await show("polio", "2027-08-20");
+  const button = screen.getByRole("button", { name: COMPLETE });
+  // Der Browser löst den Knopf mit jeder Wiederholung neu aus, jsdom nicht.
+  const allowed = (init: KeyboardEventInit) => fireEvent.keyDown(button, init);
+  expect(allowed({ key: "Enter" })).toBe(true);
+  expect(allowed({ key: "Enter", repeat: true })).toBe(false);
+  expect(allowed({ key: "Tab", repeat: true })).toBe(true);
 });
 
 it("der Fokus bleibt auf dem Knopf, den man antippt", async () => {

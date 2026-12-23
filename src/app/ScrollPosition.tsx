@@ -41,6 +41,11 @@ interface Place {
   link: { href: string | null; top: number } | null;
 }
 const TOP: Place = { y: 0, link: null };
+/**
+ * Nur Links der Seite selbst. Die in der Leiste unten rollen nicht mit und
+ * stehen woanders, sobald sich die Höhe des Fensters ändert.
+ */
+const PAGE_LINKS = "main a";
 
 /**
  * Bringt die Seite an die gemerkte Stelle und gibt zurück, wo sie jetzt steht.
@@ -52,7 +57,7 @@ const TOP: Place = { y: 0, link: null };
 function scrollBack({ y, link }: Place): number {
   window.scrollTo(0, y);
   if (link === null) return y;
-  const [moved = 0] = [...document.querySelectorAll("a")]
+  const [moved = 0] = [...document.querySelectorAll(PAGE_LINKS)]
     .filter((a) => a.getAttribute("href") === link.href)
     .filter((a) => a.getClientRects().length > 0)
     .map((a) => a.getBoundingClientRect().top - link.top)
@@ -98,7 +103,9 @@ export function ScrollPosition() {
     const noteClick = (event: MouseEvent) => {
       note();
       const link =
-        event.target instanceof Element ? event.target.closest("a") : null;
+        event.target instanceof Element
+          ? event.target.closest(PAGE_LINKS)
+          : null;
       if (link)
         leaving.current.link = {
           href: link.getAttribute("href"),

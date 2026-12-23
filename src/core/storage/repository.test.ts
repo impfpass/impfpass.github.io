@@ -483,12 +483,12 @@ it("deletePerson löscht Person, Impfungen, Entscheidungen und Regel-Stand, nich
 
 it("applyProfileWrites schreibt alles in einer Transaktion", async () => {
   await repo.saveVaccination(vaccination("alt", "p1"));
-  await repo.applyProfileWrites({
+  await repo.applyProfileWrites(() => ({
     persons: [person("p1"), person("p2")],
     vaccinations: [vaccination("a", "p1"), vaccination("b", "p2")],
     deleteVaccinationIds: ["alt"],
     decisions: [decision("p2", "td")],
-  });
+  }));
   expect((await repo.getPersons()).map((p) => p.id).sort()).toEqual([
     "p1",
     "p2",
@@ -498,6 +498,38 @@ it("applyProfileWrites schreibt alles in einer Transaktion", async () => {
   expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
 });
 
+it("applyProfileWrites plant mit dem, was gerade gespeichert ist; wirft der Plan, bleibt alles", async () => {
+  await repo.savePerson(person("p1"));
+  await repo.saveDecisions([decision("p1", "td")]);
+  // Beide zugleich: Der zweite Plan sieht schon, was der erste schreibt.
+  const add = (id: string) =>
+    repo.applyProfileWrites(({ persons, vaccinations, decisions }) => {
+      expect(persons).toEqual([person("p1")]);
+      expect(decisions).toEqual([decision("p1", "td")]);
+      return {
+        persons: [],
+        vaccinations: [
+          { ...vaccination(id, "p1"), note: `${vaccinations.length} davor` },
+        ],
+        deleteVaccinationIds: [],
+        decisions: [],
+      };
+    });
+  await Promise.all([add("a"), add("b")]);
+  const both = await repo.getVaccinations("p1");
+  expect(both.map((v) => [v.id, v.note])).toEqual([
+    ["a", "0 davor"],
+    ["b", "1 davor"],
+  ]);
+
+  await expect(
+    repo.applyProfileWrites(() => {
+      throw new Error("veraltet");
+    }),
+  ).rejects.toThrow("veraltet");
+  expect(await repo.getVaccinations("p1")).toEqual(both);
+});
+
 it("applyProfileWrites schreibt nichts, wenn ein Eintrag scheitert", async () => {
   await repo.savePerson({ ...person("p1"), name: "vorher" });
   const broken = {
@@ -505,12 +537,12 @@ it("applyProfileWrites schreibt nichts, wenn ein Eintrag scheitert", async () =>
     note: () => "nicht speicherbar",
   } as unknown as Vaccination;
   await expect(
-    repo.applyProfileWrites({
+    repo.applyProfileWrites(() => ({
       persons: [{ ...person("p1"), name: "nachher" }],
       vaccinations: [vaccination("a", "p1"), broken],
       deleteVaccinationIds: [],
       decisions: [decision("p1", "td")],
-    }),
+    })),
   ).rejects.toThrow();
   expect((await repo.getPersons()).map((p) => p.name)).toEqual(["vorher"]);
   expect(await repo.getVaccinations("p1")).toEqual([]);

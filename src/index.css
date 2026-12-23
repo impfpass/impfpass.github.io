@@ -142,21 +142,11 @@ html {
     -webkit-hyphenate-limit-after: 4;
   }
   /* Bei großer Schrift ist auf schmalen Handys ein Wort breiter als der Platz.
-     Überschriften und Zeilen von Listen trennen es, Fließtext bricht es nur,
-     wenn es allein nicht in die Zeile passt. */
-  h1,
-  h2,
-  h3,
-  li {
+     Die Handy-App (index.html) trennt es in Überschriften und Knöpfen; kurze
+     Namen in Zeilen bekommen dafür `hyphens-auto`. Fließtext trennt sie nicht,
+     er bricht ein Wort nur, wenn es allein nicht in die Zeile passt. */
+  [data-app="phone"]
+    :is(h1, h2, h3, [data-slot="button"], [data-slot="toggle-group-item"]) {
     @apply hyphens-auto;
   }
-}
-
-/* Nicht in der Tabelle der PC-App: Könnte dort jedes Wort zerfallen, würden die
-   Spalten so schmal, dass es auch geschieht. Außerhalb der Ebenen, damit es vor
-   den Klassen der Knöpfe gilt. */
-td :is(button, label, li) {
-  overflow-wrap: break-word;
-  hyphens: manual;
-  -webkit-hyphens: manual;
 }

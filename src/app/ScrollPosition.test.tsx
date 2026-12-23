@@ -1,6 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { seed, seedChild, testPerson } from "@/test/helpers";
+import { DEFAULT_SETTINGS } from "@/core/model";
+import { openRepository } from "@/core/storage/repository";
+import { renderWithData, seed, seedChild, testPerson } from "@/test/helpers";
 import { App } from "./App";
 
 /** jsdom scrollt nicht; hier steht, wo die Seite gerade wäre. */
@@ -315,6 +317,8 @@ describe.each([
 
 describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () => {
   const ROW = 100;
+  /** Wo die Leiste unten steht; sie rutscht, wenn sich die Fensterhöhe ändert. */
+  let barTop = 700;
   const SIX = "Sechsfach-Impfung";
   const shots = ["2027-03-14", "2027-05-14", "2027-07-14"].flatMap(
     (day): [string, string][] => [
@@ -322,28 +326,36 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
       [day, "prevenar-20"],
     ],
   );
-  /** jsdom rechnet kein Layout: Hier ist jede Zeile gleich hoch, die Leiste steht fest. */
+  /** jsdom rechnet kein Layout: Hier ist jede Zeile gleich hoch, die Leiste rollt nicht mit. */
   const topOf = (element: Element) =>
     main().contains(element)
       ? [...main().querySelectorAll("li")].indexOf(element.closest("li")!) *
           ROW -
         y
-      : 700;
+      : barTop;
+  /** Zugeklapptes hat im Browser weder Fläche noch Stelle. */
+  const collapsed = (element: Element) =>
+    element.closest("details:not([open]) > ul") !== null;
   const link = (name: string | RegExp) =>
     within(main()).getAllByRole("link", { name })[0];
 
   beforeEach(async () => {
+    barTop = 700;
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2027, 7, 20, 12, 0));
     const rect = vi
       .spyOn(Element.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: Element) {
-        return new DOMRect(0, topOf(this), 300, 50);
+        return collapsed(this)
+          ? new DOMRect()
+          : new DOMRect(0, topOf(this), 300, 50);
       });
     const rects = vi
       .spyOn(Element.prototype, "getClientRects")
       .mockImplementation(function (this: Element) {
-        return [this.getBoundingClientRect()] as unknown as DOMRectList;
+        return (collapsed(this)
+          ? []
+          : [this.getBoundingClientRect()]) as unknown as DOMRectList;
       });
     await seedChild({ shots });
     return () => {
@@ -395,17 +407,92 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
     await waitFor(() => expect(y).toBe(500));
   });
 
-  it("ebenso über die Leiste unten, die sich nicht mitbewegt", async () => {
+  // Safari blendet seine Adressleiste ein und aus, und das Handy wird gedreht:
+  // Danach steht die Leiste woanders, die Seite nicht.
+  it.each([
+    ["bleibt, wo sie war", 700],
+    ["steht höher", 640],
+    ["steht nach dem Drehen viel höher", 300],
+    ["steht tiefer", 900],
+  ])("ebenso über die Leiste unten, sie %s", async (_name, top) => {
     await answerFirst();
     scrollPage(500);
     await userEvent.click(
       within(nav()).getByRole("link", { name: "Einstellungen" }),
     );
     await heading("Einstellungen");
+    barTop = top;
 
     window.history.back();
     await heading("Übersicht");
-    await waitFor(() => expect(y).toBe(500));
+    // Auch das Festhalten danach darf nichts mehr verschieben.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(y).toBe(500);
+  });
+
+  it("ein gleicher Link in der Leiste zählt nicht für einen, den es auf der Seite nicht mehr gibt", async () => {
+    await open("#/", "Übersicht");
+    scrollPage(50);
+    await userEvent.click(
+      within(main()).getByRole("link", {
+        name: "An Impfungen erinnern lassen?",
+      }),
+    );
+    await heading("Einstellungen");
+    await userEvent.click(screen.getByRole("radio", { name: "Aus" }));
+
+    window.history.back();
+    await heading("Übersicht");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      screen.queryByRole("link", { name: "An Impfungen erinnern lassen?" }),
+    ).toBeNull();
+    expect(y).toBe(50);
+  });
+
+  it("steht der Link inzwischen in etwas Zugeklapptem, gilt die gemerkte Stelle", async () => {
+    const repo = await openRepository();
+    const [child] = await repo.getPersons();
+    await repo.savePerson({ ...child, birthDate: "2027-06-20" });
+    const other = await renderWithData(null, "/");
+    await open("#/", "Übersicht");
+    expect(link(/^Rotaviren/).closest("details")).toBeNull();
+    scrollPage(250);
+    // Nicht 0, das hätte auch der zugeklappte Link.
+    expect(topOf(link(/^Rotaviren/))).toBe(50);
+    await userEvent.click(link(/^Rotaviren/));
+    await heading("Rotaviren");
+    await act(() => other.data().actions.updatePerson(child.id, () => child));
+    await within(main()).findByText(/Das ist jetzt nicht mehr möglich/);
+
+    window.history.back();
+    await heading("Übersicht");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const row = main().querySelector('details a[href$="/rotavirus"]')!;
+    expect(collapsed(row)).toBe(true);
+    expect(y).toBe(250);
+  });
+
+  it("gibt es den Link mehrmals, zählt der nächste", async () => {
+    // Nach Krankheit sortiert steht jede Sechsfach-Impfung unter jeder davon.
+    await (
+      await openRepository()
+    ).saveSettings({ ...DEFAULT_SETTINGS, listSort: "disease-asc" });
+    await open("#/impfungen", "Impfungen");
+    const all = () => {
+      const href = link(/Infanrix/).getAttribute("href");
+      return [...main().querySelectorAll(`a[href="${href}"]`)];
+    };
+    expect(all().length).toBeGreaterThan(2);
+    const last = all().at(-1)!;
+    scrollPage(900);
+    await userEvent.click(last);
+    await heading("Infanrix hexa");
+
+    window.history.back();
+    await heading("Impfungen");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(y).toBe(900);
   });
 
   it("gibt es den Link nicht mehr, ebenso", async () => {

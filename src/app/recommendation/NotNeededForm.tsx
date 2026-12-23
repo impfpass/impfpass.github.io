@@ -54,7 +54,7 @@ export function NotNeededForm({
       {choices.map((c) => (
         <label
           key={c}
-          className="flex min-h-11 items-center gap-3 wrap-anywhere hyphens-auto"
+          className="flex min-h-11 items-center gap-3 wrap-anywhere"
         >
           <input
             type="radio"
