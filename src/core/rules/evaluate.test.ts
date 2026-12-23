@@ -600,6 +600,21 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
       });
   });
 
+  it("Hepatitis B: Zwei Dosen „2008“ zählen ab der Geburt, der lange Abstand fehlt am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
+    const at18 = (third: ISODate, today: ISODate) =>
+      find(
+        at(person("2008-09-14"), today, [
+          shot("2008-01-01", "infanrix-hexa", "year"),
+          shot("2008-01-01", "infanrix-hexa", "year"),
+          shot(third, "infanrix-hexa"),
+        ]),
+        "hepatitis_b",
+      )?.status;
+    for (const today of ["2026-09-13", "2026-09-14"])
+      expect(at18("2008-11-20", today)).not.toBe("protected");
+    expect(at18("2009-06-20", "2026-09-14")).toBe("protected");
+  });
+
   describe("kein Termin vor der Geburt (Entwurf, „Ungenaues Datum“)", () => {
     const birthDate = "2025-06-10";
     const kid = person(birthDate, { fsme: "yes" });

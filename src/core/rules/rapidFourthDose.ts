@@ -48,10 +48,12 @@ export function rapidFourthDose(
   "status" | "dueDate" | "latestDate" | "dose" | "timing" | "notes"
 > | null {
   if (doses.length !== 3) return null;
-  const [first, second, third] = doses;
-  if (third.date >= addMonths(second.date, LONG_GAP_MONTHS)) return null;
   const periods = doses.map((v) => toDose(v, ctx.person.birthDate, ctx.today));
+  // Ab dem ersten möglichen Tag: „2008“ beginnt im Geburtsjahr mit der Geburt.
+  const [, second, third] = periods;
+  if (third.from >= addMonths(second.from, LONG_GAP_MONTHS)) return null;
   if (possibleOrders(periods).some(fitsStandard)) return null;
+  const [first] = doses;
   const due = addMonths(first.date, 12);
   return {
     status: nextDoseStatus(due, null, ctx.today, ctx.leadMonths),
