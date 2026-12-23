@@ -1,12 +1,6 @@
 import { addMonths } from "../dates";
 import type { Vaccination } from "../model";
-import {
-  limitToOrder,
-  possibleOrders,
-  reaches,
-  toDose,
-  type Dose,
-} from "./child/doses";
+import { possibleOrders, reaches, toDose, type Dose } from "./child/doses";
 import { FOUR_WEEKS } from "./child/series";
 import { laterOf } from "./child/status";
 import {
@@ -23,8 +17,7 @@ const LONG_GAP_MONTHS = 4;
  * Passt das Standardschema 0, 1, 6 Monate in diese Reihenfolge? Liegen die ersten
  * beiden keine 28 Tage auseinander, war es ein Schnellschema.
  */
-function fitsStandard(order: Dose[]): boolean {
-  const [first, second, third] = limitToOrder(order);
+function fitsStandard([first, second, third]: Dose[]): boolean {
   const earliest = laterOf(second.from, addInterval(first.from, FOUR_WEEKS));
   return (
     reaches(second, earliest) &&
