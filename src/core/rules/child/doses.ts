@@ -1,10 +1,5 @@
 import { addDays, addMonths, todayISO } from "../../dates";
-import type {
-  DiseaseId,
-  ISODate,
-  PracticeAnswer,
-  Vaccination,
-} from "../../model";
+import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { addInterval, dosesOf, type Interval } from "../helpers";
 import type { Note, RuleContext } from "../types";
 import { earlierOf, laterOf } from "./status";
@@ -44,19 +39,11 @@ export function toDose(
   return { v, from, to: earlierOf(latest, saved ?? latest) };
 }
 
-/** Antworten der Praxis an diesen Einträgen; „Noch eine Dosis nötig“ geht vor. */
-function answersOf(vaccinations: Vaccination[]) {
-  const answers: Record<string, PracticeAnswer> = {};
-  for (const { practice = {} } of vaccinations)
-    for (const [id, answer] of Object.entries(practice))
-      if (answers[id] !== "another") answers[id] = answer;
-  return answers;
-}
-
 /**
  * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
- * `prefer` gilt, sonst der erste. Gilt `prefer`, bleiben die Antworten der
- * Praxis an den anderen erhalten, gleich in welcher Folge sie in der Liste stehen.
+ * `prefer` gilt, sonst der erste. „Noch eine Dosis nötig“ an einem von ihnen
+ * gilt immer, gleich in welcher Folge sie in der Liste stehen. Gilt `prefer`,
+ * bleibt auch „Keine weitere Dosis nötig“ von den anderen erhalten.
  */
 function onePerDay(
   vaccinations: Vaccination[],
@@ -67,12 +54,15 @@ function onePerDay(
     const sameDay = vaccinations.filter(
       (other) => other.datePrecision === "day" && other.date === v.date,
     );
-    const preferred = sameDay.filter(prefer);
-    if (v !== (preferred.at(0) ?? sameDay[0])) return [];
-    if (preferred.length === 0 || !sameDay.some((other) => other.practice))
-      return [v];
-    const practice = { ...answersOf(sameDay), ...answersOf(preferred) };
-    return [{ ...v, practice }];
+    const preferred = sameDay.find(prefer);
+    if (v !== (preferred ?? sameDay[0])) return [];
+    const practice = { ...v.practice };
+    for (const other of sameDay)
+      for (const [id, answer] of Object.entries(other.practice ?? {})) {
+        if (answer === "another") practice[id] = answer;
+        else if (preferred) practice[id] ??= answer;
+      }
+    return [Object.keys(practice).length > 0 ? { ...v, practice } : v];
   });
 }
 

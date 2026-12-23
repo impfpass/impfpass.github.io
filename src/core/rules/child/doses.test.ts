@@ -165,6 +165,34 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
       expect(kept(list)).toEqual([[product.id, "complete"]]);
   });
 
+  it.each<[string, (string | null)[], (PracticeAnswer | undefined)[]]>([
+    ["ohne bevorzugten Eintrag", [null, null], ["complete", "another"]],
+    ["die Antwort nur am anderen", [null, null], [undefined, "another"]],
+    ["am bevorzugten", ["infanrix-hexa", null], ["another", "complete"]],
+    ["am anderen", ["infanrix-hexa", null], ["complete", "another"]],
+    [
+      "zwei bevorzugte",
+      ["infanrix-hexa", "infanrix-hexa"],
+      ["complete", "another"],
+    ],
+  ])(
+    "verschiedene Antworten an einem Tag: „Noch eine Dosis nötig“ gilt in jeder Folge, %s",
+    (_name, products, answers) => {
+      const entries = products.map((product, i) => ({
+        ...(product
+          ? shot("2027-03-14", product)
+          : freeShot("2027-03-14", ["polio"])),
+        ...(answers[i] && { practice: { polio: answers[i] } }),
+      }));
+      for (const list of [entries, entries.toReversed()])
+        expect(
+          childDoses(ctx(list, "2028-02-01"), "polio", {
+            prefer: (v) => v.productId !== null,
+          }).map((dose) => dose.v.practice?.polio),
+        ).toEqual(["another"]);
+    },
+  );
+
   it("`prefer` nennt, welcher Eintrag eines Tages zählt; ungenaue bleiben alle", () => {
     const free = (date: ISODate) => freeShot(date, ["polio"]);
     const preferred = (vaccinations: Vaccination[]) =>

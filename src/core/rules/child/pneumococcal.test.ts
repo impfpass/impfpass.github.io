@@ -798,17 +798,16 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       expect(third(pcv20(december), free(december, "another"))).toEqual([4, 4]);
     });
 
-    it("hat PCV20 eine eigene Antwort, gilt sie", () => {
+    it("widersprechen sich die Einträge, fehlt noch eine Dosis", () => {
       expect(early(pcv20(july, "another"), free(july, "complete"))).toEqual([
         2, 2,
       ]);
       expect(early(pcv20(july, "complete"), free(july, "another"))).toEqual([
-        "complete",
-        "complete",
+        2, 2,
       ]);
     });
 
-    it("bei drei Einträgen genauso; widersprechen sich zwei andere, fehlt noch eine Dosis", () => {
+    it("bei drei Einträgen genauso", () => {
       const six = <T>(value: T) => Array<T>(6).fill(value);
       const vaxneuvance = withAnswer(pcv(july), "another");
       expect(early(pcv20(july), free(july, "complete"), pcv(july))).toEqual(
@@ -819,7 +818,7 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       );
       expect(
         early(pcv20(july, "complete"), free(july, "another"), vaxneuvance),
-      ).toEqual(six("complete"));
+      ).toEqual(six(2));
     });
   });
 
