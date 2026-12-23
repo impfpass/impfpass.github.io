@@ -40,7 +40,7 @@ import type { Rulebook } from "./types";
 
 export const RULEBOOK: Rulebook = {
   version: "2026-12-22.1",
-  edition: "Epid. Bull. 4/2026, geprüft bis Epid. Bull. 48/2026",
+  edition: "Epid. Bull. 4/2026, geprüft bis Epid. Bull. 50/2026",
   sources: [
     {
       label: "STIKO-Empfehlungen 2026, Epid. Bull. 4/2026",

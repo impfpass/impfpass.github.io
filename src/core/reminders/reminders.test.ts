@@ -807,9 +807,12 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
       NOTE,
     ]);
 
-    const may = { today: "2027-05-15", given: onTimeUntilMay() };
+    const may = {
+      today: "2027-05-15",
+      given: [...january.given, ...onTimeUntilMay()],
+    };
     // Im Mai gehören auch die 3. Dosen zu diesem Termin.
-    const now = eventsAt(may.today, [...january.given, ...may.given]).find(
+    const now = eventsAt(may.today, may.given).find(
       (e) => e.date === "2027-11-16",
     );
     expect(now?.uid).toBe(saved?.uid);

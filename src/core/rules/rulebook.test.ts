@@ -131,7 +131,7 @@ describe("RULEBOOK", () => {
   it("Version hat die Form YYYY-MM-DD.N", () => {
     expect(RULEBOOK.version).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
     expect(RULEBOOK.edition).toBe(
-      "Epid. Bull. 4/2026, geprüft bis Epid. Bull. 48/2026",
+      "Epid. Bull. 4/2026, geprüft bis Epid. Bull. 50/2026",
     );
   });
 
