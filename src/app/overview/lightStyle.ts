@@ -6,17 +6,19 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-/** Farbe und Symbol je Gruppe. */
+/** Farbe und Symbol je Gruppe; `dot` ist die Farbe als Fläche. */
 export const STYLE = {
   red: {
     Icon: TriangleAlert,
     color: "text-red-600 dark:text-red-400",
     border: "border-l-red-600 dark:border-l-red-400",
+    dot: "bg-red-600 dark:bg-red-400",
   },
   orange: {
     Icon: CircleAlert,
     color: "text-orange-600 dark:text-orange-400",
     border: "border-l-orange-600 dark:border-l-orange-400",
+    dot: "bg-orange-600 dark:bg-orange-400",
   },
   yellow: {
     Icon: Clock,

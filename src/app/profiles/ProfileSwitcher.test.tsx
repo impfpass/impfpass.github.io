@@ -1,8 +1,15 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type {
+  RecommendationId,
+  Rule,
+  Rulebook,
+  RuleResult,
+} from "@/core/rules/types";
 import { openRepository } from "@/core/storage/repository";
-import { seed, testPerson } from "@/test/helpers";
+import { renderWithData, seed, testPerson } from "@/test/helpers";
 import { App } from "../App";
+import { ProfileSwitcher } from "./ProfileSwitcher";
 
 const ben = testPerson({
   id: "p2",
@@ -18,7 +25,9 @@ async function show(hash: string, heading: string, props = {}) {
 }
 
 const switcher = (name: string) =>
-  screen.getByRole("button", { name: `Profil wechseln, angezeigt: ${name}` });
+  screen.getByRole("button", {
+    name: new RegExp(`^Profil wechseln, angezeigt: ${name}(\\.|$)`),
+  });
 
 it("der Kopf nennt das angezeigte Profil, auch wenn es nur eins gibt", async () => {
   await seed({});
@@ -33,7 +42,7 @@ it("Antippen eines anderen Profils wechselt und zeigt die Übersicht", async () 
 
   await user.click(switcher("Christa"));
   const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Ben" }));
+  await user.click(within(dialog).getByRole("button", { name: /^Ben,/ }));
 
   await screen.findByRole("heading", { level: 1, name: "Übersicht" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -47,20 +56,15 @@ it("der Dialog markiert das angezeigte Profil", async () => {
 
   await user.click(switcher("Christa"));
   const dialog = await screen.findByRole("dialog");
-  const items = within(dialog).getAllByRole("listitem");
-  expect(items.map((li) => li.textContent)).toEqual([
-    "Christa, angezeigt",
-    "Ben",
+  const buttons = within(dialog)
+    .getAllByRole("listitem")
+    .map((li) => within(li).getByRole("button"));
+  expect(buttons.map((b) => b.getAttribute("aria-current"))).toEqual([
+    "true",
+    null,
   ]);
-  const shown = within(dialog).getByRole("button", {
-    name: "Christa, angezeigt",
-  });
-  expect(shown.getAttribute("aria-current")).toBe("true");
-  expect(
-    within(dialog).getByRole("button", { name: "Ben" }).hasAttribute(
-      "aria-current",
-    ),
-  ).toBe(false);
+  expect(buttons[0].getAttribute("aria-label")).toMatch(/, angezeigt$/);
+  expect(buttons[1].getAttribute("aria-label")).not.toContain("angezeigt");
 });
 
 it("der Dialog heißt „Wessen Impfpass?“, und nach dem Schließen steht der Fokus wieder auf dem Knopf", async () => {
@@ -118,7 +122,7 @@ it("scheitert das Wechseln, bleibt das Profil und der Dialog zeigt die Meldung",
 
   await user.click(switcher("Christa"));
   const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Ben" }));
+  await user.click(within(dialog).getByRole("button", { name: /^Ben,/ }));
 
   expect((await within(dialog).findByRole("alert")).textContent).toBe(
     "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
@@ -127,8 +131,196 @@ it("scheitert das Wechseln, bleibt das Profil und der Dialog zeigt die Meldung",
   // Hinter dem offenen Dialog ist der Kopf für Screenreader verborgen.
   expect(
     screen.getByRole("button", {
-      name: "Profil wechseln, angezeigt: Christa",
+      name: /^Profil wechseln, angezeigt: Christa/,
       hidden: true,
     }),
   ).toBeTruthy();
+});
+
+describe("was fällig ist", () => {
+  const TODAY = "2027-04-01";
+  const anna = testPerson({
+    id: "p2",
+    name: "Anna",
+    birthDate: "1970-02-01",
+    createdAt: "2026-11-28T10:00:00.000Z",
+  });
+  const carl = testPerson({
+    id: "p3",
+    name: "Carl",
+    birthDate: "1970-02-01",
+    createdAt: "2026-11-29T10:00:00.000Z",
+  });
+
+  type Statuses = Record<
+    string,
+    Partial<Record<RecommendationId, RuleResult["status"]>>
+  >;
+
+  /** Regelwerk, das je Profil genau den genannten Stand liefert. */
+  function rulebook(statuses: Statuses): Rulebook {
+    const ids = new Set(
+      Object.values(statuses).flatMap(
+        (s) => Object.keys(s) as RecommendationId[],
+      ),
+    );
+    const rules: Rule[] = [...ids].map((id) => ({
+      id,
+      diseases: [],
+      source: {
+        edition: "Test",
+        date: "2026-01-01",
+        section: "Test",
+        page: null,
+        url: "https://example.org/",
+      },
+      evaluate: ({ person }) => ({
+        status: statuses[person.id]?.[id] ?? "protected",
+        dueDate: null,
+        latestDate: null,
+        dose: null,
+        timing: "normal",
+        reason: { kind: "none" },
+      }),
+    }));
+    return {
+      version: "2026-01-01.1",
+      edition: "Test",
+      sources: [],
+      changes: [],
+      rules,
+      childRules: rules,
+    };
+  }
+
+  async function setup(
+    persons: ReturnType<typeof testPerson>[],
+    statuses: Statuses,
+  ) {
+    await seed({ persons });
+    const user = userEvent.setup();
+    const view = await renderWithData(<ProfileSwitcher />, "/", {
+      rulebook: rulebook(statuses),
+      today: TODAY,
+    });
+    return { user, ...view };
+  }
+
+  const header = () => screen.getByRole("button", { name: /^Profil wechseln/ });
+  const dot = () => header().querySelector("span.rounded-full");
+
+  async function rows(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(header());
+    const dialog = await screen.findByRole("dialog");
+    return within(dialog)
+      .getAllByRole("listitem")
+      .map((li) => within(li).getByRole("button"));
+  }
+
+  it("nennt je Profil „nichts fällig“, „1 jetzt fällig“ oder „2 überfällig“ mit Symbol", async () => {
+    const { user } = await setup([testPerson(), anna, carl], {
+      p2: { td: "overdue", mmr: "overdue", tbe: "due" },
+      p3: { tbe: "due" },
+    });
+    const [christa, annaRow, carlRow] = await rows(user);
+    expect(
+      [christa, annaRow, carlRow].map((b) => b.getAttribute("aria-label")),
+    ).toEqual([
+      "Christa, nichts fällig, angezeigt",
+      "Anna, 2 überfällig",
+      "Carl, 1 jetzt fällig",
+    ]);
+    expect(christa.textContent).toBe("Christanichts fällig");
+    expect(annaRow.textContent).toBe("Anna2 überfällig");
+    expect(carlRow.textContent).toBe("Carl1 jetzt fällig");
+    // Nur das Häkchen des angezeigten Profils, kein Symbol bei „nichts fällig“.
+    expect(christa.querySelectorAll("svg[aria-hidden=true]")).toHaveLength(1);
+    expect(annaRow.querySelector("svg")?.getAttribute("class")).toContain(
+      "text-red-600",
+    );
+    expect(carlRow.querySelector("svg")?.getAttribute("class")).toContain(
+      "text-orange-600",
+    );
+    expect(annaRow.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+  });
+
+  it("auch das angezeigte Profil hat seinen Stand", async () => {
+    const { user } = await setup([testPerson(), anna], {
+      p1: { td: "due" },
+    });
+    const [christa] = await rows(user);
+    expect(christa.getAttribute("aria-label")).toBe(
+      "Christa, 1 jetzt fällig, angezeigt",
+    );
+  });
+
+  it("die Sechsfach-Impfung eines Säuglings zählt einmal", async () => {
+    const baby = testPerson({
+      id: "p2",
+      name: "Anna",
+      birthDate: "2027-01-14",
+      createdAt: "2026-11-28T10:00:00.000Z",
+    });
+    const { user } = await setup([testPerson(), baby], {
+      p2: {
+        td: "due",
+        pertussis: "due",
+        polio: "due",
+        hib: "due",
+        hepatitis_b: "due",
+      },
+    });
+    const [, row] = await rows(user);
+    expect(row.getAttribute("aria-label")).toBe("Anna, 1 jetzt fällig");
+  });
+
+  it("der Punkt im Kopf hat die dringendste Farbe der anderen Profile und wird vorgelesen", async () => {
+    await setup([testPerson(), anna, carl], {
+      p2: { tbe: "due" },
+      p3: { tbe: "overdue" },
+    });
+    expect(header().getAttribute("aria-label")).toBe(
+      "Profil wechseln, angezeigt: Christa. Bei einem anderen Profil ist etwas überfällig.",
+    );
+    expect(dot()?.getAttribute("aria-hidden")).toBe("true");
+    expect(dot()?.className).toContain("bg-red-600");
+    expect(dot()?.className).not.toContain("bg-orange-600");
+  });
+
+  it("ist bei den anderen nur etwas fällig, ist der Punkt orange", async () => {
+    await setup([testPerson(), anna], {
+      p1: { tbe: "overdue" },
+      p2: { tbe: "due" },
+    });
+    expect(header().getAttribute("aria-label")).toBe(
+      "Profil wechseln, angezeigt: Christa. Bei einem anderen Profil ist etwas fällig.",
+    );
+    expect(dot()?.className).toContain("bg-orange-600");
+  });
+
+  it("der Punkt folgt dem Wechsel des angezeigten Profils", async () => {
+    const { data } = await setup([testPerson(), anna], {
+      p1: { tbe: "due" },
+      p2: { tbe: "overdue" },
+    });
+    expect(dot()?.className).toContain("bg-red-600");
+    await act(() => data().actions.selectPerson("p2"));
+    expect(header().getAttribute("aria-label")).toBe(
+      "Profil wechseln, angezeigt: Anna. Bei einem anderen Profil ist etwas fällig.",
+    );
+    expect(dot()?.className).toContain("bg-orange-600");
+  });
+
+  it.each([
+    ["betrifft es nur das angezeigte Profil", [testPerson(), anna]],
+    ["mit einem einzigen Profil", [testPerson()]],
+  ])("%s, gibt es keinen Punkt", async (_, persons) => {
+    await setup(persons, { p1: { tbe: "overdue" } });
+    expect(header().getAttribute("aria-label")).toBe(
+      "Profil wechseln, angezeigt: Christa",
+    );
+    expect(dot()).toBeNull();
+  });
 });

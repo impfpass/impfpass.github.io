@@ -45,7 +45,7 @@ it("nach dem Anlegen zeigt die Übersicht das neue Profil", async () => {
 
   await screen.findByRole("heading", { level: 1, name: "Übersicht" });
   expect(
-    screen.getByRole("button", { name: "Profil wechseln, angezeigt: Ben" }),
+    screen.getByRole("button", { name: /^Profil wechseln, angezeigt: Ben/ }),
   ).toBeTruthy();
   const persons = await (await openRepository()).getPersons();
   expect(persons.map((p) => p.name).sort()).toEqual(["Ben", "Christa"]);

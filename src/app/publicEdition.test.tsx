@@ -285,8 +285,15 @@ describe("Erinnerungen in der öffentlichen Fassung", () => {
       persons,
       settings: { ...DEFAULT_SETTINGS, reminderTarget: "off" },
     });
-    await show("#/", "Übersicht");
+    const { data } = await renderWithData(null, "/", { today: DAY });
     expect(evaluated()).toContain("p1");
     expect(evaluated()).toContain("p2");
+    // Alle auszuwerten erzeugt bei „Aus“ nichts für den Kalender.
+    expect(data().calendar.events).toEqual([]);
+    expect(data().calendar.changes).toEqual({
+      add: [],
+      remove: [],
+      expired: [],
+    });
   });
 });
