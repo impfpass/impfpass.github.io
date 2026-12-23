@@ -7,6 +7,7 @@ import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
 /** Ab dem 11. Geburtstag schließt eine einzige Dosis ab (S. 67, Tab. 11D). */
 const OPTIONS: PrimaryOptions = {
   id: "pertussis",
+  boosterFollows: true,
   closeFromAge: { years: 11 },
 };
 

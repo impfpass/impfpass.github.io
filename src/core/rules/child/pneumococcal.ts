@@ -1,6 +1,5 @@
 import { addDays, addYears } from "../../dates";
 import { doctorRecommends } from "../ageOrDoctor";
-import { startStatus } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import {
   hasPcv20,
@@ -128,7 +127,6 @@ function recommendedResult(ctx: RuleContext): RuleResult {
     ...(result.dueDate !== null &&
       result.dueDate < birthday && {
         dueDate: birthday,
-        status: startStatus(birthday, ctx.today, ctx.leadMonths),
       }),
     overdueFrom: null,
     ...withNotes(doseNotes(latest ? [latest.dose] : [], 0)),

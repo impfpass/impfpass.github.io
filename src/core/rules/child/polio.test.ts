@@ -184,15 +184,15 @@ describe("childPolioRule", () => {
   });
 
   it("vier Dosen nach dem älteren Schema sind nur die Grundimmunisierung (S. 18)", () => {
-    expect(
-      polio(
-        hexa("2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"),
-        "2028-06-01",
-      ),
-    ).toMatchObject({
+    const result = polio(
+      hexa("2027-03-14", "2027-04-14", "2027-05-14", "2027-12-14"),
+      "2028-06-01",
+    );
+    expect(result).toMatchObject({
       status: "protected",
       dueDate: "2036-01-14",
-      notes: [{ kind: "not_counted", count: 1 }],
     });
+    // Kein „zählt nicht mit“, offen ist nur noch die Auffrischung.
+    expect(result.notes).toBeUndefined();
   });
 });

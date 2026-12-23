@@ -4,7 +4,7 @@ import { polioBooster } from "./boosters";
 import { childDoses } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
 
-const OPTIONS: PrimaryOptions = { id: "polio" };
+const OPTIONS: PrimaryOptions = { id: "polio", boosterFollows: true };
 
 export const childPolioRule: Rule = {
   id: "polio",

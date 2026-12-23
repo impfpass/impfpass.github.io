@@ -182,16 +182,15 @@ describe("childMmrRule: Abstand zu Windpocken (S. 8, S. 35)", () => {
 });
 
 describe("childMmrRule: Hinweise (S. 27)", () => {
-  it.each<[string, ISODate[]]>([
-    ["ohne Dosis", []],
-    ["mit einer Dosis", ["2027-12-14"]],
-    ["vollständig", ["2027-12-14", "2028-04-14"]],
-  ])("Masernschutzgesetz und gemeinsamer Termin %s", (_, dates) => {
-    const { notes } = at(mmr(...dates), "2028-05-01");
-    expect(notes).toEqual([
-      { kind: "mmr_varicella_gap" },
-      { kind: "measles_proof" },
-    ]);
+  const GAP = { kind: "mmr_varicella_gap" };
+  const PROOF = { kind: "measles_proof" };
+  it.each<[string, ISODate[], object[]]>([
+    ["ohne Dosis", [], [GAP, PROOF]],
+    ["mit einer Dosis", ["2027-12-14"], [GAP, PROOF]],
+    // Ist nichts mehr offen, gibt es keinen Abstand mehr einzuhalten.
+    ["vollständig", ["2027-12-14", "2028-04-14"], [PROOF]],
+  ])("Masernschutzgesetz und gemeinsamer Termin %s", (_, dates, expected) => {
+    expect(at(mmr(...dates), "2028-05-01").notes).toEqual(expected);
   });
 
   it("früher in die Kita: bis zum Tag vor 11 Monaten und nur ohne Dosis", () => {

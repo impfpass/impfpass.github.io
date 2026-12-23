@@ -28,7 +28,7 @@ function mergedNotes(selected: RuleResult, all: RuleResult[]): Note[] {
       .map((r) => (r.notes ?? []).filter((note) => note.kind === kind))
       .find((notes) => notes.length > 0) ?? [];
   return [
-    { kind: "mmr_varicella_gap" },
+    ...pick("mmr_varicella_gap"),
     ...pick("not_counted"),
     ...pick("too_close"),
     ...(selected.notes ?? []).filter((note) => note.kind === "imprecise"),

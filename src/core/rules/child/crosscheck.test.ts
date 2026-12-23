@@ -8,7 +8,9 @@
  * Die Ableitung kennt weniger Unterscheidungen als die App. Von ihr stammen
  * daher: „future“ oder „soon“ für „nicht dran“ (Vorlauf nach dem Entwurf),
  * „expired“ oder „not_applicable“ für „nicht mehr vorgesehen“ und ob eine
- * Dosisnummer dasteht.
+ * Dosisnummer dasteht. „Nicht dran“ kann auch „protected <Tag>“ sein, wenn bis
+ * zu einer Auffrischung Schutz besteht. Der letzte mögliche Tag („bis“) wird nur
+ * bei Rotaviren und RSV verglichen.
  */
 import { describe, expect, it } from "vitest";
 import type { Decision } from "@/core/model";

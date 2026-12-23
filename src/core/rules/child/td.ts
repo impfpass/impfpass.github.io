@@ -29,6 +29,7 @@ function progressOf(disease: DiseaseId, ctx: RuleContext): Progress {
   const shared = doses.findLast((dose) => coversBoth(dose.v));
   const opts: PrimaryOptions = {
     id: "td",
+    boosterFollows: true,
     another: shared?.v.practice?.td === "another",
   };
   const s = primarySeries(doses, ctx, opts);

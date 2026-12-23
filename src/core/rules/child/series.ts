@@ -32,6 +32,12 @@ import {
 
 export interface PrimaryOptions {
   id: RecommendationId;
+  /**
+   * Auf die Grundimmunisierung folgen Auffrischungen. Ist sie vollständig, fällt
+   * der Hinweis auf nicht zählende Dosen weg: Er träfe auch Kinder, die nach
+   * einem früheren Plan richtig geimpft sind.
+   */
+  boosterFollows?: true;
   /** Fehlt der Wert, gelten die Termine der Sechsfach-Impfung. */
   plan?: SeriesPlan;
   /** Ab diesem Alter schließt eine einzige Dosis die Serie ab. */
@@ -589,8 +595,12 @@ export function primaryResult(
 ): RuleResult {
   const notes = primaryNotes(doses, ctx, s, opts);
   const plan = planOf(opts);
-  if (s.state === "complete")
-    return { ...next(s.closing), ...withNotes(notes) };
+  if (s.state === "complete") {
+    const kept = opts.boosterFollows
+      ? notes.filter((note) => note.kind !== "not_counted")
+      : notes;
+    return { ...next(s.closing), ...withNotes(kept) };
+  }
 
   if (opts.until) {
     const { age, cause, source } = opts.until;

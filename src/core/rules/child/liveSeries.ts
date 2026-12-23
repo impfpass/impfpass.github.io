@@ -188,7 +188,8 @@ export function liveSeries(
     other.some((o) => isTooClose(o, dose)),
   );
   const notes: Note[] = [
-    { kind: "mmr_varicella_gap" },
+    // Ist nichts mehr offen, gibt es keinen Abstand mehr einzuhalten.
+    ...(next ? [{ kind: "mmr_varicella_gap" } as const] : []),
     ...doseNotes([...own, ...(next?.after ?? [])], tooSoon, {
       tooYoung,
       others: tooClose ? [{ kind: "too_close", other: opts.other }] : [],

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, Vaccination } from "@/core/model";
 import { person, shot } from "@/test/rules";
+import { evaluate } from "../evaluate";
+import { RULEBOOK } from "../rulebook";
 import type { RuleContext } from "../types";
 import { polioBooster, tdBoosterCount, tdBoosters } from "./boosters";
 import { childDoses, type Dose } from "./doses";
@@ -219,4 +221,43 @@ describe("polioBooster mit ungenauem Datum (S. 18)", () => {
       });
     },
   );
+});
+
+// K25 aus der Gegenprüfung: 2, 3, 4 und 11 Monate war bis 2020 der normale Plan.
+describe("„zählt nicht mit“, wenn nur noch eine Auffrischung offen ist", () => {
+  const OLD_PLAN = ["2010-10-08", "2010-11-08", "2010-12-08", "2011-09-01"];
+  const at = (doses: Vaccination[]) =>
+    evaluate(person("2010-08-08"), doses, [], "2026-12-23", RULEBOOK, {
+      leadMonths: 6,
+      seasonDay: "09-01",
+    }).filter((r) => ["td", "pertussis", "polio"].includes(r.id));
+  const notCounted = (doses: Vaccination[]) =>
+    at(doses).map((r) => [
+      r.id,
+      !!r.notes?.some((n) => n.kind === "not_counted"),
+    ]);
+
+  it("Grundimmunisierung vollständig: kein Hinweis, die Auffrischung bleibt offen", () => {
+    const doses = [
+      ...OLD_PLAN.map((date) => shot(date, "infanrix-hexa")),
+      shot("2016-01-15", "boostrix"),
+    ];
+    expect(notCounted(doses)).toEqual([
+      ["td", false],
+      ["pertussis", false],
+      ["polio", false],
+    ]);
+    expect(at(doses).map((r) => r.status)).not.toContain("protected");
+  });
+
+  it("Grundimmunisierung offen: der Hinweis bleibt", () => {
+    const doses = ["2010-10-08", "2010-10-20"].map((date) =>
+      shot(date, "infanrix-hexa"),
+    );
+    expect(notCounted(doses)).toEqual([
+      ["td", true],
+      ["pertussis", true],
+      ["polio", true],
+    ]);
+  });
 });

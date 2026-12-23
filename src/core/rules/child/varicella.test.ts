@@ -40,11 +40,14 @@ describe("childVaricellaRule (S. 8 Tab. 1A, S. 35)", () => {
     expect(at(doses, "2028-05-01")).toMatchObject(complete);
   });
 
-  it("der gemeinsame Termin mit Masern steht immer dabei, das Masernschutzgesetz nicht (S. 8, S. 27)", () => {
-    for (const doses of [[], varicella("2027-12-14", "2028-04-14")])
+  it("der gemeinsame Termin mit Masern steht dabei, solange eine Dosis offen ist (S. 8, S. 27)", () => {
+    for (const doses of [[], varicella("2027-12-14")])
       expect(at(doses, "2028-05-01").notes).toEqual([
         { kind: "mmr_varicella_gap" },
       ]);
+    expect(
+      at(varicella("2027-12-14", "2028-04-14"), "2028-05-01").notes,
+    ).toEqual([]);
     expect(at([], "2027-12-01").notes).toEqual([{ kind: "mmr_varicella_gap" }]);
   });
 });
