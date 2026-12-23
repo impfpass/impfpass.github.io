@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keepCreatedAt } from "@/core/createdAt";
-import type { ISODate, Vaccination } from "@/core/model";
+import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { polioRule } from "./polio";
 
@@ -275,6 +275,35 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
         ...open(dueDate),
         reason: { kind: "series", given: 3, total: 4 },
       });
+    },
+  );
+
+  it.each<[string, ISODate[], ISODate]>([
+    ["die 3. Dosis fehlt", ["1970-08-01"], "1971-07-01"],
+    ["die Auffrischung fehlt", ["1970-08-01", "1970-09-01"], "1981-01-01"],
+    [
+      "nach vier Dosen fehlt die Auffrischung",
+      ["1970-08-01", "1970-09-01", "1970-10-01"],
+      "1981-01-01",
+    ],
+  ])(
+    "ist die letzte Dosis ungenau, sagt ein Hinweis, dass der Termin ungefähr ist (Epid Bull 4/2026, S. 68): %s",
+    (_name, before, dueDate) => {
+      const at = (first: DatePrecision, last: DatePrecision) =>
+        polio([
+          ...before.map((date, i) =>
+            shot(date, "ipv-merieux", i === 0 ? first : "day"),
+          ),
+          shot("1971-01-01", "ipv-merieux", last),
+        ]);
+      for (const precision of ["year", "month"] as const)
+        expect(at("day", precision)).toMatchObject({
+          dueDate,
+          notes: [{ kind: "imprecise" }],
+        });
+      // Eine frühere ungenaue Dosis ändert am Termin nichts.
+      expect(at("month", "day")).toMatchObject({ dueDate });
+      expect(at("month", "day")).not.toHaveProperty("notes");
     },
   );
 

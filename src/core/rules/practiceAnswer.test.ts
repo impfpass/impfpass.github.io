@@ -126,6 +126,27 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
       });
   });
 
+  it("steht sie an einem ungenauen Datum, sagt ein Hinweis, dass der Termin ungefähr ist (Epid Bull 4/2026, S. 40)", () => {
+    const ids = ["td", "polio", "pertussis", "hepatitis_b"] as const;
+    const at = recommendations(
+      person("2030-01-10"),
+      [
+        hexa("2047-07-01"),
+        hexa("2047-08-01"),
+        {
+          ...shot("2047-09-01", "infanrix-hexa", "month"),
+          practice: another(...ids),
+        },
+      ],
+      "2048-01-10",
+    );
+    for (const id of ids)
+      expect(at(id)).toMatchObject({
+        dueDate: "2048-03-01",
+        notes: [{ kind: "imprecise" }],
+      });
+  });
+
   it("mit einer weiteren Dosis schließt diese die Serie ab (Epid Bull 4/2026, S. 68)", () => {
     const at = recommendations(
       teen,

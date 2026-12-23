@@ -1,9 +1,16 @@
 import { addYears } from "../../dates";
-import { addInterval, boosterStatus, dosesOf, startStatus } from "../helpers";
+import {
+  addInterval,
+  boosterStatus,
+  dosesOf,
+  impreciseNote,
+  precisionOf,
+  startStatus,
+} from "../helpers";
 import { afterAnother, countingFor } from "../practiceAnswer";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
-import { tdNextDate } from "./td";
+import { tdNext } from "./td";
 
 const SOURCE = eb4(16, "Tab. 2, Pertussis");
 const JOB_SOURCE = eb4(17, "Tab. 2, Pertussis, Kategorie B");
@@ -23,7 +30,8 @@ export const pertussisRule: Rule = {
     const { patients, communityFacility } = ctx.person.answers.job;
     if (patients || communityFacility) {
       const reason = { kind: "indication", indication: "job" } as const;
-      if (doses.length === 0) {
+      const last = doses.at(-1);
+      if (!last) {
         return {
           status: "due",
           dueDate: null,
@@ -34,7 +42,7 @@ export const pertussisRule: Rule = {
           source: JOB_SOURCE,
         };
       }
-      const dueDate = addInterval(doses[doses.length - 1].date, { years: 10 });
+      const dueDate = addInterval(last.date, { years: 10 });
       return {
         status: boosterStatus(dueDate, ctx.today, ctx.leadMonths),
         dueDate,
@@ -43,6 +51,7 @@ export const pertussisRule: Rule = {
         timing: "normal",
         reason,
         source: JOB_SOURCE,
+        ...impreciseNote(precisionOf(last)),
       };
     }
 
@@ -59,7 +68,7 @@ export const pertussisRule: Rule = {
       };
     }
 
-    const dueDate = tdNextDate(ctx);
+    const { dueDate, notes } = tdNext(ctx);
     return {
       status: startStatus(dueDate, ctx.today, ctx.leadMonths),
       dueDate,
@@ -67,6 +76,7 @@ export const pertussisRule: Rule = {
       dose: null,
       timing: "normal",
       reason: { kind: "with_td" },
+      ...(notes && { notes }),
     };
   },
 };

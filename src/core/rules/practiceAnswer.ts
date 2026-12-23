@@ -7,7 +7,9 @@ import { childTdRule, tdAfterAnother } from "./child/td";
 import {
   addInterval,
   compareDoses,
+  impreciseNote,
   nextDoseStatus,
+  precisionOf,
   type Interval,
 } from "./helpers";
 import type { RecommendationId, Rule, RuleContext, RuleResult } from "./types";
@@ -92,10 +94,11 @@ export function afterAnother(
     .filter((v) => v.diseases.some((d) => child.diseases.includes(d)))
     .toSorted(compareDoses);
   const last = doses.at(-1);
+  if (!last) return null;
   // „2024“ und der 1. Januar 2024 sind verschiedene Dosen mit demselben Datum.
   // Welche die letzte war, ist offen: Die Antwort an einer von beiden genügt.
   const answered = doses.find(
-    (v) => v.date === last?.date && v.practice?.[id] === "another",
+    (v) => v.date === last.date && v.practice?.[id] === "another",
   );
   if (!answered) return null;
 
@@ -115,5 +118,6 @@ export function afterAnother(
     timing,
     reason: { kind: "catch_up", given: dose.number - 1, total: dose.of },
     source,
+    ...impreciseNote(precisionOf(last)),
   };
 }

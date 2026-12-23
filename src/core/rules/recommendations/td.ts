@@ -1,4 +1,3 @@
-import type { ISODate } from "../../model";
 import {
   addInterval,
   boosterStatus,
@@ -28,18 +27,13 @@ function tetanusDoses(ctx: RuleContext) {
 }
 
 /**
- * Termin der nächsten Td-Dosis; null = sofort. `ctx` enthält alle Impfungen,
- * auch die mit „Noch eine Dosis nötig“.
+ * Termin der nächsten Td-Dosis mit seinen Hinweisen; null = sofort. `ctx` enthält
+ * alle Impfungen, auch die mit „Noch eine Dosis nötig“.
  */
-export function tdNextDate(ctx: RuleContext): ISODate | null {
-  const answered = afterAnother("td", ctx);
-  if (answered) return answered.dueDate;
-  const doses = tetanusDoses(ctx);
-  if (doses.length === 0) return null;
-  if (doses.length < SERIES_TOTAL) {
-    return nextInSeries(doses, STEPS, ctx.today, ctx.leadMonths).dueDate;
-  }
-  return addInterval(doses[doses.length - 1].date, { years: BOOSTER_YEARS });
+export function tdNext(
+  ctx: RuleContext,
+): Pick<RuleResult, "dueDate" | "notes"> {
+  return afterAnother("td", ctx) ?? tdRule.evaluate(ctx);
 }
 
 export const tdRule: Rule = {
@@ -48,7 +42,8 @@ export const tdRule: Rule = {
   source: SOURCE,
   evaluate(ctx): RuleResult {
     const doses = tetanusDoses(ctx);
-    if (doses.length < SERIES_TOTAL) {
+    const last = doses.at(-1);
+    if (!last || doses.length < SERIES_TOTAL) {
       return {
         ...nextInSeries(doses, STEPS, ctx.today, ctx.leadMonths),
         reason: {
@@ -56,9 +51,9 @@ export const tdRule: Rule = {
           given: doses.length,
           total: SERIES_TOTAL,
         },
+        ...(last && impreciseNote(precisionOf(last))),
       };
     }
-    const last = doses[doses.length - 1];
     const precision = precisionOf(last);
     const dueDate = addInterval(last.date, { years: BOOSTER_YEARS });
     return {
