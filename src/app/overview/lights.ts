@@ -41,7 +41,8 @@ export interface OverviewGroups {
   others: { disease: DiseaseId; last: Vaccination }[];
 }
 
-const byName = (a: Card, b: Card) =>
+/** Reihenfolge in jeder Gruppe der Übersicht. */
+export const byName = (a: Card, b: Card) =>
   cardName(a).localeCompare(cardName(b), "de");
 
 export function groupForOverview(

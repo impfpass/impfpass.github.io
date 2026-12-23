@@ -1115,6 +1115,12 @@ function childTexts(audience: Exclude<Audience, "adult">) {
         title: `Mit der ${practice} klären`,
         complete: "Keine weitere Dosis nötig",
         another: "Noch eine Dosis nötig",
+        /** Steht nach der Antwort an der Stelle der Frage. */
+        saved: {
+          complete: "Gemerkt: Keine weitere Dosis nötig.",
+          another: "Gemerkt: Noch eine Dosis nötig.",
+        },
+        undo: "Rückgängig",
       },
     },
     rec: {

@@ -5,13 +5,7 @@ import { DISEASES } from "@/core/catalog/diseases";
 import { formatDate } from "@/core/dates";
 import type { Decision } from "@/core/model";
 import { isChild } from "@/core/rules/audience";
-import {
-  isUnclear,
-  leading,
-  partsOf,
-  toCards,
-  type Card,
-} from "@/core/rules/combine";
+import { leading, partsOf, toCards, type Card } from "@/core/rules/combine";
 import { needsTbeQuestion } from "@/core/rules/questions";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -20,14 +14,13 @@ import { InstallHint } from "../InstallHint";
 import { usePersonTexts } from "../usePersonTexts";
 import { CardRow } from "./CardRow";
 import { cardKey } from "./cardText";
-import { DiscussCard } from "./DiscussCard";
+import { DiscussSection } from "./DiscussSection";
 import { ExpiredSection } from "./ExpiredSection";
 import { groupForOverview, type Light } from "./lights";
 import { NoticeBanner } from "./NoticeBanner";
 import { otherHint } from "./otherHint";
 import { RecommendationRow } from "./RecommendationRow";
 import { TbeQuestion } from "./TbeQuestion";
-import { UnclearCard } from "./UnclearCard";
 
 const LIGHTS: Light[] = ["red", "orange", "yellow", "green", "grey"];
 
@@ -58,7 +51,8 @@ export function OverviewScreen() {
     : false;
 
   return (
-    // Je Profil neu: Fehlermeldungen und Aufgeklapptes gehören zum Profil.
+    // Je Profil neu: Fehlermeldungen, Aufgeklapptes und beantwortete Karten
+    // gehören zum Profil.
     <div key={person?.id} className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">{T.overview.title}</h1>
       <InstallHint />
@@ -73,20 +67,7 @@ export function OverviewScreen() {
           </Button>
         </div>
       )}
-      {groups.discuss.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">{P.overview.discuss.title}</h2>
-          <ul className="flex flex-col gap-3">
-            {groups.discuss.map((card) =>
-              isUnclear(card) ? (
-                <UnclearCard key={cardKey(card)} card={card} />
-              ) : (
-                <DiscussCard key={cardKey(card)} rec={leading(card)} />
-              ),
-            )}
-          </ul>
-        </section>
-      )}
+      <DiscussSection cards={groups.discuss} />
       {LIGHTS.map(
         (light) =>
           groups[light].length > 0 && (

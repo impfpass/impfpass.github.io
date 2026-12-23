@@ -172,6 +172,38 @@ it("der erste Schritt sagt am Ende, wie man ImpfPass für ein Kind einrichtet", 
   ).toBeTruthy();
 });
 
+it("jeder Schritt beginnt oben, mit dem Fokus auf der Überschrift", async () => {
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<App tourOnStart={false} />);
+  await user.type(await screen.findByLabelText("Name"), "Christa");
+  await user.type(screen.getByLabelText("Geburtsdatum"), "1967-03-01");
+  const heading = () => screen.getByRole("heading", { level: 1 });
+
+  for (const [button, title] of [
+    ["Weiter", "Angaben für Empfehlungen"],
+    ["Weiter", "Wie möchtest du anfangen?"],
+    ["Zurück", "Angaben für Empfehlungen"],
+    ["Zurück", "Willkommen"],
+  ]) {
+    scrollTo.mockClear();
+    await user.click(screen.getByRole("button", { name: button }));
+    expect(heading().textContent).toBe(title);
+    expect(document.activeElement).toBe(heading());
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+  }
+  scrollTo.mockRestore();
+});
+
+it("beim Laden der Einrichtung bekommt nichts den Fokus, und die Seite springt nicht", async () => {
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  render(<App tourOnStart={false} />);
+  await screen.findByLabelText("Name");
+  expect(document.activeElement).toBe(document.body);
+  expect(scrollTo).not.toHaveBeenCalled();
+  scrollTo.mockRestore();
+});
+
 describe("Angaben zum Kind", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });

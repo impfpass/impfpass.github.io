@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { seed } from "@/test/helpers";
+import { seed, testPerson } from "@/test/helpers";
 import { App } from "./App";
 
 /** jsdom scrollt nicht; hier steht, wo die Seite gerade wäre. */
@@ -180,6 +180,42 @@ it("der schon gewählte Tab springt nach oben, ohne einen Eintrag im Verlauf anz
   expect(y).toBe(0);
   expect(window.location.hash).toBe("#/einstellungen");
   expect(window.history.length).toBe(before);
+});
+
+it("wechselt man auf der Übersicht das Profil, springt sie nach oben; danach findet Zurück ihre Stelle", async () => {
+  await seed({
+    persons: [
+      testPerson(),
+      testPerson({
+        id: "p2",
+        name: "Ben",
+        createdAt: "2026-11-28T10:00:00.000Z",
+      }),
+    ],
+  });
+  window.history.replaceState(null, "", "/#/");
+  render(<App tourOnStart={false} />);
+  await heading("Übersicht");
+  const before = window.history.length;
+  scrollPage(700);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole("button", { name: /^Profil wechseln/ }));
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: /^Ben,/,
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(y).toBe(0);
+  expect(window.history.length).toBe(before);
+
+  scrollPage(500);
+  await user.click(within(main()).getByRole("link", { name: /^Keuchhusten/ }));
+  await heading("Keuchhusten");
+  await user.click(within(main()).getByRole("link", { name: "Übersicht" }));
+  await heading("Übersicht");
+  await waitFor(() => expect(y).toBe(500));
 });
 
 /** Öffnet eine Seite so, als hätte man sie von der angezeigten aus geöffnet. */

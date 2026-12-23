@@ -39,7 +39,7 @@ function mostUrgent(others: Urgency[]): Urgency["light"] {
  */
 export function ProfileSwitcher() {
   const { persons, person, urgencies, actions } = useAppData();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -61,7 +61,10 @@ export function ProfileSwitcher() {
     try {
       await actions.selectPerson(id);
       setOpen(false);
-      navigate("/");
+      // Auf der Übersicht kein neuer Eintrag im Verlauf, wie beim erneuten
+      // Antippen des Tabs; Zurück fände ihre Stelle sonst nicht wieder.
+      if (location === "/") window.scrollTo(0, 0);
+      else navigate("/");
     } catch {
       setFailed(true);
     } finally {

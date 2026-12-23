@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -27,6 +27,18 @@ export function SetupScreen() {
   const [answers, setAnswers] = useState<PersonAnswers>(DEFAULT_ANSWERS);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Ein Schritt ist für den Nutzer eine neue Seite, die Adresse bleibt aber
+  // gleich. Deshalb hier wie in ScrollPosition: oben beginnen. Sonst bliebe die
+  // Stelle des vorigen Schritts stehen, und der Fokus fiele auf body.
+  const shownStep = useRef(step);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -67,7 +79,13 @@ export function SetupScreen() {
       {step === 1 ? (
         <>
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold">{T.setup.title}</h1>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="text-2xl font-semibold outline-none"
+            >
+              {T.setup.title}
+            </h1>
             <p>{T.setup.intro}</p>
           </div>
           {/* Safari und die App auf dem Home-Bildschirm haben getrennte Speicher */}
@@ -95,7 +113,13 @@ export function SetupScreen() {
       ) : step === 2 ? (
         <form className="flex flex-col gap-5" onSubmit={answered} noValidate>
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold">{T.answers.title}</h1>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="text-2xl font-semibold outline-none"
+            >
+              {T.answers.title}
+            </h1>
             <p>{T.answers.intro}</p>
           </div>
           <AnswersFields
@@ -118,7 +142,13 @@ export function SetupScreen() {
         </form>
       ) : (
         <div className="flex flex-col gap-5">
-          <h1 className="text-2xl font-semibold">{T.setup.startTitle}</h1>
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="text-2xl font-semibold outline-none"
+          >
+            {T.setup.startTitle}
+          </h1>
           <div className="flex flex-col gap-3 rounded-lg border p-4">
             <Button
               type="button"

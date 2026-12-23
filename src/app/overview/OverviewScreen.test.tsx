@@ -409,7 +409,7 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
     ["2027-07-14", HEXA],
   ];
 
-  it("unklarer Fall: Grund und zwei Knöpfe; ein Tippen speichert bei allen Bestandteilen und die Karte verschwindet", async () => {
+  it("unklarer Fall: Grund und zwei Knöpfe; ein Tippen speichert bei allen Bestandteilen und die Frage verschwindet", async () => {
     const { data } = await show("2027-08-20", { shots: UNCLEAR_SHOTS });
     const discuss = section("In der Kinderarztpraxis besprechen");
     const card = within(
@@ -513,7 +513,11 @@ describe("Übersicht eines Kindes, geboren am 14.01.2027", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Keuchhusten" })).toBeNull(),
+      expect(
+        group("Keuchhusten")
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Rückgängig"]),
     );
     expect(data().vaccinations.find((v) => v.id === "v3")?.practice).toEqual({
       pertussis: "another",
