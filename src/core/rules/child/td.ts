@@ -59,6 +59,17 @@ function leastAdvanced(a: Progress, b: Progress): Progress {
   return b.result.dueDate > a.result.dueDate ? b : a;
 }
 
+/**
+ * Der Stand, wenn die letzte Dosis „Noch eine Dosis nötig“ trägt. War sie gegen
+ * nur eine der Krankheiten, kann die andere für sich unklar sein und keinen
+ * Termin haben. Dann entscheidet die, zu der die Antwort gehört.
+ */
+export function tdAfterAnother(ctx: RuleContext): RuleResult {
+  const both = DISEASES.map((disease) => progressOf(disease, ctx));
+  const clear = both.filter(({ unclear }) => !unclear);
+  return (clear.length > 0 ? clear : both).reduce(leastAdvanced).result;
+}
+
 export const childTdRule: Rule = {
   id: "td",
   diseases: DISEASES,

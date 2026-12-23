@@ -2,13 +2,13 @@ import type { Vaccination } from "../model";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
-import { childTdRule } from "./child/td";
+import { childTdRule, tdAfterAnother } from "./child/td";
 import { nextDoseStatus } from "./helpers";
 import type { RecommendationId, Rule, RuleContext, RuleResult } from "./types";
 
 /** Diese Serien gehen mit 18 weiter. HPV wertet die Antwort selbst aus. */
 const CHILD_RULES: Rule[] = [
-  childTdRule,
+  { ...childTdRule, evaluate: tdAfterAnother },
   childPertussisRule,
   childPolioRule,
   childHepatitisBRule,

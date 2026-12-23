@@ -8,7 +8,7 @@ import type {
   Vaccination,
 } from "@/core/model";
 import { withAnswer } from "@/core/practice";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
@@ -441,6 +441,98 @@ describe("Keuchhusten und Td, wenn nur eine von beiden „Noch eine Dosis nötig
       "2026-12-23",
     );
     expect(at("pertussis")).toMatchObject(nextDose("2019-07-01", 4));
+  });
+});
+
+describe("„Noch eine Dosis nötig“ an einer Dosis gegen nur eine der beiden Krankheiten", () => {
+  const who = person("2030-01-10");
+  const dayBefore = "2048-01-09";
+  const birthday = "2048-01-10";
+  // Drei Dosen in 2 Monaten: Für sich allein ist die Serie unklar.
+  const close = () => [
+    hexa("2047-07-01"),
+    hexa("2047-08-01"),
+    hexa("2047-09-01"),
+  ];
+  const free = (
+    date: ISODate,
+    disease: "tetanus" | "diphtheria",
+    practice?: Answers,
+  ): Vaccination => ({
+    ...freeShot(date, [disease]),
+    ...(practice && { practice }),
+  });
+
+  it.each(["tetanus", "diphtheria"] as const)(
+    "gegen %s, die andere ist für sich unklar: Mit 18 fehlt die Dosis 6 Monate nach der beantworteten (Epid Bull 4/2026, S. 40)",
+    (disease) => {
+      const vaccinations = [
+        ...close(),
+        free("2047-10-01", disease, another("td")),
+      ];
+      expect(recommendations(who, vaccinations, dayBefore)("td")).toMatchObject(
+        { status: "discuss", reason: { topic: "unclear" } },
+      );
+      const at = recommendations(who, vaccinations, birthday);
+      expect(at("td")).toMatchObject({
+        status: "soon",
+        ...nextDose("2048-04-01", 5),
+      });
+      expect(at("pertussis")).toMatchObject({
+        status: "soon",
+        dueDate: "2048-04-01",
+        reason: { kind: "with_td" },
+      });
+    },
+  );
+
+  it("nach der verlangten Dosis folgt die Auffrischung (Epid Bull 4/2026, S. 68)", () => {
+    const at = recommendations(
+      who,
+      [
+        ...close(),
+        free("2047-10-01", "tetanus", another("td")),
+        dose("2048-04-01", "revaxis"),
+      ],
+      "2048-04-01",
+    );
+    for (const id of ["td", "pertussis"] as const)
+      expect(at(id)?.dueDate).toBe("2058-04-01");
+  });
+
+  it("fehlt gegen Diphtherie mehr als gegen Tetanus, bleibt es bei ihrem Termin (Epid Bull 4/2026, S. 16)", () => {
+    const vaccinations = [
+      hexa("2047-07-01"),
+      hexa("2047-08-01"),
+      free("2047-09-01", "tetanus"),
+      free("2047-10-01", "tetanus", another("td")),
+    ];
+    const before = recommendations(who, vaccinations, dayBefore)("td");
+    expect(before).toMatchObject({
+      dueDate: "2048-02-01",
+      dose: { number: 3, of: 3 },
+    });
+    expect(recommendations(who, vaccinations, birthday)("td")).toMatchObject({
+      dueDate: "2048-02-01",
+      dose: { number: 3, of: 3 },
+    });
+  });
+
+  it("hatte schon eine frühere Dosis gegen Tetanus abgeschlossen, fehlt keine (Epid Bull 4/2026, S. 18)", () => {
+    const at = recommendations(
+      who,
+      [
+        free("2046-01-01", "tetanus"),
+        free("2046-02-01", "tetanus"),
+        ...close(),
+        free("2047-10-01", "tetanus", another("td")),
+      ],
+      birthday,
+    );
+    expect(at("td")).toMatchObject({
+      status: "protected",
+      dueDate: "2057-09-01",
+    });
   });
 });
 
