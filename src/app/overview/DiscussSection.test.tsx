@@ -346,7 +346,11 @@ describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
       vaccinations: [
         ...DAYS.map((date, i) => ({ ...shot(date, HEXA), id: `v${i + 1}` })),
         custom("v4", "2027-10-01", "tetanus"),
-        custom("v5", "2027-10-02", "diphtheria"),
+        // Erst nach der Antwort eingetragen, sonst gälte sie für beide.
+        {
+          ...custom("v5", "2027-10-02", "diphtheria"),
+          createdAt: "2099-01-01T10:00:00.000Z",
+        },
       ],
     });
     return show(today);
