@@ -210,6 +210,11 @@ export interface Rule {
    */
   discussEarlier?: boolean;
   /**
+   * Wie `discussEarlier`, aber nur unter diesem Alter und mit dem Satz zu
+   * Meningokokken ACWY, der Beispiele für die Erkrankungen nennt.
+   */
+  discussEarlierUntil?: number;
+  /**
    * Die Regel wertet „Noch eine Dosis nötig“ selbst aus und bekommt deshalb
    * auch bei Erwachsenen jede Dosis.
    */

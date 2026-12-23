@@ -151,6 +151,35 @@ describe("Profil unter 18: Angaben aus den Kinderregeln", () => {
   });
 });
 
+describe("Meningokokken ACWY: früher bei manchen Erkrankungen (Epid Bull 4/2026, S. 16, S. 29)", () => {
+  const TEXT =
+    "Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender Milz, empfiehlt die STIKO die Impfung schon früher.";
+  // Heute ist der 27.11.2026.
+  it.each([
+    ["mit 8, gesund", "2018-01-01", false, true],
+    ["am Tag vor dem 12. Geburtstag, gesund", "2014-11-28", false, true],
+    ["am 12. Geburtstag, gesund", "2014-11-27", false, false],
+    ["mit 20, gesund", "2006-05-10", false, false],
+    ["mit 8 und chronischer Erkrankung", "2018-01-01", true, false],
+  ])("%s", async (_name, birthDate, chronicIllness, shown) => {
+    await seed({
+      persons: [
+        testPerson({
+          birthDate,
+          answers: { ...DEFAULT_ANSWERS, chronicIllness },
+        }),
+      ],
+    });
+    await open("meningococcal_acwy");
+    const why = screen.getByRole("heading", { name: "Warum" });
+    expect(within(why.closest("section")!).queryByText(TEXT) !== null).toBe(
+      shown,
+    );
+    // Der allgemeine Satz steht hier nie, auch nicht zusätzlich.
+    expect(screen.queryByText(/^Bei bestimmten Erkrankungen/)).toBeNull();
+  });
+});
+
 describe("Angaben zur Regel aus dem Regelwerk im Kontext", () => {
   const withZoster = (change: Partial<(typeof RULEBOOK.rules)[number]>) => ({
     ...RULEBOOK,

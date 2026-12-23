@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
-import { formatDate, formatLocalDay } from "@/core/dates";
+import { ageOn, formatDate, formatLocalDay } from "@/core/dates";
 import type { Decision } from "@/core/model";
 import { changesFor, isChild, rulesFor } from "@/core/rules/audience";
 import type { Recommendation } from "@/core/rules/types";
@@ -92,8 +92,12 @@ export function RecommendationDetail({ id }: { id: string }) {
     changesFor(rulebook, id, isChild(person.birthDate, today)).sort((a, b) =>
       b.validSince.localeCompare(a.validSince),
     )[0];
-  const showEarlier =
-    person?.answers.chronicIllness === false && rule?.discussEarlier === true;
+  const healthy = person?.answers.chronicIllness === false;
+  const showEarlier = healthy && rule?.discussEarlier === true;
+  const showAcwyEarlier =
+    healthy &&
+    rule?.discussEarlierUntil !== undefined &&
+    ageOn(person.birthDate, today) < rule.discussEarlierUntil;
   // Bei einem unklaren Fall geht es um eine Dosis, danach fragt PracticeAnswer.
   const unclear =
     rec.reason.kind === "discuss" && rec.reason.topic === "unclear";
@@ -128,6 +132,7 @@ export function RecommendationDetail({ id }: { id: string }) {
         <h2 className="text-lg font-semibold">{D.why}</h2>
         <ReasonSentence recs={[rec]} />
         {showEarlier && <p>{D.earlierWithIllness}</p>}
+        {showAcwyEarlier && <p>{D.acwyEarlierWithIllness}</p>}
         <Notes recs={[rec]} />
       </section>
 

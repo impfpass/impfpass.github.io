@@ -83,6 +83,7 @@ export const meningococcalAcwyRule: Rule = {
   diseases: DISEASES,
   source: eb4(8, "Tab. 1B"),
   discussTopic: "chronic",
+  discussEarlierUntil: FROM_AGE,
   discussTargetGroup:
     "Gesundheitlich gefährdete Personen mit angeborener oder erworbener Immundefizienz",
   evaluate(ctx) {

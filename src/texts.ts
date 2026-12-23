@@ -404,6 +404,8 @@ export const T = {
       validSince: (d: string) => `Gilt seit ${d}`,
       earlierWithIllness:
         "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
+      acwyEarlierWithIllness:
+        "Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender Milz, empfiehlt die STIKO die Impfung schon früher.",
       doctorAnswer: "Antwort deiner Ärztin oder deines Arztes",
       doseAnswer: (doses: number) =>
         `Antwort deiner Ärztin oder deines Arztes ${toDoses(doses)}`,

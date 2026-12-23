@@ -126,6 +126,12 @@ describe("RULEBOOK", () => {
     expect(
       RULEBOOK.rules.filter((r) => r.discussEarlier).map((r) => r.id),
     ).toEqual(["influenza", "covid19", "pneumococcal", "zoster", "rsv"]);
+    // Nur Kindern unter 12 nennt die Seite, für wen die Impfung früher kommt.
+    expect(
+      RULEBOOK.childRules
+        .filter((r) => r.discussEarlierUntil !== undefined)
+        .map((r) => [r.id, r.discussEarlierUntil]),
+    ).toEqual([["meningococcal_acwy", 12]]);
   });
 
   it("Version hat die Form YYYY-MM-DD.N", () => {
