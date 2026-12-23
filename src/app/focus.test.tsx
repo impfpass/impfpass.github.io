@@ -367,6 +367,66 @@ describe("Antwort der Praxis, verschiedene Antworten auf der Sechsfach-Seite", (
   });
 });
 
+// Safari auf dem iPhone gibt einem angetippten Knopf den Fokus nicht, sondern
+// dem nächsten fokussierbaren Element darüber. Hier ist das die Karte selbst.
+describe("Karte in Safari angetippt", () => {
+  const NOT = "Trifft nicht zu";
+  const adult = () =>
+    seed({
+      persons: [testPerson({ birthDate: "1990-05-10", answers: ILL })],
+    }).then(() => show(<OverviewScreen />, "2026-11-27"));
+  const child = () =>
+    seedChild({
+      shots: [
+        ["2027-03-14", HEXA],
+        ["2027-05-14", HEXA],
+        ["2027-07-14", HEXA],
+      ],
+    }).then(() => show(<OverviewScreen />, "2027-08-20"));
+  const inCard = (name: string, label: string) =>
+    within(screen.getByRole("group", { name })).getByRole("button", {
+      name: label,
+    });
+  /** Gibt die Karte zurück. */
+  function safariTap(target: HTMLElement) {
+    const card = target.closest("li")!;
+    act(() => card.focus());
+    expect(focused()).toBe(card);
+    act(() => target.click());
+    return card;
+  }
+
+  it.each([
+    ["zum Besprechen", adult, "Gürtelrose", NOT],
+    [
+      "zu einem unklaren Fall",
+      child,
+      "Sechsfach-Impfung",
+      "Noch eine Dosis nötig",
+    ],
+  ])(
+    "%s: Nach der Antwort geht der Fokus auf die Bestätigung",
+    async (_, open, name, answer) => {
+      await open();
+      safariTap(inCard(name, answer));
+      const confirmation = await screen.findByText(`Gemerkt: ${answer}.`);
+      expect(focused()).toBe(confirmation);
+    },
+  );
+
+  it("nach „Rückgängig“ liegt er auf der Karte", async () => {
+    await adult();
+    await userEvent.click(inCard("Gürtelrose", NOT));
+    const card = safariTap(
+      await screen.findByRole("button", { name: "Rückgängig" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull(),
+    );
+    expect(focused()).toBe(card);
+  });
+});
+
 describe("während des Speicherns woanders hingegangen", () => {
   const ELSEWHERE = "Woanders";
 

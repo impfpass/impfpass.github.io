@@ -56,8 +56,9 @@ export function AnswerCard({
     if (!element || !choicesRef.current || tappedAt.current === null) return;
     holdPlace(element, choicesRef.current, tappedAt.current);
     tappedAt.current = null;
-    // Die Knöpfe zur Antwort sind nur unsichtbar, nicht weg.
-    moveFocus(confirmationRef.current ?? element, choicesRef.current);
+    // Die ganze Karte: Die Knöpfe zur Antwort sind nur unsichtbar, nicht weg,
+    // und Safari gibt beim Tippen auf einen Knopf der Karte den Fokus.
+    moveFocus(confirmationRef.current ?? element, element);
   }, [answered?.text]);
 
   const run = (save: () => Promise<void>) => {
