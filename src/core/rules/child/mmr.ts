@@ -3,7 +3,7 @@ import type { DiseaseId } from "../../model";
 import { eb4 } from "../recommendations/eb4";
 import type { Note, Rule, RuleResult } from "../types";
 import { childDoses } from "./doses";
-import { FIRST_AGE, liveSeries } from "./liveSeries";
+import { FIRST_AGE, liveSeries, notCountedNotes } from "./liveSeries";
 
 const DISEASES: DiseaseId[] = ["measles", "mumps", "rubella"];
 
@@ -22,14 +22,18 @@ function leastAdvanced(a: RuleResult, b: RuleResult): RuleResult {
  * Zu wenig Abstand und nicht zählende Dosen gehören auch dann auf die Seite, wenn
  * sie eine andere Krankheit betreffen als die, die entscheidet.
  */
-function mergedNotes(selected: RuleResult, all: RuleResult[]): Note[] {
+function mergedNotes(
+  selected: RuleResult,
+  all: RuleResult[],
+  notCounted: Note[],
+): Note[] {
   const pick = (kind: Note["kind"]): Note[] =>
     [selected, ...all]
       .map((r) => (r.notes ?? []).filter((note) => note.kind === kind))
       .find((notes) => notes.length > 0) ?? [];
   return [
     ...pick("mmr_varicella_gap"),
-    ...pick("not_counted"),
+    ...notCounted,
     ...pick("too_close"),
     ...(selected.notes ?? []).filter((note) => note.kind === "imprecise"),
   ];
@@ -57,7 +61,11 @@ export const childMmrRule: Rule = {
     return {
       ...result,
       notes: [
-        ...mergedNotes(result, results),
+        ...mergedNotes(
+          result,
+          results,
+          notCountedNotes(components, ctx.person.birthDate),
+        ),
         { kind: "measles_proof" },
         ...(canStartEarly ? [{ kind: "early_daycare" } as const] : []),
       ],

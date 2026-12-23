@@ -168,16 +168,24 @@ function reasonFor(dose: Dose, own: Dose[], birthDate: ISODate): Reason {
   return more.length > 0 ? "unknown" : reason;
 }
 
-/** Hinweis auf die Dosen, die nicht zählen, je Grund einer. */
-function notCountedNotes(own: Dose[], notCounted: Dose[], birthDate: ISODate) {
-  const reasons = notCounted.map((dose) => reasonFor(dose, own, birthDate));
+/**
+ * Hinweise auf Einträge, die nicht zählen, je Grund einer. `series` sind die
+ * Dosen je Krankheit; ein Eintrag gegen mehrere zählt im Hinweis einmal.
+ */
+export function notCountedNotes(series: Dose[][], birthDate: ISODate): Note[] {
+  const reasons = series.flatMap((own) =>
+    countLive(own, birthDate).notCounted.map((dose) => ({
+      id: dose.v.id,
+      reason: reasonFor(dose, own, birthDate),
+    })),
+  );
   return (["gap", "age", "unknown"] as const).flatMap((reason): Note[] => {
-    const count = reasons.filter((r) => r === reason).length;
-    if (count === 0) return [];
+    const ids = reasons.filter((r) => r.reason === reason).map((r) => r.id);
+    if (ids.length === 0) return [];
     return [
       {
         kind: "not_counted",
-        count,
+        count: new Set(ids).size,
         ...(reason !== "gap" && { because: reason }),
       },
     ];
@@ -249,7 +257,7 @@ export function liveSeries(
   opts: LiveOptions,
 ): RuleResult {
   const { birthDate } = ctx.person;
-  const { counted, notCounted } = countLive(own, birthDate);
+  const { counted } = countLive(own, birthDate);
   const first = counted.at(0);
   const next =
     counted.length === TOTAL
@@ -268,7 +276,7 @@ export function liveSeries(
     ...(next ? [{ kind: "mmr_varicella_gap" } as const] : []),
     ...doseNotes([...own, ...(next?.after ?? [])], 0, {
       others: [
-        ...notCountedNotes(own, notCounted, birthDate),
+        ...notCountedNotes([own], birthDate),
         ...(tooClose
           ? [{ kind: "too_close", other: opts.other } as const]
           : []),

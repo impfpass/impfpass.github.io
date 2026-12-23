@@ -114,7 +114,7 @@ describe("childMmrRule: die Komponente mit den wenigsten Dosen entscheidet (S. 1
     ]);
   });
 
-  it("zählt die Dosen der gewählten Komponente, wenn es dort welche gibt", () => {
+  it("nennt die nicht zählenden Dosen aller Komponenten, nicht nur der gewählten", () => {
     // Masern: die Dosis mit 8 Monaten; Mumps: die 6 Tage nach der 1.
     const doses = [
       freeShot("2027-09-14", ["measles"]),
@@ -124,7 +124,10 @@ describe("childMmrRule: die Komponente mit den wenigsten Dosen entscheidet (S. 1
     const result = at(doses, "2028-05-01");
     expect(result.dose).toEqual({ number: 2, of: 2 });
     expect(result.notes?.filter((note) => note.kind === "not_counted")).toEqual(
-      [{ kind: "not_counted", count: 1 }],
+      [
+        { kind: "not_counted", count: 1 },
+        { kind: "not_counted", count: 1, because: "age" },
+      ],
     );
   });
 });
@@ -192,6 +195,50 @@ describe("childMmrRule: Hinweise (S. 27)", () => {
   ])("Masernschutzgesetz und gemeinsamer Termin %s", (_, dates, expected) => {
     expect(at(mmr(...dates), "2028-05-01").notes).toEqual(expected);
   });
+
+  const single = (date: ISODate, ...diseases: DiseaseId[]) =>
+    freeShot(date, diseases);
+  const tooSoon = (count: number) => ({ kind: "not_counted", count });
+  const tooYoung = (count: number) => ({ ...tooSoon(count), because: "age" });
+  it.each<[string, Vaccination[], object[]]>([
+    [
+      "einzeln gegen Masern und Mumps vor 9 Monaten",
+      [single("2027-09-01", "measles"), single("2027-09-20", "mumps")],
+      [tooYoung(2)],
+    ],
+    ["ein Eintrag gegen alle drei", mmr("2027-09-01"), [tooYoung(1)]],
+    [
+      "einzeln zu bald nach der gemeinsamen",
+      [
+        ...mmr("2027-12-14"),
+        single("2027-12-28", "mumps"),
+        single("2028-01-04", "measles"),
+      ],
+      [tooSoon(2)],
+    ],
+    [
+      "jeder Grund für sich",
+      [
+        single("2027-09-01", "measles"),
+        ...mmr("2027-12-14"),
+        single("2027-12-20", "rubella"),
+      ],
+      [tooSoon(1), tooYoung(1)],
+    ],
+    [
+      "gegen Masern zu bald, gegen die anderen die 1. Dosis",
+      [single("2027-12-14", "measles"), ...mmr("2027-12-28")],
+      [tooSoon(1)],
+    ],
+  ])(
+    "zählt jede Dosis, die gegen eine der drei nicht zählt, einmal je Grund: %s (S. 16, S. 27)",
+    (_name, vaccinations, expected) => {
+      const { notes = [] } = at(vaccinations, "2028-01-10");
+      expect(notes.filter(({ kind }) => kind === "not_counted")).toEqual(
+        expected,
+      );
+    },
+  );
 
   it("früher in die Kita: bis zum Tag vor 11 Monaten und nur ohne Dosis", () => {
     const early = { kind: "early_daycare" };
