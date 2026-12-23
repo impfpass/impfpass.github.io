@@ -1,9 +1,15 @@
 import type { ISODate, PracticeAnswer, Vaccination } from "../model";
+import { reaches, toDose } from "./child/doses";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
 import { childTdRule, tdAfterAnother } from "./child/td";
-import { nextDoseStatus } from "./helpers";
+import {
+  addInterval,
+  compareDoses,
+  nextDoseStatus,
+  type Interval,
+} from "./helpers";
 import type { RecommendationId, Rule, RuleContext, RuleResult } from "./types";
 
 /** Diese Serien gehen mit 18 weiter. HPV wertet die Antwort selbst aus. */
@@ -39,14 +45,35 @@ function withDayAnswers(
   });
 }
 
-/** Mit „Noch eine Dosis nötig“ zählt eine Dosis bei Erwachsenen nicht. */
+/** Der lange Abstand vor der letzten Dosis beim Schema 0, 1, 6 Monate (S. 67). */
+const LONG_GAP: Interval = { months: 5 };
+
+/**
+ * Die Impfungen, die bei Erwachsenen für die Empfehlung zählen. Eine Dosis mit
+ * „Noch eine Dosis nötig“ zählt erst, wenn die verlangte gegeben ist: eine
+ * spätere gegen dieselben Krankheiten, die den langen Abstand gehabt haben kann.
+ * Sonst schlösse eine Dosis die Serie ab, obwohl der Abstand weiter fehlt.
+ */
 export function countingFor(
-  id: RecommendationId,
-  vaccinations: Vaccination[],
+  { id, diseases }: Pick<Rule, "id" | "diseases">,
+  { person, vaccinations, today }: RuleContext,
 ): Vaccination[] {
-  return withDayAnswers(vaccinations, id).filter(
-    (v) => v.practice?.[id] !== "another",
-  );
+  const all = withDayAnswers(vaccinations, id);
+  const asksForMore = (v: Vaccination) => v.practice?.[id] === "another";
+  const followed = (dose: Vaccination) =>
+    all.some(
+      (v) =>
+        !asksForMore(v) &&
+        compareDoses(dose, v) < 0 &&
+        dose.diseases.every(
+          (d) => !diseases.includes(d) || v.diseases.includes(d),
+        ) &&
+        reaches(
+          toDose(v, person.birthDate, today),
+          addInterval(dose.date, LONG_GAP),
+        ),
+    );
+  return all.filter((v) => !asksForMore(v) || followed(v));
 }
 
 /**
@@ -61,15 +88,22 @@ export function afterAnother(
   const child = CHILD_RULES.find((rule) => rule.id === id);
   if (!child) return null;
   const vaccinations = withDayAnswers(ctx.vaccinations, id);
-  const last = vaccinations
+  const doses = vaccinations
     .filter((v) => v.diseases.some((d) => child.diseases.includes(d)))
-    .toSorted((a, b) => a.date.localeCompare(b.date))
-    .at(-1);
-  if (last?.practice?.[id] !== "another") return null;
+    .toSorted(compareDoses);
+  const last = doses.at(-1);
+  // „2024“ und der 1. Januar 2024 sind verschiedene Dosen mit demselben Datum.
+  // Welche die letzte war, ist offen: Die Antwort an einer von beiden genügt.
+  const answered = doses.find(
+    (v) => v.date === last?.date && v.practice?.[id] === "another",
+  );
+  if (!answered) return null;
 
   const { dueDate, dose, timing, source } = child.evaluate({
     ...ctx,
-    vaccinations,
+    vaccinations: vaccinations.map((v) =>
+      v === last ? { ...v, practice: answered.practice } : v,
+    ),
   });
   // Ohne nächste Dosis hatte schon eine frühere die Serie abgeschlossen.
   if (!dueDate || !dose) return null;

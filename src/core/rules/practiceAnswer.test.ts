@@ -126,7 +126,7 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
       });
   });
 
-  it("mit einer weiteren Dosis zählt die Serie ohne die beantwortete (Epid Bull 4/2026, S. 68)", () => {
+  it("mit einer weiteren Dosis schließt diese die Serie ab (Epid Bull 4/2026, S. 68)", () => {
     const at = recommendations(
       teen,
       [
@@ -187,14 +187,16 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
         );
         expect(open("td")).toMatchObject(nextDose("2025-01-01", 4));
         expect(open("polio")).toMatchObject(nextDose("2025-01-01", 4));
-        // Auch danach zählt der Tag nicht: Es sind vier Dosen, nicht fünf.
+        // Danach zählt der Tag als eine Dosis, und erst die letzte schließt ab.
         const later = recommendations(
           teen,
           [...series(), ...sameDay, revaxis("2025-01-01")],
           "2026-12-22",
         );
         expect(later("polio")).toMatchObject({
-          reason: { kind: "series", given: 3, total: 4 },
+          status: "protected",
+          dueDate: "2035-01-01",
+          reason: { kind: "polio_booster" },
         });
       }
     },
@@ -344,6 +346,119 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
   });
 });
 
+describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zählt als gegeben (Epid Bull 4/2026, S. 40, S. 61)", () => {
+  const who = person("2008-12-22");
+  const today = "2026-12-22";
+  const at = (...vaccinations: Vaccination[]) =>
+    recommendations(who, vaccinations, today);
+  const engerix = (date: ISODate, practice?: Answers) =>
+    dose(date, "engerix-b", practice);
+  const revaxis = (date: ISODate, practice?: Answers) =>
+    dose(date, "revaxis", practice);
+
+  it("Hepatitis B bleibt vollständig wie am Tag vor dem 18. Geburtstag", () => {
+    const vaccinations = [
+      engerix("2022-01-10"),
+      engerix("2022-02-10", another("hepatitis_b")),
+      engerix("2022-08-10"),
+      engerix("2022-09-10"),
+    ];
+    for (const day of [addDays(today, -1), today])
+      expect(
+        recommendations(who, vaccinations, day)("hepatitis_b"),
+      ).toMatchObject({ status: "protected", reason: { kind: "complete" } });
+  });
+
+  it("Td und Polio: Die verlangte Dosis ist die dritte und schließt ab", () => {
+    const rec = at(
+      revaxis("2022-01-10"),
+      revaxis("2022-02-10", another("td", "polio")),
+      revaxis("2022-08-10"),
+    );
+    expect(rec("td")).toMatchObject({
+      status: "protected",
+      dueDate: "2032-08-10",
+      reason: { kind: "booster", lastDate: "2022-08-10" },
+    });
+    expect(rec("polio")).toMatchObject({
+      status: "protected",
+      dueDate: "2032-08-10",
+      reason: { kind: "series", given: 3, total: 4 },
+    });
+  });
+
+  it("Polio: Sie schließt nicht ab, die Dosis danach ist also keine Auffrischung", () => {
+    expect(
+      at(
+        revaxis("2020-01-10"),
+        revaxis("2020-02-10"),
+        revaxis("2020-03-10", another("polio")),
+        revaxis("2025-03-10"),
+      )("polio"),
+    ).toMatchObject({
+      status: "protected",
+      dueDate: "2035-03-10",
+      reason: { kind: "polio_booster" },
+    });
+  });
+
+  it.each([
+    ["5 Monate danach", revaxis("2022-07-10"), "2032-07-10"],
+    ["einen Tag weniger", revaxis("2022-07-09"), "2023-01-09"],
+    [
+      "nur mit dem Monat bekannt, kann passen",
+      shot("2022-07-10", "revaxis", "month"),
+      "2032-07-01",
+    ],
+    [
+      "nur gegen Tetanus",
+      { ...freeShot("2022-08-10", ["tetanus"]) },
+      "2023-02-10",
+    ],
+  ])(
+    "abgeschlossen ist die Serie nur mit dem langen Abstand und gegen beide Krankheiten: %s",
+    (_name, last, dueDate) => {
+      expect(
+        at(
+          revaxis("2022-01-10"),
+          revaxis("2022-02-10", another("td")),
+          last,
+        )("td")?.dueDate,
+      ).toBe(dueDate);
+    },
+  );
+
+  it("Hepatitis B: Folgt die nächste schon nach 4 Wochen, fehlt der lange Abstand weiter", () => {
+    expect(
+      at(
+        engerix("2026-01-10"),
+        engerix("2026-02-10"),
+        engerix("2026-03-10", another("hepatitis_b")),
+        engerix("2026-04-10"),
+      )("hepatitis_b"),
+    ).toMatchObject({
+      dueDate: "2027-01-10",
+      dose: { number: 4, of: 4 },
+      reason: { kind: "rapid" },
+    });
+  });
+
+  it("steht die Antwort an „2024“, verdeckt eine Dosis vom 1. Januar 2024 sie nicht, gleich in welcher Folge beide in der Liste stehen", () => {
+    const early = [revaxis("2023-10-10"), revaxis("2023-11-10")];
+    const pair = [
+      revaxis("2024-01-01"),
+      {
+        ...shot("2024-01-01", "revaxis", "year"),
+        practice: another("td"),
+      },
+    ];
+    for (const list of [pair, pair.toReversed()])
+      expect(at(...early, ...list)("td")).toMatchObject(
+        nextDose("2024-07-01", 4),
+      );
+  });
+});
+
 describe("Keuchhusten und Td, wenn nur eine von beiden „Noch eine Dosis nötig“ trägt", () => {
   it("nur Td: Keuchhusten kommt mit der nächsten Td-Impfung (Epid Bull 4/2026, S. 16)", () => {
     const at = recommendations(
@@ -415,9 +530,9 @@ describe("Keuchhusten und Td, wenn nur eine von beiden „Noch eine Dosis nötig
       ],
       "2026-12-23",
     );
-    // Für Td zählen zwei Dosen, die dritte fehlt.
+    // Für Td zählen drei Dosen: Die dritte ist die, die die Praxis verlangt hat.
     for (const id of ["td", "pertussis"] as const)
-      expect(at(id)?.dueDate).toBe("2019-12-01");
+      expect(at(id)?.dueDate).toBe("2029-06-01");
   });
 
   it("hatte schon eine frühere Dosis den Schutz abgeschlossen, zählt die mit der Antwort nicht (Epid Bull 4/2026, S. 17, S. 67)", () => {

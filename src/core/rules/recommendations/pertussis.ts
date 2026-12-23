@@ -17,10 +17,7 @@ export const pertussisRule: Rule = {
   evaluate(ctx): RuleResult {
     const answered = afterAnother("pertussis", ctx);
     if (answered) return answered;
-    const doses = dosesOf(
-      countingFor("pertussis", ctx.vaccinations),
-      "pertussis",
-    );
+    const doses = dosesOf(countingFor(pertussisRule, ctx), "pertussis");
 
     // Personal im Gesundheitsdienst und in Gemeinschaftseinrichtungen: alle 10 Jahre 1 Dosis.
     const { patients, communityFacility } = ctx.person.answers.job;

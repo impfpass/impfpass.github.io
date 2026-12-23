@@ -181,15 +181,17 @@ describe("evaluate", () => {
         opts,
       ).map((r) => (r.reason.kind === "series" ? r.reason.given : 0));
 
-    it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung nicht", () => {
+    it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung erst, wenn die verlangte mit langem Abstand gefolgt ist (Epid Bull 4/2026, S. 40)", () => {
+      const soon = shot("2020-03-01", "td-immun");
       const later = shot("2020-09-01", "td-immun");
-      expect(seen(answered("2020-02-01", { td: "another" }), later)).toEqual([
-        1, 2,
-      ]);
-      expect(
-        seen(answered("2020-02-01", { td: "another", mmr: "another" }), later),
-      ).toEqual([1, 1]);
-      expect(seen(answered("2020-02-01", { mmr: "another" }))).toEqual([1, 0]);
+      const td = answered("2020-02-01", { td: "another" });
+      const both = answered("2020-02-01", { td: "another", mmr: "another" });
+      expect(seen(td)).toEqual([0, 1]);
+      expect(seen(td, soon)).toEqual([1, 2]);
+      expect(seen(td, later)).toEqual([2, 2]);
+      expect(seen(both)).toEqual([0, 0]);
+      expect(seen(both, soon)).toEqual([1, 1]);
+      expect(seen(both, later)).toEqual([2, 2]);
     });
 
     it("eine Regel, die die Antwort selbst auswertet, bekommt jede Dosis (Fachinformation Gardasil 9)", () => {

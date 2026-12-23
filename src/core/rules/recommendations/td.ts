@@ -24,7 +24,7 @@ const BOOSTER_YEARS = 10;
 
 function tetanusDoses(ctx: RuleContext) {
   // Reine Tetanus-Impfstoffe (Tetanol, historisch) zählen mit: Auslegung.
-  return dosesOf(countingFor("td", ctx.vaccinations), "tetanus");
+  return dosesOf(countingFor(tdRule, ctx), "tetanus");
 }
 
 /**

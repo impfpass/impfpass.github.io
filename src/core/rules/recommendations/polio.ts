@@ -31,10 +31,13 @@ export const polioRule: Rule = {
     // bekamen Babys vier im 1. Lebensjahr. Ob eine spätere die Auffrischung ist,
     // entscheidet bei ungenauem Datum der späteste mögliche Tag.
     const { birthDate } = ctx.person;
-    const boosterFrom = polioBoosterFrom(
-      birthDate,
-      doses[PRIMARY_DOSES - 1].date,
-    );
+    // Nach „Noch eine Dosis nötig“ schließt erst die nächste die Serie ab.
+    const third = doses[PRIMARY_DOSES - 1];
+    const closing =
+      doses
+        .slice(PRIMARY_DOSES - 1)
+        .find((v) => v.practice?.polio !== "another") ?? third;
+    const boosterFrom = polioBoosterFrom(birthDate, closing.date);
     const boosted = doses.some((v) =>
       reaches(toDose(v, birthDate, ctx.today), boosterFrom),
     );
