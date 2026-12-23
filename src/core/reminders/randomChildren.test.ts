@@ -137,6 +137,9 @@ const isActive = (r: Recommendation) => ACTIVE.includes(r.status);
 const isDated = (r: Recommendation) =>
   r.dueDate !== null && (isActive(r) || r.status === "discuss");
 
+const dueDatesOf = (recs: Recommendation[]) =>
+  recs.map((r) => r.dueDate ?? "").sort();
+
 const germanDate = (text: string): ISODate =>
   text.split(".").reverse().join("-");
 const LINE = /^- (.+?)(?:, \d\. Dosis)?(?: \(spätestens [\d.]+\))?$/;
@@ -187,7 +190,7 @@ function explain(
         ? partsOf(card)
         : recs.filter((r) => T.rec.names[r.id] === name);
     });
-    const dates = covered.map((r) => r.dueDate ?? "").sort();
+    const dates = dueDatesOf(covered);
     return ref === refOf("appointment", date) &&
       day === addDays(date, -28) &&
       dates.at(-1) === date &&
@@ -218,6 +221,10 @@ function explain(
     : null;
 }
 
+/** Ist die Impfung an diesem Tag noch erlaubt und nicht überfällig? */
+const inTime = ({ latestDate, overdueFrom }: Recommendation, day: ISODate) =>
+  (!latestDate || day <= latestDate) && (!overdueFrom || day < overdueFrom);
+
 /** Was an den Erinnerungen eines Kindes nicht stimmt. */
 function problemsOf(
   reminders: Reminder[],
@@ -236,7 +243,7 @@ function problemsOf(
     problems.push("undefined oder null im Text");
 
   const covering = new Map<Recommendation, Kind[]>();
-  const starts: ISODate[] = [];
+  const visits: Recommendation[][] = [];
   for (const reminder of reminders) {
     const explained = explain(reminder, input);
     if (!explained) {
@@ -245,15 +252,33 @@ function problemsOf(
     }
     seen.add(explained.kind);
     if (explained.kind === "questions") continue;
-    if (explained.kind === "joint")
-      starts.push(explained.recs.map((r) => r.dueDate!).sort()[0]);
+    if (explained.kind === "joint") {
+      visits.push(explained.recs);
+      const day = dueDatesOf(explained.recs).at(-1)!;
+      for (const r of explained.recs)
+        if (!inTime(r, day))
+          problems.push(
+            `${r.id}: am Termin ${day} zu spät (spätestens ${r.latestDate}, überfällig ab ${r.overdueFrom})`,
+          );
+    }
     for (const r of explained.recs)
       covering.set(r, [...(covering.get(r) ?? []), explained.kind]);
   }
 
-  // Der nächste Arzttermin beginnt erst mehr als 28 Tage nach dem Beginn davor.
-  if (starts.sort().some((d, i) => i > 0 && d <= addDays(starts[i - 1], 28)))
-    problems.push(`zu viele Arzttermine: ${starts.join(" ")}`);
+  // Der nächste Arzttermin beginnt erst mehr als 28 Tage nach dem Beginn davor,
+  // außer für eine der Impfungen davor wäre es dann zu spät.
+  const start = (visit: Recommendation[]) => dueDatesOf(visit)[0];
+  visits.sort((a, b) => start(a).localeCompare(start(b)));
+  visits.forEach((visit, i) => {
+    const day = start(visit);
+    const before = visits[i - 1];
+    if (
+      before &&
+      day <= addDays(start(before), 28) &&
+      before.every((r) => inTime(r, day))
+    )
+      problems.push(`zu viele Arzttermine: ${start(before)} ${day}`);
+  });
 
   const combined = combinedParts(recs, child!.birthDate);
   for (const r of recs) {
@@ -276,7 +301,7 @@ function problemsOf(
 }
 
 it(
-  `${CHILDREN} zufällige Kinder: jede Empfehlung mit Termin hat genau eine Erinnerung, Kennungen und Tage bleiben am nächsten Tag gleich`,
+  `${CHILDREN} zufällige Kinder: jede Empfehlung mit Termin hat genau eine Erinnerung, kein Arzttermin liegt zu spät, Kennungen und Tage bleiben am nächsten Tag gleich`,
   () => {
     const problems: string[] = [];
     const seen = new Set<Kind>();

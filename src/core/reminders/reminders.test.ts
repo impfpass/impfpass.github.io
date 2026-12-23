@@ -126,6 +126,37 @@ describe("Empfehlungen eines Kindes", () => {
   });
 });
 
+it.each([
+  [
+    "Kalender",
+    T.calendar.reminders,
+    "Jetzt fällig, spätestens bis 09.05.2033 laut STIKO (Epid Bull 4/2026).",
+  ],
+  [
+    "GTD",
+    null,
+    "Jetzt fällig, spätestens bis 09.05.2033 laut STIKO, Stand Epid Bull 4/2026.",
+  ],
+])(
+  "Meningokokken ACWY von 18 bis 24 nennt den Tag vor dem 25. Geburtstag, Ziel %s",
+  (_, texts, description) => {
+    const recs = evaluate(
+      person("2008-05-10"),
+      [],
+      [],
+      "2026-12-23",
+      RULEBOOK,
+      { leadMonths: 6, seasonDay: "09-01" },
+    );
+    const all = texts
+      ? remindersFor(input(recs), texts)
+      : gtdRemindersFor(input(recs));
+    expect(all.filter((r) => r.title.includes("ACWY"))).toMatchObject([
+      { day: null, description },
+    ]);
+  },
+);
+
 // Anna, geboren 2027-01-14, nichts eingetragen
 const BIRTH = "2027-01-14";
 const ANNA = person(BIRTH);
@@ -211,6 +242,94 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
         ["2027-03-01", ["- Meningokokken B", "- Pneumokokken", "- Rotaviren"]],
         ["2027-03-30", ["- Hepatitis A", "- Masern, Mumps, Röteln"]],
         ["2027-03-31", ["- Windpocken"]],
+      ]);
+    });
+
+    it.each<[string, Partial<Recommendation>, ISODate, boolean]>([
+      ["spätester Tag", { latestDate: "2027-04-20" }, "2027-04-20", true],
+      ["ein Tag danach", { latestDate: "2027-04-20" }, "2027-04-21", false],
+      [
+        "Tag vor „überfällig“",
+        { overdueFrom: "2027-04-20" },
+        "2027-04-19",
+        true,
+      ],
+      ["ab da überfällig", { overdueFrom: "2027-04-20" }, "2027-04-20", false],
+      ["nie überfällig", { overdueFrom: null }, "2027-04-28", true],
+    ])(
+      "der Termin passt für jede Impfung darin, sonst beginnt eine neue Gruppe: %s",
+      (_, limit, dueDate, together) => {
+        // Die Grenze steht einmal bei der ersten, einmal bei einer späteren Impfung.
+        for (const [first, second] of [
+          [limit, {}],
+          [{}, limit],
+        ]) {
+          const reminders = joint(
+            withRecs("2027-03-01", [
+              rec({ id: "rotavirus", dueDate: "2027-04-01", ...first }),
+              rec({ id: "rsv_antibody", dueDate: "2027-04-02", ...second }),
+              rec({ id: "pneumococcal", dueDate }),
+            ]),
+          );
+          expect(refsOf(reminders)).toEqual(
+            (together ? [dueDate] : ["2027-04-02", dueDate]).map((day) =>
+              refOf("appointment", day),
+            ),
+          );
+        }
+      },
+    );
+
+    it("RotaTeq nach Plan: Die 3. Dosis wartet nicht auf den Termin mit 4 Monaten, bis dahin wäre sie überfällig", () => {
+      const vaccinations = [
+        shot("2027-02-25", "rotateq"),
+        shot("2027-03-25", "rotateq"),
+        ...["infanrix-hexa", "prevenar-20", "bexsero"].map((id) =>
+          shot("2027-03-14", id),
+        ),
+      ];
+      const reminders = joint(childInput("2027-04-01", { vaccinations }));
+      expect(
+        reminders.slice(0, 2).map((r) => [r.ref, r.day, linesOf(r)]),
+      ).toEqual([
+        [
+          refOf("appointment", "2027-04-22"),
+          "2027-03-25",
+          ["- Rotaviren, 3. Dosis (spätestens 26.08.2027)"],
+        ],
+        [
+          refOf("appointment", "2027-05-14"),
+          "2027-04-16",
+          [
+            "- Meningokokken B, 2. Dosis",
+            "- Pneumokokken, 2. Dosis",
+            "- Sechsfach-Impfung, 2. Dosis",
+          ],
+        ],
+      ]);
+    });
+
+    it("Rotarix spät begonnen: Die 2. Dosis steht nicht in einem Termin nach ihrem letzten Tag", () => {
+      const vaccinations = [
+        "rotarix",
+        "infanrix-hexa",
+        "prevenar-20",
+        "bexsero",
+      ].map((id) => shot("2027-05-27", id)); // mit 19 Wochen
+      const reminders = joint(childInput("2027-06-01", { vaccinations }));
+      expect(reminders.slice(0, 2).map((r) => [r.ref, linesOf(r)])).toEqual([
+        [
+          refOf("appointment", "2027-06-24"),
+          ["- Rotaviren, 2. Dosis (spätestens 01.07.2027)"],
+        ],
+        [
+          refOf("appointment", "2027-07-27"),
+          [
+            "- Meningokokken B, 2. Dosis",
+            "- Pneumokokken, 2. Dosis",
+            "- Sechsfach-Impfung, 2. Dosis",
+          ],
+        ],
       ]);
     });
 

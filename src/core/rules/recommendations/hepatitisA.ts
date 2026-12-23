@@ -1,6 +1,7 @@
 import type { Vaccination } from "../../model";
+import { childStatus } from "../child/status";
 import { dosesOf, nextInSeries, rapidFourthDose } from "../helpers";
-import type { Rule, RuleResult } from "../types";
+import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb27 } from "./eb27";
 import { eb4 } from "./eb4";
 
@@ -34,6 +35,20 @@ const LONG_PROTECTION: RuleResult = {
   reason: { kind: "long_protection" },
 };
 
+/**
+ * Die Regel gilt auch für Kinder: Liegt der Termin vor dem 2. Geburtstag,
+ * beginnt „bald“ wie bei ihren anderen Impfungen 4 Wochen vorher. Bei
+ * Erwachsenen ist so ein Termin längst da, für sie ändert sich nichts.
+ */
+function withLead<R extends Pick<RuleResult, "status" | "dueDate">>(
+  next: R,
+  ctx: RuleContext,
+): R {
+  const { dueDate } = next;
+  // Ohne spätesten Termin wird nichts überfällig.
+  return dueDate ? { ...next, status: childStatus(dueDate, null, ctx) } : next;
+}
+
 export const hepatitisARule: Rule = {
   id: "hepatitis_a",
   diseases: ["hepatitis_a"],
@@ -60,12 +75,16 @@ export const hepatitisARule: Rule = {
     if (doses.length === 3) {
       const rapid = rapidFourthDose(doses, ctx.today, ctx.leadMonths);
       if (!rapid) return LONG_PROTECTION;
-      return { ...rapid, reason: { kind: "rapid" }, source: RAPID_SOURCE };
+      return {
+        ...withLead(rapid, ctx),
+        reason: { kind: "rapid" },
+        source: RAPID_SOURCE,
+      };
     }
     const steps =
       doses.length === 1 && singles === 1 ? SINGLE_STEPS : COMBINED_STEPS;
     return {
-      ...nextInSeries(doses, steps, ctx.today, ctx.leadMonths),
+      ...withLead(nextInSeries(doses, steps, ctx.today, ctx.leadMonths), ctx),
       reason: {
         kind: "started",
         given: doses.length,

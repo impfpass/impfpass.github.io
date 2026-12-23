@@ -151,9 +151,7 @@ function single(
   let start: string;
   if (r.timing === "follow_up" && r.dueDate) {
     day = addDays(r.dueDate, -EARLY_DAYS);
-    start =
-      I.earliest(date(r.dueDate)) +
-      (r.latestDate ? I.latest(date(r.latestDate)) : "");
+    start = I.earliest(date(r.dueDate));
   } else if (r.dueDate) {
     day = addMonths(r.dueDate, -leadMonths);
     const age = ageOf(r);
@@ -167,12 +165,13 @@ function single(
   } else {
     return null;
   }
+  const latest = r.latestDate ? I.latest(date(r.latestDate)) : "";
   return {
     ref: refOf(personId, [r.id, dose, r.dueDate]),
     personId,
     day,
     title: I.title(personName, nameOf(r.id), detail),
-    description: start + I.source(source.edition),
+    description: start + latest + I.source(source.edition),
     checklist: [...I.checklist],
   };
 }
@@ -212,6 +211,18 @@ type Child = NonNullable<RemindersInput["child"]>;
 type Dated = Recommendation & { dueDate: ISODate };
 
 /**
+ * Passt noch eine Impfung, die an diesem Tag fällig wird, zu diesem Arzttermin?
+ * Er rückt damit auf den Tag, und der muss für alle anderen gehen: nicht nach
+ * dem spätesten Termin und nicht erst, wenn sie überfällig sind.
+ */
+const fits = (group: Dated[], day: ISODate): boolean =>
+  day <= addDays(group[0].dueDate, APPOINTMENT_DAYS) &&
+  group.every(
+    ({ latestDate, overdueFrom }) =>
+      (!latestDate || day <= latestDate) && (!overdueFrom || day < overdueFrom),
+  );
+
+/**
  * Nächste Dosen, die vor dem 2. Geburtstag fällig werden oder wurden, je
  * Arzttermin eine Gruppe. Jährliche Impfungen bleiben eigene Erinnerungen.
  *
@@ -233,8 +244,7 @@ function appointments(recs: Recommendation[], birthDate: ISODate): Dated[][] {
   const groups: Dated[][] = [];
   for (const r of byDueDate) {
     const group = groups.at(-1);
-    if (group && r.dueDate <= addDays(group[0].dueDate, APPOINTMENT_DAYS))
-      group.push(r);
+    if (group && fits(group, r.dueDate)) group.push(r);
     else groups.push([r]);
   }
   return groups;

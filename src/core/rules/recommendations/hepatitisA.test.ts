@@ -197,3 +197,33 @@ describe("hepatitisARule", () => {
     ).toBe("protected");
   });
 });
+
+describe("Hepatitis A bei Kindern: Wann „bald fällig“ beginnt (Entwurf, „Gemeinsame Begriffe“)", () => {
+  const kid = person("2027-01-14");
+  const at = (today: string, vaccinations: ReturnType<typeof shot>[]) =>
+    run(hepatitisARule, { person: kid, vaccinations, today });
+  const next = [shot("2028-02-01", "havrix")];
+  const rapid = ["2027-12-01", "2027-12-08", "2027-12-22"].map((date) =>
+    shot(date, "twinrix"),
+  );
+  // Der Termin liegt genau auf dem 2. Geburtstag, dort gilt schon der Vorlauf.
+  const later = [shot("2028-07-14", "havrix")];
+
+  it.each([
+    ["2. Dosis", "2028-08-01", "2028-07-03", "future", next],
+    ["2. Dosis", "2028-08-01", "2028-07-04", "soon", next],
+    ["2. Dosis", "2028-08-01", "2028-07-31", "soon", next],
+    ["2. Dosis", "2028-08-01", "2028-08-01", "due", next],
+    // Auch mit 18 noch offen, dann nach den Regeln für Erwachsene.
+    ["2. Dosis", "2028-08-01", "2045-01-14", "due", next],
+    ["Schnellschema", "2028-12-01", "2028-11-02", "future", rapid],
+    ["Schnellschema", "2028-12-01", "2028-11-03", "soon", rapid],
+    ["ab 2 Jahren", "2029-01-14", "2028-07-13", "future", later],
+    ["ab 2 Jahren", "2029-01-14", "2028-07-14", "soon", later],
+  ])(
+    "vor dem 2. Geburtstag 4 Wochen vorher, danach nach dem Vorlauf: %s, Termin %s, heute %s → %s",
+    (_, dueDate, today, status, vaccinations) => {
+      expect(at(today, vaccinations)).toMatchObject({ dueDate, status });
+    },
+  );
+});
