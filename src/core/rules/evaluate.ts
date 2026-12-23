@@ -1,5 +1,6 @@
 import type { Decision, ISODate, Person, Vaccination } from "../model";
 import { isChild, rulesFor } from "./audience";
+import { laterOf } from "./child/status";
 import { afterAnother, countingFor } from "./practiceAnswer";
 import type {
   Recommendation,
@@ -16,6 +17,24 @@ function adultResult(rule: Rule, ctx: RuleContext): RuleResult {
   const result = rule.evaluate({ ...ctx, vaccinations });
   if (result.status === "not_applicable") return result;
   return afterAnother(rule.id, ctx) ?? result;
+}
+
+/**
+ * Hepatitis A und FSME rechnen vom eingetragenen Datum aus. Bei nur bekanntem
+ * Geburtsjahr oder berichtigtem Geburtsdatum läge der Termin sonst vor der Geburt.
+ */
+function childResult(rule: Rule, ctx: RuleContext): RuleResult {
+  const result = rule.evaluate(ctx);
+  const sinceBirth = (day: ISODate | null) =>
+    day && laterOf(day, ctx.person.birthDate);
+  return {
+    ...result,
+    dueDate: sinceBirth(result.dueDate),
+    latestDate: sinceBirth(result.latestDate),
+    ...(result.overdueFrom !== undefined && {
+      overdueFrom: sinceBirth(result.overdueFrom),
+    }),
+  };
 }
 
 /** Die Regelliste richtet sich nach dem Alter am Tag `today`. */
@@ -43,7 +62,7 @@ export function evaluate(
       leadMonths: options.leadMonths,
       seasonDay: options.seasonDay,
     };
-    const result = child ? rule.evaluate(ctx) : adultResult(rule, ctx);
+    const result = child ? childResult(rule, ctx) : adultResult(rule, ctx);
     let status = result.status;
     if (status !== "not_applicable") {
       if (decision?.kind === "declined") status = "declined";

@@ -6,6 +6,7 @@ import type {
   Vaccination,
 } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
+import { childTbeRule } from "./child/tbe";
 import { evaluate } from "./evaluate";
 import { hpvRule } from "./recommendations/hpv";
 import { RULEBOOK } from "./rulebook";
@@ -388,5 +389,81 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     expect(next("2045-01-13")).toEqual(expected("protected"));
     // Bei Erwachsenen kommt Keuchhusten mit der nächsten Td-Impfung.
     expect(next("2045-01-14")).toEqual(expected("future"));
+  });
+
+  describe("kein Termin vor der Geburt (Entwurf, „Ungenaues Datum“)", () => {
+    const birthDate = "2025-06-10";
+    const kid = person(birthDate, { fsme: "yes" });
+    const datesOf = (
+      who: Person,
+      id: RecommendationId,
+      vaccination: Vaccination,
+      today: ISODate = "2026-12-23",
+    ) => {
+      const { status, dueDate, latestDate, overdueFrom } =
+        find(at(who, today, [vaccination]), id) ?? {};
+      return { status, dueDate, latestDate, overdueFrom };
+    };
+
+    it("ist nur das Geburtsjahr eingetragen, liegen die Tage frühestens auf der Geburt", () => {
+      expect(
+        datesOf(kid, "tbe", shot("2025-01-01", "fsme-immun", "year")),
+      ).toEqual({
+        status: "overdue",
+        dueDate: birthDate,
+        latestDate: birthDate,
+        overdueFrom: birthDate,
+      });
+      expect(
+        datesOf(kid, "hepatitis_a", shot("2025-01-01", "twinrix", "year")),
+      ).toEqual({
+        status: "due",
+        dueDate: birthDate,
+        latestDate: null,
+        overdueFrom: undefined,
+      });
+    });
+
+    it("bei einer genauen Dosis vor dem Geburtsdatum ändern sich nur die Tage davor", () => {
+      expect(datesOf(kid, "hepatitis_a", shot("2024-11-01", "havrix"))).toEqual(
+        {
+          status: "due",
+          dueDate: birthDate,
+          latestDate: null,
+          overdueFrom: undefined,
+        },
+      );
+      expect(datesOf(kid, "tbe", shot("2025-04-20", "fsme-immun"))).toEqual({
+        status: "overdue",
+        dueDate: birthDate,
+        latestDate: "2025-07-20",
+        overdueFrom: "2025-07-21",
+      });
+    });
+
+    it("ein Termin am Tag der Geburt oder danach bleibt", () => {
+      expect(
+        datesOf(kid, "hepatitis_a", shot("2024-12-10", "havrix")).dueDate,
+      ).toBe(birthDate);
+      expect(
+        datesOf(kid, "hepatitis_a", shot("2024-12-11", "havrix")).dueDate,
+      ).toBe("2025-06-11");
+      const vaccinations = [shot("2026-07-01", "fsme-immun")];
+      const today = "2026-12-23";
+      expect(find(at(kid, today, vaccinations), "tbe")).toMatchObject({
+        ...run(childTbeRule, { person: kid, vaccinations, today }),
+        dueDate: "2026-08-01",
+        latestDate: "2026-10-01",
+        overdueFrom: "2026-10-02",
+      });
+    });
+
+    it("für Erwachsene bleibt der Termin, wie die Regel ihn nennt", () => {
+      const entry = shot("2025-01-01", "twinrix", "year");
+      const dueDate = (today: ISODate) =>
+        datesOf(kid, "hepatitis_a", entry, today).dueDate;
+      expect(dueDate("2043-06-09")).toBe(birthDate);
+      expect(dueDate("2043-06-10")).toBe("2025-02-01");
+    });
   });
 });
