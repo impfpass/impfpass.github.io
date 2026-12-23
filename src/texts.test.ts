@@ -126,15 +126,22 @@ it("Nachholen: zählt die Impfungen der Grundimmunisierung; reicht eine und fehl
   );
 });
 
-it("angefangene Serie: „ist“ bei einer Impfung; der Text für Erwachsene bleibt", () => {
+it("angefangene Serie: „ist“ bei einer Impfung", () => {
   const rest =
     "Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.";
   expect(R.started(1, 3)).toBe(`Eingetragen ist 1 von 3 Impfungen. ${rest}`);
   expect(R.started(1, 2)).toBe(`Eingetragen ist 1 von 2 Impfungen. ${rest}`);
   expect(R.started(2, 3)).toBe(`Eingetragen sind 2 von 3 Impfungen. ${rest}`);
-  expect(T.rec.detail.reason.started(1, 3)).toBe(
-    `Eingetragen sind 1 von 3 Impfungen. ${rest}`,
-  );
+});
+
+it("Zahl der Impfungen bei Erwachsenen: „ist“ nur bei einer", () => {
+  const { series, catchUp, started } = T.rec.detail.reason;
+  for (const text of [series, catchUp, started]) {
+    expect(text(0, 3)).toMatch(/^Eingetragen sind 0 von 3 Impfungen[. ]/);
+    expect(text(1, 3)).toMatch(/^Eingetragen ist 1 von 3 Impfungen[. ]/);
+    expect(text(2, 3)).toMatch(/^Eingetragen sind 2 von 3 Impfungen[. ]/);
+    expect(text(0, 1)).toMatch(/^Eingetragen sind 0 von 1 Impfung[. ]/);
+  }
 });
 
 it("letzte Impfung: „am“ steht nur vor einem Tag", () => {

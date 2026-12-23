@@ -38,8 +38,9 @@ export function statusText(
           (r.dose ? S.doseOverdueSince(n, since) : S.overdueSince(since)) + last
         );
       }
-      // Überfällig heißt bei Folgedosen: „spätestens“ liegt schon zurück.
-      return r.timing === "follow_up" ? S.doseDue(n) : S.overdueSince(due);
+      // Bei Folgedosen ohne „seit“: Vorbei ist nur der Höchstabstand, und nach
+      // einem Eintrag ohne Tag wäre der Tag erfunden.
+      return r.timing === "follow_up" ? S.doseOverdue(n) : S.overdueSince(due);
     }
     case "due": {
       if (r.timing === "season") return S.seasonOpen(label);

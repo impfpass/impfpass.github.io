@@ -319,7 +319,7 @@ it("Nachholhinweis rät, frühere Impfungen einzutragen", async () => {
   await open("td");
   expect(
     screen.getByText(
-      "Eingetragen sind 1 von 3 Impfungen der Grundimmunisierung. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. Dann rechnet ImpfPass mit den Auffrischungen weiter.",
+      "Eingetragen ist 1 von 3 Impfungen der Grundimmunisierung. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. Dann rechnet ImpfPass mit den Auffrischungen weiter.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/wähle „Nicht nötig“/)).toBeNull();
@@ -371,7 +371,7 @@ it("eine angefangene Hepatitis-B-Serie ohne Beruf erklärt das Nachholen", async
   await open("hepatitis_b");
   expect(
     screen.getByText(
-      /^Eingetragen sind 1 von 3 Impfungen\..*ohne neu anzufangen\.$/,
+      /^Eingetragen ist 1 von 3 Impfungen\..*ohne neu anzufangen\.$/,
     ),
   ).toBeTruthy();
 });

@@ -56,14 +56,14 @@ it.each<[string, Partial<Recommendation>, string]>([
     "2. Dosis fällig, spätestens 05/2027",
   ],
   [
-    "overdue follow_up ohne vergangenes spätestens",
+    "overdue follow_up ohne den Höchstabstand, der vorbei ist",
     {
       status: "overdue",
       timing: "follow_up",
       dose: { number: 3, of: 3 },
       latestDate: "2021-06-01",
     },
-    "3. Dosis fällig",
+    "3. Dosis überfällig",
   ],
   [
     "due season",

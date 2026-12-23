@@ -21,6 +21,11 @@ function vaccinationCount(n: number): string {
   return `${n} ${n === 1 ? "Impfung" : "Impfungen"}`;
 }
 
+/** „Eingetragen ist 1 von 3 Impfungen“, „Eingetragen sind 2 von 3 Impfungen“ */
+function enteredOf(given: number, total: number): string {
+  return `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)}`;
+}
+
 /** „Eingetragen ist 1 Dosis.“, „Eingetragen sind 2 Dosen.“, ohne Dosis leer. */
 function enteredDoses(n: number): string {
   if (n === 0) return "";
@@ -347,6 +352,7 @@ export const T = {
       overdueSince: (d: string) => `überfällig seit ${d}`,
       dueNow: "jetzt fällig",
       doseDue: (n: number | string) => `${n}. Dosis fällig`,
+      doseOverdue: (n: number | string) => `${n}. Dosis überfällig`,
       doseOverdueSince: (n: number | string, d: string) =>
         `${n}. Dosis überfällig seit ${d}`,
       recommendedUntil: (age: number) =>
@@ -414,12 +420,11 @@ export const T = {
           `Die STIKO empfiehlt diese Impfung allen ab ${age} Jahren.`,
         withTd:
           "Die STIKO empfiehlt Erwachsenen, die nächste fällige Impfung gegen Tetanus und Diphtherie einmal mit Keuchhusten-Schutz zu bekommen.",
-        series: (given: number, total: number) =>
-          `Eingetragen sind ${given} von ${vaccinationCount(total)}.`,
+        series: (given: number, total: number) => `${enteredOf(given, total)}.`,
         catchUp: (given: number, total: number) =>
-          `Eingetragen sind ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. Dann rechnet ImpfPass mit den Auffrischungen weiter.`,
+          `${enteredOf(given, total)} der Grundimmunisierung. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist. Dann rechnet ImpfPass mit den Auffrischungen weiter.`,
         started: (given: number, total: number) =>
-          `Eingetragen sind ${given} von ${vaccinationCount(total)}. Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.`,
+          `${enteredOf(given, total)}. Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.`,
         season: (label: string) => `Jährliche Impfung, Saison ${label}.`,
         job: "Empfohlen wegen deiner Tätigkeit.",
         tbe: "Empfohlen, weil du dich in FSME-Risikogebieten aufhältst.",
@@ -1159,9 +1164,7 @@ function childTexts(audience: Exclude<Audience, "adult">) {
             // Hib ab dem 1. Geburtstag, Keuchhusten ab dem 11.
             given === 0 && total === 1
               ? "Noch keine Dosis eingetragen. In diesem Alter reicht eine Dosis."
-              : `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
-          started: (given: number, total: number) =>
-            `Eingetragen ${given === 1 ? "ist" : "sind"} ${given} von ${vaccinationCount(total)}. Eine angefangene Serie wird zu Ende geführt, fehlende Impfungen werden nachgeholt, ohne neu anzufangen.`,
+              : `${enteredOf(given, total)} der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.`,
           boosterAge: (from: number, to: number) =>
             `Die STIKO empfiehlt diese Auffrischung im Alter von ${from} bis ${to} Jahren.`,
           boosterRange: (lastDate: string, exact = true) =>
