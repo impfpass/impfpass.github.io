@@ -113,6 +113,7 @@ export function shownNotes(rec: Recommendation): Note[] {
       case "maybe_preterm":
         return !isComplete(rec);
       case "influenza_two_doses":
+      case "pneumococcal_product":
       case "early_booster":
       case "catch_up_until":
         return !hidden;
@@ -171,5 +172,7 @@ export function noteText(note: Note, P: PersonTexts): string {
       return N.spleen;
     case "influenza_two_doses":
       return N.influenzaTwoDoses;
+    case "pneumococcal_product":
+      return N.pneumococcalProduct;
   }
 }

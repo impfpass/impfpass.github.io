@@ -470,6 +470,8 @@ export const T = {
           "Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr.",
         acwyEarlier:
           "Eine Meningokokken-Impfung vor dem 12. Geburtstag ersetzt diese nicht.",
+        pneumococcalProduct:
+          "Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass steht.",
       },
     },
   },
@@ -1248,6 +1250,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           rsvInfection: `Hatte dein Kind schon eine nachgewiesene RSV-Infektion, entscheidet die ${practice}, ob es den Schutz noch braucht.`,
           influenzaTwoDoses:
             "Kinder bis 9 Jahre, die zum ersten Mal gegen Grippe geimpft werden, bekommen 2 Dosen im Abstand von 4 Wochen.",
+          pneumococcalProduct:
+            "Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass deines Kindes steht.",
           spleen: `Fehlt die Milz oder arbeitet sie nicht richtig, empfiehlt die STIKO eine Dosis auch später. Frag dann in der ${practice} nach.`,
         },
       },

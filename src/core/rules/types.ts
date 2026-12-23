@@ -149,6 +149,8 @@ export type Note =
   | { kind: "mother_vaccinated" }
   | { kind: "rsv_infection" }
   | { kind: "spleen" }
+  // Den Termin bestimmt eine Pneumokokken-Impfung ohne eingetragenen Impfstoff.
+  | { kind: "pneumococcal_product" }
   // Erste Grippeimpfung eines Kindes: Die 2. Dosis ist noch offen.
   | { kind: "influenza_two_doses" };
 

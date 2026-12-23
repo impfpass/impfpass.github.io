@@ -28,18 +28,23 @@ export function pcv20IntervalYears({ productId }: Vaccination): number {
   return conjugate ? 1 : 6;
 }
 
-/** Die Dosis, die den Termin für PCV20 bestimmt, mit ihrem Abstand (S. 17). */
-const pneumococcalAfter = (doses: Vaccination[]) =>
-  latestAfter(
+/** Die Dosis, die den Termin für PCV20 bestimmt, und ihr Abstand (S. 17). */
+function pneumococcalAfter(doses: Vaccination[]) {
+  const latest = latestAfter(
     doses
       // Bei gleichem Termin nennt die Begründung die spätere Dosis.
       .toSorted((a, b) => compareDoses(b, a))
-      .map((v) => ({
-        lastDate: v.date,
-        ...precisionOf(v),
-        intervalYears: pcv20IntervalYears(v),
+      .map((dose) => ({
+        dose,
+        lastDate: dose.date,
+        ...precisionOf(dose),
+        intervalYears: pcv20IntervalYears(dose),
       })),
   );
+  if (!latest) return null;
+  const { dose, ...after } = latest;
+  return { dose, after };
+}
 
 export const pneumococcalRule: Rule = {
   id: "pneumococcal",
@@ -64,12 +69,20 @@ export const pneumococcalRule: Rule = {
         source: SOURCE,
       };
     }
-    return ageOrDoctor(ctx, {
+    const latest = pneumococcalAfter(doses);
+    const result = ageOrDoctor(ctx, {
       age: AGE,
       discussFrom: 18,
       source: SOURCE,
       discussSource: DISCUSS_SOURCE,
-      after: pneumococcalAfter(doses),
+      after: latest?.after,
     });
+    const { kind } = result.reason;
+    const datedByDose = kind === "after_dose" || kind === "indication";
+    if (latest?.dose.productId !== null || !datedByDose) return result;
+    return {
+      ...result,
+      notes: [{ kind: "pneumococcal_product" }, ...(result.notes ?? [])],
+    };
   },
 };

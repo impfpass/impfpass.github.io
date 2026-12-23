@@ -468,6 +468,55 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
     }
   });
 
+  describe("ein Hinweis bittet um den Impfstoff, wenn er fehlt und der Eintrag den Termin bestimmt", () => {
+    const missing = { kind: "pneumococcal_product" };
+    const free = (date: ISODate) => freeShot(date, ["pneumococcal"]);
+    const notes = (
+      vaccinations: Vaccination[],
+      birthDate: ISODate = "1960-01-01",
+      decision?: "doctor_recommends",
+    ) =>
+      run(pneumococcalRule, {
+        person: person(birthDate),
+        vaccinations,
+        decision,
+        today: "2026-12-23",
+      }).notes ?? [];
+
+    it("ja: mit 60 und wenn die Praxis sie früher empfiehlt", () => {
+      expect(notes([free("2022-03-10")])).toEqual([missing]);
+      expect(
+        notes([free("2022-03-10")], "1981-06-01", "doctor_recommends"),
+      ).toEqual([missing]);
+      // Nach PCV15 zählt weiter der längere Abstand zum Eintrag davor.
+      expect(notes([free("2022-03-10"), pcv15("2024-03-10")])).toEqual([
+        missing,
+      ]);
+    });
+
+    it("steht vor dem Hinweis auf das ungefähre Datum", () => {
+      expect(
+        notes([
+          {
+            ...shot("2022-01-01", "pneumovax-23", "year"),
+            productId: null,
+          },
+        ]),
+      ).toEqual([missing, { kind: "imprecise" }]);
+    });
+
+    it("nein: wenn eine Dosis mit Impfstoff oder der 60. Geburtstag den Termin bestimmt oder PCV20 genügt", () => {
+      expect(notes([ppsv23("2022-03-10")])).toEqual([]);
+      expect(notes([free("2018-03-10"), ppsv23("2022-03-10")])).toEqual([]);
+      expect(notes([free("2022-03-10"), ppsv23("2022-03-10")])).toEqual([]);
+      expect(notes([free("2015-03-10")], "1970-01-01")).toEqual([]);
+      expect(
+        notes([free("2022-03-10"), shot("2024-03-10", "prevenar-20")]),
+      ).toEqual([]);
+      expect(notes([], "1981-06-01", "doctor_recommends")).toEqual([]);
+    });
+  });
+
   it("PCV20 genügt, gleich was davor, danach oder am selben Tag eingetragen ist", () => {
     const pcv20 = shot("2024-03-01", "prevenar-20");
     for (const vaccinations of [
