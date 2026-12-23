@@ -22,7 +22,7 @@ export function VaccinationRow({
         <span className="w-24 shrink-0 tabular-nums">
           {formatDate(v.date, v.datePrecision)}
         </span>
-        <span className="flex min-w-0 flex-1 basis-20 flex-col">
+        <span className="flex min-w-0 flex-1 basis-20 flex-col hyphens-auto">
           <span className="font-medium break-words">{name}</span>
           {/* Ohne Impfstoff ist die Bezeichnung oft schon der Name der Krankheiten. */}
           {diseases !== name && (

@@ -241,9 +241,7 @@ export function ImportProfilesScreen() {
                       htmlFor={id}
                       className="min-h-11 flex-1 flex-col items-start justify-center gap-0.5 font-normal"
                     >
-                      <span className="font-medium break-words">
-                        {plan.person.name}
-                      </span>
+                      <span className="font-medium">{plan.person.name}</span>
                       <span className="text-muted-foreground">
                         {summary(plan)}
                       </span>
@@ -271,7 +269,7 @@ export function ImportProfilesScreen() {
                                   incoming.datePrecision,
                                 )}
                               </span>{" "}
-                              <span className="break-words">
+                              <span className="break-words hyphens-auto">
                                 {vaccinationName(incoming)}
                               </span>
                             </span>

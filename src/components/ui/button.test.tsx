@@ -17,7 +17,6 @@ it.each([
       "max-w-full",
       "whitespace-normal",
       "wrap-anywhere",
-      "hyphens-auto",
     ]),
   );
   expect(classes().filter((c) => /^h-|nowrap/.test(c))).toEqual([]);

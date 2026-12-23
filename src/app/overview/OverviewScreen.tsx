@@ -108,7 +108,7 @@ export function OverviewScreen() {
                     className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium">
+                      <span className="font-medium hyphens-auto">
                         {DISEASES[disease].name}
                       </span>
                       <span className="text-muted-foreground">

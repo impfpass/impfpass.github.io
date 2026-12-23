@@ -68,7 +68,7 @@ export function ExportProfilesScreen() {
               />
               <Label
                 htmlFor={id}
-                className="min-h-11 flex-1 items-center font-normal break-words"
+                className="min-h-11 flex-1 items-center font-normal"
               >
                 {p.name}
               </Label>

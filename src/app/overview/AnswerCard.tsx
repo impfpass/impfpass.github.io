@@ -102,7 +102,7 @@ export function AnswerCard({
     <li
       ref={cardRef}
       tabIndex={-1}
-      className="flex flex-col gap-2 rounded-lg border p-4 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex flex-col gap-2 rounded-lg border p-4 wrap-anywhere outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {name}
       <div className="grid *:col-start-1 *:row-start-1">

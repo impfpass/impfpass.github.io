@@ -87,13 +87,15 @@ export function ImportPreview({
                     <span className="tabular-nums">
                       {formatDate(entry.date, entry.datePrecision)}
                     </span>{" "}
-                    <span className="font-medium break-words">
+                    <span className="font-medium break-words hyphens-auto">
                       {entry.label}
                     </span>
                   </span>
                   <span id={`${id}-${i}-details`} className="flex flex-col">
                     {diseases !== entry.label && (
-                      <span className="text-muted-foreground">{diseases}</span>
+                      <span className="text-muted-foreground hyphens-auto">
+                        {diseases}
+                      </span>
                     )}
                     {dateIssue && (
                       <span>
