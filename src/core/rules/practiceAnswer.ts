@@ -48,7 +48,7 @@ function withDayAnswers(
 }
 
 /** Der lange Abstand vor der letzten Dosis beim Schema 0, 1, 6 Monate (S. 67). */
-const LONG_GAP: Interval = { months: 5 };
+export const LONG_GAP: Interval = { months: 5 };
 
 /**
  * Kam `next` nach der beantworteten `dose`? Eine „2024“, die erst nach der

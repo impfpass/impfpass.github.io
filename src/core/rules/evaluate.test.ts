@@ -1,3 +1,4 @@
+import { addDays, addYears } from "@/core/dates";
 import type {
   DatePrecision,
   Decision,
@@ -478,6 +479,110 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
       }
     },
   );
+
+  describe("Polio: Bei ungenauem Datum fehlt die Auffrischung am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68)", () => {
+    /** „2014“, „2014-10“ oder ein genauer Tag; `savedOn` ist der Tag des Eintragens. */
+    const ipv = (date: string, savedOn?: ISODate): Vaccination => {
+      const [, month, day] = date.split("-");
+      const precision = day ? "day" : month ? "month" : "year";
+      const v = shot(
+        `${date.slice(0, 4)}-${month ?? "01"}-${day ?? "01"}`,
+        "ipv-merieux",
+        precision,
+      );
+      if (!savedOn) return v;
+      const savedAt = `${savedOn}T10:00:00.000Z`;
+      return { ...v, createdAt: savedAt, updatedAt: savedAt };
+    };
+    const another = (v: Vaccination, answeredOn: ISODate): Vaccination => ({
+      ...v,
+      updatedAt: `${answeredOn}T11:00:00.000Z`,
+      practice: { polio: "another" },
+    });
+
+    it.each<[string, ISODate, Vaccination[]]>([
+      [
+        "die 3. Dosis „2014“ schloss frühestens am 12.02.2014 ab, die 4. kam keine 2 Jahre danach",
+        "2011-10-17",
+        ["2012-10-16", "2013-08-12", "2014", "2016-01-14"].map((d) => ipv(d)),
+      ],
+      [
+        "die 3. Dosis „September 2018“ schloss frühestens am 25.09.2018 ab",
+        "2016-07-19",
+        ["2017-07-18", "2018-03-25", "2018-09", "2020-09-20"].map((d) =>
+          ipv(d),
+        ),
+      ],
+      [
+        "„2011“ ist auch als letzte Dosis des Jahres keine 6 Monate nach der vom 11.07.2011",
+        "2011-01-15",
+        ["2011", "2011-03-11", "2011-05-12", "2011-07-11", "2015"].map((d) =>
+          ipv(d),
+        ),
+      ],
+      [
+        "zwei ungenaue Dosen, von denen keine eine Auffrischung sein kann",
+        "2008-06-15",
+        [
+          ipv("2013-09-23"),
+          ipv("2014-04-19"),
+          ipv("2014", "2014-10-17"),
+          ipv("2015-04-09"),
+          ipv("2016", "2016-04-30"),
+        ],
+      ],
+      [
+        "zwei Dosen „2020“: Die 3. schloss frühestens am 01.06.2020 ab",
+        "2008-06-15",
+        [
+          ipv("2019-06-07"),
+          ipv("2020", "2020-07-02"),
+          ipv("2020", "2020-08-02"),
+          ipv("2022-01-05"),
+          ipv("2020-12", "2022-04-17"),
+        ],
+      ],
+      [
+        "„2010“ stand bei der Antwort der Praxis schon da, die verlangte Dosis kam also erst 2016",
+        "2008-06-15",
+        [
+          ipv("2009-05-18", "2016-06-01"),
+          ipv("2009-10-25"),
+          another(ipv("2010-01-13"), "2010-05-03"),
+          ipv("2010", "2010-05-03"),
+          ipv("2016-05-14"),
+        ],
+      ],
+      [
+        "„2009“ stand bei der Antwort der Praxis schon da, die verlangte Dosis kam also erst 2013",
+        "2008-06-15",
+        [
+          ipv("2008-09-08"),
+          ipv("2008-10", "2009-01-01"),
+          another(ipv("2009-03-22"), "2009-06-18"),
+          ipv("2009", "2009-06-18"),
+          ipv("2013"),
+        ],
+      ],
+      [
+        "„2009“ stand schon da, als die Praxis an der letzten Dosis noch eine verlangt hat",
+        "2008-06-15",
+        [
+          ipv("2009", "2009-12-20"),
+          ipv("2009-03-10", "2009-12-20"),
+          ipv("2009-05-10", "2009-12-20"),
+          ipv("2016-05-10", "2016-05-10"),
+          another(ipv("2016-06-10", "2016-06-10"), "2016-06-10"),
+        ],
+      ],
+    ])("%s", (_name, birthDate, vaccinations) => {
+      const birthday = addYears(birthDate, 18);
+      const kindAt = (today: ISODate) =>
+        find(at(person(birthDate), today, vaccinations), "polio")?.reason.kind;
+      expect(kindAt(addDays(birthday, -1))).toMatch(/^booster_(age|range)$/);
+      expect(kindAt(birthday)).toBe("polio_booster");
+    });
+  });
 
   it("Hepatitis B mit einer Dosis „2009“ neben zwei genauen ist am 18. Geburtstag vollständig wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
     const vaccinations = [
