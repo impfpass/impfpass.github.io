@@ -92,6 +92,8 @@ const REMINDER_QUESTIONS = {
   illness: (name: string) => `${name} wegen einer Erkrankung?`,
   serology: (name: string) => `${name}: Bluttest, ob Schutz besteht?`,
   unclear: (name: string) => `${name}: Ist noch eine Dosis nötig?`,
+  // Rotaviren, wenn 12 Wochen ohne 1. Dosis vorbei sind
+  lateStart: (name: string) => `${name}: Ist die Impfung noch möglich?`,
   unclearDescription:
     "Aus dem Impfpass lässt sich hier nicht ablesen, wie es weitergeht. Das entscheidet die Praxis.",
   answer: "Antworten in ImpfPass eintragen",

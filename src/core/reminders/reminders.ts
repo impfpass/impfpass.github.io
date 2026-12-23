@@ -16,6 +16,7 @@ import {
 } from "../rules/combine";
 import { seasonLabel } from "../rules/season";
 import type {
+  Reason,
   Recommendation,
   RecStatus,
   Rulebook,
@@ -74,6 +75,7 @@ export interface ReminderTexts {
     illness: (name: string) => string;
     serology: (name: string) => string;
     unclear: (name: string) => string;
+    lateStart: (name: string) => string;
     unclearDescription: string;
     answer: string;
   };
@@ -93,6 +95,8 @@ export interface RemindersInput {
 /** Status, die eine Erinnerung ergeben, sofern es einen nächsten Termin gibt. */
 const ACTIVE: RecStatus[] = ["protected", "soon", "due", "overdue", "future"];
 const SEASONS = 3;
+/** Auffrischungen; `booster_age` und `booster_range` gibt es nur bei Kindern. */
+const BOOSTERS: Reason["kind"][] = ["booster", "booster_age", "booster_range"];
 /** Folgedosen und späte Saisontermine: 4 Wochen vorher (Spec 9.1). */
 const EARLY_DAYS = 28;
 /** So weit liegen die Termine höchstens auseinander, die ein Arzttermin abdeckt. */
@@ -136,7 +140,11 @@ function single(
 ): Reminder | null {
   const dose = r.dose?.number ?? null;
   const detail =
-    dose !== null ? I.dose(dose) : r.reason.kind === "booster" ? I.booster : "";
+    dose !== null
+      ? I.dose(dose)
+      : BOOSTERS.includes(r.reason.kind)
+        ? I.booster
+        : "";
   let day: ISODate | null;
   let start: string;
   if (r.timing === "follow_up" && r.dueDate) {
@@ -321,6 +329,12 @@ function bundled(
   };
 }
 
+/** Rotaviren: Für die 1. Dosis ist es vielleicht schon zu spät. */
+const isLateStart = ({ reason }: Recommendation): boolean =>
+  reason.kind === "discuss" &&
+  reason.topic === "unclear" &&
+  reason.cause.kind === "rotavirus_start";
+
 /** Sammelaktion; die ref hängt an der Menge der Fragen (Plan 4, Entscheidung 6). */
 function questions(
   { personId, personName, recommendations, child }: RemindersInput,
@@ -338,7 +352,8 @@ function questions(
   const asked = [...cards].sort(byCardName).map((card) => {
     const r = leading(card);
     const name = cardName(card);
-    if (unclear.includes(card)) return Q.unclear(name);
+    if (unclear.includes(card))
+      return isLateStart(r) ? Q.lateStart(name) : Q.unclear(name);
     if (r.reason.kind === "discuss" && r.reason.topic === "serology")
       return Q.serology(name);
     return ageOf(r) !== null ? Q.earlier(name) : Q.illness(name);

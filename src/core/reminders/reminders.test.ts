@@ -5,13 +5,14 @@ import {
   calendarEvents,
   pendingCalendarChanges,
 } from "@/core/calendar/events";
+import { formatDate } from "@/core/dates";
 import { sha256Hex } from "@/core/formats/sha256";
 import { remindersFor as gtdRemindersFor } from "@/core/gtd/reminders";
 import { evaluate } from "@/core/rules/evaluate";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import type { Recommendation, RecommendationId } from "@/core/rules/types";
 import { rec } from "@/test/gtd";
-import { person, shot } from "@/test/rules";
+import { freeShot, person, shot } from "@/test/rules";
 import { T } from "@/texts";
 import { remindersFor, type Reminder, type RemindersInput } from "./reminders";
 
@@ -488,6 +489,42 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       },
     );
 
+    // Drei Dosen erst nach dem 5. Geburtstag: die Auffrischung folgt 5 bis 10 Jahre danach.
+    const late = ["2032-02-01", "2032-03-01", "2032-09-01"].map((date) =>
+      shot(date, "boostrix-polio"),
+    );
+
+    it.each<[string, RecommendationId, string, Vaccination[], ISODate]>([
+      ["booster_age", "td", "Tetanus und Diphtherie", complete, "2032-01-14"],
+      ["booster_age", "pertussis", "Keuchhusten", complete, "2032-01-14"],
+      ["booster_age", "polio", "Kinderlähmung (Polio)", complete, "2036-01-14"],
+      ["booster_range", "td", "Tetanus und Diphtherie", late, "2037-09-01"],
+      ["booster_range", "pertussis", "Keuchhusten", late, "2037-09-01"],
+    ])(
+      "der Titel nennt die Auffrischung: %s, %s",
+      (kind, id, name, vaccinations, due) => {
+        const at = childInput(
+          vaccinations === late ? "2032-10-01" : "2029-02-01",
+          {
+            vaccinations,
+          },
+        );
+        expect(at.recommendations.find((r) => r.id === id)?.reason.kind).toBe(
+          kind,
+        );
+        const source =
+          target === "GTD"
+            ? ", Stand Epid Bull 4/2026."
+            : " (Epid Bull 4/2026).";
+        expect(withRef(at, refOf(id, null, due))).toMatchObject([
+          {
+            title: `Anna: Impfung gegen ${name}, Auffrischung, Termin beim Arzt ausmachen`,
+            description: `Fällig ab ${formatDate(due, "day")} laut STIKO${source}`,
+          },
+        ]);
+      },
+    );
+
     it("Abgelaufenes und „geschützt ohne Termin“ ergeben nichts", () => {
       const at = childInput("2032-01-14", { vaccinations: complete });
       const silent = at.recommendations.filter(
@@ -609,6 +646,33 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
     it("ohne unklaren Fall bleibt die Beschreibung, wie sie ist", () => {
       expect(questionsAt({ who: ill })).toMatchObject([
         { description: CHRONIC },
+      ]);
+    });
+
+    it.each<[string, ISODate, Vaccination[], string]>([
+      // Am 08.04. ist Anna 12 Wochen alt.
+      ["noch keine Dosis", "2027-04-09", [], "Ist die Impfung noch möglich?"],
+      [
+        "Impfstoff fehlt",
+        "2027-07-10",
+        [freeShot("2027-03-01", ["rotavirus"])],
+        "Ist noch eine Dosis nötig?",
+      ],
+      [
+        "gemischt",
+        "2027-05-10",
+        [shot("2027-03-01", "rotarix"), shot("2027-04-01", "rotateq")],
+        "Ist noch eine Dosis nötig?",
+      ],
+    ])("Rotaviren, %s", (_, today, vaccinations, question) => {
+      expect(
+        run(childInput(today, { vaccinations })).filter(isQuestions),
+      ).toMatchObject([
+        {
+          ref: refOf("doctor-questions", "rotavirus"),
+          description: UNCLEAR,
+          checklist: [`Rotaviren: ${question}`, ANSWER],
+        },
       ]);
     });
 
