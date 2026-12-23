@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { formatDate, formatLocalDay } from "@/core/dates";
 import type { Decision } from "@/core/model";
@@ -18,6 +18,7 @@ import {
 import { Notes } from "./Notes";
 import { PracticeAnswer } from "./PracticeAnswer";
 import { ReasonSentence } from "./ReasonSentence";
+import { useRun, type Run } from "./useRun";
 
 function DoctorAnswer({
   rec,
@@ -26,7 +27,7 @@ function DoctorAnswer({
 }: {
   rec: Recommendation;
   decision: Decision | undefined;
-  run: (fn: () => Promise<unknown>) => void;
+  run: Run;
 }) {
   const { actions } = useAppData();
   const P = usePersonTexts();
@@ -50,7 +51,7 @@ function DoctorAnswer({
             : "open"
         }
         onSelect={(kind) =>
-          run(() =>
+          void run(() =>
             kind === "open"
               ? actions.deleteDecision(rec.id)
               : actions.saveDecision({ recommendationId: rec.id, kind }),
@@ -68,7 +69,8 @@ function DoctorAnswer({
 
 export function RecommendationDetail({ id }: { id: string }) {
   const { person, decisions, recommendations, rulebook, today } = useAppData();
-  const [failed, setFailed] = useState(false);
+  const { failed, run } = useRun();
+  const heading = useRef<HTMLHeadingElement>(null);
   const rec = recommendations.find((r) => r.id === id);
 
   if (!rec) {
@@ -101,17 +103,17 @@ export function RecommendationDetail({ id }: { id: string }) {
       decision?.kind === "doctor_recommends" ||
       decision?.kind === "doctor_not_applicable");
 
-  const run = (fn: () => Promise<unknown>) => {
-    setFailed(false);
-    fn().catch(() => setFailed(true));
-  };
   const status = statusText(rec, "day");
 
   return (
     <div className="flex flex-col gap-4">
       <BackLink href="/">{T.nav.overview}</BackLink>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
           {T.rec.names[rec.id] ?? rec.id}
         </h1>
         {status && <p className="text-muted-foreground">{status}</p>}
@@ -133,7 +135,7 @@ export function RecommendationDetail({ id }: { id: string }) {
       <PracticeAnswer recs={[rec]} run={run} />
       {doctorChoice && <DoctorAnswer rec={rec} decision={decision} run={run} />}
       <EnteredSection recs={[rec]} />
-      <DecisionSection recs={[rec]} run={run} />
+      <DecisionSection recs={[rec]} run={run} pageHeading={heading} />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );

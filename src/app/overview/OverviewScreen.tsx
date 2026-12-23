@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -49,16 +50,28 @@ export function OverviewScreen() {
   const showTbe = person
     ? needsTbeQuestion(person, vaccinations, decisions, today)
     : false;
+  const heading = useRef<HTMLHeadingElement>(null);
 
   return (
     // Je Profil neu: Fehlermeldungen, Aufgeklapptes und beantwortete Karten
     // gehören zum Profil.
     <div key={person?.id} className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold">{T.overview.title}</h1>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-2xl font-semibold outline-none"
+      >
+        {T.overview.title}
+      </h1>
       <InstallHint />
       <NoticeBanner notices={notices} />
       <ReminderBanner offer />
-      {showTbe && <TbeQuestion />}
+      {showTbe && (
+        <TbeQuestion
+          // Die Karte verschwindet, der Fokus fiele auf body.
+          onAnswered={() => heading.current?.focus({ preventScroll: true })}
+        />
+      )}
       {vaccinations.length === 0 && (
         <div className="flex flex-col items-start gap-4">
           <p>{P.overview.noVaccinations}</p>

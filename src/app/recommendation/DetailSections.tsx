@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/core/dates";
@@ -11,6 +11,7 @@ import { usePersonTexts } from "../usePersonTexts";
 import { canHide } from "./canHide";
 import { NotNeededForm } from "./NotNeededForm";
 import { perPart } from "./perPart";
+import type { Run } from "./useRun";
 
 // Abschnitte, die eine Empfehlung und eine zusammengefasste Karte gemeinsam
 // haben. `recs` ist die Empfehlung oder alle Bestandteile der Karte.
@@ -75,15 +76,22 @@ export function EnteredSection({ recs }: { recs: Recommendation[] }) {
 export function DecisionSection({
   recs,
   run,
+  pageHeading,
 }: {
+  /** Leer, wenn es die zusammengefasste Karte nicht mehr gibt. */
   recs: Recommendation[];
-  run: (fn: () => Promise<unknown>) => void;
+  run: Run;
+  /** Bekommt den Fokus, wenn der Abschnitt nach einem Tippen wegfällt. */
+  pageHeading: RefObject<HTMLElement | null>;
 }) {
   const { decisions, actions } = useAppData();
   const P = usePersonTexts();
   const D = P.rec.detail;
   const [askReason, setAskReason] = useState(false);
   const ids = recs.map((rec) => rec.id);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFieldSetElement>(null);
+  const notNeededRef = useRef<HTMLButtonElement>(null);
 
   const hidden = perPart(
     recs,
@@ -96,12 +104,42 @@ export function DecisionSection({
     },
     (text) => text,
   );
-  if (hidden.length === 0 && !recs.every(canHide)) return null;
+  const offered = recs.length > 0 && recs.every(canHide);
+  const view =
+    hidden.length > 0
+      ? "hidden"
+      : !offered
+        ? "none"
+        : askReason
+          ? "form"
+          : "buttons";
+
+  // Mit der Ansicht verschwindet der angetippte Knopf, der Fokus fiele auf body.
+  // Wechselt sie aus anderem Grund, bleibt er, wo er ist.
+  const focusNext = useRef<(() => HTMLElement | null | undefined) | null>(null);
+  useLayoutEffect(() => {
+    focusNext.current?.()?.focus({ preventScroll: true });
+    focusNext.current = null;
+  }, [view]);
+  const save = async (action: () => Promise<unknown>) => {
+    focusNext.current = () => headingRef.current ?? pageHeading.current;
+    const saved = await run(action);
+    if (saved) setAskReason(false);
+    else focusNext.current = null;
+  };
+
+  if (view === "none") return null;
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{D.decisions}</h2>
-      {hidden.length > 0 ? (
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
+        {D.decisions}
+      </h2>
+      {view === "hidden" ? (
         <>
           {hidden.map(({ key, item, prefix }) => (
             <p key={key}>
@@ -113,21 +151,24 @@ export function DecisionSection({
             type="button"
             variant="outline"
             className="self-start"
-            onClick={() => run(() => actions.deleteDecisions(ids))}
+            onClick={() => void save(() => actions.deleteDecisions(ids))}
           >
             {D.showAgain}
           </Button>
         </>
-      ) : askReason ? (
+      ) : view === "form" ? (
         <NotNeededForm
+          ref={formRef}
           rsvAntibody={ids.includes("rsv_antibody")}
-          onCancel={() => setAskReason(false)}
-          onSave={(reason) => {
+          onCancel={() => {
+            focusNext.current = () => notNeededRef.current;
             setAskReason(false);
-            run(() =>
-              actions.saveDecisions(ids, { kind: "not_needed", reason }),
-            );
           }}
+          onSave={(reason) =>
+            void save(() =>
+              actions.saveDecisions(ids, { kind: "not_needed", reason }),
+            )
+          }
         />
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -135,15 +176,20 @@ export function DecisionSection({
             type="button"
             variant="outline"
             onClick={() =>
-              run(() => actions.saveDecisions(ids, { kind: "declined" }))
+              void save(() => actions.saveDecisions(ids, { kind: "declined" }))
             }
           >
             {D.wantNot}
           </Button>
           <Button
+            ref={notNeededRef}
             type="button"
             variant="outline"
-            onClick={() => setAskReason(true)}
+            onClick={() => {
+              // Die erste Auswahl.
+              focusNext.current = () => formRef.current?.querySelector("input");
+              setAskReason(true);
+            }}
           >
             {D.notNeeded}
           </Button>

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { formatDate } from "@/core/dates";
 import type { PracticeAnswer as Answer, Vaccination } from "@/core/model";
 import type { Recommendation } from "@/core/rules/types";
@@ -8,6 +8,7 @@ import { sortByDate } from "../list/grouping";
 import { usePersonTexts } from "../usePersonTexts";
 import { AnswerButtons } from "./AnswerButtons";
 import { perPart, type PartItem } from "./perPart";
+import type { Run } from "./useRun";
 
 /** Eine Empfehlung mit der Dosis, zu der die Antwort gehört. */
 interface Target {
@@ -81,7 +82,7 @@ export function PracticeAnswer({
    * fallen; auf dieser Seite bleibt sie trotzdem stehen und lässt sich ändern.
    */
   among?: Recommendation[];
-  run: (fn: () => Promise<unknown>) => void;
+  run: Run;
 }) {
   const { vaccinations, actions } = useAppData();
   const P = usePersonTexts();
@@ -90,6 +91,9 @@ export function PracticeAnswer({
   // „Noch offen“ verschwände der Abschnitt sonst samt Fokus, und Erwachsene
   // könnten sich nicht mehr korrigieren.
   const [touched, setTouched] = useState<Record<string, string>>({});
+  const sectionRef = useRef<HTMLElement>(null);
+  // Die zuletzt angetippte Antwort, bis der Fokus darauf steht.
+  const tapped = useRef<Target["answer"] | null>(null);
 
   const byId = (id: string | null | undefined) =>
     vaccinations.find((v) => v.id === id);
@@ -107,9 +111,24 @@ export function PracticeAnswer({
       ? [{ rec, dose, answer: dose.practice?.[rec.id] ?? "open" }]
       : [];
   });
+  // Fast immer eine Gruppe; verschiedene Antworten stehen getrennt.
+  const answers = [...new Set(targets.map((t) => t.answer))];
+
+  // Werden zwei Antworten gleich, verschwindet eine Gruppe, vielleicht die mit
+  // dem angetippten Knopf. Der Fokus geht auf den, der jetzt gedrückt ist.
+  const shownAnswers = answers.join();
+  useLayoutEffect(() => {
+    const answer = tapped.current;
+    tapped.current = null;
+    if (answer === null) return;
+    // Jede Gruppe hat genau einen gedrückten Knopf.
+    sectionRef.current
+      ?.querySelectorAll<HTMLElement>("[aria-pressed=true]")
+      [shownAnswers.split(",").indexOf(answer)]?.focus({ preventScroll: true });
+  }, [shownAnswers]);
   if (targets.length === 0) return null;
 
-  const save = (group: Target[], answer: Target["answer"]) => {
+  const save = async (group: Target[], answer: Target["answer"]) => {
     const items = group.map(({ rec, dose }) => ({
       recommendationId: rec.id,
       vaccinationId: dose.id,
@@ -120,16 +139,18 @@ export function PracticeAnswer({
         items.map((i) => [i.recommendationId, i.vaccinationId]),
       ),
     }));
-    run(() => actions.answerPractice(items, answer === "open" ? null : answer));
+    tapped.current = answer;
+    const saved = await run(() =>
+      actions.answerPractice(items, answer === "open" ? null : answer),
+    );
+    if (!saved) tapped.current = null;
   };
 
-  // Fast immer eine Gruppe; verschiedene Antworten stehen getrennt.
-  const answers = [...new Set(targets.map((t) => t.answer))];
   const doseCount = new Set(targets.map((t) => t.dose.id)).size;
   // Ohne Karte sagt die Überschrift der Seite nicht, wofür die Antwort gilt.
   const named = recs.length > 0 ? shown : among;
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={sectionRef} className="flex flex-col gap-2">
       <h2 id={titleId} className="text-lg font-semibold">
         {P.rec.detail.doseAnswer(doseCount)}
       </h2>
@@ -146,7 +167,7 @@ export function PracticeAnswer({
               (dose) => dose.id,
             )}
             selected={answer}
-            onSelect={(next) => save(group, next)}
+            onSelect={(next) => void save(group, next)}
           />
         );
       })}

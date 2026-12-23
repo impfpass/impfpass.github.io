@@ -11,7 +11,12 @@ import { usePersonTexts } from "../usePersonTexts";
  * Nachfrage zu FSME. Mit eingetragener Impfung geht es um die Auffrischungen,
  * sonst, nur bei Kindern, um die Angabe selbst.
  */
-export function TbeQuestion() {
+export function TbeQuestion({
+  onAnswered,
+}: {
+  /** Kommt, wenn die Antwort gespeichert ist. */
+  onAnswered: () => void;
+}) {
   const { person, vaccinations, actions } = useAppData();
   const P = usePersonTexts();
   const [failed, setFailed] = useState(false);
@@ -25,7 +30,7 @@ export function TbeQuestion() {
     }));
   const run = (action: Promise<void>) => {
     setFailed(false);
-    action.catch(() => setFailed(true));
+    action.then(onAnswered, () => setFailed(true));
   };
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">

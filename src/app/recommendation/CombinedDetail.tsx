@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef } from "react";
 import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { cardName, COMBINED_IDS, leading, toCards } from "@/core/rules/combine";
@@ -16,6 +16,7 @@ import {
 import { Notes } from "./Notes";
 import { PracticeAnswer } from "./PracticeAnswer";
 import { ReasonSentence } from "./ReasonSentence";
+import { useRun } from "./useRun";
 
 function PartLinks({ recs }: { recs: Recommendation[] }) {
   return (
@@ -43,11 +44,8 @@ export function CombinedDetail() {
   const { person, recommendations, today } = useAppData();
   const P = usePersonTexts();
   const D = P.rec.detail;
-  const [failed, setFailed] = useState(false);
-  const run = (fn: () => Promise<unknown>) => {
-    setFailed(false);
-    fn().catch(() => setFailed(true));
-  };
+  const { failed, run } = useRun();
+  const heading = useRef<HTMLHeadingElement>(null);
   const card = person
     ? toCards(recommendations, person.birthDate, today).find(
         (c) => c.kind === "combined",
@@ -66,7 +64,11 @@ export function CombinedDetail() {
     <div className="flex flex-col gap-4">
       <BackLink href="/">{T.nav.overview}</BackLink>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
           {card ? cardName(card) : T.rec.combined.six}
         </h1>
         {status && <p className="text-muted-foreground">{status}</p>}
@@ -94,7 +96,6 @@ export function CombinedDetail() {
             <h2 className="text-lg font-semibold">{D.parts}</h2>
             <PartLinks recs={parts} />
           </section>
-          <DecisionSection recs={parts} run={run} />
         </>
       ) : (
         <>
@@ -102,6 +103,9 @@ export function CombinedDetail() {
           <PartLinks recs={all} />
         </>
       )}
+      {/* Auch ohne Karte: „Wieder anzeigen“ kann sie zerfallen lassen, dann
+          braucht der Fokus einen neuen Platz. */}
+      <DecisionSection recs={parts} run={run} pageHeading={heading} />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>
   );

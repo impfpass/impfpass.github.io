@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,10 +6,12 @@ import { usePersonTexts } from "../usePersonTexts";
 
 /** Fragt nach dem Grund für „Nicht nötig“. */
 export function NotNeededForm({
+  ref,
   rsvAntibody = false,
   onSave,
   onCancel,
 }: {
+  ref?: Ref<HTMLFieldSetElement>;
   /**
    * Beim RSV-Schutz zählt die Impfung der Mutter, nicht eine Erkrankung. Er wird
    * nur einmal gegeben, ein Bluttest belegt nichts.
@@ -41,7 +43,7 @@ export function NotNeededForm({
   };
 
   return (
-    <fieldset className="flex flex-col gap-1 rounded-lg border p-3">
+    <fieldset ref={ref} className="flex flex-col gap-1 rounded-lg border p-3">
       <legend className="px-1 font-medium">{NN.legend}</legend>
       <p className="text-muted-foreground">
         {rsvAntibody ? D.notNeededHintRsvAntibody : D.notNeededHint}

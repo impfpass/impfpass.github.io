@@ -25,6 +25,7 @@ import { useAppData } from "../data/AppData";
 import { T } from "@/texts";
 import { ReminderBanner } from "../calendar/ReminderBanner";
 import { BackupHint } from "./BackupHint";
+import { useStepStart } from "../setup/useStepStart";
 
 const PRECISIONS: { value: DatePrecision; label: string }[] = [
   { value: "day", label: T.entry.precision.day },
@@ -94,6 +95,7 @@ export function EntryForm({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Vaccination | null>(null);
+  const confirmation = useStepStart<HTMLParagraphElement>(saved ? 2 : 1);
 
   if (!person) return null;
 
@@ -139,7 +141,7 @@ export function EntryForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!person) return;
+    if (!person || busy) return;
     const date = dateFromInputs(precision, day, month, year);
     const chosenDiseases = product
       ? product.diseases
@@ -207,7 +209,14 @@ export function EntryForm({
     return (
       <div className="flex flex-col gap-5">
         <h1 className="text-2xl font-semibold">{title}</h1>
-        <p role="status">{T.entry.saved}</p>
+        <p
+          ref={confirmation}
+          role="status"
+          tabIndex={-1}
+          className="outline-none"
+        >
+          {T.entry.saved}
+        </p>
         <BackupHint />
         <ReminderBanner />
         <div className="flex flex-col gap-3">
@@ -431,7 +440,9 @@ export function EntryForm({
 
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
       <div className="flex flex-col gap-3">
-        <Button type="submit" size="lg" disabled={busy}>
+        {/* Nicht `disabled`: Der Browser nähme dem Knopf den Fokus, und nach
+            einem Fehler fehlte er. */}
+        <Button type="submit" size="lg" aria-disabled={busy}>
           {T.entry.save}
         </Button>
         <Button asChild variant="outline">
