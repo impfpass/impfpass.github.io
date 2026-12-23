@@ -144,26 +144,80 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
-  it("Antworten anderer Einträge des Tages gehen nur auf einen über, für den `prefer` gilt", () => {
-    const answered = (v: Vaccination, polio: PracticeAnswer) => ({
-      ...v,
-      practice: { polio },
-    });
-    const free = () => freeShot("2027-03-14", ["polio"]);
-    const first = free();
-    const second = answered(free(), "complete");
-    const product = shot("2027-03-14", "infanrix-hexa");
-    const kept = (vaccinations: Vaccination[]) =>
-      childDoses(ctx(vaccinations, "2028-02-01"), "polio", {
-        prefer: (v) => v.productId !== null,
-      }).map((dose) => [dose.v.id, dose.v.practice?.polio]);
-    expect(kept([first, second])).toEqual([[first.id, undefined]]);
+  it("bei gleichem Datum war die taggenaue Dosis die erste, gleich in welcher Folge die Einträge in der Liste stehen", () => {
+    const day = ipv("2028-01-01");
+    const month = ipv("2028-01-01", "month");
+    const year = ipv("2028-01-01", "year");
     for (const list of [
-      [first, second, product],
-      [product, second, first],
+      [day, month, year],
+      [year, month, day],
+      [month, year, day],
     ])
-      expect(kept(list)).toEqual([[product.id, "complete"]]);
+      expect(
+        childDoses(ctx(list, "2029-02-01"), "polio").map((d) => d.v),
+      ).toEqual([day, month, year]);
   });
+
+  /** Was für die Dosis gilt, für jede Folge der Einträge eines Tages. */
+  const answersOfDay = (
+    products: (string | null)[],
+    answers: (PracticeAnswer | undefined)[],
+  ) => {
+    const entries = products.map((product, i) => ({
+      ...(product
+        ? shot("2027-03-14", product)
+        : freeShot("2027-03-14", ["polio"])),
+      ...(answers[i] && { practice: { polio: answers[i] } }),
+    }));
+    return [entries, entries.toReversed()].map((list) =>
+      childDoses(ctx(list, "2028-02-01"), "polio", {
+        prefer: (v) => v.productId !== null,
+      }).map((dose) => dose.v.practice?.polio),
+    );
+  };
+
+  it.each<[string, (string | null)[], (PracticeAnswer | undefined)[]]>([
+    ["ohne bevorzugten Eintrag", [null, null], [undefined, "complete"]],
+    ["am anderen", ["infanrix-hexa", null], [undefined, "complete"]],
+    [
+      "zwei bevorzugte",
+      ["infanrix-hexa", "infanrix-hexa"],
+      [undefined, "complete"],
+    ],
+    [
+      "bei drei Einträgen",
+      [null, "infanrix-hexa", null],
+      [undefined, undefined, "complete"],
+    ],
+  ])(
+    "„Keine weitere Dosis nötig“ an einem Eintrag des Tages gilt in jeder Folge, %s",
+    (_name, products, answers) => {
+      expect(answersOfDay(products, answers)).toEqual([
+        ["complete"],
+        ["complete"],
+      ]);
+    },
+  );
+
+  it.each<[string, (string | null)[], (PracticeAnswer | undefined)[]]>([
+    ["ohne bevorzugten Eintrag", [null, null], ["complete", "another"]],
+    ["die Antwort nur am anderen", [null, null], [undefined, "another"]],
+    ["am bevorzugten", ["infanrix-hexa", null], ["another", "complete"]],
+    ["am anderen", ["infanrix-hexa", null], ["complete", "another"]],
+    [
+      "zwei bevorzugte",
+      ["infanrix-hexa", "infanrix-hexa"],
+      ["complete", "another"],
+    ],
+  ])(
+    "verschiedene Antworten an einem Tag: „Noch eine Dosis nötig“ gilt in jeder Folge, %s",
+    (_name, products, answers) => {
+      expect(answersOfDay(products, answers)).toEqual([
+        ["another"],
+        ["another"],
+      ]);
+    },
+  );
 
   it("`prefer` nennt, welcher Eintrag eines Tages zählt; ungenaue bleiben alle", () => {
     const free = (date: ISODate) => freeShot(date, ["polio"]);
@@ -227,6 +281,7 @@ describe("Abstände und Alter (Entwurf, „Ungenaues Datum“)", () => {
 describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
   const orders = (vaccinations: Vaccination[]) =>
     possibleOrders(polio(vaccinations)).map(dates);
+  const product = (dose: Dose) => dose.v.productId;
 
   it("bei genauen Daten gibt es nur die eingetragene Reihenfolge", () => {
     expect(orders([])).toEqual([[]]);
@@ -291,12 +346,12 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
-  it("mit `byProduct` sind nur Einträge mit gleichem Impfstoff austauschbar", () => {
+  it("mit `kindOf` sind nur Einträge gleicher Art austauschbar, etwa mit gleichem Impfstoff", () => {
     const hexa = () => shot("2027-01-01", "infanrix-hexa", "year");
     const doses = polio([hexa(), hexa(), ipv("2027-01-01", "year")]);
     const [a, b, c] = doses;
     expect(possibleOrders(doses)).toEqual([doses]);
-    expect(possibleOrders(doses, { byProduct: true })).toEqual([
+    expect(possibleOrders(doses, { kindOf: product })).toEqual([
       [a, b, c],
       [a, c, b],
       [c, a, b],
@@ -329,11 +384,39 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     expect(possibleOrders(doses)).toEqual([doses]);
   });
 
-  it("höchstens 24, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
-    // Sechs Einträge „2027“, an verschiedenen Tagen eingetragen, und drei genaue
-    const years = [9, 10, 11, 12, 7, 8].map((month) => ({
+  it("können zwei Dosen ihre Tage tauschen, reicht eine Reihenfolge", () => {
+    // „2027“ von Januar bis Juni und bis Dezember: Lag die zweite vor der ersten,
+    // ging es auch umgekehrt.
+    const early = {
       ...ipv("2027-01-01", "year"),
-      createdAt: `2027-${String(month).padStart(2, "0")}-20T08:00:00.000Z`,
+      createdAt: "2027-06-20T08:00:00.000Z",
+    };
+    const late = ipv("2027-01-01", "year");
+    const doses = polio([early, late]);
+    expect(possibleOrders(doses)).toEqual([doses]);
+    // „03/2027“ kann davor, danach und mitten in „2027“ liegen.
+    expect(orders([late, ipv("2027-03-01", "month")])).toHaveLength(2);
+    // Mit einer Antwort der Praxis zählt, welche von beiden es war.
+    const answered = polio([
+      early,
+      { ...late, practice: { polio: "complete" as const } },
+    ]);
+    expect(possibleOrders(answered)).toHaveLength(2);
+  });
+
+  it("höchstens 120, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
+    // Sechs verschiedene Impfstoffe „2027“, an verschiedenen Tagen eingetragen,
+    // und drei genaue
+    const years = [
+      "infanrix-hexa",
+      "hexyon",
+      "vaxelis",
+      "ipv-merieux",
+      "repevax",
+      "boostrix-polio",
+    ].map((product, i) => ({
+      ...shot("2027-01-01", product, "year"),
+      createdAt: `2027-${String(((i + 2) % 6) + 7).padStart(2, "0")}-20T08:00:00.000Z`,
     }));
     const doses = polio([
       ...years,
@@ -341,8 +424,8 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
       ipv("2027-05-14"),
       ipv("2027-06-14"),
     ]);
-    const all = possibleOrders(doses);
-    expect(all).toHaveLength(24);
+    const all = possibleOrders(doses, { kindOf: product });
+    expect(all).toHaveLength(120);
     expect(all[0]).toEqual(doses);
     expect(all.at(-1)?.map((d) => d.to)).toEqual(doses.map((d) => d.to).sort());
     for (const order of all) {
@@ -539,13 +622,10 @@ describe("doseNotes (Entwurf, „Welche Dosen zählen“ und „Ungenaues Datum�
     expect(doseNotes(exact, 0)).toEqual([]);
   });
 
-  it("erst die nicht zählenden je Grund, dann die übrigen, zuletzt die ungenauen Daten", () => {
+  it("erst die nicht zählenden, dann die übrigen, zuletzt die ungenauen Daten", () => {
     const doses = [...exact, ...polio([ipv("2027-05-01", "month")])];
-    expect(
-      doseNotes(doses, 2, { tooYoung: 1, others: [{ kind: "spleen" }] }),
-    ).toEqual([
+    expect(doseNotes(doses, 2, { others: [{ kind: "spleen" }] })).toEqual([
       { kind: "not_counted", count: 2 },
-      { kind: "not_counted", count: 1, because: "age" },
       { kind: "spleen" },
       { kind: "imprecise" },
     ]);

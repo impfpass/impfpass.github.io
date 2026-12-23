@@ -311,6 +311,14 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
       ).toEqual(complete);
     });
 
+    it("steht sie nur an einem von zwei Einträgen des Tages, gilt sie in jeder Folge, mit 17 wie mit 18", () => {
+      const day = [gardasil("2042-07-31"), answered("2042-07-31", "complete")];
+      for (const list of [day, day.toReversed()]) {
+        expect(hpv([...start, ...list], "2045-01-13")).toEqual(complete);
+        expect(hpv([...start, ...list], "2045-01-14")).toEqual(notApplicable);
+      }
+    });
+
     it.each<[ISODate, string]>([
       ["2042-10-30", "soon"],
       ["2042-10-31", "due"],
@@ -343,6 +351,29 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
       ).toMatchObject({
         status: "overdue",
         ...next(4, 4, "2042-07-15", "2042-10-15"),
+      });
+    });
+
+    describe("eine nach der Antwort eingetragene Dosis „2042“ kam nach der beantworteten (FI)", () => {
+      const doses = [...start, answered("2042-07-31", "another")];
+      const later = (createdAt: string) => ({ ...year("2042"), createdAt });
+
+      it("mit genug Abstand schließt sie die Serie ab, auch nach dem 18. Geburtstag", () => {
+        const second = later("2043-01-05T10:00:00.000Z");
+        for (const list of [
+          [...doses, second],
+          [second, ...doses],
+        ]) {
+          expect(hpv(list, "2043-01-10")).toMatchObject(complete);
+          expect(hpv(list, "2045-01-14")).toEqual(notApplicable);
+        }
+      });
+
+      it("ohne genug Abstand fragt die App nach ihr, nicht noch einmal nach der beantworteten", () => {
+        const early = later("2042-10-20T10:00:00.000Z");
+        expect(hpv([...doses, early], "2043-01-10")).toMatchObject(
+          unclear(early.id),
+        );
       });
     });
   });

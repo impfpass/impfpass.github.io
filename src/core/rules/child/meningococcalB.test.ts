@@ -575,10 +575,36 @@ describe("childMeningococcalBRule: chronische Erkrankung ab 5 Jahren (S. 16 Tab.
     );
     // Ohne die Antwort der Praxis bleibt es beim Kalender.
     expect(menB(older, "2032-01-13", illKid)).toMatchObject(complete);
-    // Hätte die 2. Dosis noch am 13.01. gepasst, entscheidet bis dahin er.
+  });
+
+  it("schließt sie die Serie noch nach dem Kalender ab, steht der Satz zur Praxis vom ersten Tag an", () => {
+    const at = (
+      entries: Entry[],
+      today: ISODate,
+      decision?: "doctor_recommends",
+    ) => menB(entries, today, illKid, decision);
+    const NOTE = { kind: "practice_open" };
+    // Hätte die 2. Dosis noch am 13.01. gepasst, entscheidet bis dahin der Kalender.
     const inTime = ["2031-12-13", later("2032-01-11")];
-    expect(at(inTime, "2032-01-13")).toMatchObject(complete);
+    for (const today of ["2032-01-11", "2032-01-13"]) {
+      const result = at(inTime, today, "doctor_recommends");
+      expect(result).toMatchObject(complete);
+      expect(result.notes).toEqual([NOTE]);
+    }
+    // Vom 5. Geburtstag an gilt die Empfehlung der Praxis.
+    expect(at(inTime, "2032-01-14", "doctor_recommends")).toMatchObject({
+      ...recommended,
+      status: "protected",
+      notes: [NOTE],
+    });
+    // Ohne Empfehlung, mit älteren Dosen und solange noch eine Dosis fehlt
     expect(at(inTime, "2032-01-13")).not.toHaveProperty("notes");
+    expect(
+      at(["2031-11-13", "2032-01-11"], "2032-01-13", "doctor_recommends"),
+    ).not.toHaveProperty("notes");
+    expect(
+      at([later("2031-12-13")], "2032-01-05", "doctor_recommends"),
+    ).not.toHaveProperty("notes");
   });
 });
 
@@ -630,15 +656,16 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
   });
 
   it("der früheste mögliche Tag entscheidet, nach welcher Zeile die Serie läuft (Festlegung im Plan)", () => {
-    // „2028“ beginnt vor dem 1., „2029“ vor dem 2. Geburtstag.
+    // „2028“ beginnt vor dem 1., „2029“ vor dem 2. Geburtstag. War die Dosis
+    // 2029 erst danach, schließt die 2. zu ihrem Termin ab.
     expect(menB([year("2028")], "2028-02-01")).toMatchObject({
       ...open(2, 3, "2028-03-01", "2028-04-01"),
       reason: schedule(1),
       notes: [until, ...notes],
     });
     expect(menB([year("2029")], "2029-02-01")).toMatchObject({
-      ...open(2, 3, "2029-03-01", "2029-06-01"),
-      reason: catchUp(1, 3),
+      ...open(2, 2, "2029-03-01", "2029-06-01"),
+      reason: catchUp(1, 2),
       notes: [until, ...notes],
     });
     expect(menB([month("2029-02")], "2029-02-10")).toMatchObject(

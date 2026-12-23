@@ -20,7 +20,13 @@ import {
   type PlanRow,
   type PrimaryOptions,
 } from "./series";
-import { complete, DISCUSS_CHRONIC, earlierOf, withNotes } from "./status";
+import {
+  complete,
+  DISCUSS_CHRONIC,
+  earlierOf,
+  maybeIndicated,
+  withNotes,
+} from "./status";
 
 const INDICATION_SOURCE = eb4(17, "Tab. 2, Pneumokokken, Kategorie I");
 
@@ -98,11 +104,15 @@ function closedByPcv20(ctx: RuleContext): boolean {
   );
 }
 
+/** Ohne Impfstoff kann es ab dem 2. Geburtstag PPSV23 gewesen sein, davor nicht. */
+const maybePpsv23 = ({ v, from }: Dose, ctx: RuleContext) =>
+  v.productId === null && from >= secondBirthday(ctx);
+
 /** Wie viele Jahre nach dieser Dosis PCV20 frühestens kommt. */
-function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
-  // Vor dem 2. Geburtstag kann eine Dosis ohne Impfstoff nicht PPSV23 gewesen sein.
+function intervalYears(dose: Dose, ctx: RuleContext): number {
+  const { v } = dose;
   const conjugate =
-    hasPcv20([v]) || (v.productId === null && from < secondBirthday(ctx));
+    hasPcv20([v]) || (v.productId === null && !maybePpsv23(dose, ctx));
   return conjugate ? 1 : pcv20IntervalYears(v);
 }
 
@@ -129,7 +139,14 @@ function recommendedResult(ctx: RuleContext): RuleResult {
         dueDate: birthday,
       }),
     overdueFrom: null,
-    ...withNotes(doseNotes(latest ? [latest.dose] : [], 0)),
+    ...withNotes(
+      doseNotes(latest ? [latest.dose] : [], 0, {
+        others:
+          latest && maybePpsv23(latest.dose, ctx)
+            ? [{ kind: "pneumococcal_product" }]
+            : [],
+      }),
+    ),
   };
 }
 
@@ -140,16 +157,6 @@ function indicationResult(ctx: RuleContext): RuleResult {
   return { ...DISCUSS_CHRONIC, source: INDICATION_SOURCE };
 }
 
-function hasIndication(ctx: RuleContext): boolean {
-  const { chronicIllness } = ctx.person.answers;
-  const decision = ctx.decision?.kind;
-  return (
-    ctx.today >= secondBirthday(ctx) &&
-    (decision === "doctor_recommends" ||
-      (chronicIllness && decision !== "doctor_not_applicable"))
-  );
-}
-
 export const childPneumococcalRule: Rule = {
   id: "pneumococcal",
   diseases: ["pneumococcal"],
@@ -157,7 +164,8 @@ export const childPneumococcalRule: Rule = {
   discussTopic: pneumococcalRule.discussTopic,
   discussTargetGroup: pneumococcalRule.discussTargetGroup,
   evaluate(ctx) {
-    if (hasIndication(ctx)) return indicationResult(ctx);
+    if (ctx.today >= secondBirthday(ctx) && maybeIndicated(ctx))
+      return indicationResult(ctx);
     const doses = seriesDoses(ctx);
     const s = primarySeries(doses, ctx, OPTIONS);
     return primaryResult(doses, s, ctx, OPTIONS, () => complete());

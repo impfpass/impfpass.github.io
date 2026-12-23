@@ -9,6 +9,7 @@ import {
   type PersonAnswers,
 } from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
+import type { RuleContext } from "@/core/rules/types";
 import { openRepository } from "@/core/storage/repository";
 import {
   renderWithData,
@@ -147,6 +148,35 @@ describe("Profil unter 18: Angaben aus den Kinderregeln", () => {
         "Bei bestimmten Erkrankungen empfiehlt die STIKO diese Impfung früher.",
       ),
     ).toBeNull();
+  });
+});
+
+describe("Meningokokken ACWY: früher bei manchen Erkrankungen (Epid Bull 4/2026, S. 16, S. 29)", () => {
+  const TEXT =
+    "Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender Milz, empfiehlt die STIKO die Impfung schon früher.";
+  // Heute ist der 27.11.2026.
+  it.each([
+    ["mit 8, gesund", "2018-01-01", false, true],
+    ["am Tag vor dem 12. Geburtstag, gesund", "2014-11-28", false, true],
+    ["am 12. Geburtstag, gesund", "2014-11-27", false, false],
+    ["mit 20, gesund", "2006-05-10", false, false],
+    ["mit 8 und chronischer Erkrankung", "2018-01-01", true, false],
+  ])("%s", async (_name, birthDate, chronicIllness, shown) => {
+    await seed({
+      persons: [
+        testPerson({
+          birthDate,
+          answers: { ...DEFAULT_ANSWERS, chronicIllness },
+        }),
+      ],
+    });
+    await open("meningococcal_acwy");
+    const why = screen.getByRole("heading", { name: "Warum" });
+    expect(within(why.closest("section")!).queryByText(TEXT) !== null).toBe(
+      shown,
+    );
+    // Der allgemeine Satz steht hier nie, auch nicht zusätzlich.
+    expect(screen.queryByText(/^Bei bestimmten Erkrankungen/)).toBeNull();
   });
 });
 
@@ -313,6 +343,64 @@ it("Pneumokokken nach früherer PPSV23-Dosis: Datum und Begründung nennen den A
       "Eingetragen ist eine Impfung vom 10.03.2022. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.",
     ),
   ).toBeTruthy();
+});
+
+describe("Pneumokokken ohne eingetragenen Impfstoff: Die Seite bittet, ihn nachzutragen", () => {
+  const TEXT =
+    "Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass steht.";
+
+  it.each([
+    ["pneumovax-23", false],
+    [null, true],
+  ])("Erwachsene, Impfstoff %s", async (productId, asks) => {
+    await seed({
+      persons: [testPerson({ birthDate: "1960-01-01" })],
+      vaccinations: [
+        testVaccination({
+          id: "pn",
+          date: "2021-03-10",
+          productId,
+          label: "Pneumokokken",
+          diseases: ["pneumococcal"],
+        }),
+      ],
+    });
+    const { data } = await open("pneumococcal");
+    expect(screen.queryByText(TEXT) !== null).toBe(asks);
+
+    // Ausgeblendet steht kein Termin mehr da.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Möchte ich nicht" }),
+    );
+    await waitFor(() => expect(data().decisions).toHaveLength(1));
+    expect(screen.queryByText(TEXT)).toBeNull();
+  });
+
+  it("bei Kindern meint der Satz den Impfpass des Kindes", async () => {
+    await seed({ persons: [testPerson({ birthDate: "2018-01-01" })] });
+    await renderWithData(
+      <RecommendationDetail id="pneumococcal" />,
+      "/empfehlungen/pneumococcal",
+      {
+        today: TODAY,
+        rulebook: {
+          ...RULEBOOK,
+          childRules: RULEBOOK.childRules.map((r) => ({
+            ...r,
+            evaluate: (ctx: RuleContext) => ({
+              ...r.evaluate(ctx),
+              notes: [{ kind: "pneumococcal_product" as const }],
+            }),
+          })),
+        },
+      },
+    );
+    expect(
+      screen.getByText(
+        TEXT.replace("im Impfpass", "im Impfpass deines Kindes"),
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe("Erwachsene: letzte Impfung nur mit Jahr oder Monat", () => {
@@ -1778,6 +1866,21 @@ describe("Erwachsene: neue Sätze", () => {
     expect(
       screen.getByText(
         "Die Grundimmunisierung ist eingetragen, die einmalige Auffrischung fehlt. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("Polio: Die späte vierte Dosis schloss erst die Grundimmunisierung ab", async () => {
+    await adult("2000-01-14", [
+      ["2000-03-14", "infanrix-hexa"],
+      ["2000-04-14", "infanrix-hexa"],
+      ["2000-05-14", "infanrix-hexa"],
+      ["2005-06-01", "repevax"],
+    ]);
+    await open("polio");
+    expect(
+      screen.getByText(
+        "Zwischen der zweiten und der dritten Impfung lagen weniger als 6 Monate, deshalb hat erst eine spätere die Grundimmunisierung abgeschlossen. Die einmalige Auffrischung fehlt noch. Sie zählt ab dem 4. Geburtstag und frühestens 2 Jahre nach der Grundimmunisierung.",
       ),
     ).toBeTruthy();
   });

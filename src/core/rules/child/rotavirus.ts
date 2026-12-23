@@ -100,7 +100,9 @@ function count(order: Dose[]): Count & { complete: boolean } {
  * sonst die mit den meisten zählenden Dosen.
  */
 function bestCount(doses: Dose[]): ReturnType<typeof count> {
-  const counts = possibleOrders(doses, { byProduct: true }).map(count);
+  const counts = possibleOrders(doses, {
+    kindOf: (dose) => dose.v.productId,
+  }).map(count);
   const complete = counts.filter((c) => c.complete);
   return (
     complete.find((c) => c.notCounted === 0) ??

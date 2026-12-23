@@ -78,7 +78,7 @@ export function reasonTexts(
         ),
       ];
     case "polio_booster":
-      return [R.polioBooster];
+      return [r.lateClosing ? R.polioLateClosing : R.polioBooster];
     case "acwy":
       return [R.acwy];
     case "hpv":
@@ -109,10 +109,16 @@ export function shownNotes(rec: Recommendation): Note[] {
   return notes.filter((note) => {
     switch (note.kind) {
       case "not_counted":
-        return !hidden && status !== "expired" && !isComplete(rec);
+        return (
+          note.because !== "unknown" &&
+          !hidden &&
+          status !== "expired" &&
+          !isComplete(rec)
+        );
       case "maybe_preterm":
         return !isComplete(rec);
       case "influenza_two_doses":
+      case "pneumococcal_product":
       case "early_booster":
       case "catch_up_until":
         return !hidden;
@@ -171,5 +177,7 @@ export function noteText(note: Note, P: PersonTexts): string {
       return N.spleen;
     case "influenza_two_doses":
       return N.influenzaTwoDoses;
+    case "pneumococcal_product":
+      return N.pneumococcalProduct;
   }
 }

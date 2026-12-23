@@ -640,6 +640,18 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
       });
     });
 
+    it("das gilt auch bei vielen Einträgen mit verschiedenem Impfstoff (S. 62)", () => {
+      // Erst zweimal Rotarix, der Rest danach: eine von 60 Reihenfolgen
+      const doses = [
+        year("2027", "rotateq"),
+        year("2027", "rotateq"),
+        unknownAt("2027-01-01", "year"),
+        year("2027", "rotarix"),
+        ...rotarix("2027-03-05"),
+      ];
+      expect(at(doses, "2027-05-05")).toMatchObject(complete);
+    });
+
     it("eine Dosis mit anderem Impfstoff kann nach der Serie gekommen sein (S. 62)", () => {
       const doses = [
         year("2027", "rotateq"),

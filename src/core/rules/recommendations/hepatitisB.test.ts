@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, PracticeAnswer, Vaccination } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { hepatitisBRule } from "./hepatitisB";
 
 describe("hepatitisBRule", () => {
@@ -382,6 +382,37 @@ describe("hepatitisBRule", () => {
         today: "2026-11-27",
       }).status,
     ).toBe("due");
+  });
+
+  it("Hepatitis B: Ein Eintrag ohne Impfstoff vom selben Tag meint die Dosis Heplisav B, egal in welcher Reihenfolge (Epid Bull 4/2026, S. 69)", () => {
+    const vs = ["2026-01-01", "2026-02-01"].flatMap((date) => [
+      freeShot(date, ["hepatitis_b"]),
+      shot(date, "heplisav-b"),
+    ]);
+    for (const vaccinations of [vs, vs.toReversed()])
+      expect(
+        run(hepatitisBRule, {
+          person: person("1985-05-05"),
+          vaccinations,
+          today: "2026-11-27",
+        }),
+      ).toMatchObject({ status: "protected", reason: { kind: "complete" } });
+  });
+
+  it("Hepatitis B: Stehen Heplisav B und Engerix-B am selben Tag, gilt das Schema mit drei Dosen, egal in welcher Reihenfolge (Epid Bull 4/2026, S. 67)", () => {
+    const vs = [
+      shot("2026-01-01", "heplisav-b"),
+      shot("2026-02-01", "heplisav-b"),
+      shot("2026-02-01", "engerix-b"),
+    ];
+    for (const vaccinations of [vs, vs.toReversed()])
+      expect(
+        run(hepatitisBRule, {
+          person: person("1985-05-05"),
+          vaccinations,
+          today: "2026-11-27",
+        }),
+      ).toMatchObject({ dueDate: "2026-07-01", dose: { number: 3, of: 3 } });
   });
 
   it("Hepatitis B: vollständige Serie nennt die Anmerkung zu Auffrischungen (Epid Bull 4/2026, S. 13)", () => {

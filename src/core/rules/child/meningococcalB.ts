@@ -22,6 +22,7 @@ import {
   complete,
   DISCUSS_CHRONIC,
   enteredAfter,
+  maybeIndicated,
   withNotes,
 } from "./status";
 
@@ -100,21 +101,20 @@ function onlyRecommended(doses: Dose[], ctx: RuleContext): boolean {
   });
 }
 
+/** Was gilt, wenn die Praxis die Impfung empfohlen hat, sonst null. */
+const afterRecommendation = (ctx: RuleContext) =>
+  afterDoctor(ctx, DISEASES, { source: MENINGOCOCCAL_INDICATION });
+
 /** Nach dem Zeitfenster geht es nur bei einer Erkrankung weiter (S. 16, S. 29). */
 function afterWindow(ctx: RuleContext, result: RuleResult): RuleResult {
-  const recommended = afterDoctor(ctx, DISEASES, {
-    source: MENINGOCOCCAL_INDICATION,
-  });
+  const recommended = afterRecommendation(ctx);
   // Wie viele Dosen dann nötig sind, sagt die Praxis, nicht die Serie.
   if (recommended?.status === "protected") return recommended;
   if (result.status === "protected") return result;
   if (recommended) return recommended;
-  if (
-    !ctx.person.answers.chronicIllness ||
-    ctx.decision?.kind === "doctor_not_applicable"
-  )
-    return result;
-  return { ...DISCUSS_CHRONIC, source: MENINGOCOCCAL_INDICATION };
+  return maybeIndicated(ctx)
+    ? { ...DISCUSS_CHRONIC, source: MENINGOCOCCAL_INDICATION }
+    : result;
 }
 
 export const childMeningococcalBRule: Rule = {
@@ -132,6 +132,14 @@ export const childMeningococcalBRule: Rule = {
       onlyRecommended(doses, ctx)
     )
       return afterWindow(ctx, result);
+    // Schließt eine empfohlene Dosis die Serie ab, entscheidet trotzdem die Praxis
+    // über weitere. Das steht von da an da, nicht erst ab dem 5. Geburtstag.
+    const recommended = afterRecommendation(ctx);
+    if (result.status === "protected" && recommended?.status === "protected")
+      return {
+        ...result,
+        ...withNotes([...(result.notes ?? []), ...(recommended.notes ?? [])]),
+      };
     if (!isContinued(s, ctx)) return result;
     return {
       ...result,

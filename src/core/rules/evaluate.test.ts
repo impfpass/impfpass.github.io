@@ -1,4 +1,5 @@
 import type {
+  DatePrecision,
   Decision,
   ISODate,
   Person,
@@ -181,15 +182,17 @@ describe("evaluate", () => {
         opts,
       ).map((r) => (r.reason.kind === "series" ? r.reason.given : 0));
 
-    it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung nicht", () => {
+    it("bei Erwachsenen zählt eine Dosis mit „Noch eine Dosis nötig“ für diese Empfehlung erst, wenn die verlangte mit langem Abstand gefolgt ist (Epid Bull 4/2026, S. 40)", () => {
+      const soon = shot("2020-03-01", "td-immun");
       const later = shot("2020-09-01", "td-immun");
-      expect(seen(answered("2020-02-01", { td: "another" }), later)).toEqual([
-        1, 2,
-      ]);
-      expect(
-        seen(answered("2020-02-01", { td: "another", mmr: "another" }), later),
-      ).toEqual([1, 1]);
-      expect(seen(answered("2020-02-01", { mmr: "another" }))).toEqual([1, 0]);
+      const td = answered("2020-02-01", { td: "another" });
+      const both = answered("2020-02-01", { td: "another", mmr: "another" });
+      expect(seen(td)).toEqual([0, 1]);
+      expect(seen(td, soon)).toEqual([1, 2]);
+      expect(seen(td, later)).toEqual([2, 2]);
+      expect(seen(both)).toEqual([0, 0]);
+      expect(seen(both, soon)).toEqual([1, 1]);
+      expect(seen(both, later)).toEqual([2, 2]);
     });
 
     it("eine Regel, die die Antwort selbst auswertet, bekommt jede Dosis (Fachinformation Gardasil 9)", () => {
@@ -390,6 +393,91 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     // Bei Erwachsenen kommt Keuchhusten mit der nächsten Td-Impfung.
     expect(next("2045-01-14")).toEqual(expected("future"));
   });
+
+  describe("offene Serie bei Erwachsenen: Hängt der Termin an einer ungenauen Dosis, sagt das ein Hinweis (Epid Bull 4/2026, S. 11, S. 13, S. 68)", () => {
+    const who = person("1975-05-05", {
+      fsme: "yes",
+      job: { patients: true },
+    });
+    const notesOf = (id: RecommendationId, ...vaccinations: Vaccination[]) => {
+      const rec = find(at(who, "2026-12-23", vaccinations), id);
+      expect(rec?.dueDate).toEqual(expect.any(String));
+      return rec?.notes;
+    };
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+      ["tbe", "encepur"],
+      ["mmr", "priorix"],
+      ["varicella", "varivax"],
+      ["zoster", "shingrix"],
+    ])("%s", (id, productId) => {
+      for (const precision of ["year", "month"] as const)
+        expect(notesOf(id, shot("2026-01-01", productId, precision))).toEqual([
+          { kind: "imprecise" },
+        ]);
+      expect(notesOf(id, shot("2026-01-01", productId))).toBeUndefined();
+    });
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+      ["tbe", "encepur"],
+    ])("%s: Eine frühere ungenaue Dosis ändert nichts", (id, productId) => {
+      expect(
+        notesOf(
+          id,
+          shot("2026-01-01", productId, "month"),
+          shot("2026-03-01", productId),
+        ),
+      ).toBeUndefined();
+    });
+
+    it.each<[RecommendationId, string]>([
+      ["hepatitis_a", "twinrix"],
+      ["hepatitis_b", "engerix-b"],
+    ])(
+      "%s nach dem Schnellschema: Der Termin hängt an der 1. Dosis (Epid Bull 27/2026, S. 62, S. 66)",
+      (id, productId) => {
+        const rapid = (first: DatePrecision, third: DatePrecision) =>
+          notesOf(
+            id,
+            shot("2026-02-01", productId, first),
+            shot("2026-03-10", productId),
+            shot("2026-04-01", productId, third),
+          );
+        expect(rapid("month", "day")).toEqual([{ kind: "imprecise" }]);
+        expect(rapid("day", "month")).toBeUndefined();
+      },
+    );
+  });
+
+  it.each<[string, ISODate[], boolean]>([
+    ["1 Monat", ["2009-03-10", "2009-04-10", "2009-05-10"], false],
+    [
+      "einen Tag weniger als 6 Monate",
+      ["2009-03-10", "2009-05-10", "2009-11-09"],
+      false,
+    ],
+    ["6 Monate", ["2009-03-10", "2009-05-10", "2009-11-10"], true],
+  ])(
+    "Polio: Ob eine späte vierte Dosis die Auffrischung ist, bleibt am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 32, S. 68): 3. Dosis %s nach der 2.",
+    (_name, baby, boosted) => {
+      const four = [
+        ...baby.map((date) => shot(date, "infanrix-hexa")),
+        shot("2014-02-01", "repevax"),
+      ];
+      const statusAt = (today: ISODate, vaccinations: Vaccination[]) =>
+        find(at(person("2009-01-10"), today, vaccinations), "polio")?.status;
+      for (const today of ["2027-01-09", "2027-01-10"]) {
+        expect(statusAt(today, four)).toBe(boosted ? "protected" : "overdue");
+        expect(statusAt(today, [...four, shot("2020-03-01", "repevax")])).toBe(
+          "protected",
+        );
+      }
+    },
+  );
 
   it("Hepatitis B mit einer Dosis „2009“ neben zwei genauen ist am 18. Geburtstag vollständig wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
     const vaccinations = [

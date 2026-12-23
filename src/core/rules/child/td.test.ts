@@ -530,7 +530,11 @@ describe("childTdRule: Die Krankheit mit den wenigsten Dosen entscheidet (S. 16)
   ] as const)(
     "bei gleich vielen Dosen geht die unklare Serie vor (S. 40): %s unklar, %s offen",
     (unclearDisease, openDisease) => {
-      const last = freeShot("2027-07-14", [unclearDisease]);
+      // Erst nach der Antwort eingetragen, die Praxis kannte sie noch nicht.
+      const last = {
+        ...freeShot("2027-07-14", [unclearDisease]),
+        createdAt: "2027-08-01T10:00:00.000Z",
+      };
       const another = {
         ...freeShot("2027-07-20", [openDisease]),
         practice: { td: "another" as const },
@@ -543,6 +547,108 @@ describe("childTdRule: Die Krankheit mit den wenigsten Dosen entscheidet (S. 16)
       });
     },
   );
+
+  describe.each([
+    ["tetanus", "diphtheria"],
+    ["diphtheria", "tetanus"],
+  ] as const)(
+    "beide unklar, die letzte Dosis einzeln gegen %s und danach gegen %s: Eine Antwort gilt für beide (S. 16, S. 40)",
+    (one, other) => {
+      const [first, second] = hexa("2027-03-14", "2027-05-14");
+      const lastOf = {
+        [one]: freeShot("2027-07-14", [one]),
+        [other]: freeShot("2027-07-20", [other]),
+      };
+      const at = (
+        practice: Vaccination["practice"],
+        answeredFor: string,
+        more: Vaccination[] = [],
+        today: ISODate = "2027-08-01",
+      ) =>
+        td(
+          [
+            first,
+            second,
+            ...[lastOf[one], lastOf[other]].map((v) =>
+              v.id === answeredFor ? { ...v, practice } : v,
+            ),
+            ...more,
+          ],
+          today,
+        );
+
+      it.each([one, other])(
+        "„Keine weitere Dosis nötig“ an der Dosis gegen %s",
+        (disease) => {
+          expect(at({ td: "complete" }, lastOf[disease].id)).toMatchObject({
+            status: "protected",
+            reason: { kind: "booster_age" },
+          });
+        },
+      );
+
+      it.each([one, other])(
+        "„Noch eine Dosis nötig“ an der Dosis gegen %s: 6 Monate nach der letzten, dann sind beide vollständig",
+        (disease) => {
+          const answer = [{ td: "another" }, lastOf[disease].id] as const;
+          expect(at(...answer)).toMatchObject({
+            dose: { number: 4, of: 4 },
+            dueDate: "2028-01-20",
+            reason: { kind: "catch_up", given: 3, total: 4 },
+          });
+          expect(at(...answer, hexa("2028-01-20"), "2028-02-01")).toMatchObject(
+            { status: "protected", dueDate: "2032-01-14" },
+          );
+        },
+      );
+    },
+  );
+
+  it("war nur eine unklar, wartet ihre fehlende Dosis nicht auf die andere (S. 16)", () => {
+    const [first, second, third] = hexa(
+      "2027-03-14",
+      "2027-05-14",
+      "2027-07-14",
+    );
+    const answered = { ...third, practice: { td: "another" as const } };
+    // Jahre später: Gegen Diphtherie sind es 4 Dosen mit genug Abstand.
+    const diphtheria = freeShot("2029-04-14", ["diphtheria"]);
+    expect(
+      td([first, second, answered, diphtheria], "2029-05-01"),
+    ).toMatchObject({ status: "overdue", dueDate: "2028-01-14" });
+  });
+
+  it("eine Antwort macht die andere Krankheit nicht vollständig, wenn ihr Dosen fehlen (S. 16)", () => {
+    const tetanus = {
+      ...freeShot("2027-07-14", ["tetanus"]),
+      practice: { td: "complete" as const },
+    };
+    expect(
+      td([...hexa("2027-03-14", "2027-05-14"), tetanus], "2027-08-01"),
+    ).toMatchObject({ dose: { number: 3, of: 3 }, dueDate: "2027-12-14" });
+  });
+
+  it("hat die andere mehr Dosen, zählt trotzdem die Dosis, die für beide spät genug kommt (S. 40)", () => {
+    const [first, second, third] = hexa(
+      "2027-03-14",
+      "2027-05-14",
+      "2027-07-14",
+    );
+    // Mit 8 Wochen Abstand zählt sie: gegen Tetanus sind es 4 Dosen.
+    const tetanus = freeShot("2027-09-14", ["tetanus"]);
+    const answered = { ...third, practice: { td: "another" as const } };
+    const doses = [first, second, answered, tetanus];
+    expect(td(doses, "2027-10-01")).toMatchObject({
+      dose: { number: 4, of: 4 },
+      dueDate: "2028-03-14",
+      overdueFrom: "2028-04-14",
+      status: "future",
+    });
+    expect(td([...doses, ...hexa("2028-03-14")], "2028-04-01")).toMatchObject({
+      status: "protected",
+      dueDate: "2032-01-14",
+    });
+  });
 
   describe.each([
     ["tetanus", "2027-08-01"],

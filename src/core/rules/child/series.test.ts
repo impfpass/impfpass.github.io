@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { addDays, addMonths } from "@/core/dates";
 import type {
   DatePrecision,
   ISODate,
   PracticeAnswer,
   Vaccination,
 } from "@/core/model";
-import { person, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { eb4 } from "../recommendations/eb4";
-import type { Note, RuleContext } from "../types";
+import type { Note, Rule, RuleContext } from "../types";
 import { childDoses } from "./doses";
+import { childMeningococcalBRule } from "./meningococcalB";
+import { childPneumococcalRule } from "./pneumococcal";
+import { childPolioRule } from "./polio";
 import {
   maybePreterm,
   openPrimary,
@@ -448,6 +452,52 @@ describe("Frühgeborene (S. 8, Anmerkung zu Tab. 1A)", () => {
   });
 });
 
+describe("Zahl der Dosen: Jede weitere kommt zu ihrem Termin (S. 8, S. 64 bis 67)", () => {
+  it("kommt die 3. Dosis nach 11 Monaten, aber mit weniger als 6 Monaten Abstand, folgt eine 4. (S. 8, S. 40)", () => {
+    const doses = ["2027-05-20", "2027-08-20"];
+    expect(series(doses, "2028-02-19", pretermKid)).toMatchObject({
+      state: "open",
+      number: 3,
+      of: 4,
+    });
+    expect(series(doses, "2028-02-20", pretermKid)).toMatchObject({
+      state: "open",
+      number: 3,
+      of: 3,
+    });
+  });
+
+  it.each<[string, Rule, number]>([
+    ["Kinderlähmung", childPolioRule, 71],
+    // Danach endet das Zeitfenster vor der letzten Dosis.
+    ["Pneumokokken", childPneumococcalRule, 21],
+    ["Meningokokken B", childMeningococcalBRule, 58],
+  ])(
+    "die angesagte Zahl stimmt bei Beginn in jedem Alter: %s",
+    (_name, rule, untilMonth) => {
+      for (const who of [kid, pretermKid])
+        for (let months = 2; months <= untilMonth; months++)
+          for (const days of [0, 3, 15]) {
+            let today = addDays(addMonths(who.birthDate, months), days);
+            const start = today;
+            const vaccinations: Vaccination[] = [];
+            const announced: number[] = [];
+            for (;;) {
+              const result = run(rule, { person: who, vaccinations, today });
+              if (!result.dose || !result.dueDate) break;
+              announced.push(result.dose.of);
+              if (result.dueDate > today) today = result.dueDate;
+              vaccinations.push(freeShot(today, rule.diseases));
+            }
+            expect([start, ...announced]).toEqual([
+              start,
+              ...vaccinations.map(() => vaccinations.length),
+            ]);
+          }
+    },
+  );
+});
+
 describe("Antwort der Praxis (S. 40; Entwurf, „Unklare Fälle“)", () => {
   const first = ["2027-03-14", "2027-05-14"];
 
@@ -842,6 +892,104 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
         open(4, 4, "2027-11-14", "2027-12-14"),
       );
     }
+  });
+
+  it("„2028“ kam nach dem 01.01.2028, auch wenn die Antwort die Folge festlegt (S. 40)", () => {
+    // Stünde „2028“ davor, läge vor dem 01.07. nur der Neujahrstag, und die
+    // Serie wäre vollständig.
+    const year2028: Vaccination = {
+      ...year("2028"),
+      practice: { polio: "another" },
+    };
+    const july = ipv("2028-07-01");
+    for (const pair of [
+      ["2028-01-01", year2028],
+      [year2028, "2028-01-01"],
+    ])
+      expect(series(["2027-03-14", ...pair, july], "2028-08-01")).toMatchObject(
+        {
+          ...lastGap(6),
+          answerFor: july.id,
+        },
+      );
+  });
+
+  describe("nach „Noch eine Dosis nötig“ mit Jahr eingetragen: Die Dosis kam nach der beantworteten (S. 40)", () => {
+    const at = (entry: Vaccination, day: ISODate): Vaccination => ({
+      ...entry,
+      createdAt: `${day}T10:00:00.000Z`,
+      updatedAt: `${day}T10:00:00.000Z`,
+    });
+    // Beantwortet am 10.04.2029; 6 Monate nach der 3. Dosis ist der 01.10.
+    const asked = at(
+      answered("2029-04-01", { polio: "another" }),
+      "2029-04-10",
+    );
+    const until = (...later: Entry[]) =>
+      setup(["2029-02-01", "2029-03-01", asked, ...later], "2030-02-01");
+    const state = (...later: Entry[]) => {
+      const { ctx, doses } = until(...later);
+      return primarySeries(doses, ctx, POLIO);
+    };
+
+    it("6 Monate danach möglich, schließt sie die Serie ab", () => {
+      expect(state(at(year("2029"), "2029-11-20"))).toMatchObject({
+        state: "complete",
+        given: 4,
+        closing: { from: "2029-10-01", to: "2029-11-20" },
+      });
+      expect(state(at(year("2029"), "2029-10-01")).state).toBe("complete");
+    });
+
+    it("sonst ist sie unklar, und die Frage gehört zu ihr", () => {
+      const later = at(year("2029"), "2029-09-30");
+      expect(state(later)).toMatchObject({
+        ...lastGap(6),
+        answerFor: later.id,
+      });
+    });
+
+    it("stand sie bei der Antwort schon da, bleibt sie davor", () => {
+      expect(state(at(year("2029"), "2029-04-10"))).toMatchObject(
+        open(5, 5, "2029-10-01", "2030-01-01"),
+      );
+    });
+
+    it("bei zwei Einträgen am Tag gilt der Zeitpunkt der Antwort, nicht der erste Eintrag", () => {
+      const early = at(ipv("2029-04-01"), "2029-04-02");
+      const known = at(year("2029"), "2029-04-05");
+      const { ctx, doses } = setup(
+        ["2029-02-01", "2029-03-01", early, asked, known],
+        "2030-02-01",
+      );
+      expect(primarySeries(doses, ctx, POLIO)).toMatchObject({
+        state: "open",
+        number: 5,
+      });
+    });
+
+    it("lässt ihr Zeitraum keinen Tag danach zu, bleibt sie davor", () => {
+      const march = ipv("2029-03-01", "month");
+      expect(state(at(march, "2029-11-20"))).toMatchObject({
+        state: "open",
+        due: "2029-10-01",
+      });
+    });
+
+    it("nach einer zweiten Antwort steht auch sie fest", () => {
+      const second = {
+        ...at(year("2029"), "2029-09-30"),
+        practice: { polio: "another" as const },
+      };
+      // Sie zählt ab dem 29.04.; für den Abschluss reicht auch der 02.04.
+      expect(state(second)).toMatchObject(
+        open(5, 5, "2029-10-29", "2030-01-29"),
+      );
+      expect(state(second, at(year("2029"), "2029-12-10"))).toMatchObject({
+        state: "complete",
+        closing: { from: "2029-10-02", to: "2029-12-10" },
+      });
+    });
   });
 
   it("passt der lange Abstand an keiner Stelle, bleibt die Serie unklar", () => {

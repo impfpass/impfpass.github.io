@@ -1,6 +1,7 @@
 import { eb4 } from "../recommendations/eb4";
 import type { Rule } from "../types";
 import { polioBooster } from "./boosters";
+import { onlyCertainEarlyBooster } from "./certainBooster";
 import { childDoses } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
 
@@ -13,8 +14,9 @@ export const childPolioRule: Rule = {
   evaluate(ctx) {
     const doses = childDoses(ctx, "polio");
     const s = primarySeries(doses, ctx, OPTIONS);
-    return primaryResult(doses, s, ctx, OPTIONS, (closing) =>
+    const result = primaryResult(doses, s, ctx, OPTIONS, (closing) =>
       polioBooster(doses, closing, ctx),
     );
+    return onlyCertainEarlyBooster(childPolioRule, ctx, result);
   },
 };

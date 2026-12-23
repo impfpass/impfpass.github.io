@@ -1,13 +1,8 @@
 import { addDays, addMonths, todayISO } from "../../dates";
-import type {
-  DiseaseId,
-  ISODate,
-  PracticeAnswer,
-  Vaccination,
-} from "../../model";
-import { addInterval, dosesOf, type Interval } from "../helpers";
+import type { DiseaseId, ISODate, Vaccination } from "../../model";
+import { addInterval, compareDoses, dosesOf, type Interval } from "../helpers";
 import type { Note, RuleContext } from "../types";
-import { earlierOf, laterOf } from "./status";
+import { earlierOf, enteredAfter, laterOf } from "./status";
 
 /** Eine Dosis mit dem frühesten und spätesten Tag, an dem sie gewesen sein kann. */
 export interface Dose {
@@ -44,19 +39,11 @@ export function toDose(
   return { v, from, to: earlierOf(latest, saved ?? latest) };
 }
 
-/** Antworten der Praxis an diesen Einträgen; „Noch eine Dosis nötig“ geht vor. */
-function answersOf(vaccinations: Vaccination[]) {
-  const answers: Record<string, PracticeAnswer> = {};
-  for (const { practice = {} } of vaccinations)
-    for (const [id, answer] of Object.entries(practice))
-      if (answers[id] !== "another") answers[id] = answer;
-  return answers;
-}
-
 /**
  * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
- * `prefer` gilt, sonst der erste. Gilt `prefer`, bleiben die Antworten der
- * Praxis an den anderen erhalten, gleich in welcher Folge sie in der Liste stehen.
+ * `prefer` gilt, sonst der erste. Eine Antwort der Praxis an einem von ihnen gilt
+ * für den Tag, gleich in welcher Folge sie in der Liste stehen. Widersprechen
+ * sich zwei, fehlt noch eine Dosis.
  */
 function onePerDay(
   vaccinations: Vaccination[],
@@ -67,16 +54,33 @@ function onePerDay(
     const sameDay = vaccinations.filter(
       (other) => other.datePrecision === "day" && other.date === v.date,
     );
-    const preferred = sameDay.filter(prefer);
-    if (v !== (preferred.at(0) ?? sameDay[0])) return [];
-    if (preferred.length === 0 || !sameDay.some((other) => other.practice))
-      return [v];
-    const practice = { ...answersOf(sameDay), ...answersOf(preferred) };
-    return [{ ...v, practice }];
+    if (v !== (sameDay.find(prefer) ?? sameDay[0])) return [];
+    const practice = { ...v.practice };
+    let { updatedAt } = v;
+    for (const other of sameDay)
+      for (const [id, answer] of Object.entries(other.practice ?? {})) {
+        if (answer === "another") {
+          practice[id] = answer;
+          // Seit wann die Antwort da steht, braucht `enteredOrder`.
+          if (Date.parse(other.updatedAt) > Date.parse(updatedAt))
+            ({ updatedAt } = other);
+        } else practice[id] ??= answer;
+      }
+    return [
+      Object.keys(practice).length > 0 ? { ...v, practice, updatedAt } : v,
+    ];
   });
 }
 
-/** Dosen gegen die Krankheit, aufsteigend nach dem eingetragenen Datum. */
+/**
+ * Aufsteigend nach dem eingetragenen Datum. „2027“ und der 1. Januar 2027 sind
+ * zwei Dosen an verschiedenen Tagen, „2027“ kam also danach. `compareDoses` stellt
+ * die taggenaue nach hinten, dann passte eine feste Reihenfolge nie.
+ */
+export const byEnteredDate = (a: Vaccination, b: Vaccination) =>
+  a.date.localeCompare(b.date) || compareDoses(b, a);
+
+/** Dosen gegen die Krankheit in der Reihenfolge von `byEnteredDate`. */
 export function childDoses(
   ctx: RuleContext,
   disease: DiseaseId,
@@ -93,17 +97,65 @@ export function childDoses(
       v.diseases.includes(disease) &&
       !(v.productId !== null && exclude.includes(v.productId)),
   );
-  return dosesOf(onePerDay(own, prefer), disease).map((v) =>
-    toDose(v, ctx.person.birthDate, ctx.today),
-  );
+  return dosesOf(onePerDay(own, prefer), disease)
+    .toSorted(byEnteredDate)
+    .map((v) => toDose(v, ctx.person.birthDate, ctx.today));
+}
+
+/** Die eingetragene Reihenfolge und welche Paare darin feststehen. */
+export interface EnteredOrder {
+  doses: Dose[];
+  /** Kam `a` sicher vor `b`? */
+  isFixed: (a: Dose, b: Dose) => boolean;
+}
+
+/**
+ * „Noch eine Dosis nötig“ gilt für die Einträge, die es bei der Antwort gab:
+ * Deren Reihenfolge steht damit fest. Eine später eingetragene Dosis kam nach
+ * der beantworteten, wenn ihr Zeitraum das zulässt; nach dem Datum allein stünde
+ * ein Eintrag „2027“ immer davor.
+ */
+export function enteredOrder(
+  doses: Dose[],
+  recommendation: string,
+): EnteredOrder {
+  const answered = doses
+    .filter((dose) => dose.v.practice?.[recommendation] === "another")
+    .sort((a, b) => Date.parse(a.v.updatedAt) - Date.parse(b.v.updatedAt));
+  const isNew = (dose: Dose, asked: Dose) =>
+    dose !== asked && enteredAfter(dose.v, asked.v.updatedAt);
+  const isNext = (dose: Dose, asked: Dose) =>
+    isNew(dose, asked) && dose.to > asked.from;
+
+  let order = doses;
+  for (const asked of answered) {
+    const before = order.slice(0, order.indexOf(asked));
+    const next = before.filter((dose) => isNext(dose, asked));
+    order = [
+      ...before.filter((dose) => !next.includes(dose)),
+      asked,
+      ...next,
+      ...order.slice(before.length + 1),
+    ];
+  }
+  return {
+    doses: order,
+    isFixed: (a, b) =>
+      order.indexOf(a) < order.indexOf(b) &&
+      answered.some((asked) =>
+        a === asked
+          ? !isNew(b, asked) || isNext(b, asked)
+          : !isNew(a, asked) && !isNew(b, asked),
+      ),
+  };
 }
 
 /**
  * So viele Reihenfolgen werden höchstens probiert. Das reicht zum Beispiel für
- * zwei verschiedene ungenaue Einträge zwischen drei genauen. Darüber kann ein
+ * drei verschiedene ungenaue Einträge zwischen drei genauen. Darüber kann ein
  * Abschluss unbemerkt bleiben, ein falscher entsteht nicht.
  */
-const MAX_ORDERS = 24;
+const MAX_ORDERS = 120;
 
 const dayAfter = (day: ISODate) => addDays(day, 1);
 
@@ -129,30 +181,61 @@ function latestOrder(doses: Dose[]): Dose[] | null {
   return order;
 }
 
+/** Hat in dieser Reihenfolge jede Dosis einen eigenen Tag? */
+export function isPossibleOrder(order: Dose[]): boolean {
+  let free: ISODate = "";
+  return order.every((dose) => {
+    const day = laterOf(dose.from, free);
+    free = dayAfter(day);
+    return day <= dose.to;
+  });
+}
+
 /**
  * Reihenfolgen, in denen die Dosen gewesen sein können, die eingetragene zuerst.
  * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
  * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
+ *
+ * Es zählt nur, an welchen Tagen Dosen waren, nicht welche an welchem. Von zwei
+ * Reihenfolgen mit denselben Tagen reicht deshalb eine.
  */
 export function possibleOrders(
   doses: Dose[],
   opts: {
-    /** Bei verschiedenem Impfstoff zählt auch die Folge gleicher Zeiträume. */
-    byProduct?: boolean;
+    /** Es zählt auch, welche Dosis welcher Art an welchem Tag war. */
+    kindOf?: (dose: Dose) => string | null;
+    /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
+    isFixed?: EnteredOrder["isFixed"];
   } = {},
 ): Dose[][] {
-  const interchangeable = (a: Dose, b: Dose) =>
-    a.from === b.from &&
-    a.to === b.to &&
-    (!opts.byProduct || a.v.productId === b.v.productId);
+  const { kindOf = () => null, isFixed = () => false } = opts;
   const latest = latestOrder(doses);
   if (!latest) return [doses];
+  const index = new Map(doses.map((dose, i) => [dose, i]));
+  // Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war.
+  const isAnswered = doses.some((dose) => dose.v.practice);
+  /** Muss `b` nie vor `a` stehen, weil die beiden dann auch tauschen könnten? */
+  const goesFirst = (a: Dose, b: Dose) =>
+    (a.from === b.from && a.to === b.to
+      ? index.get(a)! < index.get(b)!
+      : !isAnswered && a.from <= b.from && a.to <= b.to) &&
+    kindOf(a) === kindOf(b) &&
+    doses.every(
+      (dose) =>
+        isFixed(dose, a) === isFixed(dose, b) &&
+        isFixed(a, dose) === isFixed(b, dose),
+    );
+  const followsFixed = (order: Dose[]) =>
+    order.every((dose, i) =>
+      order.slice(i + 1).every((later) => !isFixed(later, dose)),
+    );
+
   const orders: Dose[][] = [];
   const extend = (order: Dose[], rest: Dose[], earliest: ISODate) => {
     if (rest.length === 0) orders.push(order);
     for (const [i, dose] of rest.entries()) {
       if (orders.length > MAX_ORDERS) return;
-      if (rest.slice(0, i).some((other) => interchangeable(other, dose)))
+      if (rest.some((other) => isFixed(other, dose) || goesFirst(other, dose)))
         continue;
       const others = rest.toSpliced(i, 1);
       const day = laterOf(dose.from, earliest);
@@ -161,10 +244,19 @@ export function possibleOrders(
     }
   };
   extend([], doses, "");
-  if (orders.length <= MAX_ORDERS) return orders;
+
+  const isEntered = (order: Dose[]) =>
+    order.every((dose, i) => dose === doses[i]);
+  const all =
+    isPossibleOrder(doses) && followsFixed(doses)
+      ? [doses, ...orders.filter((order) => !isEntered(order))]
+      : orders;
+  if (all.length === 0) return [doses];
+  if (all.length <= MAX_ORDERS) return all;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.
-  return [...orders.slice(0, MAX_ORDERS - 1), latest];
+  const first = all.slice(0, MAX_ORDERS - 1);
+  return followsFixed(latest) ? [...first, latest] : first;
 }
 
 /**
@@ -286,23 +378,20 @@ export function countDoses(
 }
 
 /**
- * Hinweise auf Dosen, die nicht zählen, und auf ungenaue Daten. `notCounted`
- * kamen zu früh nach der vorigen, für `tooYoung` war das Kind noch zu jung.
+ * Hinweise auf Dosen, die nicht zählen, weil sie zu früh nach der vorigen kamen,
+ * und auf ungenaue Daten.
  */
 export function doseNotes(
   doses: Dose[],
   notCounted: number,
   opts: {
-    tooYoung?: number;
     /** Weitere Hinweise, sie stehen vor dem auf ungenaue Daten. */
     others?: Note[];
   } = {},
 ): Note[] {
-  const { tooYoung = 0, others = [] } = opts;
+  const { others = [] } = opts;
   const notes: Note[] = [];
   if (notCounted > 0) notes.push({ kind: "not_counted", count: notCounted });
-  if (tooYoung > 0)
-    notes.push({ kind: "not_counted", count: tooYoung, because: "age" });
   notes.push(...others);
   if (doses.some((dose) => dose.v.datePrecision !== "day"))
     notes.push({ kind: "imprecise" });

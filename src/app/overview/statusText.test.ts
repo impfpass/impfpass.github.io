@@ -395,20 +395,31 @@ function afterPractice(
   );
 }
 
+it("Meningokokken B nach „Praxis empfiehlt“: geimpft, die Zahl der Dosen bleibt offen", () => {
+  const id = "meningococcal_b";
+  const result = afterPractice(id, "2020-01-01", "2026-12-22").find(
+    (r) => r.id === id,
+  )!;
+  expect(lightOf(result)).toBe("green");
+  for (const precision of ["month", "day"] as const)
+    expect(statusText(result, precision)).toBe(
+      "geimpft, weitere Dosen klärt die Praxis",
+    );
+});
+
 it.each([
-  ["meningococcal_b", "2020-01-01"],
-  ["meningococcal_acwy", "2018-01-01"],
+  ["2026-12-22", "grey", "ab 01.02.2028"],
+  ["2027-08-01", "yellow", "fällig ab 01.02.2028"],
+  ["2028-02-01", "orange", "jetzt fällig, empfohlen bis zum 15. Geburtstag"],
 ] as const)(
-  "%s nach „Praxis empfiehlt“: geimpft, die Zahl der Dosen bleibt offen",
-  (id, birthDate) => {
-    const result = afterPractice(id, birthDate, "2026-12-22").find(
+  "Meningokokken ACWY nach „Praxis empfiehlt“: Die Dosis mit 12 kündigt sich an wie bei allen: %s",
+  (today, light, text) => {
+    const id = "meningococcal_acwy";
+    const result = afterPractice(id, "2016-02-01", today).find(
       (r) => r.id === id,
     )!;
-    expect(lightOf(result)).toBe("green");
-    for (const precision of ["month", "day"] as const)
-      expect(statusText(result, precision)).toBe(
-        "geimpft, weitere Dosen klärt die Praxis",
-      );
+    expect(lightOf(result)).toBe(light);
+    expect(statusText(result, "day")).toBe(text);
   },
 );
 

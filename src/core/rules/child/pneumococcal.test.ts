@@ -604,6 +604,45 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
     ).toMatchObject({ dueDate: "2030-01-01", notes: [{ kind: "imprecise" }] });
   });
 
+  describe("ein Hinweis bittet um den Impfstoff, wenn er fehlt und deshalb 6 Jahre gelten (S. 17)", () => {
+    const missing = { kind: "pneumococcal_product" };
+    const ppsv23 = (date: ISODate) => shot(date, "pneumovax-23");
+    const notes = (...doses: Vaccination[]) =>
+      recommended(doses, "2031-01-01").notes ?? [];
+
+    it("ja: auch vor einer späteren Dosis mit kürzerem Abstand", () => {
+      expect(notes(noProduct("2029-02-01"))).toEqual([missing]);
+      expect(notes(noProduct("2029-02-01"), pcv("2030-02-01"))).toEqual([
+        missing,
+      ]);
+    });
+
+    it("steht vor dem Hinweis auf das ungefähre Datum", () => {
+      const year: Vaccination = {
+        ...noProduct("2030-01-01"),
+        datePrecision: "year",
+      };
+      expect(notes(year)).toEqual([missing, { kind: "imprecise" }]);
+    });
+
+    it.each<[string, Vaccination[]]>([
+      ["ohne Dosis", []],
+      ["mit Impfstoff", [ppsv23("2029-02-01")]],
+      [
+        "eine Dosis mit Impfstoff bestimmt den Termin",
+        [noProduct("2029-02-01"), ppsv23("2030-02-01")],
+      ],
+      [
+        "der Impfstoff steht am selben Tag",
+        [noProduct("2029-02-01"), ppsv23("2029-02-01")],
+      ],
+      // Dann war es ein Konjugat-Impfstoff, und es gilt 1 Jahr.
+      ["vor dem 2. Geburtstag gegeben", [noProduct("2029-01-13")]],
+    ])("nein: %s", (_name, doses) => {
+      expect(notes(...doses)).toEqual([]);
+    });
+  });
+
   it("PCV20 schließt ab dem 2. Geburtstag mit einer Dosis ab, am Tag davor nicht (S. 17)", () => {
     const at = (date: ISODate) =>
       pneumo([shot(date, "prevenar-20")], "2029-02-01", illKid);
@@ -798,17 +837,16 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       expect(third(pcv20(december), free(december, "another"))).toEqual([4, 4]);
     });
 
-    it("hat PCV20 eine eigene Antwort, gilt sie", () => {
+    it("widersprechen sich die Einträge, fehlt noch eine Dosis", () => {
       expect(early(pcv20(july, "another"), free(july, "complete"))).toEqual([
         2, 2,
       ]);
       expect(early(pcv20(july, "complete"), free(july, "another"))).toEqual([
-        "complete",
-        "complete",
+        2, 2,
       ]);
     });
 
-    it("bei drei Einträgen genauso; widersprechen sich zwei andere, fehlt noch eine Dosis", () => {
+    it("bei drei Einträgen genauso", () => {
       const six = <T>(value: T) => Array<T>(6).fill(value);
       const vaxneuvance = withAnswer(pcv(july), "another");
       expect(early(pcv20(july), free(july, "complete"), pcv(july))).toEqual(
@@ -819,7 +857,7 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       );
       expect(
         early(pcv20(july, "complete"), free(july, "another"), vaxneuvance),
-      ).toEqual(six("complete"));
+      ).toEqual(six(2));
     });
   });
 

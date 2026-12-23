@@ -119,6 +119,31 @@ describe("zosterRule", () => {
     expect(chronic("1966-11-27")).toBe("due");
   });
 
+  it("Gürtelrose: Ein Eintrag ohne Impfstoff meint am selben Tag die Dosis mit Impfstoff (Epid Bull 4/2026, S. 25)", () => {
+    const free = freeShot("2015-05-01", ["zoster"]);
+    const sameDay = (productId: string) => {
+      const known = shot("2015-05-01", productId);
+      return [
+        [known, free],
+        [free, known],
+      ].map((vaccinations) =>
+        run(zosterRule, {
+          person: person("1950-01-01"),
+          vaccinations,
+          today: "2026-11-27",
+        }),
+      );
+    };
+    for (const result of sameDay("zostavax"))
+      expect(result).toMatchObject({
+        status: "due",
+        dose: { number: 1, of: 2 },
+        reason: { kind: "age", age: 60 },
+      });
+    for (const result of sameDay("shingrix"))
+      expect(result).toMatchObject({ dose: { number: 2, of: 2 } });
+  });
+
   it("Gürtelrose: zwei Einträge mit derselben Jahreszahl sind zwei Dosen (Epid Bull 4/2026, S. 13)", () => {
     expect(
       run(zosterRule, {

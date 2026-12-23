@@ -29,7 +29,9 @@ export function keepCreatedAt(
 /**
  * Zwei Einträge derselben Dosis werden einer mit dem Datum von `winner`: Es gilt
  * der frühere Zeitpunkt. Liegt er vor diesem Datum, gilt der andere, sonst
- * zählte die Dosis später, als sie auf beiden Handys gewesen sein kann.
+ * zählte die Dosis später, als sie auf beiden Handys gewesen sein kann. Bei drei
+ * Handys und verschieden genauen Daten kann das Ergebnis von der Reihenfolge
+ * abhängen, in der sie zusammengeführt werden.
  */
 export function mergedCreatedAt(
   winner: Vaccination,

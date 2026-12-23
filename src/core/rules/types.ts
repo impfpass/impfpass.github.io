@@ -116,11 +116,15 @@ export type Reason =
       kind: "schedule";
       ages: readonly number[];
       given: number;
+      /** Alle eingetragenen Dosen, wenn sie nicht aus `given` und den Hinweisen folgen. */
+      entered?: number;
       preterm: boolean;
     }
   | { kind: "booster_age"; from: number; to: number }
   | ({ kind: "booster_range"; lastDate: ISODate } & LastPrecision)
-  | { kind: "polio_booster" }
+  // Mit `lateClosing` sieht eine späte Dosis wie die Auffrischung aus, schloss
+  // aber erst die Grundimmunisierung ab.
+  | { kind: "polio_booster"; lateClosing?: true }
   | { kind: "acwy" }
   | { kind: "hpv"; adult: boolean }
   | { kind: "rotavirus" }
@@ -130,8 +134,9 @@ export type Reason =
 
 /** Hinweis auf der Detailseite, zusätzlich zur Begründung. */
 export type Note =
-  // Zu wenig Abstand, mit „age“: Das Kind war dafür noch zu jung.
-  | { kind: "not_counted"; count: number; because?: "age" }
+  // Zu wenig Abstand, mit „age“: Das Kind war dafür noch zu jung. Bei „unknown“
+  // hängt der Grund vom genauen Tag ab, dann zeigt die Detailseite nichts.
+  | { kind: "not_counted"; count: number; because?: "age" | "unknown" }
   | { kind: "maybe_preterm" }
   | { kind: "imprecise" }
   // Die letzte Dosis kam für eine Auffrischung zu früh und verschiebt die nächste.
@@ -149,6 +154,8 @@ export type Note =
   | { kind: "mother_vaccinated" }
   | { kind: "rsv_infection" }
   | { kind: "spleen" }
+  // Den Termin bestimmt eine Pneumokokken-Impfung ohne eingetragenen Impfstoff.
+  | { kind: "pneumococcal_product" }
   // Erste Grippeimpfung eines Kindes: Die 2. Dosis ist noch offen.
   | { kind: "influenza_two_doses" };
 
@@ -207,6 +214,11 @@ export interface Rule {
    * Grunderkrankung früher; dann nennt die Detailansicht das.
    */
   discussEarlier?: boolean;
+  /**
+   * Wie `discussEarlier`, aber nur unter diesem Alter und mit dem Satz zu
+   * Meningokokken ACWY, der Beispiele für die Erkrankungen nennt.
+   */
+  discussEarlierUntil?: number;
   /**
    * Die Regel wertet „Noch eine Dosis nötig“ selbst aus und bekommt deshalb
    * auch bei Erwachsenen jede Dosis.

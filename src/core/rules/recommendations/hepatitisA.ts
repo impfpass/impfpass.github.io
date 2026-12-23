@@ -1,6 +1,6 @@
 import type { Vaccination } from "../../model";
 import { childStatus } from "../child/status";
-import { dosesOf, nextInSeries } from "../helpers";
+import { dosesOf, nextInSeries, preferKnownProduct } from "../helpers";
 import { rapidFourthDose } from "../rapidFourthDose";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb27 } from "./eb27";
@@ -57,7 +57,8 @@ export const hepatitisARule: Rule = {
   evaluate(ctx): RuleResult {
     // Einzelimpfstoff zuerst: Stehen Twinrix und Havrix am selben Tag, zählt der Tag als
     // Einzelimpfstoff, unabhängig von der Reihenfolge der Einträge (sort ist stabil).
-    const ordered = [...ctx.vaccinations].sort(
+    // Ein Eintrag ohne Impfstoff meint die Dosis mit Impfstoff vom selben Tag.
+    const ordered = preferKnownProduct(ctx.vaccinations, "hepatitis_a").sort(
       (a, b) => Number(isSingle(b)) - Number(isSingle(a)),
     );
     const doses = dosesOf(ordered, "hepatitis_a");

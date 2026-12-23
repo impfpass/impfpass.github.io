@@ -5,6 +5,8 @@ import type { Recommendation } from "./types";
  * nennt nur die, die zählen; die übrigen stehen im Hinweis `not_counted`.
  */
 export function enteredDoses({ reason, notes = [] }: Recommendation): number {
+  if (reason.kind === "schedule" && reason.entered !== undefined)
+    return reason.entered;
   const counted = "given" in reason ? reason.given : 0;
   return notes.reduce(
     (sum, note) => (note.kind === "not_counted" ? sum + note.count : sum),
