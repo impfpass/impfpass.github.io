@@ -65,9 +65,9 @@ export type SeasonCause = "job" | "animals" | "doctor";
 /**
  * Genauigkeit des Eintrags, von dem `lastDate` stammt. Steht sie da, ist
  * `lastDate` nur ein möglicher Tag, den niemand eingetragen hat. Sie fehlt bei
- * taggenauen Einträgen und bei Regeln für Erwachsene.
+ * taggenauen Einträgen.
  */
-interface LastPrecision {
+export interface LastPrecision {
   lastPrecision?: Exclude<DatePrecision, "day">;
 }
 
@@ -78,7 +78,11 @@ export type Reason =
       intervalYears: number;
     } & LastPrecision)
   // Termin frühestens so viele Jahre nach einer früheren Dosis (Pneumokokken)
-  | { kind: "after_dose"; lastDate: ISODate; intervalYears: number }
+  | ({
+      kind: "after_dose";
+      lastDate: ISODate;
+      intervalYears: number;
+    } & LastPrecision)
   | { kind: "age"; age: number }
   | { kind: "series"; given: number; total: number }
   | { kind: "catch_up"; given: number; total: number }

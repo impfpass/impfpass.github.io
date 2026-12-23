@@ -3,7 +3,9 @@ import {
   addInterval,
   boosterStatus,
   dosesOf,
+  impreciseNote,
   nextInSeries,
+  precisionOf,
   type Interval,
 } from "../helpers";
 import type { Rule, RuleResult, SourceRef } from "../types";
@@ -75,6 +77,7 @@ export const tbeRule: Rule = {
         : ageOn(ctx.person.birthDate, last.date) >= scheme.shortFromAge
           ? SHORT_YEARS
           : LONG_YEARS;
+    const precision = precisionOf(last);
     const dueDate = addInterval(last.date, { years });
     return {
       status: boosterStatus(dueDate, ctx.today, ctx.leadMonths),
@@ -82,8 +85,14 @@ export const tbeRule: Rule = {
       latestDate: null,
       dose: null,
       timing: "normal",
-      reason: { kind: "booster", lastDate: last.date, intervalYears: years },
+      reason: {
+        kind: "booster",
+        lastDate: last.date,
+        intervalYears: years,
+        ...precision,
+      },
       source: scheme.source,
+      ...impreciseNote(precision),
     };
   },
 };

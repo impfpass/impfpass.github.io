@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Vaccination } from "@/core/model";
+import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { tdNextDate, tdRule } from "./td";
 import type { RuleContext } from "../types";
@@ -135,6 +135,35 @@ describe("tdRule", () => {
       reason: { kind: "catch_up", given: 2, total: 3 },
     });
   });
+
+  it.each<[DatePrecision, ISODate, object]>([
+    ["year", "2019-01-01", { lastPrecision: "year" }],
+    ["month", "2019-05-01", { lastPrecision: "month" }],
+    ["day", "2019-05-04", {}],
+  ])(
+    "Td: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin: %s",
+    (precision, lastDate, last) => {
+      const result = run(tdRule, {
+        person: p,
+        vaccinations: [
+          shot("1980-01-01", "td-immun", "year"),
+          shot("1981-05-04", "td-immun"),
+          shot("2019-05-04", "td-immun", precision),
+        ],
+        today: "2026-12-23",
+      });
+      expect(result.reason).toEqual({
+        kind: "booster",
+        lastDate,
+        intervalYears: 10,
+        ...last,
+      });
+      // Eine frühere ungenaue Dosis ändert am Termin nichts.
+      expect(result.notes).toEqual(
+        precision === "day" ? undefined : [{ kind: "imprecise" }],
+      );
+    },
+  );
 
   it("Td: zwei genaue Einträge desselben Tages bleiben eine Dosis (Epid Bull 4/2026, S. 18)", () => {
     expect(

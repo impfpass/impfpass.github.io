@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { AppDataProvider, type AppData } from "@/app/data/AppData";
-import { DEFAULT_ANSWERS, type PersonAnswers } from "@/core/model";
+import {
+  DEFAULT_ANSWERS,
+  type DatePrecision,
+  type PersonAnswers,
+} from "@/core/model";
 import { RULEBOOK } from "@/core/rules/rulebook";
 import { openRepository } from "@/core/storage/repository";
 import {
@@ -13,7 +17,7 @@ import {
   testPerson,
   testVaccination,
 } from "@/test/helpers";
-import type { shot } from "@/test/rules";
+import { shot } from "@/test/rules";
 import { RecommendationDetail } from "./RecommendationDetail";
 
 const TODAY = "2026-11-27";
@@ -306,9 +310,55 @@ it("Pneumokokken nach früherer PPSV23-Dosis: Datum und Begründung nennen den A
   expect(screen.getByText("ab 10.03.2028")).toBeTruthy();
   expect(
     screen.getByText(
-      "Letzte Impfung am 10.03.2022. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.",
+      "Eingetragen ist eine Impfung vom 10.03.2022. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.",
     ),
   ).toBeTruthy();
+});
+
+describe("Erwachsene: letzte Impfung nur mit Jahr oder Monat", () => {
+  const IMPRECISE =
+    "Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr.";
+  const td10 = (last: string) =>
+    `Letzte Impfung ${last}. Die nächste Auffrischung ist 10 Jahre danach vorgesehen.`;
+  const tbe3 = (last: string) =>
+    `Letzte Impfung ${last}. Die nächste Auffrischung ist 3 Jahre danach vorgesehen.`;
+  const pneumo6 = (dose: string) =>
+    `Eingetragen ist eine Impfung ${dose}. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.`;
+
+  it.each<[string, string, DatePrecision, string]>([
+    ["td", "td-immun", "year", td10("2024")],
+    ["td", "td-immun", "month", td10("03/2024")],
+    ["td", "td-immun", "day", td10("am 10.03.2024")],
+    ["tbe", "fsme-immun", "year", tbe3("2024")],
+    ["tbe", "fsme-immun", "month", tbe3("03/2024")],
+    ["tbe", "fsme-immun", "day", tbe3("am 10.03.2024")],
+    ["pneumococcal", "pneumovax-23", "year", pneumo6("von 2024")],
+    ["pneumococcal", "pneumovax-23", "month", pneumo6("von 03/2024")],
+    ["pneumococcal", "pneumovax-23", "day", pneumo6("vom 10.03.2024")],
+  ])("%s, %s, %s", async (id, product, precision, reason) => {
+    await seed({
+      persons: [
+        testPerson({
+          birthDate: "1960-05-10",
+          // Ohne „Bei bestimmten Erkrankungen … früher“ bei Pneumokokken
+          answers: { ...DEFAULT_ANSWERS, fsme: "yes", chronicIllness: true },
+        }),
+      ],
+      vaccinations: [
+        shot("2020-02-10", product),
+        shot("2020-03-10", product),
+        shot("2024-03-10", product, precision),
+      ],
+    });
+    await open(id);
+    const why = screen.getByRole("heading", { name: "Warum" }).parentElement!;
+    const texts = [...why.querySelectorAll("p")].map((p) => p.textContent);
+    expect(texts).toEqual([
+      reason,
+      ...(precision === "day" ? [] : [IMPRECISE]),
+    ]);
+    expect(why.textContent).not.toContain("01.01.");
+  });
 });
 
 it("Nachholhinweis rät, frühere Impfungen einzutragen", async () => {

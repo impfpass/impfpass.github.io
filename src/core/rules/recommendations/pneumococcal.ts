@@ -1,5 +1,6 @@
 import type { Vaccination } from "../../model";
 import { ageOrDoctor, latestAfter } from "../ageOrDoctor";
+import { precisionOf } from "../helpers";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -35,6 +36,7 @@ const pneumococcalAfter = (doses: Vaccination[]) =>
       .toSorted((a, b) => b.date.localeCompare(a.date))
       .map((v) => ({
         lastDate: v.date,
+        ...precisionOf(v),
         intervalYears: pcv20IntervalYears(v),
       })),
   );

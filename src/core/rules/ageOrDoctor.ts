@@ -1,10 +1,15 @@
 import { addYears, ageOn } from "../dates";
 import type { ISODate } from "../model";
-import { startStatus } from "./helpers";
-import type { RuleContext, RuleResult, SourceRef } from "./types";
+import { impreciseNote, startStatus } from "./helpers";
+import type {
+  LastPrecision,
+  RuleContext,
+  RuleResult,
+  SourceRef,
+} from "./types";
 
 /** Frühere Dosis, nach der die nächste frühestens `intervalYears` später kommt. */
-interface After {
+interface After extends LastPrecision {
   lastDate: ISODate;
   intervalYears: number;
 }
@@ -89,6 +94,7 @@ export function ageOrDoctor(
       dueDate: earliest,
       reason: { kind: "after_dose", ...after },
       source: opts.source,
+      ...impreciseNote(after),
     };
   }
   return {

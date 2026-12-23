@@ -25,7 +25,13 @@ export function reasonTexts(
         ),
       ];
     case "after_dose":
-      return [R.afterDose(formatDate(r.lastDate, "day"), r.intervalYears)];
+      return [
+        R.afterDose(
+          formatDate(r.lastDate, r.lastPrecision ?? "day"),
+          r.intervalYears,
+          r.lastPrecision === undefined,
+        ),
+      ];
     case "age":
       return [R.age(r.age)];
     case "with_td":

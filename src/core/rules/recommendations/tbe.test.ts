@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { DatePrecision, ISODate } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { tbeRule } from "./tbe";
 
@@ -184,6 +185,33 @@ describe("tbeRule", () => {
     });
     expect(at(vaccinations, "2027-01-01").status).toBe("overdue");
   });
+
+  it.each<[DatePrecision, ISODate, object]>([
+    ["year", "2024-01-01", { lastPrecision: "year" }],
+    ["month", "2024-07-01", { lastPrecision: "month" }],
+    ["day", "2024-07-10", {}],
+  ])(
+    "FSME: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin: %s",
+    (precision, lastDate, last) => {
+      const result = at(
+        [
+          shot("2022-01-01", "fsme-immun", "year"),
+          shot("2023-02-10", "fsme-immun"),
+          shot("2024-07-10", "fsme-immun", precision),
+        ],
+        "2026-12-23",
+      );
+      expect(result.reason).toEqual({
+        kind: "booster",
+        lastDate,
+        intervalYears: 3,
+        ...last,
+      });
+      expect(result.notes).toEqual(
+        precision === "day" ? undefined : [{ kind: "imprecise" }],
+      );
+    },
+  );
 
   it("FSME: zwei genaue Einträge desselben Tages bleiben eine Dosis (FI FSME-IMMUN, 4.2)", () => {
     const sameDay = [1, 2].map(() => shot("2024-05-04", "fsme-immun"));

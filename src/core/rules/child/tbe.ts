@@ -8,7 +8,7 @@ import {
 } from "../recommendations/fachinfo";
 import { tbeRule } from "../recommendations/tbe";
 import type { Rule, RuleContext, RuleResult, SourceRef } from "../types";
-import { childDoses, doseNotes, precisionOf } from "./doses";
+import { childDoses, doseNotes } from "./doses";
 import { childStatus, NOT_APPLICABLE, withNotes } from "./status";
 
 /** Zugelassen ab diesem Alter (S. 69, Tab. 12). */
@@ -53,17 +53,12 @@ export const childTbeRule: Rule = {
     const result = tbeRule.evaluate(ctx);
     if (result.status === "not_applicable") return result;
     const doses = childDoses(ctx, "tbe");
-    const last = doses.at(-1)?.v;
-    const lastDate = last?.date;
+    const lastDate = doses.at(-1)?.v.date;
     // Der Termin zählt ab der letzten Dosis. Kann es eine ungenaue gewesen sein?
     const deciding = doses.filter((dose) => lastDate && dose.to >= lastDate);
     return {
       ...result,
       ...childDates(result, ctx),
-      ...(last &&
-        result.reason.kind === "booster" && {
-          reason: { ...result.reason, ...precisionOf(last) },
-        }),
       source: childSource(result.source, lastDate, birthDate),
       ...withNotes(doseNotes(deciding, 0)),
     };

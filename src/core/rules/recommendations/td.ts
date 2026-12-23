@@ -1,5 +1,12 @@
 import type { ISODate } from "../../model";
-import { addInterval, boosterStatus, dosesOf, nextInSeries } from "../helpers";
+import {
+  addInterval,
+  boosterStatus,
+  dosesOf,
+  impreciseNote,
+  nextInSeries,
+  precisionOf,
+} from "../helpers";
 import { afterAnother, countingFor } from "../practiceAnswer";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb4 } from "./eb4";
@@ -51,16 +58,23 @@ export const tdRule: Rule = {
         },
       };
     }
-    const lastDate = doses[doses.length - 1].date;
-    const dueDate = addInterval(lastDate, { years: BOOSTER_YEARS });
+    const last = doses[doses.length - 1];
+    const precision = precisionOf(last);
+    const dueDate = addInterval(last.date, { years: BOOSTER_YEARS });
     return {
       status: boosterStatus(dueDate, ctx.today, ctx.leadMonths),
       dueDate,
       latestDate: null,
       dose: null,
       timing: "normal",
-      reason: { kind: "booster", lastDate, intervalYears: BOOSTER_YEARS },
+      reason: {
+        kind: "booster",
+        lastDate: last.date,
+        intervalYears: BOOSTER_YEARS,
+        ...precision,
+      },
       source: BOOSTER_SOURCE,
+      ...impreciseNote(precision),
     };
   },
 };

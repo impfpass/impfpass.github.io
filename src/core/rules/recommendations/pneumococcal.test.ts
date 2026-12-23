@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/core/dates";
-import type { ISODate, Vaccination } from "@/core/model";
+import type { DatePrecision, ISODate, Vaccination } from "@/core/model";
 import { freeShot, person, run, shot } from "@/test/rules";
 import { pneumococcalRule } from "./pneumococcal";
 
@@ -315,6 +315,41 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
         reason,
       });
       expect(at(dueDate)).toMatchObject({ status: "due", dueDate, reason });
+    },
+  );
+
+  it.each<[DatePrecision, ISODate, object]>([
+    ["year", "2024-01-01", { lastPrecision: "year" }],
+    ["month", "2024-03-01", { lastPrecision: "month" }],
+    ["day", "2024-03-10", {}],
+  ])(
+    "der Grund nennt die Genauigkeit der Dosis, die den Termin bestimmt, ein Hinweis den ungefähren Termin: %s",
+    (precision, lastDate, last) => {
+      const at = (birthDate: ISODate) =>
+        run(pneumococcalRule, {
+          person: person(birthDate),
+          vaccinations: [
+            shot("2024-03-10", "pneumovax-23", precision),
+            // Die letzte Dosis bestimmt ihn nicht.
+            shot(
+              "2025-03-10",
+              "vaxneuvance",
+              precision === "day" ? "year" : "day",
+            ),
+          ],
+          today: "2026-12-23",
+        });
+      const result = at("1960-01-01");
+      expect(result.reason).toEqual({ ...after(lastDate, 6), ...last });
+      expect(result.notes).toEqual(
+        precision === "day" ? undefined : [{ kind: "imprecise" }],
+      );
+      // Zählt der 60. Geburtstag, ist der Termin genau.
+      expect(at("1972-01-01")).toMatchObject({
+        dueDate: "2032-01-01",
+        reason: { kind: "age" },
+      });
+      expect(at("1972-01-01")).not.toHaveProperty("notes");
     },
   );
 

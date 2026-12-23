@@ -414,8 +414,9 @@ export const T = {
       reason: {
         booster: (lastDate: string, years: number, exact = true) =>
           `${lastVaccination(lastDate, exact)} Die nächste Auffrischung ist ${years} Jahre danach vorgesehen.`,
-        afterDose: (lastDate: string, years: number) =>
-          `Letzte Impfung am ${lastDate}. Die STIKO empfiehlt die nächste frühestens ${years} ${years === 1 ? "Jahr" : "Jahre"} danach.`,
+        // Nicht immer bestimmt die letzte Impfung den Termin (Pneumokokken).
+        afterDose: (date: string, years: number, exact = true) =>
+          `Eingetragen ist eine Impfung ${exact ? "vom" : "von"} ${date}. Die STIKO empfiehlt die nächste frühestens ${years} ${years === 1 ? "Jahr" : "Jahre"} danach.`,
         age: (age: number) =>
           `Die STIKO empfiehlt diese Impfung allen ab ${age} Jahren.`,
         withTd:

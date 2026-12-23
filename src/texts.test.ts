@@ -159,6 +159,19 @@ it("letzte Impfung: „am“ steht nur vor einem Tag", () => {
   );
 });
 
+it("frühere Impfung: „vom“ steht nur vor einem Tag", () => {
+  const { afterDose } = T.rec.detail.reason;
+  expect(afterDose("01.03.2024", 6)).toBe(
+    "Eingetragen ist eine Impfung vom 01.03.2024. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.",
+  );
+  expect(afterDose("2024", 6, false)).toBe(
+    "Eingetragen ist eine Impfung von 2024. Die STIKO empfiehlt die nächste frühestens 6 Jahre danach.",
+  );
+  expect(afterDose("03/2024", 1, false)).toBe(
+    "Eingetragen ist eine Impfung von 03/2024. Die STIKO empfiehlt die nächste frühestens 1 Jahr danach.",
+  );
+});
+
 it("Antwort der Praxis zu Dosen: Überschrift in der Ein- und Mehrzahl", () => {
   const headings = (audience: "pediatric" | "doctor" | "adult") =>
     [1, 2].map(personTexts(audience).rec.detail.doseAnswer);

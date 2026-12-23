@@ -1,6 +1,6 @@
 import { addDays, addMonths, addYears } from "../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../model";
-import type { RuleResult } from "./types";
+import type { LastPrecision, RuleResult } from "./types";
 
 export type Interval = { days?: number; months?: number; years?: number };
 
@@ -37,6 +37,16 @@ export function dosesOf(
     (v, i) => !sorted.slice(0, i).some((other) => sameDay(v, other)),
   );
 }
+
+/** Für eine Begründung mit `lastDate`; leer, wenn der Eintrag taggenau ist. */
+export const precisionOf = ({ datePrecision }: Vaccination): LastPrecision =>
+  datePrecision === "day" ? {} : { lastPrecision: datePrecision };
+
+/** Der Hinweis dazu: Hängt der Termin an einem ungenauen Eintrag, ist er es auch. */
+export const impreciseNote = ({
+  lastPrecision,
+}: LastPrecision): Pick<RuleResult, "notes"> =>
+  lastPrecision ? { notes: [{ kind: "imprecise" }] } : {};
 
 export function startStatus(
   due: ISODate | null,

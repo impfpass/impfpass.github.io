@@ -1,8 +1,9 @@
 import { addYears } from "../../dates";
 import type { ISODate } from "../../model";
+import { precisionOf } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import type { Reason, RuleContext, RuleResult, SourceRef } from "../types";
-import { precisionOf, type Dose } from "./doses";
+import type { Dose } from "./doses";
 import { primarySource } from "./series";
 import { childStatus, complete, laterOf, overdueAfter } from "./status";
 
