@@ -150,7 +150,9 @@ export function OverviewScreen() {
           </ul>
         </section>
       )}
-      {groups.expired.length > 0 && <ExpiredSection cards={groups.expired} />}
+      {person && groups.expired.length > 0 && (
+        <ExpiredSection cards={groups.expired} personId={person.id} />
+      )}
       <footer className="flex flex-col gap-1 text-muted-foreground">
         <p>
           {T.overview.footerEdition(

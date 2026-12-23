@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { leading, type Card } from "@/core/rules/combine";
 import { enteredDoses } from "@/core/rules/enteredDoses";
 import type { Recommendation } from "@/core/rules/types";
 import type { PersonTexts } from "@/texts";
+import { noteExpiredOpen, wasExpiredOpen } from "../historyEntry";
 import { usePersonTexts } from "../usePersonTexts";
 import { CardRow } from "./CardRow";
 import { cardKey } from "./cardText";
@@ -18,12 +20,28 @@ function reasonText(rec: Recommendation, P: PersonTexts): string {
     : text;
 }
 
-/** „Nicht mehr vorgesehen“, zugeklappt; das gibt es nur in Profilen unter 18. */
-export function ExpiredSection({ cards }: { cards: Card[] }) {
+/**
+ * „Nicht mehr vorgesehen“; das gibt es nur in Profilen unter 18. Zugeklappt,
+ * außer man kommt im Verlauf zurück und hatte es aufgeklappt.
+ */
+export function ExpiredSection({
+  cards,
+  personId,
+}: {
+  cards: Card[];
+  personId: string;
+}) {
   const P = usePersonTexts();
+  const [wasOpen] = useState(() => wasExpiredOpen(personId));
   return (
     <section>
-      <details className="group">
+      <details
+        className="group"
+        open={wasOpen}
+        onToggle={(e) =>
+          noteExpiredOpen(e.currentTarget.open ? personId : null)
+        }
+      >
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md hover:bg-accent [&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden="true"

@@ -218,6 +218,53 @@ it("wechselt man auf der Übersicht das Profil, springt sie nach oben; danach fi
   await waitFor(() => expect(y).toBe(500));
 });
 
+it("„Nicht mehr vorgesehen“ ist nach dem Zurückgehen, wie man es verließ, sonst zugeklappt", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2027, 9, 1, 12, 0));
+  try {
+    await seedChild();
+    window.history.replaceState(null, "", "/#/");
+    render(<App tourOnStart={false} />);
+    await heading("Übersicht");
+    const user = userEvent.setup();
+    const summary = () => screen.getByText(/^Nicht mehr vorgesehen/);
+    const details = () => summary().closest("details")!;
+    const openRow = async () => {
+      await user.click(
+        within(details()).getByRole("link", { name: /^Rotaviren/ }),
+      );
+      await heading("Rotaviren");
+    };
+    expect(details().open).toBe(false);
+
+    await user.click(summary());
+    await openRow();
+    window.history.back();
+    await heading("Übersicht");
+    expect(details().open).toBe(true);
+
+    // Wieder zugeklappt bleibt es zu.
+    await user.click(summary());
+    await waitFor(() => expect(details().open).toBe(false));
+    await user.click(within(nav()).getByRole("link", { name: "Impfungen" }));
+    await heading("Impfungen");
+    window.history.back();
+    await heading("Übersicht");
+    expect(details().open).toBe(false);
+
+    // Ein neuer Besuch beginnt zugeklappt, auch wenn es zuletzt offen war.
+    await user.click(summary());
+    await waitFor(() => expect(details().open).toBe(true));
+    await user.click(within(nav()).getByRole("link", { name: "Impfungen" }));
+    await heading("Impfungen");
+    await user.click(within(nav()).getByRole("link", { name: "Übersicht" }));
+    await heading("Übersicht");
+    expect(details().open).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 /** Öffnet eine Seite so, als hätte man sie von der angezeigten aus geöffnet. */
 async function openFromHere(hash: string, title: string) {
   // Wie ein scroll-Ereignis beim Scrollen: ImpfPass merkt sich die Stelle.

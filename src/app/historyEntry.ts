@@ -2,6 +2,8 @@
 // ImpfPass ihn kennt und von welcher Seite man dorthin kam.
 const KEY = "impfpassEntry";
 const FROM = "impfpassFrom";
+// Für welches Profil dort „Nicht mehr vorgesehen“ aufgeklappt ist.
+const EXPIRED = "impfpassExpired";
 
 function entryState(): Record<string, unknown> {
   const state: unknown = window.history.state;
@@ -26,6 +28,16 @@ export function markEntry(from: string | null): string {
     "",
   );
   return key;
+}
+
+/** Merkt am aktuellen Verlaufseintrag, für wen „Nicht mehr vorgesehen“ offen ist. */
+export function noteExpiredOpen(personId: string | null): void {
+  window.history.replaceState({ ...entryState(), [EXPIRED]: personId }, "");
+}
+
+/** Ob es offen war, als man die Seite dieses Eintrags verließ. */
+export function wasExpiredOpen(personId: string): boolean {
+  return entryState()[EXPIRED] === personId;
 }
 
 /** Ob der Eintrag davor im Verlauf die Seite `path` ist. */
