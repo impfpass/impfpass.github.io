@@ -42,6 +42,7 @@ export function doctorRecommends(
     dueDate: earliest,
     reason: { kind: "indication", indication: "doctor" },
     source,
+    ...(after && impreciseNote(after)),
   };
 }
 

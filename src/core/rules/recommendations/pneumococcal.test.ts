@@ -406,6 +406,37 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
     },
   );
 
+  it.each<[DatePrecision, ISODate]>([
+    ["year", "2030-01-01"],
+    ["month", "2030-03-01"],
+    ["day", "2030-03-10"],
+  ])(
+    "der Arzt empfiehlt sie: Hängt der Termin an einer ungenauen Dosis, sagt das ein Hinweis: %s",
+    (precision, dueDate) => {
+      const result = run(pneumococcalRule, {
+        person: person("1981-06-01", { chronicIllness: true }),
+        vaccinations: [
+          shot("2024-03-10", "pneumovax-23", precision),
+          // Die letzte Dosis bestimmt ihn nicht.
+          shot(
+            "2025-03-10",
+            "vaxneuvance",
+            precision === "day" ? "year" : "day",
+          ),
+        ],
+        decision: "doctor_recommends",
+        today: "2026-12-23",
+      });
+      expect(result).toMatchObject({
+        dueDate,
+        reason: { kind: "indication", indication: "doctor" },
+      });
+      expect(result.notes).toEqual(
+        precision === "day" ? undefined : [{ kind: "imprecise" }],
+      );
+    },
+  );
+
   it("enden zwei Abstände am selben Tag, nennt die Begründung die spätere Dosis", () => {
     const doses = [ppsv23("2020-03-01"), pcv15("2025-03-01")];
     for (const vaccinations of [doses, doses.toReversed()])

@@ -191,7 +191,7 @@ describe("tbeRule", () => {
     ["month", "2024-07-01", { lastPrecision: "month" }],
     ["day", "2024-07-10", {}],
   ])(
-    "FSME: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin: %s",
+    "FSME: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin (FI FSME-IMMUN, 4.2): %s",
     (precision, lastDate, last) => {
       const result = at(
         [

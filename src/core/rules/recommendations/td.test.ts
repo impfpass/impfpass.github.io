@@ -141,7 +141,7 @@ describe("tdRule", () => {
     ["month", "2019-05-01", { lastPrecision: "month" }],
     ["day", "2019-05-04", {}],
   ])(
-    "Td: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin: %s",
+    "Td: Der Grund nennt die Genauigkeit der letzten Dosis, ein Hinweis den ungefähren Termin (Epid Bull 4/2026, S. 68): %s",
     (precision, lastDate, last) => {
       const result = run(tdRule, {
         person: p,
