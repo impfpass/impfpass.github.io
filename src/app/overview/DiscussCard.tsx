@@ -1,47 +1,62 @@
-import { useId, useState } from "react";
-import { ErrorAlert } from "@/components/ErrorAlert";
-import { Button } from "@/components/ui/button";
-import type { Recommendation } from "@/core/rules/types";
+import { useId } from "react";
+import { leading } from "@/core/rules/combine";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { ReasonSentence } from "../recommendation/ReasonSentence";
 import { usePersonTexts } from "../usePersonTexts";
+import { AnswerCard } from "./AnswerCard";
+import type {
+  AnsweredCard,
+  DiscussEntry,
+  DoctorDecision,
+} from "./answeredCards";
 
-export function DiscussCard({ rec }: { rec: Recommendation }) {
+/** Karte zu einer Impfung, die nur die Praxis empfehlen kann. */
+export function DiscussCard({
+  card,
+  answered,
+  onAnswer,
+}: DiscussEntry & {
+  /** Kommt beim Tippen, noch vor dem Speichern. */
+  onAnswer: (answered: AnsweredCard) => void;
+}) {
   const { actions } = useAppData();
   const D = usePersonTexts().overview.discuss;
-  const [failed, setFailed] = useState(false);
   const nameId = useId();
+  const rec = leading(card);
 
-  const decide = (kind: "doctor_recommends" | "doctor_not_applicable") => {
-    setFailed(false);
-    actions
-      .saveDecision({ recommendationId: rec.id, kind })
-      .catch(() => setFailed(true));
+  const decide = (kind: DoctorDecision) => {
+    onAnswer({ kind: "discuss", card });
+    return actions.saveDecision({ recommendationId: rec.id, kind });
   };
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-4">
-      <p id={nameId} className="font-medium">
-        {T.rec.names[rec.id] ?? rec.id}
-      </p>
-      <ReasonSentence recs={[rec]} />
-      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
-      <div
-        role="group"
-        aria-labelledby={nameId}
-        className="flex flex-wrap gap-2"
-      >
-        <Button onClick={() => decide("doctor_recommends")}>
-          {D.doctorRecommends}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => decide("doctor_not_applicable")}
-        >
-          {D.notApplicable}
-        </Button>
-      </div>
-    </li>
+    <AnswerCard
+      nameId={nameId}
+      name={
+        <p id={nameId} className="font-medium">
+          {T.rec.names[rec.id] ?? rec.id}
+        </p>
+      }
+      question={<ReasonSentence recs={[rec]} />}
+      choices={[
+        {
+          label: D.doctorRecommends,
+          variant: "default",
+          save: () => decide("doctor_recommends"),
+        },
+        {
+          label: D.notApplicable,
+          variant: "outline",
+          save: () => decide("doctor_not_applicable"),
+        },
+      ]}
+      answered={
+        answered && {
+          text: D.saved[answered.decision],
+          undo: () => actions.deleteDecision(rec.id),
+        }
+      }
+    />
   );
 }

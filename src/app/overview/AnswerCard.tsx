@@ -1,0 +1,133 @@
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button } from "@/components/ui/button";
+import { T } from "@/texts";
+import { holdPlace } from "./holdPlace";
+
+interface Choice {
+  label: string;
+  variant: ComponentProps<typeof Button>["variant"];
+  save: () => Promise<void>;
+}
+
+/**
+ * Karte mit einer Frage und den Knöpfen zur Antwort. Beantwortet bleibt sie
+ * stehen und zeigt statt der Frage die Bestätigung mit „Rückgängig“. Sonst
+ * rückte die nächste Karte unter den Finger, und ein zweites Tippen
+ * beantwortete sie.
+ */
+export function AnswerCard({
+  nameId,
+  name,
+  question,
+  choices,
+  answered,
+}: {
+  /** Kennung des Namens in `name`; so heißen die Gruppen der Knöpfe. */
+  nameId: string;
+  /** Bleibt nach der Antwort stehen. */
+  name: ReactNode;
+  question: ReactNode;
+  /** Leer, wenn sich der Fall nicht mit einem Knopf klären lässt. */
+  choices: Choice[];
+  /** Die gespeicherte Antwort. */
+  answered?: { text: string; undo: () => Promise<void> };
+}) {
+  const [failed, setFailed] = useState(false);
+  const cardRef = useRef<HTMLLIElement>(null);
+  const choicesRef = useRef<HTMLDivElement>(null);
+  const confirmationRef = useRef<HTMLParagraphElement>(null);
+  // Wo die Knöpfe zur Antwort beim Tippen auf dem Bildschirm standen.
+  const tappedAt = useRef<number | null>(null);
+
+  // Mit der Antwort kommt oder geht auch etwas über und unter der Karte, etwa
+  // der Hinweis auf Erinnerungen. Die Karte bleibt trotzdem unter dem Finger,
+  // sonst träfe ein zweites Tippen eine andere. Der angetippte Knopf ist jetzt
+  // weg, der Fokus fiele auf body.
+  useLayoutEffect(() => {
+    const element = cardRef.current;
+    if (!element || !choicesRef.current || tappedAt.current === null) return;
+    holdPlace(element, choicesRef.current, tappedAt.current);
+    tappedAt.current = null;
+    (confirmationRef.current ?? element).focus({ preventScroll: true });
+  }, [answered?.text]);
+
+  const run = (save: () => Promise<void>) => {
+    tappedAt.current = choicesRef.current?.getBoundingClientRect().top ?? null;
+    setFailed(false);
+    save().catch(() => setFailed(true));
+  };
+  // Beantwortet halten Frage und Knöpfe unsichtbar ihren Platz: So rückt nichts
+  // nach, auch wenn sich die Breite ändert, und unter dem Finger ist es leer.
+  const whileAsking = { visibility: answered ? "hidden" : undefined } as const;
+  const error = failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>;
+
+  return (
+    <li
+      ref={cardRef}
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-lg border p-4 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {name}
+      <div className="grid *:col-start-1 *:row-start-1">
+        <div style={whileAsking} className="flex flex-col gap-2">
+          {question}
+        </div>
+        {answered && (
+          // Unten, dicht über den alten Knöpfen und damit beim Finger.
+          <div
+            role="group"
+            aria-labelledby={nameId}
+            className="relative flex flex-col items-start gap-2 self-end"
+          >
+            <p
+              ref={confirmationRef}
+              role="status"
+              tabIndex={-1}
+              className="font-medium outline-none"
+            >
+              {answered.text}
+            </p>
+            <Button variant="outline" onClick={() => run(answered.undo)}>
+              {T.overview.undo}
+            </Button>
+            {/* Auf der leeren Fläche der alten Knöpfe, damit nichts rückt. */}
+            {error && (
+              <div className="absolute inset-x-0 top-full pt-2">{error}</div>
+            )}
+          </div>
+        )}
+      </div>
+      {choices.length > 0 && (
+        <div
+          ref={choicesRef}
+          style={whileAsking}
+          role="group"
+          aria-labelledby={nameId}
+          className="flex flex-wrap gap-2"
+        >
+          {choices.map(({ label, variant, save }) => (
+            <Button
+              key={label}
+              variant={variant}
+              // transition-all hielte die Knöpfe nach der Antwort noch kurz
+              // sichtbar.
+              className="transition-colors"
+              onClick={() => run(save)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {/* Ganz unten, damit die Meldung die Knöpfe nicht unter dem Finger verschiebt. */}
+      {!answered && error}
+    </li>
+  );
+}

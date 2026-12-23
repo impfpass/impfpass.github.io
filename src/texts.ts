@@ -323,7 +323,14 @@ export const T = {
         `Die STIKO empfiehlt sie früher oder zusätzlich für: ${group}`,
       doctorRecommends: "Arzt empfiehlt sie mir",
       notApplicable: "Trifft nicht zu",
+      /** Steht nach der Antwort an der Stelle der Frage. */
+      saved: {
+        doctor_recommends: "Gemerkt: Arzt empfiehlt sie mir.",
+        doctor_not_applicable: "Gemerkt: Trifft nicht zu.",
+      },
     },
+    /** Nimmt eine gerade gegebene Antwort zurück. */
+    undo: "Rückgängig",
   },
   rec: {
     names: {
@@ -1135,6 +1142,10 @@ function childTexts(audience: Exclude<Audience, "adult">) {
         ...overview.discuss,
         title: `In der ${practice} besprechen`,
         doctorRecommends: "Praxis empfiehlt sie",
+        saved: {
+          ...overview.discuss.saved,
+          doctor_recommends: "Gemerkt: Praxis empfiehlt sie.",
+        },
       },
       /** Karte zu einem Fall, den die App nicht beurteilen kann. */
       unclear: {
@@ -1146,7 +1157,6 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           complete: "Gemerkt: Keine weitere Dosis nötig.",
           another: "Gemerkt: Noch eine Dosis nötig.",
         },
-        undo: "Rückgängig",
       },
     },
     rec: {
