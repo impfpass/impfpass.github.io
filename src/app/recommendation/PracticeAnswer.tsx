@@ -3,6 +3,7 @@ import { formatDate } from "@/core/dates";
 import type { PracticeAnswer as Answer, Vaccination } from "@/core/model";
 import type { Recommendation } from "@/core/rules/types";
 import { useAppData } from "../data/AppData";
+import { useDoubleTapGuard } from "../doubleTap";
 import { vaccinationName } from "../format";
 import { sortByDate } from "../list/grouping";
 import { moveFocus } from "../moveFocus";
@@ -40,6 +41,7 @@ function DoseAnswer({
   const P = usePersonTexts();
   const U = P.overview.unclear;
   const doseId = useId();
+  const tooSoon = useDoubleTapGuard(item.id);
   return (
     <>
       <p id={doseId}>
@@ -56,7 +58,9 @@ function DoseAnswer({
           { key: "open", label: P.rec.detail.stillOpen },
         ]}
         selected={selected}
-        onSelect={onSelect}
+        onSelect={(answer) => {
+          if (!tooSoon()) onSelect(answer);
+        }}
       />
     </>
   );

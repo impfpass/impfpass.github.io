@@ -39,6 +39,7 @@ export function DiscussCard({
         </p>
       }
       question={<ReasonSentence recs={[rec]} />}
+      questionKey={rec.id}
       choices={[
         {
           label: D.doctorRecommends,

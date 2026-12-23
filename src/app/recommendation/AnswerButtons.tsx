@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ignoreHeldEnter } from "../doubleTap";
 
 /**
  * Antworten als Knöpfe, die gewählte ist gedrückt. Auf dem Handy stehen sie
@@ -18,7 +19,12 @@ export function AnswerButtons<Key extends string>({
   className: string;
 } & ({ "aria-label": string } | { "aria-labelledby": string })) {
   return (
-    <div className={cn("grid gap-2", className)} role="group" {...label}>
+    <div
+      className={cn("grid gap-2", className)}
+      role="group"
+      onKeyDown={ignoreHeldEnter}
+      {...label}
+    >
       {options.map((o) => (
         <Button
           key={o.key}

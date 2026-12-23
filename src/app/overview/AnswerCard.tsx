@@ -9,6 +9,7 @@ import {
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { T } from "@/texts";
+import { ignoreHeldEnter, useDoubleTapGuard } from "../doubleTap";
 import { moveFocus } from "../moveFocus";
 import { holdPlace } from "./holdPlace";
 
@@ -28,6 +29,7 @@ export function AnswerCard({
   nameId,
   name,
   question,
+  questionKey,
   choices,
   answered,
 }: {
@@ -36,6 +38,8 @@ export function AnswerCard({
   /** Bleibt nach der Antwort stehen. */
   name: ReactNode;
   question: ReactNode;
+  /** Wechselt, wenn dieselbe Karte nach etwas anderem fragt. */
+  questionKey: string;
   /** Leer, wenn sich der Fall nicht mit einem Knopf klären lässt. */
   choices: Choice[];
   /** Die gespeicherte Antwort. */
@@ -48,6 +52,7 @@ export function AnswerCard({
   // Wo die Knöpfe zur Antwort beim Tippen auf dem Bildschirm standen.
   const tappedAt = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
+  const tooSoon = useDoubleTapGuard(questionKey);
   // Solange nach `holdPlace` noch Abstand an der Karte ist.
   const stopWaiting = useRef(() => {});
   useEffect(() => () => stopWaiting.current(), []);
@@ -136,6 +141,7 @@ export function AnswerCard({
           role="group"
           aria-labelledby={nameId}
           className="flex flex-wrap gap-2"
+          onKeyDown={ignoreHeldEnter}
         >
           {choices.map(({ label, variant, save }) => (
             <Button
@@ -144,7 +150,9 @@ export function AnswerCard({
               // transition-all hielte die Knöpfe nach der Antwort noch kurz
               // sichtbar.
               className="transition-colors"
-              onClick={() => run(save)}
+              onClick={() => {
+                if (!tooSoon()) run(save);
+              }}
             >
               {label}
             </Button>

@@ -7,12 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  DEFAULT_ANSWERS,
-  DEFAULT_SETTINGS,
-  type DiseaseId,
-  type Person,
-} from "@/core/model";
+import { DEFAULT_ANSWERS, DEFAULT_SETTINGS } from "@/core/model";
 import { isUnclear, toCards } from "@/core/rules/combine";
 import { openRepository } from "@/core/storage/repository";
 import {
@@ -22,6 +17,7 @@ import {
   testPerson,
   testVaccination,
 } from "@/test/helpers";
+import { ASKING_PER_DOSE } from "@/test/askingPerDose";
 import { shot } from "@/test/rules";
 import { App } from "../App";
 import { OverviewScreen } from "./OverviewScreen";
@@ -340,48 +336,175 @@ describe("die Übersicht vergisst die beantworteten Karten", () => {
   });
 });
 
-describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
-  const custom = (id: string, date: string, disease: DiseaseId) =>
-    testVaccination({
-      id,
-      date,
-      productId: null,
-      label: disease,
-      diseases: [disease],
-    });
-  /** Danach je eine Dosis nur gegen Tetanus und nur gegen Diphtherie. */
-  async function showSplitTd(person: Partial<Person>, today: string) {
-    await seed({
-      persons: [testPerson({ birthDate: "2027-01-14", ...person })],
-      vaccinations: [
-        ...DAYS.map((date, i) => ({ ...shot(date, HEXA), id: `v${i + 1}` })),
-        custom("v4", "2027-10-01", "tetanus"),
-        custom("v5", "2027-10-02", "diphtheria"),
+describe("zu welcher Dosis die Frage gehört", () => {
+  const lines = (name: string) =>
+    within(card(name))
+      .queryAllByText(/^Es geht um/)
+      .map((p) => p.textContent);
+
+  it("steht unter der Frage, auch bei der ersten; die Bestätigung bleibt, wie sie ist", async () => {
+    await seedChild({ shots: BOTH });
+    await show();
+    expect(lines(SIX)).toEqual(["Es geht um: Infanrix hexa, 14.07.2027"]);
+    expect(lines(PCV_NAME)).toEqual(["Es geht um: Prevenar 20, 14.07.2027"]);
+    const line = within(card(SIX)).getByText(/^Es geht um/);
+    expect(line.previousElementSibling?.textContent).toMatch(
+      /lagen weniger als 6 Monate/,
+    );
+
+    await tap(SIX, COMPLETE);
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Gemerkt: Keine weitere Dosis nötig.",
+    );
+    expect(visibility(within(card(SIX)).getByText(/^Es geht um/))).toBe(
+      "hidden",
+    );
+  });
+
+  it("mit verschiedenen Dosen nennt sie die Bestandteile, jede Dosis einmal", async () => {
+    await seedChild({
+      shots: [
+        [DAYS[0], HEXA],
+        [DAYS[1], HEXA],
+        [DAYS[2], "pentavac"],
+        ["2027-07-15", "engerix-b"],
       ],
     });
-    return show(today);
-  }
-  const TD = "Tetanus und Diphtherie";
+    await show();
+    expect(lines(SIX)).toEqual([
+      "Es geht um Tetanus, Diphtherie, Keuchhusten, Polio, Hib: Pentavac, 14.07.2027",
+      "Es geht um Hepatitis B: Engerix-B, 15.07.2027",
+    ]);
+  });
 
-  it("die neue Frage gilt, nicht die Bestätigung", async () => {
-    const { data } = await showSplitTd({}, "2032-02-01");
+  it("ein ungenaues Datum steht so da, wie es eingetragen ist", async () => {
+    await seedChild({
+      shots: [
+        [DAYS[0], HEXA],
+        [DAYS[1], HEXA],
+        ["2027-07-01", HEXA, "month"],
+      ],
+    });
+    await show();
+    expect(lines(SIX)).toEqual(["Es geht um: Infanrix hexa, 07/2027"]);
+  });
+
+  it("ohne Knöpfe gibt es keine Dosis, zu der eine Antwort gehört", async () => {
+    // Welcher Impfstoff es war, steht nicht da; das trägt man an der Impfung nach.
+    await seed({
+      persons: [testPerson({ birthDate: "2027-01-14" })],
+      vaccinations: ["2027-03-01", "2027-04-01"].map((date, i) =>
+        testVaccination({
+          id: `v${i + 1}`,
+          date,
+          productId: null,
+          label: "Rotaviren",
+          diseases: ["rotavirus"],
+        }),
+      ),
+    });
+    await show("2027-04-20");
+    const text = section(HEADING).getByText(/^Bei Rotarix reichen 2 Dosen/);
+    expect(text.closest("li")?.textContent).not.toContain("Es geht um");
+  });
+});
+
+describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
+  const TD = "Tetanus und Diphtherie";
+  // Die Uhr steht, bis der Test sie weiterstellt.
+  let clock = 0;
+  beforeEach(() => {
+    clock = 5000;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    return () => now.mockRestore();
+  });
+
+  async function showAsking(today: string) {
+    await seedChild({ shots: HEXA_ONLY });
+    const { data } = await renderWithData(<OverviewScreen />, "/", {
+      today,
+      rulebook: ASKING_PER_DOSE,
+    });
     const answered = () =>
       data()
         .vaccinations.filter((v) => v.practice?.td)
-        .map((v) => v.id);
+        .map((v) => v.id)
+        .sort();
+    return { data, answered };
+  }
+  /** Lässt einem Speichern, das es nicht geben soll, Zeit. */
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+  const dose = () => within(card(TD)).getByText(/^Es geht um/).textContent;
+
+  it("die neue Frage gilt, nicht die Bestätigung, und nennt die andere Dosis", async () => {
+    const { answered } = await showAsking("2032-02-01");
+    expect(dose()).toBe("Es geht um: Infanrix hexa, 14.07.2027");
     await tap(TD, COMPLETE);
-    await waitFor(() => expect(answered()).toHaveLength(1));
+    await waitFor(() => expect(answered()).toEqual(["v3"]));
     expect(screen.queryByRole("status")).toBeNull();
     expect(buttons(TD)).toEqual([COMPLETE, ANOTHER]);
+    expect(dose()).toBe("Es geht um: Infanrix hexa, 14.05.2027");
 
     // Die zweite Antwort klärt den Fall; zurücknehmen lässt sich nur sie.
-    const [older] = answered();
+    clock += 600;
     await tap(TD, COMPLETE);
     await screen.findByRole("status");
-    expect(answered()).toHaveLength(2);
+    expect(answered()).toEqual(["v2", "v3"]);
     await tap(TD, UNDO);
-    await waitFor(() => expect(answered()).toEqual([older]));
+    await waitFor(() => expect(answered()).toEqual(["v3"]));
     expect(buttons(TD)).toEqual([COMPLETE, ANOTHER]);
+  });
+
+  it.each<[string, (button: HTMLElement) => Promise<unknown>]>([
+    ["Tippen", (button) => userEvent.click(button)],
+    ["Eingabetaste", () => userEvent.keyboard("{Enter}")],
+    ["Leertaste", () => userEvent.keyboard(" ")],
+  ])(
+    "ein Doppeltipp beantwortet die neue Frage nicht mit: %s",
+    async (_, press) => {
+      const { answered } = await showAsking("2032-02-01");
+      const button = within(card(TD)).getByRole<HTMLButtonElement>("button", {
+        name: COMPLETE,
+      });
+      button.focus();
+      await press(button);
+      await waitFor(() => expect(answered()).toEqual(["v3"]));
+
+      clock += 599;
+      await press(button);
+      await settle();
+      expect(answered()).toEqual(["v3"]);
+      // Zu sehen ist davon nichts, und der Fokus bleibt.
+      expect(button.disabled).toBe(false);
+      expect(button.hasAttribute("aria-disabled")).toBe(false);
+      expect(document.activeElement).toBe(button);
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      clock += 1;
+      await press(button);
+      await waitFor(() => expect(answered()).toEqual(["v2", "v3"]));
+    },
+  );
+
+  it("auch der andere Knopf nimmt das zweite Tippen nicht an", async () => {
+    const { answered } = await showAsking("2032-02-01");
+    await tap(TD, COMPLETE);
+    await waitFor(() => expect(answered()).toEqual(["v3"]));
+    await tap(TD, ANOTHER);
+    await settle();
+    expect(answered()).toEqual(["v3"]);
+  });
+
+  it("eine gehaltene Eingabetaste antwortet nur einmal", async () => {
+    await showAsking("2032-02-01");
+    const button = within(card(TD)).getByRole("button", { name: COMPLETE });
+    // Der Browser löst den Knopf mit jeder Wiederholung neu aus, jsdom nicht.
+    const allowed = (init: KeyboardEventInit) =>
+      fireEvent.keyDown(button, init);
+    expect(allowed({ key: "Enter" })).toBe(true);
+    expect(allowed({ key: "Enter", repeat: true })).toBe(false);
+    expect(allowed({ key: "Tab", repeat: true })).toBe(true);
   });
 
   it("erscheint dabei etwas über der Karte, rollt die Seite mit; der Fokus bleibt auf dem Knopf", async () => {
@@ -399,16 +522,14 @@ describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
         y = to;
       }) as typeof window.scrollTo),
     ];
-    const { data } = await showSplitTd({}, "2032-02-01");
+    const { answered } = await showAsking("2032-02-01");
     const button = within(card(TD)).getByRole("button", { name: COMPLETE });
     act(() => {
       button.focus();
       button.click();
       above += 150;
     });
-    await waitFor(() =>
-      expect(data().vaccinations.some((v) => v.practice?.td)).toBe(true),
-    );
+    await waitFor(() => expect(answered()).toHaveLength(1));
     expect(buttons(TD)).toEqual([COMPLETE, ANOTHER]);
     await waitFor(() => expect(y).toBe(150));
     expect(document.activeElement).toBe(button);
@@ -416,7 +537,7 @@ describe("dieselbe Empfehlung fragt nach der Antwort weiter", () => {
   });
 
   it("in einer zusammengefassten Karte: Die Bestätigung nennt nur die geklärten Bestandteile", async () => {
-    await showSplitTd({}, "2027-10-20");
+    await showAsking("2027-10-20");
     await tap(SIX, COMPLETE);
     await screen.findByRole("status");
     expect(order()).toEqual([SIX, TD]);
