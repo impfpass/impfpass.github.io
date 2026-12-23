@@ -1050,9 +1050,10 @@ So füllst du die Felder:
       items: {
         ...REMINDER_ITEMS,
         source: (edition: string) => ` laut STIKO (${edition}).`,
-        // Kommt später eine Dosis zum selben Arzttermin dazu, bleibt der Eintrag
+        // Kommt später eine Impfung zum selben Arzttermin dazu, bleibt der Eintrag
         // im Kalender, wie er ist. Das GTD bekommt dann die neue Liste.
-        appointmentNote: "Was aktuell ansteht, zeigt ImpfPass.",
+        appointmentNote:
+          "Bis zum Termin können weitere Impfungen dazukommen. Was aktuell ansteht, zeigt ImpfPass.",
         checklist: [
           "Termin beim Arzt ausmachen",
           "Impfpass zum Termin mitnehmen",

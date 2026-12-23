@@ -202,7 +202,8 @@ const refsAndDays = (reminders: Reminder[]) =>
 const linesOf = (r: Reminder) =>
   r.description.split("\n").filter((line) => line.startsWith("- "));
 /** Letzte Zeile der gemeinsamen Erinnerungen, nur im Kalender. */
-const NOTE = "Was aktuell ansteht, zeigt ImpfPass.";
+const NOTE =
+  "Bis zum Termin können weitere Impfungen dazukommen. Was aktuell ansteht, zeigt ImpfPass.";
 const isJoint = (r: Reminder) => r.title.includes("Impftermin");
 const isQuestions = (r: Reminder) => r.title.includes("Arztbesuch");
 
@@ -1144,6 +1145,29 @@ describe("Kalender, wenn ein Kind Impfungen bekommt", () => {
       remove: [],
       expired: 1,
     });
+  });
+
+  it("wird eine Impfung nach dem Speichern wieder angezeigt, ist ihr Termin nicht neu; sein Text sagt, dass etwas dazukommen kann", () => {
+    const today = "2027-06-01";
+    const varicella: Decision = {
+      personId: "p1",
+      recommendationId: "varicella",
+      kind: "declined",
+      at: "2027-05-20T10:00:00.000Z",
+    };
+    const december = (decisions: Decision[]) => {
+      const events = calendarEvents(
+        remindersFor(childInput(today, { decisions }), T.calendar.reminders),
+        today,
+      );
+      return events.find((e) => e.date === "2027-11-16")!;
+    };
+    const saved = december([varicella]);
+    const now = december([]);
+    expect(saved.notes).not.toContain("Windpocken");
+    expect(saved.notes).toContain(NOTE);
+    expect(now.notes).toContain("- Windpocken, 1. Dosis");
+    expect(now.uid).toBe(saved.uid);
   });
 
   it("eine späte Dosis verschiebt einen künftigen Termin: ein neuer, der alte zum Löschen", () => {

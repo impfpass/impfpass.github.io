@@ -171,7 +171,8 @@ function combinedParts(
 }
 
 /** Letzte Zeile der gemeinsamen Erinnerungen im Kalender. */
-const NOTE = "Was aktuell ansteht, zeigt ImpfPass.";
+const NOTE =
+  "Bis zum Termin können weitere Impfungen dazukommen. Was aktuell ansteht, zeigt ImpfPass.";
 
 /** Wogegen ein Kind vor dem 2. Geburtstag geimpft wird, ohne Grippe und COVID-19. */
 const BABY_DISEASES: DiseaseId[] = [
