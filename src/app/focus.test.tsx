@@ -304,6 +304,13 @@ describe("Impfung speichern", () => {
     const saving = button("Speichern") as HTMLButtonElement;
     expect(saving.disabled).toBe(false);
     expect(saving.getAttribute("aria-disabled")).toBe("true");
+    // Aussehen soll er wie ein gesperrter.
+    expect([...saving.classList]).toEqual(
+      expect.arrayContaining([
+        "disabled:opacity-50",
+        "aria-disabled:opacity-50",
+      ]),
+    );
     await userEvent.click(saving);
     expect(saveVaccination).toHaveBeenCalledTimes(1);
     finish();
