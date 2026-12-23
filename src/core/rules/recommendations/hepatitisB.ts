@@ -1,4 +1,10 @@
-import { addInterval, dosesOf, nextInSeries } from "../helpers";
+import type { Vaccination } from "../../model";
+import {
+  addInterval,
+  dosesOf,
+  nextInSeries,
+  preferKnownProduct,
+} from "../helpers";
 import { rapidFourthDose } from "../rapidFourthDose";
 import type { Reason, Rule, RuleContext, RuleResult } from "../types";
 import { eb27 } from "./eb27";
@@ -17,16 +23,23 @@ const RAPID_SOURCE = eb27(66, "Kap. 5.7.6 Impfschemata, Tab. 7");
 const STEPS = [{ min: { months: 1 } }, { min: { months: 5 } }];
 const TOTAL = STEPS.length + 1;
 
+const isHeplisav = ({ productId }: Vaccination) => productId === "heplisav-b";
+
 function seriesResult(
   ctx: RuleContext,
   reasonFor: (given: number, total: number) => Reason,
 ): RuleResult {
-  const doses = dosesOf(ctx.vaccinations, "hepatitis_b");
+  // Ein Eintrag ohne Impfstoff meint die Dosis Heplisav B vom selben Tag. Steht dort
+  // auch ein anderer Impfstoff, zählt der: Dann sind drei Dosen nötig statt zwei.
+  const ordered = preferKnownProduct(ctx.vaccinations, "hepatitis_b").sort(
+    (a, b) => Number(isHeplisav(a)) - Number(isHeplisav(b)),
+  );
+  const doses = dosesOf(ordered, "hepatitis_b");
   // „Keine weitere Dosis nötig“: Die Praxis hält die Serie für vollständig.
   const practiceComplete = doses.some(
     (v) => v.practice?.hepatitis_b === "complete",
   );
-  const heplisav = doses.filter((v) => v.productId === "heplisav-b");
+  const heplisav = doses.filter(isHeplisav);
   const heplisavDone =
     heplisav.length >= 2 &&
     heplisav[heplisav.length - 1].date >=
