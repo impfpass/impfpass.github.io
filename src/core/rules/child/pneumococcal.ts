@@ -1,5 +1,6 @@
 import { addDays, addYears } from "../../dates";
 import { doctorRecommends } from "../ageOrDoctor";
+import { startStatus } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import {
   hasPcv20,
@@ -119,8 +120,16 @@ function recommendedResult(ctx: RuleContext): RuleResult {
   const after = latest
     ? { lastDate: latest.dose.from, intervalYears: latest.years }
     : null;
+  const result = doctorRecommends(ctx, after, INDICATION_SOURCE);
+  // Die Indikation gilt erst ab dem 2. Geburtstag, früher ist nichts fällig.
+  const birthday = secondBirthday(ctx);
   return {
-    ...doctorRecommends(ctx, after, INDICATION_SOURCE),
+    ...result,
+    ...(result.dueDate !== null &&
+      result.dueDate < birthday && {
+        dueDate: birthday,
+        status: startStatus(birthday, ctx.today, ctx.leadMonths),
+      }),
     overdueFrom: null,
     ...withNotes(doseNotes(latest ? [latest.dose] : [], 0)),
   };

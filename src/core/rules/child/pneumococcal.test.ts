@@ -552,6 +552,35 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
       });
   });
 
+  const born2023 = person("2023-06-01", { chronicIllness: true });
+  const practice = (doses: ISODate[], today: ISODate) =>
+    pneumo(doses, today, born2023, "doctor_recommends");
+
+  it("liegt der Abstand vor dem 2. Geburtstag, ist PCV20 erst an ihm fällig (S. 17)", () => {
+    const doses = ["2023-08-01", "2023-10-01", "2024-05-02"];
+    expect(practice(doses, "2025-05-31")).toMatchObject(complete);
+    for (const today of ["2025-06-01", "2026-12-15"])
+      expect(practice(doses, today)).toMatchObject({
+        status: "due",
+        dueDate: "2025-06-01",
+        overdueFrom: null,
+        reason: { kind: "indication", indication: "doctor" },
+      });
+  });
+
+  it("liegt der Abstand nach dem 2. Geburtstag, gilt der Abstand (S. 17)", () => {
+    const doses = ["2023-08-01", "2023-10-01", "2024-08-02"];
+    expect(practice(doses, "2025-06-01")).toMatchObject({
+      status: "soon",
+      dueDate: "2025-08-02",
+    });
+    expect(practice(doses, "2025-08-01").status).toBe("soon");
+    expect(practice(doses, "2025-08-02")).toMatchObject({
+      status: "due",
+      dueDate: "2025-08-02",
+    });
+  });
+
   const recommended = (doses: Entry[], today: ISODate = "2029-09-01") =>
     pneumo(doses, today, illKid, "doctor_recommends");
   const noProduct = (date: ISODate) => freeShot(date, ["pneumococcal"]);
@@ -560,7 +589,7 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
     const doses = ["2027-03-14", "2027-05-14", noProduct("2027-12-14")];
     expect(recommended(doses, "2029-01-14")).toMatchObject({
       status: "due",
-      dueDate: "2028-12-14",
+      dueDate: "2029-01-14",
       overdueFrom: null,
     });
     expect(recommended([noProduct("2029-01-13")]).dueDate).toBe("2030-01-13");
@@ -594,7 +623,7 @@ describe("childPneumococcalRule: chronische Erkrankung ab 2 Jahren (S. 17)", () 
     expect(pneumo(baby, "2029-01-14", illKid)).toMatchObject(card);
     expect(recommended(baby, "2029-01-14")).toMatchObject({
       status: "due",
-      dueDate: "2028-03-14",
+      dueDate: "2029-01-14",
       overdueFrom: null,
     });
     expect(
