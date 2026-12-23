@@ -8,6 +8,7 @@ import { usePersonTexts } from "../usePersonTexts";
 export function NotNeededForm({
   ref,
   rsvAntibody = false,
+  busy,
   onSave,
   onCancel,
 }: {
@@ -17,6 +18,8 @@ export function NotNeededForm({
    * nur einmal gegeben, ein Bluttest belegt nichts.
    */
   rsvAntibody?: boolean;
+  /** Das Speichern läuft; bis dahin bleibt alles, wie es ist. */
+  busy: boolean;
   onSave: (reason: string) => void;
   onCancel: () => void;
 }) {
@@ -56,6 +59,7 @@ export function NotNeededForm({
             value={c}
             checked={choice === c}
             onChange={() => {
+              if (busy) return;
               setChoice(c);
               setMissing(false);
             }}
@@ -70,6 +74,7 @@ export function NotNeededForm({
           <Input
             id="not-needed-text"
             value={text}
+            readOnly={busy}
             onChange={(e) => {
               setText(e.target.value);
               setMissing(false);
@@ -85,10 +90,20 @@ export function NotNeededForm({
         </div>
       )}
       <div className="flex flex-wrap gap-2 pt-2">
-        <Button type="button" disabled={choice === null} onClick={submit}>
+        <Button
+          type="button"
+          disabled={choice === null}
+          aria-disabled={busy}
+          onClick={submit}
+        >
           {D.save}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={busy}
+          onClick={onCancel}
+        >
           {D.cancel}
         </Button>
       </div>

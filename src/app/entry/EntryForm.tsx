@@ -463,12 +463,7 @@ export function EntryForm({
       <div className="flex flex-col gap-3">
         {/* Nicht `disabled`: Der Browser nähme dem Knopf den Fokus, und nach
             einem Fehler fehlte er. Aussehen soll er trotzdem so. */}
-        <Button
-          type="submit"
-          size="lg"
-          aria-disabled={busy}
-          className="aria-disabled:opacity-50"
-        >
+        <Button type="submit" size="lg" aria-disabled={busy}>
           {T.entry.save}
         </Button>
         <Button asChild variant="outline">

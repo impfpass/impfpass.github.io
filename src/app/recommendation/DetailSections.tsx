@@ -133,9 +133,20 @@ export function DecisionSection({
     if (focusNext.current) moveFocus(focusNext.current());
     focusNext.current = null;
   }, [view, recs.length]);
+  // Bis das Speichern fertig ist, ändert Tippen in diesem Abschnitt nichts: Ein
+  // inzwischen geöffnetes Formular ginge gleich wieder zu. Der Ref gilt schon
+  // vor dem nächsten Zeichnen. Die Knöpfe bekommen `aria-disabled` statt
+  // `disabled`, sonst verlöre der angetippte den Fokus.
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const save = async (action: () => Promise<unknown>) => {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
     focusNext.current = () => headingRef.current ?? pageHeading.current;
     const saved = await run(action);
+    saving.current = false;
+    setBusy(false);
     if (saved) setAskReason(false);
     else focusNext.current = null;
   };
@@ -163,6 +174,7 @@ export function DecisionSection({
             type="button"
             variant="outline"
             className="self-start"
+            aria-disabled={busy}
             onClick={() => void save(() => actions.deleteDecisions(lastHidden))}
           >
             {D.showAgain}
@@ -172,7 +184,9 @@ export function DecisionSection({
         <NotNeededForm
           ref={formRef}
           rsvAntibody={ids.includes("rsv_antibody")}
+          busy={busy}
           onCancel={() => {
+            if (saving.current) return;
             focusNext.current = () => notNeededRef.current;
             setAskReason(false);
           }}
@@ -187,6 +201,7 @@ export function DecisionSection({
           <Button
             type="button"
             variant="outline"
+            aria-disabled={busy}
             onClick={() =>
               void save(() => actions.saveDecisions(ids, { kind: "declined" }))
             }
@@ -197,7 +212,9 @@ export function DecisionSection({
             ref={notNeededRef}
             type="button"
             variant="outline"
+            aria-disabled={busy}
             onClick={() => {
+              if (saving.current) return;
               // Die erste Auswahl.
               focusNext.current = () => formRef.current?.querySelector("input");
               setAskReason(true);

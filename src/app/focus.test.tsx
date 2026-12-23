@@ -189,6 +189,85 @@ describe.each([
   });
 });
 
+describe("Deine Entscheidung: Solange etwas gespeichert wird, ändert Tippen dort nichts", () => {
+  /** Speichern, das der Test gelingen oder scheitern lässt. */
+  async function held() {
+    await seedChild();
+    const waiting: { run(): void; fail(): void }[] = [];
+    const { data } = await renderWithData(
+      <RecommendationDetail id="mmr" />,
+      "/",
+      {
+        today: "2028-05-20",
+        open: async () => {
+          const repo = await openRepository();
+          return {
+            ...repo,
+            saveDecisions: (ds) =>
+              new Promise((resolve, reject) => {
+                waiting.push({
+                  run: () => void repo.saveDecisions(ds).then(resolve, reject),
+                  fail: () => reject(new Error("kaputt")),
+                });
+              }),
+          };
+        },
+      },
+    );
+    return { data, waiting };
+  }
+  /** Gesperrt nur für Screenreader: Einen gesperrten Knopf verlässt der Fokus. */
+  const expectBusy = (busy: boolean, ...names: string[]) => {
+    for (const name of names) {
+      expect((button(name) as HTMLButtonElement).disabled).toBe(false);
+      expect(button(name).getAttribute("aria-disabled")).toBe(String(busy));
+    }
+  };
+
+  it("„Nicht nötig“ öffnet kein Formular, das gleich wieder zuginge", async () => {
+    const { data, waiting } = await held();
+    await press("Möchte ich nicht");
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    expectBusy(true, "Möchte ich nicht", "Nicht nötig");
+    expect(focused()).toBe(button("Möchte ich nicht"));
+    await press("Nicht nötig");
+    expect(screen.queryByRole("radio")).toBeNull();
+    await press("Möchte ich nicht");
+
+    await act(async () => waiting[0].run());
+    await screen.findByRole("button", { name: "Wieder anzeigen" });
+    expectHeadingFocused("Deine Entscheidung");
+    expect(waiting).toHaveLength(1);
+    expect(data().decisions.map((d) => d.kind)).toEqual(["declined"]);
+    expectBusy(false, "Wieder anzeigen");
+  });
+
+  it("das Formular bleibt, wie es ist; scheitert das Speichern, geht es weiter", async () => {
+    const { waiting } = await held();
+    await press("Nicht nötig");
+    const reason = (name: string) =>
+      screen.getByLabelText<HTMLInputElement>(name);
+    await userEvent.click(reason("Anderer Grund"));
+    await userEvent.type(screen.getByLabelText("Grund"), "Titer");
+    await press("Speichern");
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    expectBusy(true, "Speichern", "Abbrechen");
+    await userEvent.click(reason("In einem anderen Impfpass belegt"));
+    expect(reason("Anderer Grund").checked).toBe(true);
+    await userEvent.type(screen.getByLabelText("Grund"), "x");
+    await press("Abbrechen");
+    await press("Speichern");
+    expect(reason("Grund").value).toBe("Titer");
+
+    await act(async () => waiting[0].fail());
+    await failed();
+    expect(waiting).toHaveLength(1);
+    expectBusy(false, "Speichern", "Abbrechen");
+    await press("Abbrechen");
+    expect(focused()).toBe(button("Nicht nötig"));
+  });
+});
+
 it("fällt der Abschnitt nach „Wieder anzeigen“ weg, geht der Fokus auf die Überschrift der Seite", async () => {
   // Geschützt: Ausblenden lässt sich da nichts mehr.
   await seedChild({
