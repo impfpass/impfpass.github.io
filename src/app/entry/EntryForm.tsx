@@ -326,18 +326,30 @@ export function EntryForm({
           <div className="flex flex-col gap-1">
             <p className="font-medium">{T.entry.suggestions}</p>
             <ul className="flex flex-col gap-1">
-              {suggestions.map((p) => (
-                <li key={p.id}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full justify-start"
-                    onClick={() => choose(p)}
-                  >
-                    {p.name}
-                  </Button>
-                </li>
-              ))}
+              {suggestions.map((p) => {
+                const nameId = `entry-suggestion-${p.id}`;
+                return (
+                  <li key={p.id}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto min-h-11 w-full flex-col items-start gap-0 text-left whitespace-normal"
+                      aria-labelledby={nameId}
+                      aria-describedby={`${nameId}-diseases`}
+                      onClick={() => choose(p)}
+                    >
+                      <span id={nameId}>{p.name}</span>
+                      {/* Ähnliche Namen schützen verschieden: „Infanrix“ und „Infanrix hexa“. */}
+                      <span
+                        id={`${nameId}-diseases`}
+                        className="text-sm font-normal text-muted-foreground"
+                      >
+                        {diseaseLabel(p.diseases)}
+                      </span>
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

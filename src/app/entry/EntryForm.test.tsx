@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { DEFAULT_SETTINGS, type Vaccination } from "@/core/model";
 import userEvent from "@testing-library/user-event";
 import { openRepository } from "@/core/storage/repository";
@@ -37,6 +37,37 @@ it("Impfstoff aus Vorschlägen wählen zeigt die Krankheiten und speichert", asy
   expect(await repo.getVaccinations("p1")).toHaveLength(1);
   expect(await screen.findByText("Sicherung speichern?")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Jetzt sichern" })).toBeTruthy();
+});
+
+it("Vorschläge nennen unter dem Namen, wovor der Impfstoff schützt", async () => {
+  await seed({ persons: [testPerson()] });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<EntryForm />, "/impfungen/neu");
+
+  // „Infanrix“ steht über „Infanrix hexa“ und schützt nur vor der Hälfte.
+  await user.type(screen.getByLabelText("Impfstoff"), "Inf");
+  expect(
+    screen.getByRole("button", {
+      name: "Infanrix",
+      description: "Tetanus, Diphtherie, Keuchhusten",
+    }),
+  ).toBeTruthy();
+  const hexa = screen.getByRole("button", {
+    name: "Infanrix hexa",
+    description:
+      "Tetanus, Diphtherie, Keuchhusten, Kinderlähmung (Polio), Hepatitis B, Hib",
+  });
+  const text = within(hexa).getByText(/Hepatitis B, Hib$/);
+  expect(text.className).toContain("text-muted-foreground");
+
+  // Die Zeile gehört zur Tippfläche und wählt den Impfstoff mit.
+  await user.click(text);
+  expect(screen.getByLabelText<HTMLInputElement>("Impfstoff").value).toBe(
+    "Infanrix hexa",
+  );
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(data().vaccinations).toHaveLength(1));
+  expect(data().vaccinations[0].productId).toBe("infanrix-hexa");
 });
 
 it.each([
