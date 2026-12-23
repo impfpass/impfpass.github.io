@@ -6,6 +6,7 @@ import {
   impreciseNote,
   nextInSeries,
   precisionOf,
+  preferKnownProduct,
   type Interval,
 } from "../helpers";
 import type { Rule, RuleResult, SourceRef } from "../types";
@@ -59,7 +60,7 @@ export const tbeRule: Rule = {
         reason: { kind: "none" },
       };
     }
-    const doses = dosesOf(ctx.vaccinations, "tbe");
+    const doses = dosesOf(preferKnownProduct(ctx.vaccinations, "tbe"), "tbe");
     const last = doses[doses.length - 1];
     // Den Impfstoff bestimmt die letzte Dosis; ohne Impfstoff gelten die FSME-IMMUN-Werte.
     const scheme = last?.productId === "encepur" ? ENCEPUR : FSME_IMMUN;

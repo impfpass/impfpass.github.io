@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DatePrecision, ISODate } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
+import { FI_ENCEPUR } from "./fachinfo";
 import { tbeRule } from "./tbe";
 
 const yes = (birth = "1980-01-01") => person(birth, { fsme: "yes" });
@@ -212,6 +213,26 @@ describe("tbeRule", () => {
       );
     },
   );
+
+  it("FSME: Ein Eintrag ohne Impfstoff vom selben Tag ändert das Schema von Encepur nicht, gleich in welcher Folge sie in der Liste stehen (FI Encepur, 4.2)", () => {
+    const encepur = shot("2026-05-04", "encepur");
+    const free = freeShot("2026-05-04", ["tbe"]);
+    for (const sameDay of [
+      [encepur, free],
+      [free, encepur],
+    ]) {
+      const result = at(
+        [shot("2026-04-20", "encepur"), ...sameDay],
+        "2026-12-23",
+      );
+      expect(result).toMatchObject({
+        dueDate: "2027-02-04",
+        latestDate: "2027-05-04",
+        dose: { number: 3, of: 3 },
+        source: FI_ENCEPUR,
+      });
+    }
+  });
 
   it("FSME: zwei genaue Einträge desselben Tages bleiben eine Dosis (FI FSME-IMMUN, 4.2)", () => {
     const sameDay = [1, 2].map(() => shot("2024-05-04", "fsme-immun"));
