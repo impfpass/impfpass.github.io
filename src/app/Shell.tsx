@@ -55,18 +55,22 @@ export function Shell({
           <ProfileSwitcher />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28">
+      {/* Der Platz unten reicht auch für zwei Reihen der Leiste. */}
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
       <nav
         aria-label={T.nav.label}
         className="fixed inset-x-0 bottom-0 border-t bg-background pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="mx-auto grid max-w-xl grid-cols-4">
+        {/* Spalten nach Inhalt, sonst reicht der Platz auf schmalen Handys nicht
+            für „Neue Impfung“ und „Einstellungen“. Bei stark vergrößerter
+            Schrift entsteht eine zweite Reihe. */}
+        <ul className="mx-auto flex max-w-xl flex-wrap">
           {ITEMS.map(({ href, label, icon: Icon, match }) => {
             const active = match(location);
             return (
-              <li key={href}>
+              <li key={href} className="min-w-11 flex-auto">
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
@@ -77,7 +81,7 @@ export function Shell({
                     onReselect?.(href);
                   }}
                   className={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-sm",
+                    "flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[clamp(0.725rem,4vw,0.875rem)]",
                     active
                       ? "font-semibold text-foreground"
                       : "text-muted-foreground",
