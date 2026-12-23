@@ -577,6 +577,53 @@ it("Hepatitis B mit chronischer Erkrankung: Bestätigung und neue Karte zum Besp
   problem.mockRestore();
 });
 
+it("nach einem gescheiterten Tippen holt eine Antwort aus einem anderen Tab die Karte nicht unter den Finger", async () => {
+  let y = 0;
+  const spies = [
+    vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => new DOMRect(0, 350 - y, 300, 50)),
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => y),
+    vi.spyOn(window, "scrollTo").mockImplementation(((
+      _x: number,
+      to: number,
+    ) => {
+      y = to;
+    }) as typeof window.scrollTo),
+  ];
+  onTestFinished(() => spies.forEach((spy) => spy.mockRestore()));
+  await seedChild({ shots: BOTH });
+  const other = await renderWithData(null, "/", { today: TODAY });
+  const repo = await openRepository();
+  await renderWithData(<OverviewScreen />, "/", {
+    today: TODAY,
+    open: async () => ({
+      ...repo,
+      updateVaccinations: () => Promise.reject(new Error("kaputt")),
+    }),
+  });
+  await tap(PCV_NAME, ANOTHER);
+  await screen.findByRole("alert");
+
+  // Danach liest man woanders weiter.
+  y = 300;
+  act(() => (document.activeElement as HTMLElement).blur());
+  const id = "pneumococcal";
+  await act(() =>
+    other
+      .data()
+      .actions.answerPractice(
+        [{ recommendationId: id, vaccinationId: "v6" }],
+        "another",
+      ),
+  );
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Gemerkt: Noch eine Dosis nötig.",
+  );
+  expect(y).toBe(300);
+  expect(document.activeElement).toBe(document.body);
+});
+
 describe("ein zweites Tippen an derselben Stelle trifft keine andere Karte", () => {
   const VIEW = 800;
   /** Höhe über der Karte und darunter; jsdom rechnet kein Layout. */

@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
@@ -100,6 +107,16 @@ it("fragt die Seite gleich nach einer anderen Dosis, beantwortet ein Doppeltipp 
   await press(COMPLETE);
   await waitFor(() => expect(answered()).toEqual(["v2", "v3"]));
   now.mockRestore();
+});
+
+it("eine gehaltene Eingabetaste antwortet nur einmal", async () => {
+  await show("polio", "2027-08-20");
+  const button = screen.getByRole("button", { name: COMPLETE });
+  // Der Browser löst den Knopf mit jeder Wiederholung neu aus, jsdom nicht.
+  const allowed = (init: KeyboardEventInit) => fireEvent.keyDown(button, init);
+  expect(allowed({ key: "Enter" })).toBe(true);
+  expect(allowed({ key: "Enter", repeat: true })).toBe(false);
+  expect(allowed({ key: "Tab", repeat: true })).toBe(true);
 });
 
 it("der Fokus bleibt auf dem Knopf, den man antippt", async () => {
