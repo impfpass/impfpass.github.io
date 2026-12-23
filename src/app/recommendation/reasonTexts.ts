@@ -160,7 +160,7 @@ export function noteText(note: Note, P: PersonTexts): string {
     case "hepb_job":
       return N.hepbJob;
     case "practice_open":
-      return N.practiceOpen;
+      return note.beforeNext ? N.practiceOpenBefore : N.practiceOpen;
     case "mmr_varicella_gap":
       return N.mmrVaricellaGap;
     case "too_close":

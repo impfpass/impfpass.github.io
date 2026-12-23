@@ -146,7 +146,8 @@ export type Note =
   | { kind: "menb_continued" }
   | { kind: "acwy_earlier" }
   | { kind: "hepb_job" }
-  | { kind: "practice_open" }
+  // Ob die Praxis weitere Dosen empfiehlt, ist offen; mit `beforeNext` nur bis zum nächsten Termin.
+  | { kind: "practice_open"; beforeNext?: true }
   | { kind: "mmr_varicella_gap" }
   | { kind: "too_close"; other: "measles" | "varicella" }
   | { kind: "measles_proof" }
