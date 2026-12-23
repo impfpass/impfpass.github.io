@@ -70,6 +70,18 @@ describe("dosesOf", () => {
     expect(count("day", "year", "day")).toBe(2);
     expect(count("year", "day", "day")).toBe(2);
   });
+
+  it("bei gleichem Datum steht der genauere Eintrag hinten, gleich in welcher Folge sie in der Liste stehen", () => {
+    const [year, month, day] = (["year", "month", "day"] as const).map(
+      (precision) => shot("2019-01-01", "rabipur", precision),
+    );
+    for (const list of [
+      [year, month, day],
+      [day, month, year],
+      [month, day, year],
+    ])
+      expect(dosesOf(list, "rabies")).toEqual([year, month, day]);
+  });
 });
 
 describe("preferKnownProduct", () => {

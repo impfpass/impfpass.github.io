@@ -452,6 +452,22 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
       });
   });
 
+  it("bei gleichem Datum nennt sie den genauen Eintrag, nicht den nur mit dem Jahr", () => {
+    const doses = [
+      ppsv23("2024-01-01"),
+      shot("2024-01-01", "pneumovax-23", "year"),
+    ];
+    for (const vaccinations of [doses, doses.toReversed()]) {
+      const result = run(pneumococcalRule, {
+        person: person("1960-01-01"),
+        vaccinations,
+        today: "2026-12-23",
+      });
+      expect(result.reason).toEqual(after("2024-01-01", 6));
+      expect(result).not.toHaveProperty("notes");
+    }
+  });
+
   it("PCV20 genügt, gleich was davor, danach oder am selben Tag eingetragen ist", () => {
     const pcv20 = shot("2024-03-01", "prevenar-20");
     for (const vaccinations of [

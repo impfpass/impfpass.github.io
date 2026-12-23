@@ -165,6 +165,31 @@ describe("tdRule", () => {
     },
   );
 
+  it("Td: neben „2019“ nennt der Grund die genaue Dosis vom 1. Januar 2019 (Epid Bull 4/2026, S. 68)", () => {
+    const early = [
+      shot("1980-05-04", "td-immun"),
+      shot("1981-05-04", "td-immun"),
+    ];
+    const exact = shot("2019-01-01", "td-immun");
+    const year = shot("2019-01-01", "td-immun", "year");
+    for (const last of [
+      [exact, year],
+      [year, exact],
+    ]) {
+      const result = run(tdRule, {
+        person: p,
+        vaccinations: [...early, ...last],
+        today: "2026-12-23",
+      });
+      expect(result.reason).toEqual({
+        kind: "booster",
+        lastDate: "2019-01-01",
+        intervalYears: 10,
+      });
+      expect(result).not.toHaveProperty("notes");
+    }
+  });
+
   it("Td: zwei genaue Einträge desselben Tages bleiben eine Dosis (Epid Bull 4/2026, S. 18)", () => {
     expect(
       run(tdRule, {

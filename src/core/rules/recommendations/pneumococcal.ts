@@ -1,6 +1,6 @@
 import type { Vaccination } from "../../model";
 import { ageOrDoctor, latestAfter } from "../ageOrDoctor";
-import { precisionOf, preferKnownProduct } from "../helpers";
+import { compareDoses, precisionOf, preferKnownProduct } from "../helpers";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -33,7 +33,7 @@ const pneumococcalAfter = (doses: Vaccination[]) =>
   latestAfter(
     doses
       // Bei gleichem Termin nennt die Begründung die spätere Dosis.
-      .toSorted((a, b) => b.date.localeCompare(a.date))
+      .toSorted((a, b) => compareDoses(b, a))
       .map((v) => ({
         lastDate: v.date,
         ...precisionOf(v),
