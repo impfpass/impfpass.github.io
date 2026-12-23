@@ -409,23 +409,42 @@ it("#/kalender zeigt die Seite „In den Kalender übernehmen“", async () => {
 });
 
 describe("löscht ein anderer Tab das angezeigte Profil", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 7, 20, 12, 0));
+    return () => vi.useRealTimers();
+  });
+
   // Sonst ginge das Eingegebene an das Profil, das danach erscheint.
-  it.each([
-    ["#/impfungen/neu", "Impfstoff"],
-    ["#/uebernehmen", "Text einfügen"],
-  ])("beginnt %s leer", async (hash, label) => {
+  const notNeeded = [
+    ["button", "Nicht nötig"],
+    ["radio", "Anderer Grund"],
+  ] as const;
+  it.each<
+    [
+      hash: string,
+      label: string,
+      before: readonly (readonly [string, string])[],
+    ]
+  >([
+    ["#/impfungen/neu", "Impfstoff", []],
+    ["#/uebernehmen", "Text einfügen", [["radio", "Text einfügen"]]],
+    ["#/empfehlungen/pneumococcal", "Grund", notNeeded],
+    ["#/empfehlungen/sechsfach", "Grund", notNeeded],
+  ])("beginnt %s leer", async (hash, label, before) => {
+    const birthDate = "2027-01-14";
     await seed({
-      persons: [testPerson(), testPerson({ id: "p2", name: "Ben" })],
+      persons: [
+        testPerson({ birthDate }),
+        testPerson({ id: "p2", name: "Ben", birthDate }),
+      ],
       settings: { ...DEFAULT_SETTINGS, activePersonId: "p2" },
     });
     const user = userEvent.setup();
     const otherTab = await renderWithData(null, hash);
     render(<App tourOnStart={false} />);
-    const openText = async () => {
-      if (hash === "#/uebernehmen")
-        await user.click(await screen.findByRole("radio", { name: label }));
-    };
-    await openText();
+    for (const [role, name] of before)
+      await user.click(await screen.findByRole(role, { name }));
     await user.type(await screen.findByLabelText(label), "Boostrix");
 
     await act(() =>
