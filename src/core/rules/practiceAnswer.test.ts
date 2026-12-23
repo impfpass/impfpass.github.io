@@ -200,7 +200,7 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
     },
   );
 
-  it("stehen an einem Tag beide Antworten, gilt die erste in der Liste wie bei Kindern (Epid Bull 4/2026, S. 13, S. 40)", () => {
+  it("stehen an einem Tag beide Antworten, gilt „Noch eine Dosis nötig“, gleich welche zuerst in der Liste steht (Epid Bull 4/2026, S. 13, S. 40)", () => {
     const early = [
       dose("2026-01-01", "engerix-b"),
       dose("2026-02-01", "engerix-b"),
@@ -213,11 +213,16 @@ describe("„Noch eine Dosis nötig“ an der letzten Dosis, ab 18 (Entwurf, „
         [...early, ...sameDay],
         "2026-12-22",
       )("hepatitis_b");
-    expect(at(yes, no)).toMatchObject(nextDose("2026-09-01", 4));
-    expect(at(no, yes)).toMatchObject({
+    // Nur mit der anderen Antwort ist die Serie abgeschlossen.
+    expect(at(no)).toMatchObject({
       status: "protected",
       reason: { kind: "complete" },
     });
+    for (const sameDay of [
+      [yes, no],
+      [no, yes],
+    ])
+      expect(at(...sameDay)).toMatchObject(nextDose("2026-09-01", 4));
   });
 
   it("ein Eintrag „2024“ ist eine andere Dosis als die vom 1. Januar 2024 (Epid Bull 4/2026, S. 68)", () => {

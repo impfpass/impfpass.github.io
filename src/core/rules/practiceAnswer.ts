@@ -1,4 +1,4 @@
-import type { Vaccination } from "../model";
+import type { ISODate, PracticeAnswer, Vaccination } from "../model";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
@@ -15,21 +15,26 @@ const CHILD_RULES: Rule[] = [
 ];
 
 /**
- * Taggenaue Einträge eines Tages sind eine Dosis: Die erste Antwort in der
- * Liste gilt für alle, auch wenn sie nur an einem davon steht.
+ * Taggenaue Einträge eines Tages sind eine Dosis: Die Antwort gilt für alle, auch
+ * wenn sie nur an einem davon steht. Widersprechen sich zwei, fehlt noch eine
+ * Dosis: Eine Nachfrage zu viel ist besser als falscher Schutz.
  */
 function withDayAnswers(
   vaccinations: Vaccination[],
   id: RecommendationId,
 ): Vaccination[] {
-  const answered = vaccinations.filter(
-    (v) => v.datePrecision === "day" && v.practice?.[id],
-  );
+  const answers = new Map<ISODate, PracticeAnswer>();
+  for (const v of vaccinations) {
+    const answer = v.practice?.[id];
+    if (
+      v.datePrecision === "day" &&
+      answer &&
+      answers.get(v.date) !== "another"
+    )
+      answers.set(v.date, answer);
+  }
   return vaccinations.map((v) => {
-    if (v.datePrecision !== "day") return v;
-    const answer = answered.find((other) => other.date === v.date)?.practice?.[
-      id
-    ];
+    const answer = v.datePrecision === "day" && answers.get(v.date);
     return answer ? { ...v, practice: { ...v.practice, [id]: answer } } : v;
   });
 }
