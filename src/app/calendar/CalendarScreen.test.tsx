@@ -241,7 +241,7 @@ it("gibt es nur Wegfallendes, fehlt der Knopf zum Speichern", async () => {
     screen.queryByRole("button", { name: "Alle noch einmal speichern" }),
   ).toBeNull();
   expect(
-    screen.queryByText("Dein Kalender ist auf dem neuesten Stand."),
+    screen.queryByText("Für deinen Kalender gibt es keine neuen Termine."),
   ).toBeNull();
 });
 
@@ -259,7 +259,7 @@ it("ist alles übernommen, lässt sich alles noch einmal speichern", async () =>
   const { data } = await show();
   expect(data().calendar.changes).toEqual(NOTHING);
   expect(
-    screen.getByText("Dein Kalender ist auf dem neuesten Stand."),
+    screen.getByText("Für deinen Kalender gibt es keine neuen Termine."),
   ).toBeTruthy();
   expect(
     screen.getByText(/Hat die Übernahme im Kalender nicht geklappt\?/),
@@ -283,11 +283,11 @@ it("ist alles übernommen, lässt sich alles noch einmal speichern", async () =>
   );
 });
 
-it("ohne Erinnerungen steht nur da, dass der Kalender aktuell ist", async () => {
+it("ohne Erinnerungen steht nur da, dass es keine neuen Termine gibt", async () => {
   await seed({ settings: CALENDAR });
   await show(DAY, NO_RULES);
   expect(
-    screen.getByText("Dein Kalender ist auf dem neuesten Stand."),
+    screen.getByText("Für deinen Kalender gibt es keine neuen Termine."),
   ).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByText(/Alle hinzufügen/)).toBeNull();

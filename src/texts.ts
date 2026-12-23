@@ -1032,7 +1032,9 @@ So füllst du die Felder:
         "Diese Termine sind erledigt oder haben einen neuen Tag. Lösche sie in deinem Kalender.",
       removed: "Im Kalender gelöscht",
       removedDone: "Gemerkt. Diese Termine nennt ImpfPass nicht mehr.",
-      upToDate: "Dein Kalender ist auf dem neuesten Stand.",
+      // Nicht „auf dem neuesten Stand“: Zu einem Eintrag kann etwas dazugekommen
+      // sein, das der Kalender nicht erfährt.
+      upToDate: "Für deinen Kalender gibt es keine neuen Termine.",
       resend:
         "Hat die Übernahme im Kalender nicht geklappt? Dann speichere alle Erinnerungen noch einmal. Das iPhone erkennt vorhandene Termine, andere Kalender legen sie vielleicht doppelt an.",
       resendSave: "Alle noch einmal speichern",
