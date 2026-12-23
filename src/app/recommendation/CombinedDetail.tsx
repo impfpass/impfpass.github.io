@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { cardName, COMBINED_IDS, leading, toCards } from "@/core/rules/combine";
 import type { Recommendation } from "@/core/rules/types";
@@ -13,6 +12,7 @@ import {
   EnteredSection,
   SourceSection,
 } from "./DetailSections";
+import { LinkRow } from "./LinkRow";
 import { Notes } from "./Notes";
 import { PracticeAnswer } from "./PracticeAnswer";
 import { ReasonSentence } from "./ReasonSentence";
@@ -22,14 +22,9 @@ function PartLinks({ recs }: { recs: Recommendation[] }) {
   return (
     <ul className="flex flex-col divide-y">
       {recs.map(({ id }) => (
-        <li key={id}>
-          <Link
-            href={`/empfehlungen/${id}`}
-            className="flex min-h-11 items-center py-2"
-          >
-            {T.rec.names[id] ?? id}
-          </Link>
-        </li>
+        <LinkRow key={id} href={`/empfehlungen/${id}`}>
+          {T.rec.names[id] ?? id}
+        </LinkRow>
       ))}
     </ul>
   );

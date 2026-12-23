@@ -212,6 +212,23 @@ it("„Wieder anzeigen“ holt einzeln Ausgeblendetes nacheinander zurück, das 
   expect(document.activeElement).toBe(again);
 });
 
+it("die Zeilen unter „Bestandteile“ und „Eingetragene Impfungen“ sind mit einem Pfeil als Links zu erkennen", async () => {
+  await show("2027-05-20", { shots: [["2027-03-14", HEXA]] });
+  for (const [name, count] of [
+    ["Bestandteile", 5],
+    ["Eingetragene Impfungen", 1],
+  ] as const) {
+    const links = within(
+      screen.getByRole("heading", { name }).closest("section")!,
+    ).getAllByRole("link");
+    expect(links).toHaveLength(count);
+    for (const link of links)
+      expect(link.lastElementChild?.matches("svg[aria-hidden=true]")).toBe(
+        true,
+      );
+  }
+});
+
 it("„Nicht nötig“ speichert den Grund bei allen Bestandteilen", async () => {
   const { data } = await show("2027-05-20");
   await press("Nicht nötig");

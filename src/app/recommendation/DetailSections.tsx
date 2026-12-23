@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/core/dates";
 import type { Recommendation, SourceRef } from "@/core/rules/types";
@@ -10,6 +9,7 @@ import { sortByDate } from "../list/grouping";
 import { moveFocus } from "../moveFocus";
 import { usePersonTexts } from "../usePersonTexts";
 import { canHide } from "./canHide";
+import { LinkRow } from "./LinkRow";
 import { NotNeededForm } from "./NotNeededForm";
 import { perPart } from "./perPart";
 import type { Run } from "./useRun";
@@ -58,14 +58,9 @@ export function EnteredSection({ recs }: { recs: Recommendation[] }) {
       ) : (
         <ul className="flex flex-col divide-y">
           {related.map((v) => (
-            <li key={v.id}>
-              <Link
-                href={`/impfungen/${v.id}`}
-                className="flex min-h-11 items-center py-2"
-              >
-                {vaccinationName(v)}, {formatDate(v.date, v.datePrecision)}
-              </Link>
-            </li>
+            <LinkRow key={v.id} href={`/impfungen/${v.id}`}>
+              {vaccinationName(v)}, {formatDate(v.date, v.datePrecision)}
+            </LinkRow>
           ))}
         </ul>
       )}
