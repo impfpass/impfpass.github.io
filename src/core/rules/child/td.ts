@@ -1,7 +1,7 @@
-import type { DiseaseId, Vaccination } from "../../model";
+import type { DiseaseId, ISODate, Vaccination } from "../../model";
 import { eb4 } from "../recommendations/eb4";
-import type { Note, Rule, RuleContext, RuleResult } from "../types";
-import { tdBoosterCount, tdBoosters } from "./boosters";
+import type { Rule, RuleContext, RuleResult } from "../types";
+import { lastDoseCounts, tdBoosterCount, tdBoosters } from "./boosters";
 import { childDoses } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
 import { withNotes } from "./status";
@@ -19,6 +19,9 @@ interface Progress {
   unclear: boolean;
   /** Ist die letzte Dosis, zu der die Frage gehört, gegen beide? */
   lastCoversBoth: boolean;
+  /** Der Tag der letzten Dosis und ob sie zählt; leer ohne Dosis. */
+  lastDay: ISODate | "";
+  lastCounts: boolean;
   result: RuleResult;
 }
 
@@ -40,21 +43,11 @@ function progressOf(disease: DiseaseId, ctx: RuleContext): Progress {
     boosters: complete ? tdBoosterCount(doses, s.closing, ctx) : 0,
     unclear: s.state === "unclear",
     lastCoversBoth: last !== undefined && coversBoth(last.v),
+    lastDay: last?.from ?? "",
+    lastCounts: !complete || lastDoseCounts(doses, s.closing, ctx),
     result: primaryResult(doses, s, ctx, opts, (closing) =>
       tdBoosters(doses, closing, ctx),
     ),
-  };
-}
-
-const isEarlyBooster = (note: Note) => note.kind === "early_booster";
-
-function withoutEarlyBooster({
-  notes = [],
-  ...result
-}: RuleResult): RuleResult {
-  return {
-    ...result,
-    ...withNotes(notes.filter((note) => !isEarlyBooster(note))),
   };
 }
 
@@ -69,13 +62,25 @@ function leastAdvanced(a: Progress, b: Progress): Progress {
   // Bei Gleichstand der spätere Termin; ein unklarer Fall ohne Termin geht vor.
   if (a.result.dueDate === null) return a;
   if (b.result.dueDate === null) return b;
-  if (b.result.dueDate !== a.result.dueDate)
-    return b.result.dueDate > a.result.dueDate ? b : a;
-  // Derselbe Termin: Zählt die letzte Dosis für eine der beiden, kam sie nicht
-  // zu früh, ohne sie wäre es nicht eher so weit.
-  return b.result.notes?.some(isEarlyBooster)
-    ? a
-    : { ...a, result: withoutEarlyBooster(a.result) };
+  return b.result.dueDate > a.result.dueDate ? b : a;
+}
+
+/**
+ * „Die letzte Impfung zählt nicht als Auffrischung“ liest man als den neuesten
+ * Eintrag gegen eine der beiden Krankheiten. Der Hinweis steht deshalb nur da,
+ * wenn die letzte Dosis der entscheidenden das ist und auch für die andere nicht
+ * zählt.
+ */
+function resultOf(deciding: Progress, other: Progress): RuleResult {
+  const uncounted =
+    other.lastDay < deciding.lastDay ||
+    (other.lastDay === deciding.lastDay && !other.lastCounts);
+  if (uncounted) return deciding.result;
+  const { notes = [], ...result } = deciding.result;
+  return {
+    ...result,
+    ...withNotes(notes.filter(({ kind }) => kind !== "early_booster")),
+  };
 }
 
 /**
@@ -93,7 +98,11 @@ export const childTdRule: Rule = {
   id: "td",
   diseases: DISEASES,
   source: eb4(8, "Tab. 1A und 1B"),
-  evaluate: (ctx) =>
-    leastAdvanced(progressOf("tetanus", ctx), progressOf("diphtheria", ctx))
-      .result,
+  evaluate(ctx) {
+    const tetanus = progressOf("tetanus", ctx);
+    const diphtheria = progressOf("diphtheria", ctx);
+    return leastAdvanced(tetanus, diphtheria) === tetanus
+      ? resultOf(tetanus, diphtheria)
+      : resultOf(diphtheria, tetanus);
+  },
 };

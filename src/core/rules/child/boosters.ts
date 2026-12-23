@@ -80,6 +80,17 @@ export function tdBoosterCount(
   return countedBoosters(doses, closing, ctx).count;
 }
 
+/** Zählt die letzte eingetragene Dosis, als Abschluss oder als Auffrischung? */
+export function lastDoseCounts(
+  doses: Dose[],
+  closing: Dose,
+  ctx: RuleContext,
+): boolean {
+  const { count, last } = countedBoosters(doses, closing, ctx);
+  // Nach zweien ist jede weitere Dosis schon die nächste Auffrischung.
+  return count === 2 || doses.every((dose) => dose.from <= last.from);
+}
+
 /** Die Dosis, ab der geplant wird. */
 type Last = { lastDate: ISODate } & LastPrecision;
 

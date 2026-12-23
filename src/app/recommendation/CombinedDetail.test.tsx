@@ -137,6 +137,18 @@ it("geschützt nach einer zu frühen Auffrischung: Der Hinweis nennt nur die, de
   );
 });
 
+it("kam danach noch Tetanol, gilt der Hinweis nur für Keuchhusten", async () => {
+  await show("2031-08-01", {
+    shots: [...FULL, ["2030-07-14", "repevax"], ["2031-07-14", "tetanol"]],
+  });
+  expect(title()).toBe("Sechsfach-Impfung");
+  expect(
+    texts("Warum", "p").filter((text) => /Die letzte Impfung/.test(text ?? "")),
+  ).toEqual([
+    "Keuchhusten: Die letzte Impfung zählt nicht als Auffrischung, weil sie zu früh war. Die nächste braucht trotzdem Abstand zu ihr und ist deshalb später dran.",
+  ]);
+});
+
 it("„Möchte ich nicht“ gilt für alle Bestandteile, „Wieder anzeigen“ holt alle zurück", async () => {
   const { data } = await show("2027-05-20", { shots: [["2027-03-14", HEXA]] });
   await press("Möchte ich nicht");

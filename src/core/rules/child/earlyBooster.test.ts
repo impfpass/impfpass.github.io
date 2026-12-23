@@ -125,7 +125,107 @@ describe("eine zu frühe Auffrischung nur gegen eine der beiden Krankheiten (S. 
     },
   );
 
-  it("zählt sie für keine der beiden, bleibt der Hinweis", () => {
+  const tetanol = (date: ISODate) => shot(date, "tetanol");
+  const born = (
+    birthDate: ISODate,
+    vaccinations: Vaccination[],
+    today: ISODate,
+  ) => run(childTdRule, { person: person(birthDate), vaccinations, today });
+
+  it.each<
+    [
+      name: string,
+      birthDate: ISODate,
+      vaccinations: Vaccination[],
+      today: ISODate,
+      dueDate: ISODate,
+    ]
+  >([
+    [
+      "Repevax mit 3½, dann Tetanol mit 4½ Jahren: Der neueste Eintrag zählt gegen Tetanus",
+      "2021-01-14",
+      [
+        ...hexa("2021-03-14", "2021-05-14", "2021-12-14"),
+        ...repevax("2024-07-14"),
+        tetanol("2025-07-14"),
+      ],
+      "2025-08-01",
+      "2026-07-14",
+    ],
+    [
+      "2. Repevax mit 6, dann Tetanol mit 9 Jahren: ebenso",
+      "2015-01-14",
+      [
+        ...hexa("2015-03-14", "2015-05-14", "2015-12-14"),
+        ...repevax("2020-02-01", "2021-02-10"),
+        tetanol("2024-07-14"),
+      ],
+      "2024-08-01",
+      "2026-02-10",
+    ],
+    [
+      "Repevax mit 9 Jahren, 2 Jahre nach Tetanol: Es zählt gegen Diphtherie",
+      "2018-08-11",
+      [
+        ...hexa("2018-10-10", "2018-12-09", "2019-07-07"),
+        ...repevax("2022-02-27"),
+        tetanol("2025-12-11"),
+        ...repevax("2027-11-16"),
+      ],
+      "2027-12-01",
+      "2032-11-16",
+    ],
+    [
+      "Repevax mit 3½ Jahren schließt gegen Diphtherie erst ab",
+      "2027-01-14",
+      [
+        ...hexa("2027-03-14", "2027-05-14"),
+        tetanol("2027-12-14"),
+        ...repevax("2030-07-14"),
+      ],
+      "2030-08-01",
+      "2032-07-14",
+    ],
+  ])("%s, kein Hinweis", (_name, birthDate, vaccinations, today, dueDate) => {
+    const result = born(birthDate, vaccinations, today);
+    expect(result).toMatchObject({ status: "protected", dueDate });
+    expect(result).not.toHaveProperty("notes");
+  });
+
+  it("zählt der neueste Eintrag für keine der beiden, bleibt der Hinweis, auch mit Tetanol davor", () => {
+    const first = [...primary(), ...repevax("2032-02-10")];
+    const at = (...rest: Vaccination[]) =>
+      evaluated(childTdRule, [...first, ...rest], "2034-08-01");
+    expect(at(...repevax("2034-07-14"))).toMatchObject({
+      dueDate: "2039-07-14",
+      notes: [EARLY],
+    });
+    expect(at(tetanol("2033-05-01"), ...repevax("2034-07-14"))).toMatchObject({
+      dueDate: "2039-07-14",
+      notes: [EARLY],
+    });
+    // Am selben Tag einzeln gegen beide
+    expect(
+      at(tetanol("2034-07-14"), freeShot("2034-07-14", ["diphtheria"])),
+    ).toMatchObject({ dueDate: "2039-07-14", notes: [EARLY] });
+  });
+
+  it("bei Keuchhusten und Polio zählt nur der letzte Eintrag gegen sie", () => {
+    const shots = [
+      ...hexa("2030-10-01", "2030-12-01", "2031-06-01"),
+      ...repevax("2033-05-31"),
+      tetanol("2034-06-01"),
+    ];
+    for (const rule of [childPertussisRule, childPolioRule])
+      expect(evaluated(rule, shots, "2034-07-01")).toMatchObject({
+        notes: [EARLY],
+      });
+    expect(evaluated(childTdRule, shots, "2034-07-01")).not.toHaveProperty(
+      "notes",
+    );
+  });
+
+  it("gibt es den Eintrag nur gegen eine und zählt er nicht, bleibt der Hinweis", () => {
     const early = freeShot("2030-07-14", ["tetanus"]);
     expect(
       evaluated(childTdRule, [...primary(), early], "2030-08-01"),
