@@ -1,6 +1,5 @@
-import type { ISODate, Vaccination } from "../../model";
-import { dosesOf } from "../helpers";
-import { ageOrDoctor } from "../ageOrDoctor";
+import type { Vaccination } from "../../model";
+import { ageOrDoctor, latestAfter } from "../ageOrDoctor";
 import type { Rule, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -28,14 +27,17 @@ export function pcv20IntervalYears({ productId }: Vaccination): number {
   return conjugate ? 1 : 6;
 }
 
-/** Der Abstand zur letzten Dosis, null ohne Dosis. */
-function pneumococcalAfter(
-  doses: Vaccination[],
-): { lastDate: ISODate; intervalYears: number } | null {
-  const last = doses.at(-1);
-  if (!last) return null;
-  return { lastDate: last.date, intervalYears: pcv20IntervalYears(last) };
-}
+/** Die Dosis, die den Termin für PCV20 bestimmt, mit ihrem Abstand (S. 17). */
+const pneumococcalAfter = (doses: Vaccination[]) =>
+  latestAfter(
+    doses
+      // Bei gleichem Termin nennt die Begründung die spätere Dosis.
+      .toSorted((a, b) => b.date.localeCompare(a.date))
+      .map((v) => ({
+        lastDate: v.date,
+        intervalYears: pcv20IntervalYears(v),
+      })),
+  );
 
 export const pneumococcalRule: Rule = {
   id: "pneumococcal",
@@ -46,7 +48,11 @@ export const pneumococcalRule: Rule = {
   discussTargetGroup:
     "Kinder, Jugendliche und Erwachsene mit erhöhter gesundheitlicher Gefährdung infolge einer Grunderkrankung",
   evaluate(ctx): RuleResult {
-    const doses = dosesOf(ctx.vaccinations, "pneumococcal");
+    // Auch am selben Tag zählt jeder Eintrag: PCV20 genügt, PPSV23 verlangt den
+    // längeren Abstand, gleich welcher zuerst in der Liste steht.
+    const doses = ctx.vaccinations.filter((v) =>
+      v.diseases.includes("pneumococcal"),
+    );
     if (hasPcv20(doses)) {
       return {
         status: "protected",

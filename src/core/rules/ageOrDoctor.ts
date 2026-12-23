@@ -9,8 +9,17 @@ interface After {
   intervalYears: number;
 }
 
-const earliestAfter = (after: After | null) =>
-  after ? addYears(after.lastDate, after.intervalYears) : null;
+const earliestAfter = ({ lastDate, intervalYears }: After) =>
+  addYears(lastDate, intervalYears);
+
+/**
+ * Jede frühere Dosis verlangt ihren Abstand: die, nach der die nächste am
+ * spätesten kommt, bei gleichem Termin die erste. Null ohne Dosis.
+ */
+export const latestAfter = <T extends After>(doses: T[]): T | null =>
+  doses
+    .toSorted((a, b) => earliestAfter(b).localeCompare(earliestAfter(a)))
+    .at(0) ?? null;
 
 /** Der Arzt empfiehlt die Impfung: sofort oder nach dem Abstand zur früheren Dosis. */
 export function doctorRecommends(
@@ -19,7 +28,7 @@ export function doctorRecommends(
   source: SourceRef,
   dose: RuleResult["dose"] = null,
 ): RuleResult {
-  const earliest = earliestAfter(after);
+  const earliest = after && earliestAfter(after);
   return {
     latestDate: null,
     dose,
@@ -49,7 +58,7 @@ export function ageOrDoctor(
   },
 ): RuleResult {
   const after = opts.after ?? null;
-  const earliest = earliestAfter(after);
+  const earliest = after && earliestAfter(after);
   const dose = opts.dose ?? null;
   const base = { latestDate: null, dose, timing: "normal" as const };
 

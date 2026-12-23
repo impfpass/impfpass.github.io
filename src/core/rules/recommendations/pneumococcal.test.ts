@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "@/core/dates";
+import type { ISODate, Vaccination } from "@/core/model";
 import { freeShot, person, run, shot } from "@/test/rules";
 import { pneumococcalRule } from "./pneumococcal";
 
@@ -222,5 +224,134 @@ describe("pneumococcalRule", () => {
         today: "2030-02-01",
       }),
     ).toMatchObject({ status: "due", dueDate: "2030-02-01" });
+  });
+});
+
+describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bull 4/2026, S. 17)", () => {
+  const ppsv23 = (date: ISODate) => shot(date, "pneumovax-23");
+  const pcv15 = (date: ISODate) => shot(date, "vaxneuvance");
+  const after = (lastDate: ISODate, intervalYears: number) => ({
+    kind: "after_dose",
+    lastDate,
+    intervalYears,
+  });
+  const HISTORIES: [string, Vaccination[], ISODate, object][] = [
+    [
+      "PPSV23, dann PCV15",
+      [ppsv23("2024-03-01"), pcv15("2025-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+    [
+      "PCV15, dann PPSV23",
+      [pcv15("2024-03-01"), ppsv23("2025-03-01")],
+      "2031-03-01",
+      after("2025-03-01", 6),
+    ],
+    [
+      "am selben Tag, PPSV23 zuerst eingetragen",
+      [ppsv23("2024-03-01"), pcv15("2024-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+    [
+      "am selben Tag, PCV15 zuerst eingetragen",
+      [pcv15("2024-03-01"), ppsv23("2024-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+    [
+      "PPSV23 ist länger als 6 Jahre her, PCV15 noch kein Jahr",
+      [ppsv23("2019-03-01"), pcv15("2026-03-01")],
+      "2027-03-01",
+      after("2026-03-01", 1),
+    ],
+    [
+      "Eintrag ohne Impfstoff, dann PCV15",
+      [freeShot("2024-03-01", ["pneumococcal"]), pcv15("2025-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+    ["nur PCV15", [pcv15("2025-03-01")], "2026-03-01", after("2025-03-01", 1)],
+    [
+      "nur PPSV23",
+      [ppsv23("2024-03-01")],
+      "2030-03-01",
+      after("2024-03-01", 6),
+    ],
+  ];
+
+  it.each(HISTORIES)("ab 60: %s", (_name, vaccinations, dueDate, reason) => {
+    const at = (today: ISODate) =>
+      run(pneumococcalRule, {
+        person: person("1960-01-01"),
+        vaccinations,
+        today,
+        leadMonths: 0,
+      });
+    expect(at(addDays(dueDate, -1))).toMatchObject({
+      status: "future",
+      dueDate,
+      reason,
+    });
+    expect(at(dueDate)).toMatchObject({ status: "due", dueDate, reason });
+  });
+
+  it.each(HISTORIES)(
+    "vor 60, der Arzt empfiehlt sie: %s",
+    (_name, vaccinations, dueDate) => {
+      const at = (today: ISODate) =>
+        run(pneumococcalRule, {
+          person: person("1981-06-01", { chronicIllness: true }),
+          vaccinations,
+          decision: "doctor_recommends",
+          today,
+          leadMonths: 0,
+        });
+      const reason = { kind: "indication", indication: "doctor" };
+      expect(at(addDays(dueDate, -1))).toMatchObject({
+        status: "future",
+        dueDate,
+        reason,
+      });
+      expect(at(dueDate)).toMatchObject({ status: "due", dueDate, reason });
+    },
+  );
+
+  it("enden zwei Abstände am selben Tag, nennt die Begründung die spätere Dosis", () => {
+    const doses = [ppsv23("2020-03-01"), pcv15("2025-03-01")];
+    for (const vaccinations of [doses, doses.toReversed()])
+      expect(
+        run(pneumococcalRule, {
+          person: person("1960-01-01"),
+          vaccinations,
+          today: "2025-12-01",
+        }),
+      ).toMatchObject({
+        dueDate: "2026-03-01",
+        reason: after("2025-03-01", 1),
+      });
+  });
+
+  it("PCV20 genügt, gleich was davor, danach oder am selben Tag eingetragen ist", () => {
+    const pcv20 = shot("2024-03-01", "prevenar-20");
+    for (const vaccinations of [
+      [ppsv23("2023-03-01"), pcv20],
+      [pcv20, ppsv23("2025-03-01")],
+      [pcv20, pcv15("2024-03-01")],
+      [pcv15("2024-03-01"), pcv20],
+    ])
+      for (const decision of [undefined, "doctor_recommends"] as const)
+        expect(
+          run(pneumococcalRule, {
+            person: person(decision ? "1981-06-01" : "1960-01-01"),
+            vaccinations,
+            decision,
+            today: "2026-12-23",
+          }),
+        ).toMatchObject({
+          status: "protected",
+          reason: { kind: "complete" },
+        });
   });
 });

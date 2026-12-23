@@ -1,5 +1,5 @@
 import { addDays, addYears } from "../../dates";
-import { doctorRecommends } from "../ageOrDoctor";
+import { doctorRecommends, latestAfter } from "../ageOrDoctor";
 import { eb4 } from "../recommendations/eb4";
 import {
   hasPcv20,
@@ -106,20 +106,17 @@ function intervalYears({ v, from }: Dose, ctx: RuleContext): number {
 
 /** Die Praxis empfiehlt PCV20: Jede frühere Dosis verlangt ihren Abstand (S. 17). */
 function recommendedResult(ctx: RuleContext): RuleResult {
-  const latest = childDoses(ctx, "pneumococcal", {
-    // Am selben Tag entscheidet PPSV23 mit dem längeren Abstand.
-    prefer: (v) => v.productId === PPSV23,
-  })
-    .map((dose) => {
-      const years = intervalYears(dose, ctx);
-      return { dose, years, earliest: addYears(dose.from, years) };
-    })
-    .sort((a, b) => b.earliest.localeCompare(a.earliest))
-    .at(0);
-  const after = latest
-    ? { lastDate: latest.dose.from, intervalYears: latest.years }
-    : null;
-  const result = doctorRecommends(ctx, after, INDICATION_SOURCE);
+  const latest = latestAfter(
+    childDoses(ctx, "pneumococcal", {
+      // Am selben Tag entscheidet PPSV23 mit dem längeren Abstand.
+      prefer: (v) => v.productId === PPSV23,
+    }).map((dose) => ({
+      dose,
+      lastDate: dose.from,
+      intervalYears: intervalYears(dose, ctx),
+    })),
+  );
+  const result = doctorRecommends(ctx, latest, INDICATION_SOURCE);
   // Die Indikation gilt erst ab dem 2. Geburtstag, früher ist nichts fällig.
   const birthday = secondBirthday(ctx);
   return {
