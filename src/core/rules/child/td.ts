@@ -1,9 +1,10 @@
 import type { DiseaseId, Vaccination } from "../../model";
 import { eb4 } from "../recommendations/eb4";
-import type { Rule, RuleContext, RuleResult } from "../types";
+import type { Note, Rule, RuleContext, RuleResult } from "../types";
 import { tdBoosterCount, tdBoosters } from "./boosters";
 import { childDoses } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
+import { withNotes } from "./status";
 
 const DISEASES: DiseaseId[] = ["tetanus", "diphtheria"];
 
@@ -45,6 +46,18 @@ function progressOf(disease: DiseaseId, ctx: RuleContext): Progress {
   };
 }
 
+const isEarlyBooster = (note: Note) => note.kind === "early_booster";
+
+function withoutEarlyBooster({
+  notes = [],
+  ...result
+}: RuleResult): RuleResult {
+  return {
+    ...result,
+    ...withNotes(notes.filter((note) => !isEarlyBooster(note))),
+  };
+}
+
 /** Die Krankheit mit den wenigsten Dosen entscheidet (S. 16). */
 function leastAdvanced(a: Progress, b: Progress): Progress {
   // Beide unklar: Die Antwort an einer Dosis gegen beide klärt auch beide, an
@@ -56,7 +69,13 @@ function leastAdvanced(a: Progress, b: Progress): Progress {
   // Bei Gleichstand der spätere Termin; ein unklarer Fall ohne Termin geht vor.
   if (a.result.dueDate === null) return a;
   if (b.result.dueDate === null) return b;
-  return b.result.dueDate > a.result.dueDate ? b : a;
+  if (b.result.dueDate !== a.result.dueDate)
+    return b.result.dueDate > a.result.dueDate ? b : a;
+  // Derselbe Termin: Zählt die letzte Dosis für eine der beiden, kam sie nicht
+  // zu früh, ohne sie wäre es nicht eher so weit.
+  return b.result.notes?.some(isEarlyBooster)
+    ? a
+    : { ...a, result: withoutEarlyBooster(a.result) };
 }
 
 /**

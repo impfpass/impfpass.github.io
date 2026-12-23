@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, Vaccination } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { childPertussisRule } from "./pertussis";
 import { childPolioRule } from "./polio";
 import { childTdRule } from "./td";
@@ -100,6 +100,36 @@ describe.each([
       dueDate: "2032-07-01",
       notes: [EARLY, { kind: "imprecise" }],
     });
+  });
+});
+
+describe("eine zu frühe Auffrischung nur gegen eine der beiden Krankheiten (S. 16)", () => {
+  it.each([["tetanus"], ["diphtheria"]] as const)(
+    "zuvor gab es eine nur gegen %s: Für die andere zählt die letzte Dosis, also kein Hinweis",
+    (disease) => {
+      const result = evaluated(
+        childTdRule,
+        [
+          ...primary(),
+          freeShot("2032-02-10", [disease]),
+          ...repevax("2032-08-10"),
+        ],
+        "2032-09-01",
+      );
+      expect(result).toMatchObject({
+        status: "protected",
+        dueDate: "2037-08-10",
+        reason: { kind: "booster_age", from: 9, to: 16 },
+      });
+      expect(result).not.toHaveProperty("notes");
+    },
+  );
+
+  it("zählt sie für keine der beiden, bleibt der Hinweis", () => {
+    const early = freeShot("2030-07-14", ["tetanus"]);
+    expect(
+      evaluated(childTdRule, [...primary(), early], "2030-08-01"),
+    ).toMatchObject({ dueDate: "2032-07-14", notes: [EARLY] });
   });
 });
 
