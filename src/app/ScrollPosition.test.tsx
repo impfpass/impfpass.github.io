@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { seed, testPerson } from "@/test/helpers";
+import { seed, seedChild, testPerson } from "@/test/helpers";
 import { App } from "./App";
 
 /** jsdom scrollt nicht; hier steht, wo die Seite gerade wäre. */
@@ -263,5 +263,126 @@ describe.each([
 
     expect(y).toBe(0);
     expect(window.history.length).toBe(before + 1);
+  });
+});
+
+describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () => {
+  const ROW = 100;
+  const SIX = "Sechsfach-Impfung";
+  const shots = ["2027-03-14", "2027-05-14", "2027-07-14"].flatMap(
+    (day): [string, string][] => [
+      [day, "infanrix-hexa"],
+      [day, "prevenar-20"],
+    ],
+  );
+  /** jsdom rechnet kein Layout: Hier ist jede Zeile gleich hoch, die Leiste steht fest. */
+  const topOf = (element: Element) =>
+    main().contains(element)
+      ? [...main().querySelectorAll("li")].indexOf(element.closest("li")!) *
+          ROW -
+        y
+      : 700;
+  const link = (name: string | RegExp) =>
+    within(main()).getAllByRole("link", { name })[0];
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 7, 20, 12, 0));
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return new DOMRect(0, topOf(this), 300, 50);
+      });
+    const rects = vi
+      .spyOn(Element.prototype, "getClientRects")
+      .mockImplementation(function (this: Element) {
+        return [this.getBoundingClientRect()] as unknown as DOMRectList;
+      });
+    await seedChild({ shots });
+    return () => {
+      vi.useRealTimers();
+      rect.mockRestore();
+      rects.mockRestore();
+    };
+  });
+
+  async function open(hash: string, title: string) {
+    window.history.replaceState(null, "", `/${hash}`);
+    render(<App tourOnStart={false} />);
+    await heading(title);
+  }
+  /** Beantwortet die erste Karte; nach dem Verlassen der Seite fehlt sie dort. */
+  async function answerFirst() {
+    await open("#/", "Übersicht");
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Noch eine Dosis nötig" })[0],
+    );
+    await screen.findByText("Gemerkt: Noch eine Dosis nötig.");
+    expect(topOf(link(/^Sechsfach/))).toBe(ROW);
+  }
+
+  it("steht der Link, über den man ging, auf derselben Höhe wie vorher", async () => {
+    await answerFirst();
+    scrollPage(500);
+    expect(topOf(link(/^Sechsfach/))).toBe(-400);
+    await userEvent.click(link(/^Sechsfach/));
+    await heading(SIX);
+    expect(y).toBe(0);
+
+    window.history.back();
+    await heading("Übersicht");
+    await waitFor(() => expect(y).toBe(400));
+    expect(topOf(link(/^Sechsfach/))).toBe(-400);
+    // Auch die festgehaltene Stelle ist die neue.
+    scrollPage(0);
+    await waitFor(() => expect(y).toBe(400));
+  });
+
+  it("ging man nicht über einen Link, gilt die gemerkte Stelle", async () => {
+    await answerFirst();
+    scrollPage(500);
+    await openFromHere("#/einstellungen", "Einstellungen");
+
+    window.history.back();
+    await heading("Übersicht");
+    await waitFor(() => expect(y).toBe(500));
+  });
+
+  it("ebenso über die Leiste unten, die sich nicht mitbewegt", async () => {
+    await answerFirst();
+    scrollPage(500);
+    await userEvent.click(
+      within(nav()).getByRole("link", { name: "Einstellungen" }),
+    );
+    await heading("Einstellungen");
+
+    window.history.back();
+    await heading("Übersicht");
+    await waitFor(() => expect(y).toBe(500));
+  });
+
+  it("gibt es den Link nicht mehr, ebenso", async () => {
+    await open("#/impfungen", "Impfungen");
+    scrollPage(300);
+    const entry = link(/Prevenar/);
+    const href = entry.getAttribute("href");
+    await userEvent.click(entry);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Löschen" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Löschen",
+      }),
+    );
+    await heading("Impfungen");
+    expect(document.querySelector(`a[href="${href}"]`)).toBeNull();
+    expect(y).toBe(0);
+
+    window.history.back();
+    await waitFor(() => expect(window.location.hash).toContain(href));
+    window.history.back();
+    await heading("Impfungen");
+    await waitFor(() => expect(y).toBe(300));
   });
 });

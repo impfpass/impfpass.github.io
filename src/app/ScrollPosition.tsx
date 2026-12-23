@@ -34,11 +34,41 @@ function hold(y: number): () => void {
   return stop;
 }
 
+/** Wo eine Seite stand, als man sie verließ. */
+interface Place {
+  y: number;
+  /** Der Link, über den man ging, mit seiner Höhe auf dem Bildschirm. */
+  link: { href: string | null; top: number } | null;
+}
+const TOP: Place = { y: 0, link: null };
+
+/**
+ * Bringt die Seite an die gemerkte Stelle und gibt zurück, wo sie jetzt steht.
+ * Fehlt inzwischen etwas darüber, etwa die Bestätigung einer Antwort, wäre
+ * dieselbe Stelle eine andere Karte. Deshalb steht der Link, über den man ging,
+ * wieder auf seiner Höhe. Gibt es ihn mehrmals, zählt der nächste; in etwas
+ * Zugeklapptem hat er keine Höhe.
+ */
+function scrollBack({ y, link }: Place): number {
+  window.scrollTo(0, y);
+  if (link === null) return y;
+  const [moved = 0] = [...document.querySelectorAll("a")]
+    .filter((a) => a.getAttribute("href") === link.href)
+    .filter((a) => a.getClientRects().length > 0)
+    .map((a) => a.getBoundingClientRect().top - link.top)
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  // Kleinere Abweichungen kommen vom Runden.
+  if (Math.abs(moved) <= 1) return y;
+  const to = Math.max(0, window.scrollY + moved);
+  window.scrollTo(0, to);
+  return to;
+}
+
 /**
  * Eine neue Seite beginnt oben; beim Zurück- und Vorgehen im Verlauf steht
- * eine Seite wieder dort, wo man sie verlassen hat. Ein Seitenwechsel tauscht
- * nur den Inhalt aus, ohne das hier bliebe die Stelle der vorigen Seite
- * stehen.
+ * eine Seite wieder dort, wo man sie verlassen hat (`scrollBack`). Ein
+ * Seitenwechsel tauscht nur den Inhalt aus, ohne das hier bliebe die Stelle der
+ * vorigen Seite stehen.
  *
  * Die Stelle stellt ImpfPass selbst wieder her, sobald die Seite dasteht, und
  * hält sie kurz fest. Safari auf dem iPhone tat es beim Zurückgehen nicht
@@ -48,10 +78,10 @@ function hold(y: number): () => void {
  */
 export function ScrollPosition() {
   const [location] = useLocation();
-  const positions = useRef(new Map<string, number>());
+  const places = useRef(new Map<string, Place>());
   const current = useRef<string | null>(null);
   const currentPath = useRef(location);
-  const leftY = useRef(0);
+  const leaving = useRef(TOP);
   const stopHolding = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -63,16 +93,26 @@ export function ScrollPosition() {
     // Ereignisse allein reichen nicht, der Browser schickt sie nur, wenn er
     // gerade zeichnet.
     const note = () => {
-      leftY.current = window.scrollY;
+      leaving.current = { y: window.scrollY, link: null };
+    };
+    const noteClick = (event: MouseEvent) => {
+      note();
+      const link =
+        event.target instanceof Element ? event.target.closest("a") : null;
+      if (link)
+        leaving.current.link = {
+          href: link.getAttribute("href"),
+          top: link.getBoundingClientRect().top,
+        };
     };
     window.addEventListener("scroll", note, { passive: true });
     window.addEventListener("popstate", note);
-    document.addEventListener("click", note, { capture: true });
+    document.addEventListener("click", noteClick, { capture: true });
     return () => {
       stopHolding.current();
       window.removeEventListener("scroll", note);
       window.removeEventListener("popstate", note);
-      document.removeEventListener("click", note, { capture: true });
+      document.removeEventListener("click", noteClick, { capture: true });
     };
   }, []);
 
@@ -84,19 +124,19 @@ export function ScrollPosition() {
       current.current = entryKey() ?? markEntry(null);
       return;
     }
-    positions.current.set(left, leftY.current);
+    places.current.set(left, leaving.current);
     const known = entryKey();
-    const y = known === null ? 0 : (positions.current.get(known) ?? 0);
+    const place = (known !== null && places.current.get(known)) || TOP;
     current.current = known ?? markEntry(currentPath.current);
     currentPath.current = location;
-    leftY.current = y;
     // Die Einstellung gehört nach der Spezifikation zum einzelnen Eintrag.
     // Ob Safari sie für neue Einträge übernimmt, ist nicht geprüft.
     window.history.scrollRestoration = "manual";
-    window.scrollTo(0, y);
+    const y = scrollBack(place);
+    leaving.current = { y, link: null };
     // Eine neue Seite oben braucht das nicht, und Seiten, die beim Öffnen
     // selbst etwas ins Bild holen, sollen das dürfen.
-    if (y > 0) stopHolding.current = hold(y);
+    if (y > 0 || place.y > 0) stopHolding.current = hold(y);
   }, [location]);
 
   return null;
