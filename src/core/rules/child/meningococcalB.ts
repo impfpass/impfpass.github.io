@@ -63,7 +63,7 @@ const OPTIONS: PrimaryOptions = {
     olderFromAge: { years: TWO_DOSES_FROM_AGE },
   },
   until: {
-    age: { years: UNTIL_AGE },
+    age: UNTIL_AGE,
     cause: "meningococcal_b",
     source: eb4(28, "Kap. 3.2 Meningokokken"),
   },

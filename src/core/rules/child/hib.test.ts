@@ -20,6 +20,9 @@ const answered = (date: ISODate, hib: PracticeAnswer): Vaccination => ({
 const hib = (vaccinations: Vaccination[], today: ISODate, who = kid) =>
   run(childHibRule, { person: who, vaccinations, today });
 
+/** Steht ab dem 1. Geburtstag bei jeder offenen Serie. */
+const until = { kind: "catch_up_until", age: 5 };
+
 const complete = {
   status: "protected",
   dueDate: null,
@@ -206,7 +209,7 @@ describe("childHibRule: bis zum 5. Geburtstag (S. 61, S. 65 Tab. 11B)", () => {
     expect(
       hib(hexa("2027-03-14", "2027-04-14"), "2032-01-14", illKid).notes,
     ).toEqual([{ kind: "not_counted", count: 1 }, { kind: "spleen" }]);
-    expect(hib([], "2032-01-13", illKid)).not.toHaveProperty("notes");
+    expect(hib([], "2032-01-13", illKid).notes).toEqual([until]);
     expect(hib(hexa("2028-01-14"), "2032-01-14", illKid)).not.toHaveProperty(
       "notes",
     );
@@ -231,7 +234,7 @@ describe("childHibRule: ungenaues Datum (Entwurf, „Ungenaues Datum“)", () =>
       status: "overdue",
       dueDate: "2027-05-14",
       dose: { number: 2, of: 2 },
-      notes,
+      notes: [until, ...notes],
     });
   });
 });

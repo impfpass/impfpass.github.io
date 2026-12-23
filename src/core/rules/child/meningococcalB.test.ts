@@ -55,6 +55,9 @@ const catchUp = (given: number, total: number) => ({
   total,
 });
 
+/** Steht ab dem 1. Geburtstag bei jeder offenen Serie. */
+const until = { kind: "catch_up_until", age: 5 };
+
 const complete = {
   status: "protected",
   dueDate: null,
@@ -228,7 +231,7 @@ describe("childMeningococcalBRule: Beginn mit 12 bis 23 Monaten (S. 28, S. 65 Ta
     expect(menB(["2028-03-01", "2028-04-25"], "2028-05-10")).toMatchObject({
       ...open(2, 3, "2028-06-25", "2028-07-25"),
       reason: catchUp(1, 3),
-      notes: [{ kind: "not_counted", count: 1 }],
+      notes: [until, { kind: "not_counted", count: 1 }],
     });
   });
 
@@ -251,13 +254,13 @@ describe("childMeningococcalBRule: Beginn mit 12 bis 23 Monaten (S. 28, S. 65 Ta
     });
   });
 
-  it("läuft auch nach dem 2. Geburtstag so weiter, ohne Hinweis (Entwurf, „Grundimmunisierung“)", () => {
+  it("läuft auch nach dem 2. Geburtstag so weiter, ohne den Hinweis auf weniger Dosen (Entwurf, „Grundimmunisierung“)", () => {
     const result = menB(["2028-03-01"], "2029-06-01");
     expect(result).toMatchObject({
       status: "overdue",
       ...open(2, 3, "2028-05-01", "2028-06-01"),
     });
-    expect(result).not.toHaveProperty("notes");
+    expect(result.notes).toEqual([until]);
   });
 });
 
@@ -276,7 +279,7 @@ describe("childMeningococcalBRule: Beginn ab 2 Jahren (S. 28, S. 65 Tab. 11B, An
     expect(menB(["2029-02-01", "2029-02-28"], "2029-03-10")).toMatchObject({
       ...open(2, 2, "2029-03-28", "2029-06-28"),
       reason: catchUp(1, 2),
-      notes: [{ kind: "not_counted", count: 1 }],
+      notes: [until, { kind: "not_counted", count: 1 }],
     });
   });
 
@@ -314,10 +317,11 @@ describe("childMeningococcalBRule: im 1. Lebensjahr begonnen, ab 2 Jahren weiter
       status: "overdue",
       ...open(2, 3, "2027-08-14", "2027-09-14"),
       reason: schedule(1),
-      notes: [continued],
+      notes: [until, continued],
     });
-    expect(menB(["2027-06-14"], "2029-01-14").notes).toEqual([continued]);
-    expect(menB(["2027-06-14"], "2029-01-13")).not.toHaveProperty("notes");
+    const notes = (today: ISODate) => menB(["2027-06-14"], today).notes;
+    expect(notes("2029-01-14")).toEqual([until, continued]);
+    expect(notes("2029-01-13")).toEqual([until]);
   });
 
   it("zwei Dosen ab dem 2. Geburtstag genügen dann nicht", () => {
@@ -326,12 +330,13 @@ describe("childMeningococcalBRule: im 1. Lebensjahr begonnen, ab 2 Jahren weiter
     ).toMatchObject(lastGap(6));
     expect(menB(["2027-06-14", "2029-03-01"], "2029-04-01")).toMatchObject({
       ...open(3, 3, "2029-09-01", "2029-12-01"),
-      notes: [continued],
+      notes: [until, continued],
     });
   });
 
   it("steht hinter den übrigen Hinweisen", () => {
     expect(menB(["2027-03-14", "2027-05-08"], "2029-06-01").notes).toEqual([
+      until,
       { kind: "not_counted", count: 1 },
       continued,
     ]);
@@ -344,7 +349,9 @@ describe("childMeningococcalBRule: im 1. Lebensjahr begonnen, ab 2 Jahren weiter
       bexsero("2027-07-14"),
       answered("2027-07-14", "another"),
     ])
-      expect(menB([...first, third], "2029-06-01")).not.toHaveProperty("notes");
+      expect(
+        menB([...first, third], "2029-06-01").notes ?? [],
+      ).not.toContainEqual(continued);
   });
 });
 
@@ -399,7 +406,7 @@ describe("childMeningococcalBRule: Antwort der Praxis (S. 28, S. 64; Entwurf, �
     expect(at("2029-03-29")).toMatchObject(complete);
     expect(at("2029-03-28")).toMatchObject({
       ...open(3, 3, "2029-09-28", "2029-12-28"),
-      notes: [{ kind: "not_counted", count: 1 }],
+      notes: [until, { kind: "not_counted", count: 1 }],
     });
   });
 });
@@ -612,7 +619,7 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
     expect(at("2029-03-01")).toMatchObject({ ...complete, notes });
     expect(at("2029-02-28")).toMatchObject({
       ...open(2, 2, "2029-03-28", "2029-06-28"),
-      notes: [{ kind: "not_counted", count: 1 }, ...notes],
+      notes: [until, { kind: "not_counted", count: 1 }, ...notes],
     });
     // Der Monat kann auch nach dem genauen Datum gewesen sein.
     const after = (first: ISODate) =>
@@ -626,12 +633,12 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
     expect(menB([year("2028")], "2028-02-01")).toMatchObject({
       ...open(2, 3, "2028-03-01", "2028-04-01"),
       reason: schedule(1),
-      notes,
+      notes: [until, ...notes],
     });
     expect(menB([year("2029")], "2029-02-01")).toMatchObject({
       ...open(2, 3, "2029-03-01", "2029-06-01"),
       reason: catchUp(1, 3),
-      notes,
+      notes: [until, ...notes],
     });
     expect(menB([month("2029-02")], "2029-02-10")).toMatchObject(
       open(2, 2, "2029-03-01", "2029-06-01"),
@@ -663,7 +670,7 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
   it("geplant wird vom frühesten möglichen Tag (Entwurf, „Ungenaues Datum“)", () => {
     expect(menB(["2028-03-01", month("2028-05")], "2028-06-10")).toMatchObject({
       ...open(3, 3, "2029-05-01", "2030-05-01"),
-      notes,
+      notes: [until, ...notes],
     });
   });
 

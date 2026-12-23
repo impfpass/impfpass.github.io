@@ -1236,6 +1236,20 @@ describe("Kind, geboren am 14.01.2027", () => {
         IMPRECISE,
       ],
       [
+        "Pneumokokken werden bis 2 nachgeholt",
+        "pneumococcal",
+        "2028-06-01",
+        {},
+        "Fehlende Dosen werden nur bis zum 2. Geburtstag nachgeholt.",
+      ],
+      [
+        "Hib wird bis 5 nachgeholt",
+        "hib",
+        "2028-06-01",
+        {},
+        "Fehlende Dosen werden nur bis zum 5. Geburtstag nachgeholt.",
+      ],
+      [
         "Meningokokken B ab 2 Jahren weitergeführt",
         "meningococcal_b",
         "2029-02-01",
@@ -1457,6 +1471,16 @@ describe("Kind, geboren am 14.01.2027", () => {
           decisions: [{ recommendationId: "td", kind }],
         });
         expect(why()).toHaveLength(1);
+      },
+    );
+
+    it.each(["declined", "not_needed"] as const)(
+      "ausgeblendet (%s) steht nicht da, bis wann nachgeholt wird",
+      async (kind) => {
+        await openChild("hib", "2028-06-01", {
+          decisions: [{ recommendationId: "hib", kind }],
+        });
+        expect(why()).toEqual([ONE_IS_ENOUGH]);
       },
     );
 

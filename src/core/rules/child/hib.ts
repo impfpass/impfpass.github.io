@@ -8,7 +8,7 @@ const OPTIONS: PrimaryOptions = {
   id: "hib",
   // Ab 12 Monaten ist nur noch eine Dosis nötig, ab 5 Jahren keine (S. 65).
   closeFromAge: { years: 1 },
-  until: { age: { years: 5 }, cause: "hib", source: eb4(65, "Tab. 11B") },
+  until: { age: 5, cause: "hib", source: eb4(65, "Tab. 11B") },
 };
 
 export const childHibRule: Rule = {

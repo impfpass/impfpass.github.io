@@ -56,6 +56,9 @@ const catchUp = (given: number, total: number) => ({
   total,
 });
 
+/** Steht ab dem 1. Geburtstag bei jeder offenen Serie. */
+const until = { kind: "catch_up_until", age: 2 };
+
 const complete = {
   status: "protected",
   dueDate: null,
@@ -258,7 +261,7 @@ describe("childPneumococcalRule: zwei Dosen ab dem 1. Geburtstag (S. 31, S. 65 T
     expect(pneumo(["2028-02-01", "2028-03-27"], "2028-04-01")).toMatchObject({
       ...open(2, 2, "2028-05-22", "2028-06-22"),
       reason: catchUp(1, 2),
-      notes: [{ kind: "not_counted", count: 1 }],
+      notes: [until, { kind: "not_counted", count: 1 }],
     });
   });
 
@@ -314,7 +317,7 @@ describe("childPneumococcalRule: zwei Dosen ab dem 1. Geburtstag (S. 31, S. 65 T
     const doses = ["2027-12-20", "2028-01-20"];
     expect(pneumo(doses, "2028-02-01")).toMatchObject({
       ...open(2, 2, "2028-03-16", "2028-04-16"),
-      notes: [{ kind: "not_counted", count: 1 }],
+      notes: [until, { kind: "not_counted", count: 1 }],
     });
     expect(pneumo([...doses, "2028-03-16"], "2028-04-01")).toMatchObject(
       complete,
@@ -825,7 +828,7 @@ describe("childPneumococcalRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues D
     // Gerechnet wird vom frühesten Tag, an dem sie als erste von zweien zählt.
     expect(pneumo(doses, "2028-02-01")).toMatchObject({
       ...open(3, 3, "2028-03-10", "2028-04-10"),
-      notes,
+      notes: [until, ...notes],
     });
     const saved = { ...year("2028"), createdAt: "2028-02-01T08:00:00.000Z" };
     const at = (third: ISODate) =>

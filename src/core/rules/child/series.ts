@@ -51,8 +51,8 @@ export interface PrimaryOptions {
    * geantwortet. Sonst gilt nur die Antwort an der letzten.
    */
   another?: boolean;
-  /** Ab diesem Alter wird eine unvollständige Serie nicht fortgesetzt (S. 61). */
-  until?: { age: Interval; cause: ExpiredCause; source: SourceRef };
+  /** Ab diesem Alter in Jahren wird eine unvollständige Serie nicht fortgesetzt (S. 61). */
+  until?: { age: number; cause: ExpiredCause; source: SourceRef };
 }
 
 /** Termin einer Dosis: Alter in Monaten und Abstand zur letzten Dosis. */
@@ -585,6 +585,22 @@ export function openPrimary(
   };
 }
 
+/**
+ * Bis wann nachgeholt wird, bei Babys nur, wenn die Dosis überfällig ist. Hat
+ * die Praxis die Impfung wegen einer Erkrankung empfohlen, geht es danach weiter.
+ */
+function catchUpNotes(
+  s: Extract<PrimaryState, { state: "open" }>,
+  ctx: RuleContext,
+  { until }: PrimaryOptions,
+): Note[] {
+  if (!until || ctx.decision?.kind === "doctor_recommends") return [];
+  const late =
+    ctx.today >= s.overdueFrom ||
+    ctx.today >= addYears(ctx.person.birthDate, 1);
+  return late ? [{ kind: "catch_up_until", age: until.age }] : [];
+}
+
 /** Ergebnis einer Regel; was nach der vollständigen Serie kommt, sagt `next`. */
 export function primaryResult(
   doses: Dose[],
@@ -606,11 +622,17 @@ export function primaryResult(
     const { age, cause, source } = opts.until;
     // Läge die nächste Dosis erst nach dem Zeitfenster, gibt es sie nicht mehr.
     const nextDay = s.state === "open" ? laterOf(ctx.today, s.due) : ctx.today;
-    if (nextDay >= addInterval(ctx.person.birthDate, age))
+    if (nextDay >= addYears(ctx.person.birthDate, age))
       return { ...expired(cause, s.given, notes), source };
   }
   if (s.state === "open")
-    return openPrimary(s, ctx, notes, nextDoseSource(s, ctx, plan), plan);
+    return openPrimary(
+      s,
+      ctx,
+      [...catchUpNotes(s, ctx, opts), ...notes],
+      nextDoseSource(s, ctx, plan),
+      plan,
+    );
   return {
     ...unclear(s.cause, s.answerFor, notes),
     source:

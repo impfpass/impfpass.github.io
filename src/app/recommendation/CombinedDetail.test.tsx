@@ -93,12 +93,27 @@ it("was für alle gilt, steht einmal, was abweicht, mit den Namen davor", async 
     "Tetanus, Diphtherie, Keuchhusten, Polio, Hepatitis B: Die STIKO empfiehlt die Impfung im Alter von 2, 4 und 11 Monaten. Eingetragen sind 2 Dosen.",
     "Hib: Eingetragen sind 2 von 3 Impfungen der Grundimmunisierung. Fehlende werden nachgeholt, ohne neu anzufangen. Stehen frühere Impfungen in einem anderen Impfpass, trag sie hier ein, auch wenn nur das Jahr bekannt ist.",
     "Ein Datum ist nur ungefähr eingetragen. Deshalb ist auch der nächste Termin ungefähr.",
+    "Hib: Fehlende Dosen werden nur bis zum 5. Geburtstag nachgeholt.",
   ]);
   expect(texts("Fundstelle", "a")).toEqual([
     expect.stringMatching(
       /^Tetanus, Diphtherie, Keuchhusten, Polio, Hepatitis B: .*Tab\. 1A/,
     ),
     expect.stringMatching(/^Hib: .*Tab\. 11B/),
+  ]);
+});
+
+it("überfällig im 1. Lebensjahr: Nur Hib nennt eine Grenze zum Nachholen", async () => {
+  const until =
+    "Hib: Fehlende Dosen werden nur bis zum 5. Geburtstag nachgeholt.";
+  const first = await show("2027-04-13");
+  expect(texts("Warum", "p")).not.toContain(until);
+  first.unmount();
+  await show("2027-04-14");
+  expect(title()).toBe("Sechsfach-Impfung");
+  expect(texts("Warum", "p")).toEqual([
+    "Die STIKO empfiehlt die Impfung im Alter von 2, 4 und 11 Monaten.",
+    until,
   ]);
 });
 
