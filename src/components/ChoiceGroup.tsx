@@ -62,7 +62,13 @@ export function ChoiceGroup<T extends string>(props: ChoiceGroupProps<T>) {
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          className="h-auto min-h-11 w-full whitespace-normal"
+          className={cn(
+            "h-auto min-h-11 w-full whitespace-normal",
+            // Gewählt wie ein gedrückter Knopf. Mit dem Fokus gehört der Rand
+            // dem Fokusring, sonst ginge er auf der dunklen Fläche unter.
+            "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:not-focus-visible:border-primary",
+            "data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground",
+          )}
         >
           {o.label}
         </ToggleGroupItem>

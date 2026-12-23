@@ -101,6 +101,19 @@ it("jede Fläche ist mindestens 44 px hoch, der Text darf umbrechen", () => {
   }
 });
 
+it("die gewählte Fläche hat die Farben eines gedrückten Knopfs, auch unter dem Zeiger", () => {
+  render(<ChoiceGroup options={OPTIONS} value="a" onChange={() => {}} />);
+  const { className } = screen.getByRole("radio", { name: "Erste" });
+  const chosen = className
+    .split(" ")
+    .filter((name) => name.startsWith("data-[state=on]:"));
+  expect(chosen).toContain("data-[state=on]:bg-primary");
+  expect(chosen).toContain("data-[state=on]:text-primary-foreground");
+  expect(chosen).toContain("data-[state=on]:hover:bg-primary/90");
+  expect(chosen).toContain("data-[state=on]:hover:text-primary-foreground");
+  expect(chosen.filter((name) => name.includes("accent"))).toEqual([]);
+});
+
 it("verteilt die Möglichkeiten auf gleich breite Spalten", () => {
   const { rerender } = render(
     <ChoiceGroup options={OPTIONS} value="a" onChange={() => {}} />,
