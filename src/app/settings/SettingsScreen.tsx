@@ -5,8 +5,8 @@ import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { formatLocalDay, isValidISODate, todayISO } from "@/core/dates";
-import type { ISODate, Person, PersonAnswers } from "@/core/model";
-import { AnswersFields } from "../answers/AnswersFields";
+import type { ISODate, Person } from "@/core/model";
+import { AnswersFields, type AnswersChange } from "../answers/AnswersFields";
 import { BloodFields } from "./BloodFields";
 import { RemindersSection } from "./RemindersSection";
 import { LINK_CLASS, Section } from "./Section";
@@ -47,14 +47,14 @@ function ProfileForm({
       return;
     }
     try {
-      await actions.updatePerson({
-        ...person,
+      await actions.updatePerson(person.id, (p) => ({
+        ...p,
         name: name.trim(),
         birthDate,
         bloodGroup,
         rhesus,
         rhesusFormula: formula.trim() || undefined,
-      });
+      }));
       setMessage(T.settings.saved);
     } catch {
       setMessage(T.common.saveFailed);
@@ -97,29 +97,39 @@ function AnswersForm({
   birthDate: ISODate;
 }) {
   const { decisions, recommendations, actions } = useAppData();
-  const [answers, setAnswers] = useState<PersonAnswers>(person.answers);
+  // Was noch gespeichert wird, steht schon da. Scheitert eine Änderung, fällt
+  // nur sie weg.
+  const [saving, setSaving] = useState<AnswersChange[]>([]);
+  const answers = saving.reduce((a, change) => change(a), person.answers);
   const [failed, setFailed] = useState(false);
   const askPreterm = recommendations.some((r) =>
     r.notes?.some((note) => note.kind === "maybe_preterm"),
   );
 
   // Jede Änderung wird sofort gespeichert, wie Vorlauf und Saison-Tag.
-  async function change(next: PersonAnswers) {
-    const previous = answers;
-    setAnswers(next);
+  async function change(edit: AnswersChange) {
+    setSaving((all) => [...all, edit]);
     setFailed(false);
     try {
-      await actions.updatePerson({ ...person, answers: next });
+      await actions.updatePerson(person.id, (p) => ({
+        ...p,
+        answers: edit(p.answers),
+      }));
       // „Nein“ zur FSME-Nachfrage auf der Übersicht gilt nach „Ja“ nicht mehr.
       const tbeDeclined = decisions.some(
         (d) => d.recommendationId === "tbe" && d.kind === "declined",
       );
-      if (next.fsme === "yes" && previous.fsme !== "yes" && tbeDeclined) {
+      if (
+        answers.fsme !== "yes" &&
+        edit(answers).fsme === "yes" &&
+        tbeDeclined
+      ) {
         await actions.deleteDecision("tbe");
       }
     } catch {
-      setAnswers(previous);
       setFailed(true);
+    } finally {
+      setSaving((all) => all.filter((x) => x !== edit));
     }
   }
 
@@ -131,7 +141,7 @@ function AnswersForm({
         birthDate={birthDate}
         askPreterm={askPreterm}
         value={answers}
-        onChange={(next) => void change(next)}
+        onChange={(edit) => void change(edit)}
       />
       {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
     </div>

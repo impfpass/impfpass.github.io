@@ -32,7 +32,7 @@ export function PhoneTour({
       onDismissedChange={(tourDismissed) => {
         setSaveFailed(false);
         actions
-          .saveSettings({ ...settings, tourDismissed })
+          .updateSettings((s) => ({ ...s, tourDismissed }))
           .catch(() => setSaveFailed(true));
       }}
       onClose={() => {

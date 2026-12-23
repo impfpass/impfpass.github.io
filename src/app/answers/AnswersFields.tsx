@@ -16,6 +16,9 @@ const FSME_OPTIONS: { value: PersonAnswers["fsme"]; label: string }[] = [
   { value: "open", label: T.answers.fsmeOpen },
 ];
 
+/** Eine Änderung an den Angaben, anwendbar auf jeden Stand. */
+export type AnswersChange = (answers: PersonAnswers) => PersonAnswers;
+
 function withPreterm(answers: PersonAnswers, preterm: boolean): PersonAnswers {
   const next = { ...answers };
   if (preterm) next.preterm = true;
@@ -63,7 +66,7 @@ export function AnswersFields(props: {
   /** Nach der Frühgeburt auch nach dem 1. Geburtstag fragen. */
   askPreterm?: boolean;
   value: PersonAnswers;
-  onChange(a: PersonAnswers): void;
+  onChange(change: AnswersChange): void;
 }) {
   const { idPrefix, birthDate, askPreterm = false, value, onChange } = props;
   // Nach dem Abwählen bleibt die Frage stehen, sonst verschwände sie beim Tippen.
@@ -102,7 +105,7 @@ export function AnswersFields(props: {
           checked={value.preterm === true}
           onChange={(preterm) => {
             setPretermChanged(true);
-            onChange(withPreterm(value, preterm));
+            onChange((a) => withPreterm(a, preterm));
           }}
         />
       )}
@@ -112,7 +115,9 @@ export function AnswersFields(props: {
         label={A.chronic}
         help={A.chronicHelp}
         checked={value.chronicIllness}
-        onChange={(chronicIllness) => onChange({ ...value, chronicIllness })}
+        onChange={(chronicIllness) =>
+          onChange((a) => ({ ...a, chronicIllness }))
+        }
       />
 
       {!infant && (
@@ -125,7 +130,7 @@ export function AnswersFields(props: {
             aria-describedby={`${fsmeId}-help`}
             options={FSME_OPTIONS}
             value={value.fsme}
-            onChange={(fsme) => onChange({ ...value, fsme })}
+            onChange={(fsme) => onChange((a) => ({ ...a, fsme }))}
           />
           <p id={`${fsmeId}-help`} className="text-muted-foreground">
             {A.fsmeHelp}
@@ -151,10 +156,10 @@ export function AnswersFields(props: {
                 id={id}
                 checked={value.job[j.key]}
                 onCheckedChange={(c) =>
-                  onChange({
-                    ...value,
-                    job: { ...value.job, [j.key]: c === true },
-                  })
+                  onChange((a) => ({
+                    ...a,
+                    job: { ...a.job, [j.key]: c === true },
+                  }))
                 }
               />
               <Label

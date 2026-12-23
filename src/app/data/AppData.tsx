@@ -125,8 +125,12 @@ export interface AppData {
       birthDate: ISODate;
       answers?: PersonAnswers;
     }): Promise<void>;
-    /** Setzt `updatedAt` auf jetzt. */
-    updatePerson(p: Person): Promise<void>;
+    /**
+     * Ändert eine Person und setzt `updatedAt` auf jetzt. `change` bekommt den
+     * neuesten Stand: Mehrere Änderungen laufen nacheinander, und eine, die
+     * nicht gespeichert werden konnte, fehlt darin.
+     */
+    updatePerson(id: string, change: (p: Person) => Person): Promise<void>;
     /**
      * Zeigt ein anderes Profil und merkt sich die Wahl. Scheitert das Laden
      * oder Speichern, wirft es, und nichts wechselt.
@@ -172,7 +176,8 @@ export interface AppData {
     ): Promise<void>;
     /** Leert die Hinweise im Regel-Stand. */
     dismissNotices(): Promise<void>;
-    saveSettings(s: Settings): Promise<void>;
+    /** Ändert die Einstellungen; für `change` gilt dasselbe wie bei Personen. */
+    updateSettings(change: (s: Settings) => Settings): Promise<void>;
     /**
      * Scheitert erst das Neuladen nach dem Ersetzen, wirft es
      * ReloadFailedError, und `status` wird `stale`.
@@ -234,6 +239,13 @@ const byDay = (a: GtdReminder, b: GtdReminder) => {
   }
   return a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0;
 };
+
+/** Die Person; fehlt sie, etwa weil ihr Profil gelöscht ist, wirft es. */
+function findPerson({ persons }: State, id: string): Person {
+  const person = persons.find((p) => p.id === id);
+  if (!person) throw new Error("Dieses Profil gibt es nicht mehr");
+  return person;
+}
 
 /** Einstellungen mit diesem angezeigten Profil; ohne Kennung fehlt das Feld. */
 function withActive(settings: Settings, id: string | undefined): Settings {
@@ -337,6 +349,39 @@ export function AppDataProvider(props: {
   const today = props.today ?? systemToday;
   const [state, setState] = useState<State>(INITIAL);
 
+  // Der neueste Stand, auch bevor React ihn gezeichnet hat. Geändert wird er
+  // nur über `apply`.
+  const latest = useRef<State>(INITIAL);
+  const apply = useCallback((change: (s: State) => State) => {
+    latest.current = change(latest.current);
+    setState(latest.current);
+  }, []);
+
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  /**
+   * Alles, was Personen oder Einstellungen schreibt, läuft nacheinander und
+   * baut auf `latest` auf. Sonst überschriebe die zweite von zwei schnellen
+   * Änderungen die erste mit dem Stand, den die Seite noch zeigte.
+   */
+  const inTurn = useCallback(
+    <T,>(run: (r: Repository) => Promise<T>): Promise<T> => {
+      const { restoreCount } = latest.current;
+      const result = queue.current.then(() => {
+        const now = latest.current;
+        // Was vor dem Ersetzen aller Daten eingegeben wurde, gilt den alten.
+        // Danach gespeichert, holte es sie zurück.
+        if (now.status === "stale" || now.restoreCount !== restoreCount) {
+          throw new Error("Die Daten wurden inzwischen ersetzt");
+        }
+        if (!now.repo) throw new Error("Speicher ist noch nicht bereit");
+        return run(now.repo);
+      });
+      queue.current = result.catch(() => undefined);
+      return result;
+    },
+    [],
+  );
+
   // Derselbe Stand wie `state.ruleState`, aber ohne neu zu rendern lesbar:
   // Der Abgleich unten baut auf ihm auf, ohne von `state.ruleState`
   // abzuhängen. Jede Zuweisung an `state.ruleState` setzt auch ihn.
@@ -363,7 +408,7 @@ export function AppDataProvider(props: {
       const json = JSON.stringify(next);
       if (json !== JSON.stringify(ruleLatest.current)) {
         ruleLatest.current = next;
-        setState((s) => ({ ...s, ruleState: next }));
+        apply((s) => ({ ...s, ruleState: next }));
       }
       if (json === ruleStored.current) return;
       ruleStored.current = json;
@@ -374,7 +419,7 @@ export function AppDataProvider(props: {
         throw error;
       }
     },
-    [],
+    [apply],
   );
 
   useEffect(() => {
@@ -392,12 +437,12 @@ export function AppDataProvider(props: {
         const loaded = await loadAll(repo);
         if (!cancelled) {
           adoptStoredRuleState(loaded.ruleState);
-          setState((s) => ({ ...s, status: "ready", repo, ...loaded }));
+          apply((s) => ({ ...s, status: "ready", repo, ...loaded }));
         }
       } catch {
         if (!cancelled) {
           adoptStoredRuleState(null);
-          setState({ ...INITIAL, status: "unavailable" });
+          apply(() => ({ ...INITIAL, status: "unavailable" }));
         }
       }
     }
@@ -405,7 +450,7 @@ export function AppDataProvider(props: {
     return () => {
       cancelled = true;
     };
-  }, [open, reload, adoptStoredRuleState]);
+  }, [open, reload, adoptStoredRuleState, apply]);
 
   const { status, repo, persons, allVaccinations, allDecisions, settings } =
     state;
@@ -565,156 +610,164 @@ export function AppDataProvider(props: {
   }, [person]);
 
   const createPerson = useCallback<AppData["actions"]["createPerson"]>(
-    async ({ name, birthDate, answers = DEFAULT_ANSWERS }) => {
-      const r = requireRepo();
-      const now = new Date().toISOString();
-      const person: Person = {
-        id: crypto.randomUUID(),
-        name: name.trim(),
-        birthDate,
-        answers,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await r.savePerson(person);
-      adoptStoredRuleState(null);
-      setState((s) => ({
-        ...s,
-        persons: [...s.persons, person].sort(byCreatedAt),
-        settings: withActive(s.settings, person.id),
-        ruleState: null,
-      }));
-      void requestPersistence();
-      // Die Wahl merken. Scheitert das, ist das Profil trotzdem angelegt;
-      // nach einem Neustart zeigt die App dann das zuerst angelegte.
-      await r
-        .saveSettings(withActive(settings, person.id))
-        .catch(() => undefined);
-    },
-    [requireRepo, adoptStoredRuleState, settings],
+    ({ name, birthDate, answers = DEFAULT_ANSWERS }) =>
+      inTurn(async (r) => {
+        const now = new Date().toISOString();
+        const person: Person = {
+          id: crypto.randomUUID(),
+          name: name.trim(),
+          birthDate,
+          answers,
+          createdAt: now,
+          updatedAt: now,
+        };
+        await r.savePerson(person);
+        const settings = withActive(latest.current.settings, person.id);
+        adoptStoredRuleState(null);
+        apply((s) => ({
+          ...s,
+          persons: [...s.persons, person].sort(byCreatedAt),
+          settings,
+          ruleState: null,
+        }));
+        void requestPersistence();
+        // Die Wahl merken. Scheitert das, ist das Profil trotzdem angelegt;
+        // nach einem Neustart zeigt die App dann das zuerst angelegte.
+        await r.saveSettings(settings).catch(() => undefined);
+      }),
+    [inTurn, apply, adoptStoredRuleState],
   );
 
-  const updatePerson = useCallback(
-    async (p: Person) => {
-      const next: Person = { ...p, updatedAt: new Date().toISOString() };
-      await requireRepo().savePerson(next);
-      setState((s) => ({
-        ...s,
-        persons: s.persons.map((x) => (x.id === next.id ? next : x)),
-      }));
-    },
-    [requireRepo],
+  const updatePerson = useCallback<AppData["actions"]["updatePerson"]>(
+    (id, change) =>
+      inTurn(async (r) => {
+        const current = findPerson(latest.current, id);
+        const next: Person = {
+          ...change(current),
+          updatedAt: new Date().toISOString(),
+        };
+        await r.savePerson(next);
+        apply((s) => ({
+          ...s,
+          persons: s.persons.map((x) => (x.id === id ? next : x)),
+        }));
+      }),
+    [inTurn, apply],
+  );
+
+  const updateSettings = useCallback<AppData["actions"]["updateSettings"]>(
+    (change) =>
+      inTurn(async (r) => {
+        const settings = change(latest.current.settings);
+        await r.saveSettings(settings);
+        apply((s) => ({ ...s, settings }));
+      }),
+    [inTurn, apply],
   );
 
   const selectPerson = useCallback(
-    async (id: string) => {
-      const r = requireRepo();
-      const ruleState = await r.getRuleState(id);
-      await r.saveSettings(withActive(settings, id));
-      adoptStoredRuleState(ruleState);
-      setState((s) => ({
-        ...s,
-        settings: withActive(s.settings, id),
-        ruleState,
-      }));
-    },
-    [requireRepo, adoptStoredRuleState, settings],
+    (id: string) =>
+      inTurn(async (r) => {
+        findPerson(latest.current, id);
+        const ruleState = await r.getRuleState(id);
+        const settings = withActive(latest.current.settings, id);
+        await r.saveSettings(settings);
+        adoptStoredRuleState(ruleState);
+        apply((s) => ({ ...s, settings, ruleState }));
+      }),
+    [inTurn, apply, adoptStoredRuleState],
   );
 
   const deletePerson = useCallback(
-    async (id: string) => {
-      const r = requireRepo();
-      await r.deletePerson(id);
-      const drop = (s: State): State => ({
-        ...s,
-        persons: s.persons.filter((p) => p.id !== id),
-        allVaccinations: s.allVaccinations.filter((v) => v.personId !== id),
-        allDecisions: s.allDecisions.filter((d) => d.personId !== id),
-      });
-      if (person?.id !== id) {
-        setState(drop);
-        return;
-      }
-      const next = activePerson(
-        persons.filter((p) => p.id !== id),
-        undefined,
-      );
-      // Ohne lesbaren Regel-Stand entsteht er ohne Hinweise neu.
-      const ruleState = next
-        ? await r.getRuleState(next.id).catch(() => null)
-        : null;
-      adoptStoredRuleState(ruleState);
-      setState((s) => ({
-        ...drop(s),
-        settings: withActive(s.settings, next?.id),
-        ruleState,
-      }));
-      // Scheitert das Speichern, zeigt ein Neustart ohnehin das zuerst
-      // angelegte Profil.
-      await r
-        .saveSettings(withActive(settings, next?.id))
-        .catch(() => undefined);
-    },
-    [requireRepo, adoptStoredRuleState, person, persons, settings],
+    (id: string) =>
+      inTurn(async (r) => {
+        await r.deletePerson(id);
+        const { persons, settings } = latest.current;
+        const drop = (s: State): State => ({
+          ...s,
+          persons: s.persons.filter((p) => p.id !== id),
+          allVaccinations: s.allVaccinations.filter((v) => v.personId !== id),
+          allDecisions: s.allDecisions.filter((d) => d.personId !== id),
+        });
+        if (activePerson(persons, settings.activePersonId)?.id !== id) {
+          apply(drop);
+          return;
+        }
+        const next = activePerson(
+          persons.filter((p) => p.id !== id),
+          undefined,
+        );
+        // Ohne lesbaren Regel-Stand entsteht er ohne Hinweise neu.
+        const ruleState = next
+          ? await r.getRuleState(next.id).catch(() => null)
+          : null;
+        const nextSettings = withActive(settings, next?.id);
+        adoptStoredRuleState(ruleState);
+        apply((s) => ({ ...drop(s), settings: nextSettings, ruleState }));
+        // Scheitert das Speichern, zeigt ein Neustart ohnehin das zuerst
+        // angelegte Profil.
+        await r.saveSettings(nextSettings).catch(() => undefined);
+      }),
+    [inTurn, apply, adoptStoredRuleState],
   );
 
   /** Neu laden nach einem Schreiben, das schon geklappt hat. */
-  const reloadAfterWrite = useCallback(async (r: Repository) => {
-    try {
-      return await loadAll(r);
-    } catch (err) {
-      setState((s) => ({ ...s, status: "stale" }));
-      throw new ReloadFailedError(err);
-    }
-  }, []);
+  const reloadAfterWrite = useCallback(
+    async (r: Repository) => {
+      let loaded: Loaded;
+      try {
+        loaded = await loadAll(r);
+      } catch (err) {
+        apply((s) => ({ ...s, status: "stale" }));
+        throw new ReloadFailedError(err);
+      }
+      adoptStoredRuleState(loaded.ruleState);
+      apply((s) => ({ ...s, ...loaded, restoreCount: s.restoreCount + 1 }));
+    },
+    [apply, adoptStoredRuleState],
+  );
 
   const importProfiles = useCallback(
-    async (w: ProfileWrites) => {
-      const r = requireRepo();
-      await r.applyProfileWrites(w);
-      const loaded = await reloadAfterWrite(r);
-      adoptStoredRuleState(loaded.ruleState);
-      setState((s) => ({
-        ...s,
-        ...loaded,
-        restoreCount: s.restoreCount + 1,
-      }));
-    },
-    [requireRepo, adoptStoredRuleState, reloadAfterWrite],
+    (w: ProfileWrites) =>
+      inTurn(async (r) => {
+        await r.applyProfileWrites(w);
+        await reloadAfterWrite(r);
+      }),
+    [inTurn, reloadAfterWrite],
   );
 
   const saveVaccination = useCallback(
     async (v: Vaccination) => {
       await requireRepo().saveVaccination(v);
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allVaccinations: [...s.allVaccinations.filter((x) => x.id !== v.id), v],
       }));
     },
-    [requireRepo],
+    [requireRepo, apply],
   );
 
   const deleteVaccination = useCallback(
     async (id: string) => {
       await requireRepo().deleteVaccination(id);
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allVaccinations: s.allVaccinations.filter((x) => x.id !== id),
       }));
     },
-    [requireRepo],
+    [requireRepo, apply],
   );
 
   const importVaccinations = useCallback(
     async (vs: Vaccination[]) => {
       if (vs.length === 0) return;
       await requireRepo().addVaccinations(vs);
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allVaccinations: withVaccinations(s.allVaccinations, vs),
       }));
     },
-    [requireRepo],
+    [requireRepo, apply],
   );
 
   const saveDecisions = useCallback<AppData["actions"]["saveDecisions"]>(
@@ -729,7 +782,7 @@ export function AppDataProvider(props: {
         ...(reason !== undefined && { reason }),
       }));
       await requireRepo().saveDecisions(added);
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allDecisions: [
           ...withoutDecisions(s.allDecisions, personId, ids),
@@ -737,19 +790,19 @@ export function AppDataProvider(props: {
         ],
       }));
     },
-    [requireRepo, requirePerson],
+    [requireRepo, requirePerson, apply],
   );
 
   const deleteDecisions = useCallback(
     async (ids: string[]) => {
       const personId = requirePerson().id;
       await requireRepo().deleteDecisions(personId, ids);
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allDecisions: withoutDecisions(s.allDecisions, personId, ids),
       }));
     },
-    [requireRepo, requirePerson],
+    [requireRepo, requirePerson, apply],
   );
 
   const saveDecision = useCallback<AppData["actions"]["saveDecision"]>(
@@ -777,12 +830,12 @@ export function AppDataProvider(props: {
         (vs) => withAnswer(vs, targets, answer, new Date().toISOString()),
       );
       if (changed.length === 0) return;
-      setState((s) => ({
+      apply((s) => ({
         ...s,
         allVaccinations: withVaccinations(s.allVaccinations, changed),
       }));
     },
-    [requireRepo, requirePerson, recommendations],
+    [requireRepo, requirePerson, recommendations, apply],
   );
 
   const dismissNotices = useCallback(async () => {
@@ -791,59 +844,45 @@ export function AppDataProvider(props: {
     await commitRuleState(requireRepo(), { ...current, notices: [] });
   }, [requireRepo, commitRuleState]);
 
-  const saveSettings = useCallback(
-    async (settings: Settings) => {
-      await requireRepo().saveSettings(settings);
-      setState((s) => ({ ...s, settings }));
-    },
-    [requireRepo],
-  );
-
   const restore = useCallback(
-    async (b: BackupFile) => {
-      const r = requireRepo();
-      // Der Installationshinweis gehört zum Gerät, nicht in die Sicherung.
-      // Die Daten auf dem Gerät entsprechen danach genau dieser Sicherung.
-      const device = await r.getSettings();
-      const settings: Settings = { ...b.settings, lastBackupAt: b.createdAt };
-      delete settings.installHintDismissed;
-      if (device.installHintDismissed !== undefined) {
-        settings.installHintDismissed = device.installHintDismissed;
-      }
-      // Die Tour-Einstellung kommt aus der Sicherung. Sicherungen vor 1.1.0
-      // kennen sie nicht, dann bleibt die des Geräts.
-      if (
-        settings.tourDismissed === undefined &&
-        device.tourDismissed !== undefined
-      ) {
-        settings.tourDismissed = device.tourDismissed;
-      }
-      // Ebenso das Ziel der Erinnerungen: Sicherungen vor 1.3 kennen es nicht.
-      if (
-        settings.reminderTarget === undefined &&
-        device.reminderTarget !== undefined
-      ) {
-        settings.reminderTarget = device.reminderTarget;
-      }
-      await r.replaceAll({
-        persons: b.persons,
-        vaccinations: b.vaccinations,
-        decisions: b.decisions,
-        settings,
-      });
-      // replaceAll hat den Regel-Stand geleert (er gehört nicht in die
-      // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD- und die
-      // Kalender-Stände bleiben; für Profile, die die Sicherung nicht kennt,
-      // ergeben sie Rückzüge und Termine zum Löschen.
-      const loaded = await reloadAfterWrite(r);
-      adoptStoredRuleState(loaded.ruleState);
-      setState((s) => ({
-        ...s,
-        ...loaded,
-        restoreCount: s.restoreCount + 1,
-      }));
-    },
-    [requireRepo, adoptStoredRuleState, reloadAfterWrite],
+    (b: BackupFile) =>
+      inTurn(async (r) => {
+        // Der Installationshinweis gehört zum Gerät, nicht in die Sicherung.
+        // Die Daten auf dem Gerät entsprechen danach genau dieser Sicherung.
+        const device = await r.getSettings();
+        const settings: Settings = { ...b.settings, lastBackupAt: b.createdAt };
+        delete settings.installHintDismissed;
+        if (device.installHintDismissed !== undefined) {
+          settings.installHintDismissed = device.installHintDismissed;
+        }
+        // Die Tour-Einstellung kommt aus der Sicherung. Sicherungen vor 1.1.0
+        // kennen sie nicht, dann bleibt die des Geräts.
+        if (
+          settings.tourDismissed === undefined &&
+          device.tourDismissed !== undefined
+        ) {
+          settings.tourDismissed = device.tourDismissed;
+        }
+        // Ebenso das Ziel der Erinnerungen: Sicherungen vor 1.3 kennen es nicht.
+        if (
+          settings.reminderTarget === undefined &&
+          device.reminderTarget !== undefined
+        ) {
+          settings.reminderTarget = device.reminderTarget;
+        }
+        await r.replaceAll({
+          persons: b.persons,
+          vaccinations: b.vaccinations,
+          decisions: b.decisions,
+          settings,
+        });
+        // replaceAll hat den Regel-Stand geleert (er gehört nicht in die
+        // Sicherung); er entsteht danach ohne Hinweise neu. Die GTD- und die
+        // Kalender-Stände bleiben; für Profile, die die Sicherung nicht kennt,
+        // ergeben sie Rückzüge und Termine zum Löschen.
+        await reloadAfterWrite(r);
+      }),
+    [inTurn, reloadAfterWrite],
   );
 
   const exportData = useCallback(
@@ -859,14 +898,14 @@ export function AppDataProvider(props: {
         new Date().toISOString(),
       );
       await requireRepo().updateGtdStates(put, remove);
-      setState((s) => {
+      apply((s) => {
         const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
         for (const id of remove) byPerson.delete(id);
         for (const g of put) byPerson.set(g.personId, g);
         return { ...s, gtdStates: [...byPerson.values()] };
       });
     },
-    [requireRepo, gtdStates],
+    [requireRepo, gtdStates, apply],
   );
 
   /** Schreibt geänderte Kalender-Stände, erst in die Datenbank, dann hierher. */
@@ -879,14 +918,14 @@ export function AppDataProvider(props: {
         new Date().toISOString(),
       );
       await requireRepo().updateCalendarStates(put, remove);
-      setState((s) => {
+      apply((s) => {
         const byPerson = new Map(s.calendarStates.map((c) => [c.personId, c]));
         for (const id of remove) byPerson.delete(id);
         for (const c of put) byPerson.set(c.personId, c);
         return { ...s, calendarStates: [...byPerson.values()] };
       });
     },
-    [requireRepo, calendarStates, calendarChanges],
+    [requireRepo, calendarStates, calendarChanges, apply],
   );
   const markCalendarExported = useCallback(
     (events: CalendarEvent[]) => updateCalendar({ add: events, drop: [] }),
@@ -930,7 +969,7 @@ export function AppDataProvider(props: {
         deleteDecisions,
         answerPractice,
         dismissNotices,
-        saveSettings,
+        updateSettings,
         restore,
         exportData,
         markHandedOver,
@@ -969,7 +1008,7 @@ export function AppDataProvider(props: {
       deleteDecisions,
       answerPractice,
       dismissNotices,
-      saveSettings,
+      updateSettings,
       restore,
       exportData,
       markHandedOver,

@@ -38,10 +38,10 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
   const GtdSettings = gtdFeature.SettingsSection;
   const hasChild = persons.some((p) => isChild(p.birthDate, today));
 
-  async function change(next: Settings) {
+  async function change(fields: Partial<Settings>) {
     setFailed(false);
     try {
-      await actions.saveSettings(next);
+      await actions.updateSettings((s) => ({ ...s, ...fields }));
     } catch {
       setFailed(true);
     }
@@ -57,9 +57,7 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
           aria-labelledby="settings-target-label"
           options={TARGETS}
           value={reminderTarget ?? undefined}
-          onChange={(next) =>
-            void change({ ...settings, reminderTarget: next })
-          }
+          onChange={(next) => void change({ reminderTarget: next })}
         />
         {reminderTarget !== "calendar" && calendar.remaining.length > 0 && (
           <>
@@ -80,9 +78,7 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
           className={SELECT_CLASS}
           value={settings.leadMonths}
           aria-describedby="settings-lead-help"
-          onChange={(e) =>
-            void change({ ...settings, leadMonths: Number(e.target.value) })
-          }
+          onChange={(e) => void change({ leadMonths: Number(e.target.value) })}
         >
           {LEAD_MONTHS.map((n) => (
             <option key={n} value={n}>
@@ -102,9 +98,7 @@ export function RemindersSection(props: { ready: boolean; resetKey: number }) {
           className={SELECT_CLASS}
           value={settings.seasonDay}
           aria-describedby="settings-season-help"
-          onChange={(e) =>
-            void change({ ...settings, seasonDay: e.target.value })
-          }
+          onChange={(e) => void change({ seasonDay: e.target.value })}
         >
           {SEASON_DAYS.map((d) => (
             <option key={d} value={d}>

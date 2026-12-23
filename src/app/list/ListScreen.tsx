@@ -42,10 +42,12 @@ export function ListScreen() {
   const [saveFailed, setSaveFailed] = useState(false);
 
   function choose(key: SortKey) {
-    actions.saveSettings({ ...settings, listSort: nextSort(sort, key) }).then(
-      () => setSaveFailed(false),
-      () => setSaveFailed(true),
-    );
+    actions
+      .updateSettings((s) => ({ ...s, listSort: nextSort(s.listSort, key) }))
+      .then(
+        () => setSaveFailed(false),
+        () => setSaveFailed(true),
+      );
   }
 
   let content;

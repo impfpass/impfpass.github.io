@@ -19,7 +19,10 @@ export function TbeQuestion() {
   const entered = dosesOf(vaccinations, "tbe").length > 0;
   const Q = entered ? P.overview.tbe : P.overview.tbeRisk;
   const answer = (fsme: PersonAnswers["fsme"]) =>
-    actions.updatePerson({ ...person, answers: { ...person.answers, fsme } });
+    actions.updatePerson(person.id, (p) => ({
+      ...p,
+      answers: { ...p.answers, fsme },
+    }));
   const run = (action: Promise<void>) => {
     setFailed(false);
     action.catch(() => setFailed(true));

@@ -14,6 +14,7 @@ import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
   type CalendarState,
+  type Person,
   type RuleState,
   type Settings,
   type Vaccination,
@@ -321,14 +322,16 @@ describe("Empfehlungen und Regel-Stand", () => {
         notices: [],
       });
 
-      await act(() => data().actions.updatePerson(testPerson()));
+      const setBirthDate = (birthDate: string) =>
+        act(() =>
+          data().actions.updatePerson("p1", (p) => ({ ...p, birthDate })),
+        );
+      await setBirthDate(testPerson().birthDate);
       expect(idsOf(data())).toEqual(["td", "zoster"]);
       await waitFor(() => expect(data().ruleState?.child).toBe(false));
       expect(data().ruleState?.notices).toEqual([]);
 
-      await act(() =>
-        data().actions.updatePerson(testPerson({ birthDate: BORN })),
-      );
+      await setBirthDate(BORN);
       expect(idsOf(data())).toEqual(["td", "hib"]);
       await waitFor(() => expect(data().ruleState?.child).toBe(true));
       expect(data().ruleState?.notices).toEqual([]);
@@ -466,7 +469,7 @@ describe("Empfehlungen und Regel-Stand", () => {
 
     // Neue Auswertung, aber derselbe Stand: nichts zu speichern.
     await act(() =>
-      data().actions.saveSettings({ ...data().settings, leadMonths: 3 }),
+      data().actions.updateSettings((s) => ({ ...s, leadMonths: 3 })),
     );
     expect(saves).toHaveLength(1);
 
@@ -558,7 +561,7 @@ describe("Empfehlungen und Regel-Stand", () => {
 
     // Der Stand bleibt gleich, ist aber noch nicht gespeichert.
     await act(() =>
-      data().actions.saveSettings({ ...data().settings, leadMonths: 3 }),
+      data().actions.updateSettings((s) => ({ ...s, leadMonths: 3 })),
     );
     expect(saves).toEqual([data().ruleState]);
     await expectStored(data().ruleState);
@@ -1182,7 +1185,7 @@ describe("mehrere Profile", () => {
     const before = data().person!;
 
     await act(() =>
-      data().actions.updatePerson({ ...before, name: "Christa B." }),
+      data().actions.updatePerson("p1", (p) => ({ ...p, name: "Christa B." })),
     );
     const after = data().person!;
     expect(after.name).toBe("Christa B.");
@@ -1420,17 +1423,17 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     const { data } = await renderWithData(null, "/", { today: DAY });
     const toGtd = () =>
       act(() =>
-        data().actions.saveSettings({
-          ...data().settings,
+        data().actions.updateSettings((s) => ({
+          ...s,
           reminderTarget: "gtd",
-        }),
+        })),
       );
     const toCalendar = () =>
       act(() =>
-        data().actions.saveSettings({
-          ...data().settings,
+        data().actions.updateSettings((s) => ({
+          ...s,
           reminderTarget: "calendar",
-        }),
+        })),
       );
 
     await toGtd();
@@ -1501,7 +1504,7 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     const gtdBefore = data().gtd.changes;
     await act(() => data().actions.dismissNotices());
     await act(() =>
-      data().actions.saveSettings({ ...data().settings, listSort: "date-asc" }),
+      data().actions.updateSettings((s) => ({ ...s, listSort: "date-asc" })),
     );
     expect(data().calendar.changes).toBe(before);
     expect(data().gtd.changes).toBe(gtdBefore);
@@ -1694,6 +1697,296 @@ describe("Ziel der Erinnerungen und Kalender", () => {
         ),
       );
       expect(data().reminderTarget).toBe("off");
+    });
+  });
+});
+
+describe("Änderungen an Personen und Einstellungen ohne Warten dazwischen", () => {
+  const v1 = { rulebook: V1, today: TODAY };
+  const ben = testPerson({
+    id: "p2",
+    name: "Ben",
+    createdAt: "2026-11-28T10:00:00.000Z",
+  });
+  const rename = (name: string) => (p: Person) => ({ ...p, name });
+  const chronic = (p: Person) => ({
+    ...p,
+    answers: { ...p.answers, chronicIllness: true },
+  });
+  const lead = (leadMonths: number) => (s: Settings) => ({ ...s, leadMonths });
+  const stored = async () => {
+    const repo = await openRepository();
+    const [persons, settings] = await Promise.all([
+      repo.getPersons(),
+      repo.getSettings(),
+    ]);
+    return { persons, settings };
+  };
+  /** Startet alles auf einmal und sagt, was davon gelang. */
+  const together = (...calls: (() => Promise<unknown>)[]) =>
+    act(async () => {
+      const results = await Promise.allSettled(calls.map((call) => call()));
+      return results.map((r) => r.status === "fulfilled");
+    });
+  const failOnce = <A extends unknown[]>(save: (...args: A) => Promise<void>) =>
+    vi
+      .fn(save)
+      .mockImplementationOnce(() => Promise.reject(new Error("kaputt")));
+  const backup = (persons = [testPerson()]) =>
+    parseBackup(
+      serializeBackup(
+        createBackup(
+          {
+            persons,
+            vaccinations: [],
+            decisions: [],
+            settings: { ...DEFAULT_SETTINGS, leadMonths: 9 },
+          },
+          new Date("2026-11-20T10:00:00.000Z"),
+        ),
+      ),
+    );
+
+  it("zwei Änderungen an einer Person bleiben beide", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", v1);
+    const { updatePerson } = data().actions;
+    expect(
+      await together(
+        () => updatePerson("p1", rename("Christa B.")),
+        () => updatePerson("p1", chronic),
+      ),
+    ).toEqual([true, true]);
+    expect(data().person).toMatchObject({
+      name: "Christa B.",
+      answers: { chronicIllness: true },
+      updatedAt: expect.any(String),
+    });
+    expect((await stored()).persons).toEqual([data().person]);
+  });
+
+  it("scheitert die erste, meldet nur sie es, und die zweite enthält sie nicht", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", {
+      ...v1,
+      open: async () => {
+        const repo = await openRepository();
+        return {
+          ...repo,
+          savePerson: failOnce(repo.savePerson),
+          saveSettings: failOnce(repo.saveSettings),
+        };
+      },
+    });
+    const { updatePerson, updateSettings } = data().actions;
+    expect(
+      await together(
+        () => updatePerson("p1", rename("Christa B.")),
+        () => updateSettings(lead(3)),
+        () => updatePerson("p1", chronic),
+        () => updateSettings((s) => ({ ...s, seasonDay: "10-01" })),
+      ),
+    ).toEqual([false, false, true, true]);
+    expect(data().person).toMatchObject({
+      name: "Christa",
+      answers: { chronicIllness: true },
+    });
+    expect(data().settings).toMatchObject({
+      leadMonths: 6,
+      seasonDay: "10-01",
+    });
+    expect(await stored()).toEqual({
+      persons: [data().person],
+      settings: data().settings,
+    });
+  });
+
+  it("Anlegen, Wechseln und Löschen eines Profils verlieren keine Einstellung", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", v1);
+    const { createPerson, selectPerson, deletePerson, updateSettings } =
+      data().actions;
+    const season = (seasonDay: string) => (s: Settings) => ({
+      ...s,
+      seasonDay,
+    });
+
+    await together(
+      () => createPerson({ name: "Carl", birthDate: "1980-01-01" }),
+      () => updateSettings(lead(3)),
+    );
+    expect(data().person?.name).toBe("Carl");
+    expect(data().settings.leadMonths).toBe(3);
+
+    await together(
+      () => updateSettings(lead(4)),
+      () => selectPerson("p2"),
+      () => updateSettings(season("10-01")),
+    );
+    expect(data().person?.id).toBe("p2");
+    expect(data().settings).toMatchObject({
+      leadMonths: 4,
+      seasonDay: "10-01",
+    });
+
+    await together(
+      () => updateSettings(lead(9)),
+      () => deletePerson("p2"),
+      () => updateSettings(season("08-01")),
+    );
+    expect(data().person?.id).toBe("p1");
+    expect(data().settings).toMatchObject({
+      leadMonths: 9,
+      seasonDay: "08-01",
+      activePersonId: "p1",
+    });
+    expect((await stored()).settings).toEqual(data().settings);
+  });
+
+  it("ließ sich die Wahl des neuen Profils nicht speichern, wechselt eine spätere Einstellung nicht zurück", async () => {
+    await seed({});
+    const { data } = await renderWithData(null, "/", {
+      ...v1,
+      open: async () => {
+        const repo = await openRepository();
+        return { ...repo, saveSettings: failOnce(repo.saveSettings) };
+      },
+    });
+    await act(() =>
+      data().actions.createPerson({ name: "Carl", birthDate: "1980-01-01" }),
+    );
+    await act(() => data().actions.updateSettings(lead(3)));
+    expect(data().person?.name).toBe("Carl");
+    expect((await stored()).settings).toEqual(data().settings);
+  });
+
+  it("eine wartende Änderung holt ein gelöschtes Profil nicht zurück", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const { data } = await renderWithData(null, "/", v1);
+    const { deletePerson, updatePerson, selectPerson } = data().actions;
+    expect(
+      await together(
+        () => deletePerson("p2"),
+        () => updatePerson("p2", rename("Benno")),
+        () => selectPerson("p2"),
+      ),
+    ).toEqual([true, false, false]);
+    expect(data().persons.map((p) => p.id)).toEqual(["p1"]);
+    expect(data().person?.id).toBe("p1");
+    expect((await stored()).persons.map((p) => p.id)).toEqual(["p1"]);
+  });
+
+  describe("während einer Wiederherstellung", () => {
+    it("gilt danach genau die Sicherung, und die Stände der Erinnerungen bleiben", async () => {
+      const gtdStates = [
+        {
+          personId: "p2",
+          handedOver: [
+            {
+              ref: "ip-0123456789abcdef",
+              contentHash: "h",
+              at: "2026-11-01T10:00:00.000Z",
+            },
+          ],
+        },
+      ];
+      const calendarStates: CalendarState[] = [
+        {
+          personId: "p2",
+          exported: [
+            {
+              uid: "a".repeat(24),
+              title: "Ben: Termin",
+              date: "2027-01-10",
+              at: "2026-11-01T10:00:00.000Z",
+            },
+          ],
+        },
+      ];
+      await seed({ persons: [testPerson(), ben], gtdStates, calendarStates });
+      const { data } = await renderWithData(null, "/", v1);
+      const { restore, updatePerson, updateSettings, deletePerson } =
+        data().actions;
+      expect(
+        await together(
+          () => updatePerson("p1", rename("vorher")),
+          () => restore(backup()),
+          () => updatePerson("p1", rename("nachher")),
+          () => updatePerson("p2", rename("Benno")),
+          () => updateSettings(lead(3)),
+          () => deletePerson("p1"),
+        ),
+      ).toEqual([true, true, false, false, false, false]);
+
+      expect(data().persons).toEqual([testPerson()]);
+      expect(data().settings.leadMonths).toBe(9);
+      expect(await stored()).toEqual({
+        persons: [testPerson()],
+        settings: data().settings,
+      });
+      const repo = await openRepository();
+      expect(await repo.getAllGtdStates()).toEqual(gtdStates);
+      expect(await repo.getAllCalendarStates()).toEqual(calendarStates);
+
+      // Was danach kommt, gilt der Sicherung.
+      await act(() => data().actions.updatePerson("p1", chronic));
+      expect(data().person).toMatchObject({
+        name: "Christa",
+        answers: { chronicIllness: true },
+      });
+    });
+
+    it("schreibt auch dann nichts Altes, wenn nur das Neuladen scheitert", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", {
+        ...v1,
+        open: async () => {
+          const repo = await openRepository();
+          return {
+            ...repo,
+            exportAll: vi
+              .fn(repo.exportAll)
+              .mockImplementationOnce(repo.exportAll)
+              .mockImplementationOnce(() =>
+                Promise.reject(new Error("kaputt")),
+              ),
+          };
+        },
+      });
+      const { restore, updatePerson, updateSettings } = data().actions;
+      expect(
+        await together(
+          () => restore(backup()),
+          () => updatePerson("p2", rename("Benno")),
+          () => updateSettings(lead(3)),
+        ),
+      ).toEqual([false, false, false]);
+      expect(data().status).toBe("stale");
+      const { persons, settings } = await stored();
+      expect(persons).toEqual([testPerson()]);
+      expect(settings.leadMonths).toBe(9);
+    });
+
+    it("scheitert sie, gilt die wartende Änderung den alten Daten", async () => {
+      await seed({ persons: [testPerson(), ben] });
+      const { data } = await renderWithData(null, "/", {
+        ...v1,
+        open: async () => ({
+          ...(await openRepository()),
+          replaceAll: () => Promise.reject(new Error("kaputt")),
+        }),
+      });
+      const { restore, updatePerson } = data().actions;
+      expect(
+        await together(
+          () => restore(backup()),
+          () => updatePerson("p2", rename("Benno")),
+        ),
+      ).toEqual([false, true]);
+      expect((await stored()).persons.map((p) => p.name)).toEqual([
+        "Christa",
+        "Benno",
+      ]);
     });
   });
 });

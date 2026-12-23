@@ -34,9 +34,10 @@ function Harness({
       birthDate={birthDate}
       askPreterm={askPreterm}
       value={value}
-      onChange={(a) => {
-        setValue(a);
-        onChange(a);
+      onChange={(change) => {
+        const next = change(value);
+        setValue(next);
+        onChange(next);
       }}
     />
   );

@@ -8,7 +8,7 @@ import { saveBackupFile, type SaveResult } from "./saveBackup";
  * Sicherung gespeichert.
  */
 export function useSaveBackup() {
-  const { settings, actions } = useAppData();
+  const { actions } = useAppData();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -20,10 +20,10 @@ export function useSaveBackup() {
       const data = await actions.exportData();
       const result = await saveBackupFile(createBackup(data, now), now);
       if (result !== "cancelled") {
-        await actions.saveSettings({
-          ...settings,
+        await actions.updateSettings((s) => ({
+          ...s,
           lastBackupAt: now.toISOString(),
-        });
+        }));
       }
       return result;
     } catch {

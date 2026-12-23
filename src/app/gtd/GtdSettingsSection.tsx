@@ -25,14 +25,17 @@ function GtdForm() {
       return;
     }
     setInvalid(false);
-    // Ohne Adresse fehlt das Feld ganz, statt leer zu sein. Das Ziel steht ab
-    // jetzt ausdrücklich da: Bisher folgte es vielleicht nur aus der Adresse,
-    // und ohne sie verschwände dieses Formular beim Leeren des Feldes.
-    const next: Settings = { ...settings, reminderTarget: "gtd" };
-    if (normalized === null) delete next.gtdUrl;
-    else next.gtdUrl = normalized;
     try {
-      await actions.saveSettings(next);
+      await actions.updateSettings((s) => {
+        // Ohne Adresse fehlt das Feld ganz, statt leer zu sein. Das Ziel steht
+        // ab jetzt ausdrücklich da: Bisher folgte es vielleicht nur aus der
+        // Adresse, und ohne sie verschwände dieses Formular beim Leeren des
+        // Feldes.
+        const next: Settings = { ...s, reminderTarget: "gtd" };
+        if (normalized === null) delete next.gtdUrl;
+        else next.gtdUrl = normalized;
+        return next;
+      });
       setAddress(normalized ?? "");
       setMessage(T.settings.saved);
     } catch {

@@ -33,7 +33,7 @@ export function InstallHint() {
         aria-label={T.installHint.dismiss}
         onClick={() =>
           actions
-            .saveSettings({ ...settings, installHintDismissed: true })
+            .updateSettings((s) => ({ ...s, installHintDismissed: true }))
             .catch(() => setSaveFailed(true))
         }
       >
