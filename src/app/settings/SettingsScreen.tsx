@@ -156,7 +156,7 @@ function AnswersForm({
         edit(answers).fsme === "yes" &&
         tbeDeclined
       ) {
-        await actions.deleteDecision("tbe");
+        await actions.deleteDecisions(["tbe"]);
       }
     } catch {
       setFailed(true);

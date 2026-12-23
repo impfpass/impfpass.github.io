@@ -61,7 +61,7 @@ export async function seed(data: {
   const repo = await openRepository();
   for (const p of data.persons ?? [testPerson()]) await repo.savePerson(p);
   for (const v of data.vaccinations ?? []) await repo.saveVaccination(v);
-  for (const d of data.decisions ?? []) await repo.saveDecision(d);
+  await repo.saveDecisions(data.decisions ?? []);
   for (const s of data.ruleStates ?? []) await repo.saveRuleState(s);
   for (const s of data.gtdStates ?? []) await repo.saveGtdState(s);
   await repo.updateCalendarStates(data.calendarStates ?? [], []);

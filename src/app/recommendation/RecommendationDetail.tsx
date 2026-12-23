@@ -53,8 +53,8 @@ function DoctorAnswer({
         onSelect={(kind) =>
           void run(() =>
             kind === "open"
-              ? actions.deleteDecision(rec.id)
-              : actions.saveDecision({ recommendationId: rec.id, kind }),
+              ? actions.deleteDecisions([rec.id])
+              : actions.saveDecisions([rec.id], { kind }),
           )
         }
       />

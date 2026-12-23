@@ -151,14 +151,10 @@ export interface AppData {
     deleteVaccination(id: string): Promise<void>;
     /** Speichert alle oder keine; die Empfehlungen werden neu berechnet. */
     importVaccinations(vs: Vaccination[]): Promise<void>;
-    /** Person und Zeitpunkt setzt der Provider. */
-    saveDecision(input: {
-      recommendationId: string;
-      kind: Decision["kind"];
-      reason?: string;
-    }): Promise<void>;
-    deleteDecision(recommendationId: string): Promise<void>;
-    /** Dieselbe Entscheidung für mehrere Empfehlungen, für alle oder keine. */
+    /**
+     * Dieselbe Entscheidung für diese Empfehlungen, für alle oder keine.
+     * Person und Zeitpunkt setzt der Provider.
+     */
     saveDecisions(
       ids: string[],
       d: { kind: Decision["kind"]; reason?: string },
@@ -805,16 +801,6 @@ export function AppDataProvider(props: {
     [requireRepo, requirePerson, apply],
   );
 
-  const saveDecision = useCallback<AppData["actions"]["saveDecision"]>(
-    ({ recommendationId, ...d }) => saveDecisions([recommendationId], d),
-    [saveDecisions],
-  );
-
-  const deleteDecision = useCallback(
-    (recommendationId: string) => deleteDecisions([recommendationId]),
-    [deleteDecisions],
-  );
-
   const answerPractice = useCallback<AppData["actions"]["answerPractice"]>(
     async (items, answer) => {
       const targets = items.map((item) => ({
@@ -970,8 +956,6 @@ export function AppDataProvider(props: {
         saveVaccination,
         deleteVaccination,
         importVaccinations,
-        saveDecision,
-        deleteDecision,
         saveDecisions,
         deleteDecisions,
         answerPractice,
@@ -1009,8 +993,6 @@ export function AppDataProvider(props: {
       saveVaccination,
       deleteVaccination,
       importVaccinations,
-      saveDecision,
-      deleteDecision,
       saveDecisions,
       deleteDecisions,
       answerPractice,

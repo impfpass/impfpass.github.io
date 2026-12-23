@@ -75,12 +75,12 @@ export interface Repository {
     change: (vs: Vaccination[]) => Vaccination[],
   ): Promise<Vaccination[]>;
   getDecisions(personId: string): Promise<Decision[]>;
-  /** Eine Entscheidung je Person und Empfehlung; eine neue ersetzt die alte. */
-  saveDecision(d: Decision): Promise<void>;
-  deleteDecision(personId: string, recommendationId: string): Promise<void>;
-  /** Wie saveDecision für mehrere: alle oder keine, in einer Transaktion. */
+  /**
+   * Speichert alle oder keine, in einer Transaktion. Je Person und Empfehlung
+   * gibt es eine Entscheidung; eine neue ersetzt die alte.
+   */
   saveDecisions(ds: Decision[]): Promise<void>;
-  /** Wie deleteDecision für mehrere: alle oder keine, in einer Transaktion. */
+  /** Löscht alle oder keine, in einer Transaktion. */
   deleteDecisions(personId: string, ids: string[]): Promise<void>;
   /** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
   getRuleState(personId: string): Promise<RuleState | null>;
@@ -152,15 +152,6 @@ function createRepository(db: ImpfPassDatabase): Repository {
     const stored = await db.get("settings", SETTINGS_KEY);
     const settings = { ...DEFAULT_SETTINGS, ...stored };
     return { ...settings, listSort: normalizeListSort(settings.listSort) };
-  };
-
-  const saveDecisions = async (ds: Decision[]) => {
-    const tx = db.transaction("decisions", "readwrite");
-    await allOrNone(tx, ds, (d) => tx.store.put(d));
-  };
-  const deleteDecisions = async (personId: string, ids: string[]) => {
-    const tx = db.transaction("decisions", "readwrite");
-    await allOrNone(tx, ids, (id) => tx.store.delete([personId, id]));
   };
 
   return {
@@ -237,10 +228,14 @@ function createRepository(db: ImpfPassDatabase): Repository {
     // Wenige Einträge je Gerät, ein Index lohnt sich nicht.
     getDecisions: async (personId) =>
       (await db.getAll("decisions")).filter((d) => d.personId === personId),
-    saveDecision: (d) => saveDecisions([d]),
-    deleteDecision: (personId, id) => deleteDecisions(personId, [id]),
-    saveDecisions,
-    deleteDecisions,
+    saveDecisions: async (ds) => {
+      const tx = db.transaction("decisions", "readwrite");
+      await allOrNone(tx, ds, (d) => tx.store.put(d));
+    },
+    deleteDecisions: async (personId, ids) => {
+      const tx = db.transaction("decisions", "readwrite");
+      await allOrNone(tx, ids, (id) => tx.store.delete([personId, id]));
+    },
     getRuleState: async (personId) => {
       const stored: unknown = await db.get("ruleStates", personId);
       if (stored === undefined) return null;

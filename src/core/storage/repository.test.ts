@@ -198,14 +198,16 @@ const decision = (
 });
 
 it("speichert, liest und löscht Entscheidungen je Person", async () => {
-  await repo.saveDecision(decision("p1", "zoster"));
-  await repo.saveDecision(decision("p1", "td", "not_needed"));
-  await repo.saveDecision(decision("p2", "td"));
+  await repo.saveDecisions([decision("p1", "zoster")]);
+  await repo.saveDecisions([decision("p1", "td", "not_needed")]);
+  await repo.saveDecisions([decision("p2", "td")]);
   // Gleicher Schlüssel überschreibt.
-  await repo.saveDecision({
-    ...decision("p1", "td", "not_needed"),
-    reason: "In einem anderen Impfpass belegt",
-  });
+  await repo.saveDecisions([
+    {
+      ...decision("p1", "td", "not_needed"),
+      reason: "In einem anderen Impfpass belegt",
+    },
+  ]);
 
   const byId = (a: Decision, b: Decision) =>
     a.recommendationId.localeCompare(b.recommendationId);
@@ -217,7 +219,7 @@ it("speichert, liest und löscht Entscheidungen je Person", async () => {
     decision("p1", "zoster"),
   ]);
 
-  await repo.deleteDecision("p1", "td");
+  await repo.deleteDecisions("p1", ["td"]);
   expect(await repo.getDecisions("p1")).toEqual([decision("p1", "zoster")]);
   expect(await repo.getDecisions("p2")).toEqual([decision("p2", "td")]);
 });
@@ -282,7 +284,7 @@ describe("mehrere Entscheidungen auf einmal", () => {
     a.recommendationId.localeCompare(b.recommendationId);
 
   it("saveDecisions schreibt alle und ersetzt vorhandene", async () => {
-    await repo.saveDecision(decision("p1", "td", "not_needed"));
+    await repo.saveDecisions([decision("p1", "td", "not_needed")]);
     await repo.saveDecisions([decision("p1", "td"), decision("p1", "polio")]);
     expect((await repo.getDecisions("p1")).sort(byId)).toEqual([
       decision("p1", "polio"),
@@ -314,7 +316,7 @@ describe("mehrere Entscheidungen auf einmal", () => {
   });
 
   it("deleteDecisions löscht keine, wenn eine scheitert", async () => {
-    await repo.saveDecision(decision("p1", "td"));
+    await repo.saveDecisions([decision("p1", "td")]);
     const noKey = {} as unknown as string;
     await expect(repo.deleteDecisions("p1", ["td", noKey])).rejects.toThrow();
     expect(await repo.getDecisions("p1")).toEqual([decision("p1", "td")]);
@@ -457,7 +459,7 @@ it("deletePerson löscht Person, Impfungen, Entscheidungen und Regel-Stand, nich
   for (const id of ["p1", "p2"]) {
     await repo.savePerson(person(id));
     await repo.saveVaccination(vaccination(`v-${id}`, id));
-    await repo.saveDecision(decision(id, "td"));
+    await repo.saveDecisions([decision(id, "td")]);
     await repo.saveRuleState({
       personId: id,
       seenVersion: "2026-11-27.1",

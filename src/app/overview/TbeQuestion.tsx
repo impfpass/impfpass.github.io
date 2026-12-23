@@ -52,10 +52,7 @@ export function TbeQuestion({
             run(
               // Mit Einträgen käme die Frage nach der Angabe „Nein“ wieder.
               entered
-                ? actions.saveDecision({
-                    recommendationId: "tbe",
-                    kind: "declined",
-                  })
+                ? actions.saveDecisions(["tbe"], { kind: "declined" })
                 : answer("no"),
             )
           }

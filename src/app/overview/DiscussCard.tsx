@@ -27,7 +27,7 @@ export function DiscussCard({
 
   const decide = (kind: DoctorDecision) => {
     onAnswer({ kind: "discuss", card });
-    return actions.saveDecision({ recommendationId: rec.id, kind });
+    return actions.saveDecisions([rec.id], { kind });
   };
 
   return (
@@ -54,7 +54,7 @@ export function DiscussCard({
       answered={
         answered && {
           text: D.saved[answered.decision],
-          undo: () => actions.deleteDecision(rec.id),
+          undo: () => actions.deleteDecisions([rec.id]),
         }
       }
     />

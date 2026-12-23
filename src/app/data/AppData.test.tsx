@@ -348,8 +348,7 @@ describe("Empfehlungen und Regel-Stand", () => {
     expect(statusOf(first.data(), "td")).toBe("due");
 
     await act(() =>
-      first.data().actions.saveDecision({
-        recommendationId: "td",
+      first.data().actions.saveDecisions(["td"], {
         kind: "declined",
         reason: "Später",
       }),
@@ -374,7 +373,7 @@ describe("Empfehlungen und Regel-Stand", () => {
     expect(again.data().decisions).toHaveLength(1);
   });
 
-  it("deleteDecision hebt die Entscheidung auf", async () => {
+  it("deleteDecisions hebt die Entscheidung auf", async () => {
     await seed({});
     const { data } = await renderWithData(null, "/", {
       rulebook: V1,
@@ -382,15 +381,12 @@ describe("Empfehlungen und Regel-Stand", () => {
     });
 
     await act(() =>
-      data().actions.saveDecision({
-        recommendationId: "td",
-        kind: "not_needed",
-      }),
+      data().actions.saveDecisions(["td"], { kind: "not_needed" }),
     );
     expect(statusOf(data(), "td")).toBe("not_needed");
     expect(data().decisions[0]).not.toHaveProperty("reason");
 
-    await act(() => data().actions.deleteDecision("td"));
+    await act(() => data().actions.deleteDecisions(["td"]));
     expect(statusOf(data(), "td")).toBe("due");
     expect(data().decisions).toEqual([]);
     expect(await (await openRepository()).getDecisions("p1")).toEqual([]);
@@ -668,7 +664,7 @@ describe("Karten mit mehreren Bestandteilen", () => {
     expect(await stored()).toEqual(data().decisions);
   });
 
-  it("scheitert saveDecisions oder deleteDecisions, ändert sich nichts, auch für eine einzelne", async () => {
+  it("scheitert saveDecisions oder deleteDecisions, ändert sich nichts", async () => {
     await seed({
       persons: [child],
       decisions: [
@@ -696,17 +692,6 @@ describe("Karten mit mehreren Bestandteilen", () => {
     ).rejects.toThrow("kaputt");
     await expect(
       act(() => data().actions.deleteDecisions(["td"])),
-    ).rejects.toThrow("kaputt");
-    await expect(
-      act(() =>
-        data().actions.saveDecision({
-          recommendationId: "hpv",
-          kind: "declined",
-        }),
-      ),
-    ).rejects.toThrow("kaputt");
-    await expect(
-      act(() => data().actions.deleteDecision("td")),
     ).rejects.toThrow("kaputt");
     expect(data().decisions).toBe(before);
     expect(await stored()).toEqual(before);
