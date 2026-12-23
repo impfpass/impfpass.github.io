@@ -1,9 +1,9 @@
-# Kinder (1.4): Durchsicht vor der Übernahme
+# Kinder (1.4): Durchsicht vor der Release
 
-Stand 23.12.2026, Zweig `kinder`, nach den Korrekturen. Diese Liste ist für den
-User: was vom freigegebenen Entwurf abweicht, welche Texte neu sind, was nach
-der ersten Durchsicht behoben wurde und was Claude beim Bauen festgelegt hat.
-Die Punkte, die offen bleiben, stehen in
+Stand 23.12.2026, nach den Korrekturen und der Übernahme in `main`. Diese Liste
+ist für den User: was vom freigegebenen Entwurf abweicht, welche Texte neu sind,
+was nach der ersten Durchsicht behoben wurde und was Claude beim Bauen
+festgelegt hat. Die Punkte, die offen bleiben, stehen in
 [2026-12-22-kinder.md](2026-12-22-kinder.md) unter „Offen“.
 
 ## Was anders ist als im Entwurf
