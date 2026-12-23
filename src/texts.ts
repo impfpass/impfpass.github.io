@@ -1,4 +1,5 @@
 // Alle Texte der Oberfläche an einer Stelle, damit Begriffe einheitlich bleiben.
+import type { DiseaseId } from "./core/catalog/diseases";
 import type { Audience } from "./core/rules/audience";
 import type { ExpiredCause, UnclearCause } from "./core/rules/types";
 
@@ -106,6 +107,12 @@ const REMINDER_QUESTIONS = {
   answer: "Antworten in ImpfPass eintragen",
 };
 
+/** Erklärung unter dem Namen in den Auswahllisten, wo der Name allein nicht reicht. */
+const DISEASE_HINTS: Partial<Record<DiseaseId, string>> = {
+  rsv: "Impfung für Erwachsene",
+  rsv_antibody: "für Babys, zum Beispiel Beyfortus",
+};
+
 export const T = {
   app: {
     name: "ImpfPass",
@@ -121,6 +128,7 @@ export const T = {
     cancel: "Abbrechen",
     close: "Schließen",
     saveFailed: "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    diseaseHints: DISEASE_HINTS,
     // Adresse der Seite ohne https://, so wie sie in den Texten steht.
     siteHost: "impfpass.github.io",
     // Startseite des Wikis, für Handy-App, PC-App und README dieselbe.

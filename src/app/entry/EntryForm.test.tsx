@@ -39,6 +39,37 @@ it("Impfstoff aus Vorschlägen wählen zeigt die Krankheiten und speichert", asy
   expect(screen.getByRole("button", { name: "Jetzt sichern" })).toBeTruthy();
 });
 
+it.each([
+  ["RSV", "Impfung für Erwachsene"],
+  ["RSV-Schutz (Antikörper)", "für Babys, zum Beispiel Beyfortus"],
+])(
+  "erklärt „%s“ unter dem Namen, die Erklärung wählt mit",
+  async (name, hint) => {
+    await seed({ persons: [testPerson()] });
+    await renderWithData(<EntryForm />, "/impfungen/neu");
+    const box = screen.getByRole<HTMLInputElement>("checkbox", {
+      name,
+      description: hint,
+    });
+    const text = screen.getByText(hint);
+    expect(text.className).toContain("text-muted-foreground");
+    await userEvent.click(text);
+    expect(box.checked).toBe(true);
+  },
+);
+
+it("erklärt sonst keine Krankheit", async () => {
+  await seed({ persons: [testPerson()] });
+  await renderWithData(<EntryForm />, "/impfungen/neu");
+  const boxes = screen.getAllByRole("checkbox");
+  expect(boxes.map((box) => box.closest("label")!.textContent)).toContain(
+    "Tetanus",
+  );
+  expect(
+    boxes.filter((box) => box.hasAttribute("aria-describedby")),
+  ).toHaveLength(2);
+});
+
 it("Freitext ohne Impfstoff verlangt Krankheiten", async () => {
   await seed({ persons: [testPerson()] });
   const user = userEvent.setup();

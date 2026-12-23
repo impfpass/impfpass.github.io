@@ -43,6 +43,32 @@ it("zeigt im Dialog alle Krankheiten als Kästchen, die gewählten angehakt", as
   ).toBe("false");
 });
 
+it.each([
+  ["RSV", "Impfung für Erwachsene"],
+  ["RSV-Schutz (Antikörper)", "für Babys, zum Beispiel Beyfortus"],
+])(
+  "erklärt „%s“ unter dem Namen, die Erklärung wählt mit",
+  async (name, hint) => {
+    render(<DiseasePicker value={[]} onChange={() => {}} rowNumber={1} />);
+    await userEvent.click(screen.getByRole("button", { name: /Krankheiten/ }));
+    const box = screen.getByRole("checkbox", { name, description: hint });
+    const text = screen.getByText(hint);
+    expect(text.className).toContain("text-muted-foreground");
+    await userEvent.click(text);
+    expect(box.getAttribute("aria-checked")).toBe("true");
+  },
+);
+
+it("erklärt sonst keine Krankheit", async () => {
+  render(<DiseasePicker value={[]} onChange={() => {}} rowNumber={1} />);
+  await userEvent.click(screen.getByRole("button", { name: /Krankheiten/ }));
+  expect(
+    screen
+      .getAllByRole("checkbox")
+      .filter((box) => box.hasAttribute("aria-describedby")),
+  ).toHaveLength(2);
+});
+
 it("übernimmt die Auswahl in der Reihenfolge der Krankheitsliste", async () => {
   const onChange = vi.fn();
   render(<DiseasePicker value={[]} onChange={onChange} rowNumber={1} />);

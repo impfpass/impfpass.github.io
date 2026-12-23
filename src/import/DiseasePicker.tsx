@@ -67,18 +67,35 @@ export function DiseasePicker({
           <DialogDescription>{p.description}</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-x-6 sm:grid-cols-2 md:grid-cols-3">
-          {DISEASE_IDS.map((id) => (
-            <li key={id} className="flex items-center gap-3">
-              <Checkbox
-                id={`${ids}-${id}`}
-                checked={selected.includes(id)}
-                onCheckedChange={(c) => toggle(id, c === true)}
-              />
-              <Label htmlFor={`${ids}-${id}`} className="min-h-11 flex-1">
-                {DISEASES[id].name}
-              </Label>
-            </li>
-          ))}
+          {DISEASE_IDS.map((id) => {
+            const boxId = `${ids}-${id}`;
+            const hint = T.common.diseaseHints[id];
+            return (
+              <li key={id} className="flex items-center gap-3">
+                <Checkbox
+                  id={boxId}
+                  aria-labelledby={`${boxId}-name`}
+                  aria-describedby={hint && `${boxId}-hint`}
+                  checked={selected.includes(id)}
+                  onCheckedChange={(c) => toggle(id, c === true)}
+                />
+                <Label
+                  htmlFor={boxId}
+                  className="min-h-11 flex-1 flex-col items-start justify-center gap-0 py-1"
+                >
+                  <span id={`${boxId}-name`}>{DISEASES[id].name}</span>
+                  {hint && (
+                    <span
+                      id={`${boxId}-hint`}
+                      className="text-sm font-normal text-muted-foreground"
+                    >
+                      {hint}
+                    </span>
+                  )}
+                </Label>
+              </li>
+            );
+          })}
         </ul>
         <DialogFooter>
           <DialogClose asChild>

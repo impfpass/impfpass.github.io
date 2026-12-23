@@ -333,19 +333,35 @@ export function EntryForm({
           <legend className="mb-1 font-medium">{T.entry.diseases}</legend>
           <p className="text-muted-foreground">{T.entry.diseasesHint}</p>
           <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-            {DISEASE_IDS.map((d) => (
-              <li key={d}>
-                <label className="flex min-h-11 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-primary"
-                    checked={diseases.includes(d)}
-                    onChange={(e) => toggleDisease(d, e.target.checked)}
-                  />
-                  {DISEASES[d].name}
-                </label>
-              </li>
-            ))}
+            {DISEASE_IDS.map((d) => {
+              const nameId = `entry-disease-${d}`;
+              const hint = T.common.diseaseHints[d];
+              return (
+                <li key={d}>
+                  <label className="flex min-h-11 items-center gap-3 py-1">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0 accent-primary"
+                      aria-labelledby={nameId}
+                      aria-describedby={hint && `${nameId}-hint`}
+                      checked={diseases.includes(d)}
+                      onChange={(e) => toggleDisease(d, e.target.checked)}
+                    />
+                    <span className="flex flex-col">
+                      <span id={nameId}>{DISEASES[d].name}</span>
+                      {hint && (
+                        <span
+                          id={`${nameId}-hint`}
+                          className="text-sm text-muted-foreground"
+                        >
+                          {hint}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </fieldset>
       )}
