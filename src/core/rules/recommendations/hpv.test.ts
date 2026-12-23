@@ -345,6 +345,29 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
         ...next(4, 4, "2042-07-15", "2042-10-15"),
       });
     });
+
+    describe("eine nach der Antwort eingetragene Dosis „2042“ kam nach der beantworteten (FI)", () => {
+      const doses = [...start, answered("2042-07-31", "another")];
+      const later = (createdAt: string) => ({ ...year("2042"), createdAt });
+
+      it("mit genug Abstand schließt sie die Serie ab, auch nach dem 18. Geburtstag", () => {
+        const second = later("2043-01-05T10:00:00.000Z");
+        for (const list of [
+          [...doses, second],
+          [second, ...doses],
+        ]) {
+          expect(hpv(list, "2043-01-10")).toMatchObject(complete);
+          expect(hpv(list, "2045-01-14")).toEqual(notApplicable);
+        }
+      });
+
+      it("ohne genug Abstand fragt die App nach ihr, nicht noch einmal nach der beantworteten", () => {
+        const early = later("2042-10-20T10:00:00.000Z");
+        expect(hpv([...doses, early], "2043-01-10")).toMatchObject(
+          unclear(early.id),
+        );
+      });
+    });
   });
 
   describe("Dosis vor dem 9. Geburtstag (S. 25, S. 69: ab 9 Jahren)", () => {

@@ -5,12 +5,14 @@ import {
   childDoses,
   countNext,
   doseNotes,
+  enteredOrder,
   limitToOrder,
   NO_DOSES,
   possibleOrders,
   reaches,
   type Count,
   type Dose,
+  type EnteredOrder,
 } from "../child/doses";
 import { FOUR_WEEKS } from "../child/series";
 import {
@@ -78,13 +80,11 @@ function seriesOf(order: Dose[], birthDate: ISODate): Series[] {
  * Eine vollständige Möglichkeit, sonst die mit den meisten zählenden Dosen und
  * mit Beginn vor dem 18. Geburtstag; nur so eine Serie geht danach weiter.
  */
-function bestSeries(doses: Dose[], birthDate: ISODate): Series | null {
-  if (doses.length === 0) return null;
-  // Die Praxis kannte alle Einträge bis zu ihrer Antwort, dann gilt deren Reihenfolge.
-  const orders = doses.some((dose) => dose.v.practice?.hpv === "another")
-    ? [doses]
-    : possibleOrders(doses);
-  const all = orders.flatMap((order) => seriesOf(order, birthDate));
+function bestSeries(entered: EnteredOrder, birthDate: ISODate): Series | null {
+  if (entered.doses.length === 0) return null;
+  const all = possibleOrders(entered.doses, entered).flatMap((order) =>
+    seriesOf(order, birthDate),
+  );
   const birthday = addYears(birthDate, ADULT_AGE);
   const continued = all.filter((s) => s.first < birthday);
   return (
@@ -174,8 +174,9 @@ export const hpvRule: Rule = {
     if (adult && !doses.some((dose) => dose.from < birthday))
       return NOT_APPLICABLE;
 
-    const last = doses.at(-1);
-    const series = bestSeries(doses, birthDate);
+    const entered = enteredOrder(doses, "hpv");
+    const last = entered.doses.at(-1);
+    const series = bestSeries(entered, birthDate);
     if (!last || !series) return firstDose(ctx);
 
     const notes = doseNotes(doses, series.notCounted);
