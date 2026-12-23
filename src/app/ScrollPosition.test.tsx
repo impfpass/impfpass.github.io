@@ -315,6 +315,8 @@ describe.each([
 
 describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () => {
   const ROW = 100;
+  /** Wo die Leiste unten steht; sie rutscht, wenn sich die Fensterhöhe ändert. */
+  let barTop = 700;
   const SIX = "Sechsfach-Impfung";
   const shots = ["2027-03-14", "2027-05-14", "2027-07-14"].flatMap(
     (day): [string, string][] => [
@@ -322,17 +324,18 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
       [day, "prevenar-20"],
     ],
   );
-  /** jsdom rechnet kein Layout: Hier ist jede Zeile gleich hoch, die Leiste steht fest. */
+  /** jsdom rechnet kein Layout: Hier ist jede Zeile gleich hoch, die Leiste rollt nicht mit. */
   const topOf = (element: Element) =>
     main().contains(element)
       ? [...main().querySelectorAll("li")].indexOf(element.closest("li")!) *
           ROW -
         y
-      : 700;
+      : barTop;
   const link = (name: string | RegExp) =>
     within(main()).getAllByRole("link", { name })[0];
 
   beforeEach(async () => {
+    barTop = 700;
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2027, 7, 20, 12, 0));
     const rect = vi
@@ -395,17 +398,47 @@ describe("zurück zu einer Seite, auf der inzwischen darüber etwas fehlt", () =
     await waitFor(() => expect(y).toBe(500));
   });
 
-  it("ebenso über die Leiste unten, die sich nicht mitbewegt", async () => {
+  // Safari blendet seine Adressleiste ein und aus, und das Handy wird gedreht:
+  // Danach steht die Leiste woanders, die Seite nicht.
+  it.each([
+    ["bleibt, wo sie war", 700],
+    ["steht höher", 640],
+    ["steht nach dem Drehen viel höher", 300],
+    ["steht tiefer", 900],
+  ])("ebenso über die Leiste unten, sie %s", async (_name, top) => {
     await answerFirst();
     scrollPage(500);
     await userEvent.click(
       within(nav()).getByRole("link", { name: "Einstellungen" }),
     );
     await heading("Einstellungen");
+    barTop = top;
 
     window.history.back();
     await heading("Übersicht");
-    await waitFor(() => expect(y).toBe(500));
+    // Auch das Festhalten danach darf nichts mehr verschieben.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(y).toBe(500);
+  });
+
+  it("ein gleicher Link in der Leiste zählt nicht für einen, den es auf der Seite nicht mehr gibt", async () => {
+    await open("#/", "Übersicht");
+    scrollPage(50);
+    await userEvent.click(
+      within(main()).getByRole("link", {
+        name: "An Impfungen erinnern lassen?",
+      }),
+    );
+    await heading("Einstellungen");
+    await userEvent.click(screen.getByRole("radio", { name: "Aus" }));
+
+    window.history.back();
+    await heading("Übersicht");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      screen.queryByRole("link", { name: "An Impfungen erinnern lassen?" }),
+    ).toBeNull();
+    expect(y).toBe(50);
   });
 
   it("gibt es den Link nicht mehr, ebenso", async () => {
