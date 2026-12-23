@@ -52,7 +52,10 @@ export function NotNeededForm({
         {rsvAntibody ? D.notNeededHintRsvAntibody : D.notNeededHint}
       </p>
       {choices.map((c) => (
-        <label key={c} className="flex min-h-11 items-center gap-3">
+        <label
+          key={c}
+          className="flex min-h-11 items-center gap-3 wrap-anywhere hyphens-auto"
+        >
           <input
             type="radio"
             name="not-needed-reason"
@@ -63,7 +66,7 @@ export function NotNeededForm({
               setChoice(c);
               setMissing(false);
             }}
-            className="size-5 accent-primary"
+            className="size-5 shrink-0 accent-primary"
           />
           {c}
         </label>

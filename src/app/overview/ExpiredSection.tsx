@@ -47,7 +47,7 @@ export function ExpiredSection({
             aria-hidden="true"
             className="size-5 shrink-0 group-open:rotate-90"
           />
-          <h2 className="text-xl font-semibold">
+          <h2 className="min-w-0 text-xl font-semibold">
             {P.overview.expiredTitle(cards.length)}
           </h2>
         </summary>

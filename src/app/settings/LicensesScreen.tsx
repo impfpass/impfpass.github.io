@@ -36,7 +36,7 @@ export function LicensesScreen({
                 key={p.name}
                 className="flex justify-between gap-4 border-b py-1"
               >
-                <dt>{p.name}</dt>
+                <dt className="min-w-0 wrap-anywhere">{p.name}</dt>
                 <dd className="text-right text-muted-foreground">
                   {p.licenses.join(", ")}
                 </dd>

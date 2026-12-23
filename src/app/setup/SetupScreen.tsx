@@ -143,7 +143,6 @@ export function SetupScreen() {
             <Button
               type="button"
               size="lg"
-              className="h-auto min-h-12 py-2 whitespace-normal"
               disabled={busy}
               aria-describedby="setup-start-import-help"
               onClick={() => void start("/uebernehmen")}
@@ -161,7 +160,6 @@ export function SetupScreen() {
             type="button"
             size="lg"
             variant="outline"
-            className="h-auto min-h-12 py-2 whitespace-normal"
             disabled={busy}
             onClick={() => void start("/impfungen/neu")}
           >

@@ -333,7 +333,7 @@ export function EntryForm({
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-auto min-h-11 w-full flex-col items-start gap-0 text-left whitespace-normal"
+                      className="w-full flex-col items-start gap-0 text-left"
                       aria-labelledby={nameId}
                       aria-describedby={`${nameId}-diseases`}
                       onClick={() => choose(p)}
@@ -380,7 +380,7 @@ export function EntryForm({
                       checked={diseases.includes(d)}
                       onChange={(e) => toggleDisease(d, e.target.checked)}
                     />
-                    <span className="flex flex-col">
+                    <span className="flex min-w-0 flex-col">
                       <span id={nameId}>{DISEASES[d].name}</span>
                       {hint && (
                         <span
@@ -438,7 +438,7 @@ export function EntryForm({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 w-full justify-start whitespace-normal text-left"
+                    className="w-full justify-start text-left"
                     onClick={() => setDoctor(name)}
                   >
                     {name}

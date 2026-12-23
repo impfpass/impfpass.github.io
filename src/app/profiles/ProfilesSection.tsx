@@ -81,7 +81,7 @@ export function ProfilesSection() {
               <span id={nameId} className="min-w-0 flex-auto break-words">
                 {p.name}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {shown ? (
                   <span className="px-3 text-muted-foreground">
                     {T.profiles.shown}

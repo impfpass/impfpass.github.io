@@ -17,15 +17,18 @@ export function VaccinationRow({
       href={`/impfungen/${v.id}`}
       className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent"
     >
-      <span className="w-24 shrink-0 tabular-nums">
-        {formatDate(v.date, v.datePrecision)}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium break-words">{name}</span>
-        {/* Ohne Impfstoff ist die Bezeichnung oft schon der Name der Krankheiten. */}
-        {diseases !== name && (
-          <span className="text-muted-foreground">{diseases}</span>
-        )}
+      {/* Bei großer Schrift steht das Datum über dem Namen. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+        <span className="w-24 shrink-0 tabular-nums">
+          {formatDate(v.date, v.datePrecision)}
+        </span>
+        <span className="flex min-w-0 flex-1 basis-20 flex-col">
+          <span className="font-medium break-words">{name}</span>
+          {/* Ohne Impfstoff ist die Bezeichnung oft schon der Name der Krankheiten. */}
+          {diseases !== name && (
+            <span className="text-muted-foreground">{diseases}</span>
+          )}
+        </span>
       </span>
       <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
     </Link>

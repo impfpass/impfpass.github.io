@@ -211,9 +211,10 @@ export function ImportProfilesScreen() {
                         return (
                           <div
                             key={incoming.id}
-                            className="flex min-h-11 items-center gap-3"
+                            className="flex min-h-11 flex-wrap items-center gap-x-3"
                           >
-                            <span id={what} className="min-w-0 flex-1">
+                            {/* Bleibt daneben zu wenig Platz, steht die Impfung darüber. */}
+                            <span id={what} className="min-w-0 flex-1 basis-24">
                               <span className="tabular-nums">
                                 {formatDate(
                                   incoming.date,

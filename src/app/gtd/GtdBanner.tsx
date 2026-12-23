@@ -15,10 +15,7 @@ export function GtdBanner() {
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">
       <p>{TG.gtd.pending(n)}</p>
-      <Button
-        asChild
-        className="h-auto min-h-11 self-start text-center whitespace-normal"
-      >
+      <Button asChild className="self-start">
         <Link href="/gtd">{TG.gtd.open}</Link>
       </Button>
     </section>

@@ -63,7 +63,7 @@ export function ChoiceGroup<T extends string>(props: ChoiceGroupProps<T>) {
           key={o.value}
           value={o.value}
           className={cn(
-            "h-auto min-h-11 w-full whitespace-normal",
+            "w-full",
             // Gewählt wie ein gedrückter Knopf. Mit dem Fokus gehört der Rand
             // dem Fokusring, sonst ginge er auf der dunklen Fläche unter.
             "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:not-focus-visible:border-primary",

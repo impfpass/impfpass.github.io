@@ -14,10 +14,7 @@ export function CalendarBanner() {
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">
       <p>{T.calendar.pending(n)}</p>
-      <Button
-        asChild
-        className="h-auto min-h-11 self-start text-center whitespace-normal"
-      >
+      <Button asChild className="self-start">
         <Link href="/kalender">{T.calendar.open}</Link>
       </Button>
     </section>

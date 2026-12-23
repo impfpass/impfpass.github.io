@@ -135,6 +135,28 @@ html {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background wrap-break-word text-foreground;
+    /* Getrennt werden nur lange Wörter; Safari kennt die erste Angabe nicht. */
+    hyphenate-limit-chars: 10 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
+  /* Bei großer Schrift ist auf schmalen Handys ein Wort breiter als der Platz.
+     Überschriften und Zeilen von Listen trennen es, Fließtext bricht es nur,
+     wenn es allein nicht in die Zeile passt. */
+  h1,
+  h2,
+  h3,
+  li {
+    @apply hyphens-auto;
+  }
+}
+
+/* Nicht in der Tabelle der PC-App: Könnte dort jedes Wort zerfallen, würden die
+   Spalten so schmal, dass es auch geschieht. Außerhalb der Ebenen, damit es vor
+   den Klassen der Knöpfe gilt. */
+td :is(button, label, li) {
+  overflow-wrap: break-word;
+  hyphens: manual;
+  -webkit-hyphens: manual;
 }

@@ -90,7 +90,7 @@ function TourCards({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground">
           {T.tour.progress(index + 1, cards.length)}
         </p>
@@ -128,7 +128,7 @@ function TourCards({
           />
         ))}
       </div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {index > 0 ? (
           <Button
             type="button"
