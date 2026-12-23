@@ -89,7 +89,7 @@ export function DecisionSection({
   const P = usePersonTexts();
   const D = P.rec.detail;
   const [askReason, setAskReason] = useState(false);
-  const ids = recs.map((rec) => rec.id);
+  const ids: string[] = recs.map((rec) => rec.id);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFieldSetElement>(null);
   const notNeededRef = useRef<HTMLButtonElement>(null);
@@ -105,6 +105,16 @@ export function DecisionSection({
     },
     (text) => text,
   );
+  // Zusammen Gespeichertes hat denselben Zeitpunkt. War ein Bestandteil schon
+  // vorher einzeln ausgeblendet, bleibt er es; zurück holt ihn seine Seite.
+  const mine = decisions.filter((d) => ids.includes(d.recommendationId));
+  const latest = mine
+    .map((d) => d.at)
+    .sort()
+    .at(-1);
+  const lastHidden = mine
+    .filter((d) => d.at === latest)
+    .map((d) => d.recommendationId);
   const offered = recs.length > 0 && recs.every(canHide);
   const view =
     hidden.length > 0
@@ -116,12 +126,13 @@ export function DecisionSection({
           : "buttons";
 
   // Mit der Ansicht verschwindet der angetippte Knopf, der Fokus fiele auf body.
-  // Wechselt sie aus anderem Grund, bleibt er, wo er ist.
+  // Wechselt sie aus anderem Grund, bleibt er, wo er ist. Kommt nur ein Teil der
+  // Karte zurück, bleibt die Ansicht, und der Knopf behält ihn.
   const focusNext = useRef<(() => HTMLElement | null | undefined) | null>(null);
   useLayoutEffect(() => {
     if (focusNext.current) moveFocus(focusNext.current());
     focusNext.current = null;
-  }, [view]);
+  }, [view, recs.length]);
   const save = async (action: () => Promise<unknown>) => {
     focusNext.current = () => headingRef.current ?? pageHeading.current;
     const saved = await run(action);
@@ -152,7 +163,7 @@ export function DecisionSection({
             type="button"
             variant="outline"
             className="self-start"
-            onClick={() => void save(() => actions.deleteDecisions(ids))}
+            onClick={() => void save(() => actions.deleteDecisions(lastHidden))}
           >
             {D.showAgain}
           </Button>

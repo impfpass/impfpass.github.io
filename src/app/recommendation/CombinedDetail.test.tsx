@@ -167,6 +167,51 @@ it("„Möchte ich nicht“ gilt für alle Bestandteile, „Wieder anzeigen“ h
   expect(screen.getByRole("button", { name: "Möchte ich nicht" })).toBeTruthy();
 });
 
+it("„Wieder anzeigen“ lässt ausgeblendet, was es vorher einzeln schon war", async () => {
+  const { data } = await show("2027-05-20", {
+    shots: [["2027-03-14", HEXA]],
+    decisions: [
+      {
+        recommendationId: "hepatitis_b",
+        kind: "declined",
+        at: "2026-01-10T10:00:00.000Z",
+      },
+    ],
+  });
+  await press("Möchte ich nicht");
+  await screen.findByRole("button", { name: "Wieder anzeigen" });
+  expect(title()).toBe("Sechsfach-Impfung");
+  expect(data().decisions).toHaveLength(5);
+
+  await press("Wieder anzeigen");
+  await waitFor(() => expect(title()).toBe("Kombinationsimpfung"));
+  expect(data().decisions.map((d) => d.recommendationId)).toEqual([
+    "hepatitis_b",
+  ]);
+  expect(screen.getByRole("button", { name: "Möchte ich nicht" })).toBeTruthy();
+});
+
+it("„Wieder anzeigen“ holt einzeln Ausgeblendetes nacheinander zurück, das letzte zuerst; der Fokus bleibt", async () => {
+  const { data } = await show("2027-05-20", {
+    shots: [["2027-03-14", HEXA]],
+    decisions: ALL.map((recommendationId, i) => ({
+      recommendationId,
+      kind: "declined",
+      at: `2026-01-1${i}T10:00:00.000Z`,
+    })),
+  });
+  await press("Wieder anzeigen");
+  await waitFor(() => expect(title()).toBe("Kombinationsimpfung"));
+  expect(data().decisions.map((d) => d.recommendationId)).toEqual([
+    "hib",
+    "pertussis",
+    "polio",
+    "td",
+  ]);
+  const again = screen.getByRole("button", { name: "Wieder anzeigen" });
+  expect(document.activeElement).toBe(again);
+});
+
 it("„Nicht nötig“ speichert den Grund bei allen Bestandteilen", async () => {
   const { data } = await show("2027-05-20");
   await press("Nicht nötig");
