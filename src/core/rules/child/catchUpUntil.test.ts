@@ -73,20 +73,53 @@ describe.each([
   });
 });
 
-describe("bis wann nachgeholt wird, wenn die Praxis die Impfung empfiehlt", () => {
-  it.each([
+describe("bis wann nachgeholt wird, bei chronischer Erkrankung", () => {
+  const ill = person("2027-01-14", { chronicIllness: true });
+
+  describe.each([
     ["Pneumokokken (S. 17)", childPneumococcalRule, 2],
     ["Meningokokken B (S. 16)", childMeningococcalBRule, 5],
-  ])("%s: Die Grenze gilt nicht, der Hinweis fehlt", (_name, rule, age) => {
+  ])("%s", (_name, rule, age) => {
     const until = addYears(kid.birthDate, age);
-    for (const today of ["2028-06-01", addDays(until, -1), until]) {
-      const result = run(rule, {
-        person: person("2027-01-14", { chronicIllness: true }),
-        decision: "doctor_recommends",
-        today,
-      });
-      expect(["due", "overdue"]).toContain(result.status);
-      expect(result).not.toHaveProperty("notes");
-    }
+    const days = ["2027-04-14", "2028-06-01", addDays(until, -1)];
+
+    it.each([
+      ["empfohlen, Erkrankung angegeben", ill],
+      ["empfohlen, keine angegeben", kid],
+    ])("%s: Es geht danach weiter, der Hinweis fehlt", (_case, who) => {
+      for (const today of [...days, until]) {
+        const result = run(rule, {
+          person: who,
+          decision: "doctor_recommends",
+          today,
+        });
+        expect(["due", "overdue"]).toContain(result.status);
+        expect(result).not.toHaveProperty("notes");
+      }
+    });
+
+    it("noch nicht besprochen: Danach steht „besprechen“ da, der Hinweis fehlt", () => {
+      for (const today of days) {
+        const result = run(rule, { person: ill, today });
+        expect(result.status).toBe("overdue");
+        expect(result).not.toHaveProperty("notes");
+      }
+      expect(run(rule, { person: ill, today: until }).status).toBe("discuss");
+    });
+
+    it("trifft laut Praxis nicht zu: Die Grenze gilt, der Hinweis steht da", () => {
+      const at = (today: ISODate) =>
+        run(rule, { person: ill, decision: "doctor_not_applicable", today });
+      for (const today of days)
+        expect(at(today).notes).toEqual([{ kind: "catch_up_until", age }]);
+      expect(at(until).status).toBe("expired");
+    });
+  });
+
+  it("Hib: Die Grenze gilt immer (S. 65)", () => {
+    for (const decision of [undefined, "doctor_recommends"] as const)
+      expect(
+        run(childHibRule, { person: ill, decision, today: "2028-06-01" }).notes,
+      ).toEqual([{ kind: "catch_up_until", age: 5 }]);
   });
 });

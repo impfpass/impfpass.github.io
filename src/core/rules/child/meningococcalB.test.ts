@@ -481,9 +481,10 @@ describe("childMeningococcalBRule: chronische Erkrankung ab 5 Jahren (S. 16 Tab.
 
   it("Karte ab dem 5. Geburtstag, wenn die Serie fehlt oder unvollständig ist", () => {
     for (const doses of [[], ["2027-03-14"]]) {
-      expect(menB(doses, "2032-01-13", illKid)).toEqual(
-        menB(doses, "2032-01-13"),
-      );
+      // Bis dahin dasselbe wie ohne Erkrankung, nur ohne „nur bis zum 5. Geburtstag“.
+      const { notes, ...before } = menB(doses, "2032-01-13", illKid);
+      const healthy = menB(doses, "2032-01-13");
+      expect({ ...before, notes: [until, ...(notes ?? [])] }).toEqual(healthy);
       const result = menB(doses, "2032-01-14", illKid);
       expect(result).toMatchObject(card);
       expect(result).not.toHaveProperty("notes");

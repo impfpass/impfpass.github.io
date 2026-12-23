@@ -66,6 +66,7 @@ const OPTIONS: PrimaryOptions = {
     age: UNTIL_AGE,
     cause: "meningococcal_b",
     source: eb4(28, "Kap. 3.2 Meningokokken"),
+    unlessIll: true,
   },
 };
 

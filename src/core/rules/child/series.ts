@@ -52,7 +52,13 @@ export interface PrimaryOptions {
    */
   another?: boolean;
   /** Ab diesem Alter in Jahren wird eine unvollständige Serie nicht fortgesetzt (S. 61). */
-  until?: { age: number; cause: ExpiredCause; source: SourceRef };
+  until?: {
+    age: number;
+    cause: ExpiredCause;
+    source: SourceRef;
+    /** Bei einer Erkrankung kommt die Impfung auch danach in Frage. */
+    unlessIll?: true;
+  };
 }
 
 /** Termin einer Dosis: Alter in Monaten und Abstand zur letzten Dosis. */
@@ -585,16 +591,21 @@ export function openPrimary(
   };
 }
 
+/** Empfiehlt die Praxis die Impfung wegen einer Erkrankung, oder ist das offen? */
+const maybeIndicated = ({ person, decision }: RuleContext) =>
+  decision?.kind === "doctor_recommends" ||
+  (person.answers.chronicIllness && decision?.kind !== "doctor_not_applicable");
+
 /**
- * Bis wann nachgeholt wird, bei Babys nur, wenn die Dosis überfällig ist. Hat
- * die Praxis die Impfung wegen einer Erkrankung empfohlen, geht es danach weiter.
+ * Bis wann nachgeholt wird, bei Babys nur, wenn die Dosis überfällig ist. Kommt
+ * die Impfung wegen einer Erkrankung auch danach in Frage, wäre der Satz falsch.
  */
 function catchUpNotes(
   s: Extract<PrimaryState, { state: "open" }>,
   ctx: RuleContext,
   { until }: PrimaryOptions,
 ): Note[] {
-  if (!until || ctx.decision?.kind === "doctor_recommends") return [];
+  if (!until || (until.unlessIll && maybeIndicated(ctx))) return [];
   const late =
     ctx.today >= s.overdueFrom ||
     ctx.today >= addYears(ctx.person.birthDate, 1);

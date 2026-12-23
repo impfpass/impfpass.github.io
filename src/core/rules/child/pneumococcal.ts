@@ -62,6 +62,7 @@ const OPTIONS: PrimaryOptions = {
     age: STANDARD_UNTIL_AGE,
     cause: "pneumococcal",
     source: eb4(65, "Tab. 11B"),
+    unlessIll: true,
   },
 };
 
