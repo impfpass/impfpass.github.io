@@ -468,6 +468,30 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
     },
   );
 
+  it("Hepatitis A: Trägt auch die Dosis danach „Noch eine Dosis nötig“, zählt keine von beiden (S. 23)", () => {
+    const vaqta = (date: ISODate, practice?: Answers) =>
+      dose(date, "vaqta", practice);
+    const answer = another("hepatitis_a");
+    const rec = recommendations(
+      person("2007-07-20", { job: { patients: true, bloodContact: true } }),
+      [
+        vaqta("2030-09-06"),
+        vaqta("2031-01-06", answer),
+        vaqta("2032-01-07", answer),
+      ],
+      "2032-12-22",
+    )("hepatitis_a");
+    expect(rec?.dose).toEqual({ number: 2, of: 2 });
+  });
+
+  it("Hepatitis A: „2018“ stand bei der Antwort schon da und ist nicht die verlangte Dosis (S. 23)", () => {
+    const rec = at(
+      shot("2018-01-01", "twinrix", "year"),
+      dose("2018-05-08", "twinrix", another("hepatitis_a")),
+    )("hepatitis_a");
+    expect(rec?.dose).toEqual({ number: 2, of: 3 });
+  });
+
   it("Hepatitis B: Folgt die nächste schon nach 4 Wochen, fehlt der lange Abstand weiter", () => {
     expect(
       at(
