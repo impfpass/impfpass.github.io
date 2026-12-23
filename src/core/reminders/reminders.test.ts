@@ -1311,6 +1311,68 @@ it("ohne child ist die Ausgabe unverändert", () => {
   ).toEqual(reminders);
 });
 
+describe.each(TARGETS)("Polio-Auffrischung ab 18, Ziel %s", (_, run) => {
+  const polio = (vaccinations: Vaccination[]) => {
+    const [open] = evaluate(
+      person("2000-01-14"),
+      vaccinations,
+      [],
+      "2026-12-23",
+      RULEBOOK,
+      { leadMonths: 6, seasonDay: "09-01" },
+    ).filter((r) => r.id === "polio");
+    return {
+      reason: open.reason.kind,
+      reminders: run(input([open])).map((r) => [r.ref, r.day, r.title]),
+    };
+  };
+  const onDays = (...dates: ISODate[]) =>
+    dates.map((date) => freeShot(date, ["polio"]));
+  const titled = (detail: string) =>
+    `Anna: Impfung gegen Kinderlähmung (Polio)${detail}, Termin beim Arzt ausmachen`;
+
+  it("nach vier Dosen als Baby heißt sie „Auffrischung“ (S. 68, Tab. 11E)", () => {
+    expect(
+      polio(onDays("2000-03-14", "2000-04-14", "2000-05-14", "2001-01-14")),
+    ).toEqual({
+      reason: "polio_booster",
+      reminders: [
+        [
+          refOf("polio", null, "2011-01-14"),
+          "2010-07-14",
+          titled(", Auffrischung"),
+        ],
+      ],
+    });
+  });
+
+  it("nach drei Dosen bleibt der Titel wie vor 1.4", () => {
+    expect(polio(onDays("2000-03-14", "2000-04-14", "2001-01-14"))).toEqual({
+      reason: "series",
+      reminders: [
+        [refOf("polio", null, "2011-01-14"), "2010-07-14", titled("")],
+      ],
+    });
+  });
+
+  // 1.3 zählte zwei Einträge mit derselben Jahreszahl als eine Dosis, hier also drei.
+  it("mit derselben Jahreszahl eingetragen: Die Kennung bleibt wie in 1.3, nur der Titel ist neu", () => {
+    const years = ["2000", "2001", "2001", "2002"].map((year) =>
+      shot(`${year}-01-01`, "ipv-merieux", "year"),
+    );
+    expect(polio(years)).toEqual({
+      reason: "polio_booster",
+      reminders: [
+        [
+          refOf("polio", null, "2012-01-01"),
+          "2011-07-01",
+          titled(", Auffrischung"),
+        ],
+      ],
+    });
+  });
+});
+
 describe("Titel der gemeinsamen Erinnerung nennt den Termin", () => {
   const BORN = "2026-10-14";
   const TODAY = "2026-12-23";

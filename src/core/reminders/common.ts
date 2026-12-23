@@ -90,8 +90,16 @@ export const ACTIVE: RecStatus[] = [
   "overdue",
   "future",
 ];
-/** Auffrischungen; `booster_age` und `booster_range` gibt es nur bei Kindern. */
-const BOOSTERS: Reason["kind"][] = ["booster", "booster_age", "booster_range"];
+/**
+ * Auffrischungen; `booster_age` und `booster_range` gibt es nur bei Kindern,
+ * `polio_booster` nur ab 18.
+ */
+const BOOSTERS: Reason["kind"][] = [
+  "booster",
+  "booster_age",
+  "booster_range",
+  "polio_booster",
+];
 /** Folgedosen und späte Saisontermine: 4 Wochen vorher (Spec 9.1). */
 export const EARLY_DAYS = 28;
 
