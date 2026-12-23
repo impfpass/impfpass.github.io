@@ -12,7 +12,7 @@ import {
   nextInSeries,
   precisionOf,
 } from "../helpers";
-import { followsUp } from "../practiceAnswer";
+import { cameAfter, followsUp } from "../practiceAnswer";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb4 } from "./eb4";
 
@@ -91,9 +91,12 @@ export const polioRule: Rule = {
       v.practice?.polio === "complete" ||
       (!asksForMore(v) &&
         longGapPossible(doses.slice(0, i + 1), ctx) &&
-        doses
-          .slice(0, i)
-          .every((d) => !asksForMore(d) || followsUp(v, d, ["polio"], ctx)));
+        doses.every(
+          (d, j) =>
+            !asksForMore(d) ||
+            followsUp(v, d, ["polio"], ctx) ||
+            (j > i && !cameAfter(v, d, ctx)),
+        ));
     const closing = doses.find(
       (v, i) => i >= PRIMARY_DOSES - 1 && closes(v, i),
     );
