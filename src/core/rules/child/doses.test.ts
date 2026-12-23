@@ -357,11 +357,39 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     expect(possibleOrders(doses)).toEqual([doses]);
   });
 
-  it("höchstens 24, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
-    // Sechs Einträge „2027“, an verschiedenen Tagen eingetragen, und drei genaue
-    const years = [9, 10, 11, 12, 7, 8].map((month) => ({
+  it("können zwei Dosen ihre Tage tauschen, reicht eine Reihenfolge", () => {
+    // „2027“ von Januar bis Juni und bis Dezember: Lag die zweite vor der ersten,
+    // ging es auch umgekehrt.
+    const early = {
       ...ipv("2027-01-01", "year"),
-      createdAt: `2027-${String(month).padStart(2, "0")}-20T08:00:00.000Z`,
+      createdAt: "2027-06-20T08:00:00.000Z",
+    };
+    const late = ipv("2027-01-01", "year");
+    const doses = polio([early, late]);
+    expect(possibleOrders(doses)).toEqual([doses]);
+    // „03/2027“ kann davor, danach und mitten in „2027“ liegen.
+    expect(orders([late, ipv("2027-03-01", "month")])).toHaveLength(2);
+    // Mit einer Antwort der Praxis zählt, welche von beiden es war.
+    const answered = polio([
+      early,
+      { ...late, practice: { polio: "complete" as const } },
+    ]);
+    expect(possibleOrders(answered)).toHaveLength(2);
+  });
+
+  it("höchstens 120, dabei immer die eingetragene und die nach dem spätesten Tag", () => {
+    // Sechs verschiedene Impfstoffe „2027“, an verschiedenen Tagen eingetragen,
+    // und drei genaue
+    const years = [
+      "infanrix-hexa",
+      "hexyon",
+      "vaxelis",
+      "ipv-merieux",
+      "repevax",
+      "boostrix-polio",
+    ].map((product, i) => ({
+      ...shot("2027-01-01", product, "year"),
+      createdAt: `2027-${String(((i + 2) % 6) + 7).padStart(2, "0")}-20T08:00:00.000Z`,
     }));
     const doses = polio([
       ...years,
@@ -369,8 +397,8 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
       ipv("2027-05-14"),
       ipv("2027-06-14"),
     ]);
-    const all = possibleOrders(doses);
-    expect(all).toHaveLength(24);
+    const all = possibleOrders(doses, { byProduct: true });
+    expect(all).toHaveLength(120);
     expect(all[0]).toEqual(doses);
     expect(all.at(-1)?.map((d) => d.to)).toEqual(doses.map((d) => d.to).sort());
     for (const order of all) {

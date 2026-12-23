@@ -8,6 +8,7 @@ import {
   doseNotes,
   gapAfter,
   gapPossible,
+  isPossibleOrder,
   limitToOrder,
   possibleOrders,
   reaches,
@@ -64,6 +65,27 @@ interface LiveCount {
   tooYoung: number;
 }
 
+/**
+ * Bei ungenauem Datum kann eine Dosis auch vor dem Mindestalter gewesen sein und
+ * macht so den Platz für die folgenden frei. Hier zählt erst die mit der Nummer
+ * `start`, die davor waren zu früh. Null, wenn das nicht sein kann.
+ */
+function startingAt(
+  start: number,
+  order: Dose[],
+  birthDate: ISODate,
+): Dose[] | null {
+  // Widersprechen sich die Einträge, gilt die eingetragene Reihenfolge.
+  if (!isPossibleOrder(order)) return start === 0 ? limitToOrder(order) : null;
+  const minAge = addInterval(birthDate, MIN_AGE);
+  const doses = order.map((dose, i) =>
+    i < start
+      ? { ...dose, to: earlierOf(dose.to, addDays(minAge, -1)) }
+      : { ...dose, from: laterOf(dose.from, minAge) },
+  );
+  return isPossibleOrder(doses) ? limitToOrder(doses) : null;
+}
+
 function countLive(own: Dose[], birthDate: ISODate): LiveCount {
   const doses = own.filter((dose) => ageReached(dose, birthDate, MIN_AGE));
   const underAge = own.length - doses.length;
@@ -82,23 +104,27 @@ function countLive(own: Dose[], birthDate: ISODate): LiveCount {
   // Am Alter kann es nur nach frühem Beginn liegen. Dann ist der Abstand der
   // Grund, wenn er auch bei ungenauem Datum sicher zu kurz war.
   const orders = possibleOrders(doses);
-  for (const order of orders) {
-    const limited = limitToOrder(order);
-    const [first] = limited;
-    const day = secondCountsFrom(first, birthDate);
-    const second = limited.findIndex((dose, i) => i > 0 && reaches(dose, day));
-    if (second > 0) {
+  for (const start of doses.keys())
+    for (const order of orders) {
+      const limited = startingAt(start, order, birthDate);
+      if (!limited) continue;
+      const first = limited[start];
+      const day = secondCountsFrom(first, birthDate);
+      const second = limited.findIndex(
+        (dose, i) => i > start && reaches(dose, day),
+      );
+      if (second < 0) continue;
       // Nach frühem Beginn schließt erst eine Dosis ab dem 1. Geburtstag ab.
       const early =
         startedEarly(first, birthDate) &&
         limited[second].to >= addMonths(birthDate, SECOND_AGE_EARLY);
-      return result(
-        [order[0], order[second]],
-        limited.slice(1, second),
+      const { counted, tooSoon, tooYoung } = result(
+        [order[start], order[second]],
+        limited.slice(start + 1, second),
         (dose) => !early || !gapAfter(first, dose, FOUR_WEEKS),
       );
+      return { counted, tooSoon, tooYoung: tooYoung + start };
     }
-  }
   const [first, ...skipped] = orders[0];
   const early = startedEarly(first, birthDate);
   return result(

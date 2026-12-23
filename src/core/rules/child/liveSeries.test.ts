@@ -412,6 +412,33 @@ describe.each<[string, Rule, string]>([
       });
     });
 
+    it("kann die ungenaue Dosis vor dem Alter von 9 Monaten gewesen sein, darf die nächste die 1. sein (S. 15, S. 27)", () => {
+      // 9 Monate am 14.10., 11 Monate am 14.12.: Danach genügen 4 Wochen. Zählt
+      // „10/2027“ als frühe 1. Dosis, muss die 2. bis zum 1. Geburtstag warten.
+      const doses = (m: string, last: ISODate) => [
+        month(m),
+        ...shots("2027-12-14", last),
+      ];
+      expect(at(doses("2027-10", "2028-01-11"), "2028-02-01")).toMatchObject(
+        complete,
+      );
+      const open = { dose: { number: 2, of: 2 } };
+      expect(at(doses("2027-10", "2028-01-10"), "2028-02-01")).toMatchObject(
+        open,
+      );
+      expect(at(doses("2027-11", "2028-01-11"), "2028-02-01")).toMatchObject(
+        open,
+      );
+    });
+
+    it("kann eine von mehreren ungenauen Dosen davor gewesen sein, zählen die anderen (S. 27)", () => {
+      // 9 Monate am 01.11.2020, 12 Monate am 01.02.2021: „2020“ gehört vor den
+      // November, dann reichen 01.01. und 29.01. mit 11 Monaten.
+      const who = person("2020-02-01");
+      const doses = [year("2020"), ...shots("2021-01-01"), month("2021-01")];
+      expect(at(doses, "2021-03-01", who)).toMatchObject(complete);
+    });
+
     it("liegt ein Tag am Anfang des Monats, war die genaue Dosis die erste (S. 40)", () => {
       // 20 Tage nach der anderen Lebendimpfung; „03/2028“ kommt erst danach.
       const other = product === "priorix" ? "varivax" : "priorix";
@@ -423,6 +450,16 @@ describe.each<[string, Rule, string]>([
       expect(at(doses, "2028-03-20").notes).toContainEqual(
         expect.objectContaining({ kind: "too_close" }),
       );
+    });
+
+    it("widersprechen sich zwei Einträge, bleibt die Serie der anderen vollständig (S. 27)", () => {
+      // Beide am 1. Mai als „05/2028“ eingetragen: Für die zweite gibt es keinen Tag.
+      const may = () => ({
+        ...month("2028-05"),
+        createdAt: "2028-05-01T08:00:00.000Z",
+      });
+      const doses = [...shots("2027-12-14", "2028-04-14"), may(), may()];
+      expect(at(doses, "2028-06-01")).toMatchObject(complete);
     });
 
     it("liegt der ganze Zeitraum nach heute, bricht nichts ab und nichts schließt ab (S. 27)", () => {

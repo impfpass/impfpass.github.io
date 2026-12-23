@@ -145,10 +145,10 @@ export function enteredOrder(
 
 /**
  * So viele Reihenfolgen werden höchstens probiert. Das reicht zum Beispiel für
- * zwei verschiedene ungenaue Einträge zwischen drei genauen. Darüber kann ein
+ * drei verschiedene ungenaue Einträge zwischen drei genauen. Darüber kann ein
  * Abschluss unbemerkt bleiben, ein falscher entsteht nicht.
  */
-const MAX_ORDERS = 24;
+const MAX_ORDERS = 120;
 
 const dayAfter = (day: ISODate) => addDays(day, 1);
 
@@ -174,44 +174,61 @@ function latestOrder(doses: Dose[]): Dose[] | null {
   return order;
 }
 
+/** Hat in dieser Reihenfolge jede Dosis einen eigenen Tag? */
+export function isPossibleOrder(order: Dose[]): boolean {
+  let free: ISODate = "";
+  return order.every((dose) => {
+    const day = laterOf(dose.from, free);
+    free = dayAfter(day);
+    return day <= dose.to;
+  });
+}
+
 /**
  * Reihenfolgen, in denen die Dosen gewesen sein können, die eingetragene zuerst.
  * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
  * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
+ *
+ * Es zählt nur, an welchen Tagen Dosen waren, nicht welche an welchem. Von zwei
+ * Reihenfolgen mit denselben Tagen reicht deshalb eine.
  */
 export function possibleOrders(
   doses: Dose[],
   opts: {
-    /** Bei verschiedenem Impfstoff zählt auch die Folge gleicher Zeiträume. */
+    /** Es zählt auch, welcher Impfstoff an welchem Tag war. */
     byProduct?: boolean;
     /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
     isFixed?: EnteredOrder["isFixed"];
   } = {},
 ): Dose[][] {
-  const { isFixed = () => false } = opts;
-  /** Steht für beide dasselbe fest? */
-  const sameFixed = (a: Dose, b: Dose) =>
+  const { byProduct = false, isFixed = () => false } = opts;
+  const latest = latestOrder(doses);
+  if (!latest) return [doses];
+  const index = new Map(doses.map((dose, i) => [dose, i]));
+  // Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war.
+  const isAnswered = doses.some((dose) => dose.v.practice);
+  /** Muss `b` nie vor `a` stehen, weil die beiden dann auch tauschen könnten? */
+  const goesFirst = (a: Dose, b: Dose) =>
+    (a.from === b.from && a.to === b.to
+      ? index.get(a)! < index.get(b)!
+      : !isAnswered && a.from <= b.from && a.to <= b.to) &&
+    (!byProduct || a.v.productId === b.v.productId) &&
     doses.every(
       (dose) =>
         isFixed(dose, a) === isFixed(dose, b) &&
         isFixed(a, dose) === isFixed(b, dose),
     );
-  const interchangeable = (a: Dose, b: Dose) =>
-    a.from === b.from &&
-    a.to === b.to &&
-    (!opts.byProduct || a.v.productId === b.v.productId) &&
-    sameFixed(a, b);
-  const latest = latestOrder(doses);
-  if (!latest) return [doses];
+  const followsFixed = (order: Dose[]) =>
+    order.every((dose, i) =>
+      order.slice(i + 1).every((later) => !isFixed(later, dose)),
+    );
+
   const orders: Dose[][] = [];
   const extend = (order: Dose[], rest: Dose[], earliest: ISODate) => {
     if (rest.length === 0) orders.push(order);
     for (const [i, dose] of rest.entries()) {
       if (orders.length > MAX_ORDERS) return;
-      if (
-        rest.some((other) => isFixed(other, dose)) ||
-        rest.slice(0, i).some((other) => interchangeable(other, dose))
-      )
+      if (rest.some((other) => isFixed(other, dose) || goesFirst(other, dose)))
         continue;
       const others = rest.toSpliced(i, 1);
       const day = laterOf(dose.from, earliest);
@@ -220,11 +237,19 @@ export function possibleOrders(
     }
   };
   extend([], doses, "");
-  if (orders.length === 0) return [doses];
-  if (orders.length <= MAX_ORDERS) return orders;
+
+  const isEntered = (order: Dose[]) =>
+    order.every((dose, i) => dose === doses[i]);
+  const all =
+    isPossibleOrder(doses) && followsFixed(doses)
+      ? [doses, ...orders.filter((order) => !isEntered(order))]
+      : orders;
+  if (all.length === 0) return [doses];
+  if (all.length <= MAX_ORDERS) return all;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.
-  return [...orders.slice(0, MAX_ORDERS - 1), latest];
+  const first = all.slice(0, MAX_ORDERS - 1);
+  return followsFixed(latest) ? [...first, latest] : first;
 }
 
 /**
