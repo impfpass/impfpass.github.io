@@ -465,12 +465,15 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
     expect(cancels).toEqual(old.sort());
   });
 
-  it("vom ersten Teil bis zum Rest: einmal eine neue Aktion, danach ändert sich nur ihr Text", () => {
+  /** Alles ist seit dem Tag `from` übergeben, danach folgt eine Übergabe nach der anderen. */
+  function handOverSince(from: ISODate, given: Vaccination[]) {
     const linesOf = (r: GtdReminder) => r.description.split("\n").slice(1);
-    let states = handedOver;
-    const lines = new Map(before.map((r) => [r.ref, linesOf(r)]));
+    const known = remindersOn(from, given);
+    const start = { upserts: known, cancels: [] };
+    let states = applyHandoverAll([], start, AT).put;
+    const lines = new Map(known.map((r) => [r.ref, linesOf(r)]));
     /** Übergibt, was am Tag `today` ansteht: Zeilen neuer, geänderter und weggefallener Aktionen. */
-    const handOver = (today: ISODate, vaccinations: Vaccination[]) => {
+    return (today: ISODate, vaccinations: Vaccination[]) => {
       const reminders = remindersOn(today, vaccinations);
       const { upserts, cancels } = pendingChangesAll(reminders, states);
       const result = {
@@ -483,6 +486,51 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
       for (const r of upserts) lines.set(r.ref, linesOf(r));
       return result;
     };
+  }
+
+  it("beginnen die Rotaviren mit 6 Wochen, ist der Rest nach dem Termin mit 2 Monaten trotzdem eine neue Aktion", () => {
+    // Am 14.03. fehlt Meningokokken B. Mit der 2. Dosis Rotaviren liegt der
+    // gemeinsame Termin erst am 25.03.
+    const start = [
+      shot("2027-01-14", "beyfortus"),
+      shot("2027-02-25", "rotarix"),
+    ];
+    const visit = ["infanrix-hexa", "prevenar-20"].map((id) =>
+      shot("2027-03-14", id),
+    );
+    const ROTA_2 = "- Rotaviren, 2. Dosis (spätestens 01.07.2027)";
+    const handOver = handOverSince("2027-02-25", start);
+    const partly = [...start, ...visit];
+    expect(handOver("2027-03-14", partly)).toEqual({
+      added: [
+        ["- Meningokokken B, 1. Dosis", ROTA_2],
+        ["- Pneumokokken, 2. Dosis", "- Sechsfach-Impfung, 2. Dosis"],
+      ],
+      changed: [],
+      gone: [
+        [
+          "- Meningokokken B, 1. Dosis",
+          "- Pneumokokken, 1. Dosis",
+          ROTA_2,
+          "- Sechsfach-Impfung, 1. Dosis",
+        ],
+      ],
+    });
+    const nothing = { added: [], changed: [], gone: [] };
+    expect(handOver("2027-03-24", partly)).toEqual(nothing);
+
+    // Gab es Meningokokken B am 14.03. auch, fehlt nichts, was schon möglich war.
+    const complete = [...partly, shot("2027-03-14", "bexsero")];
+    const { added, gone } = handOverSince("2027-02-25", start)(
+      "2027-03-14",
+      complete,
+    );
+    expect(added.flat()).not.toContain(ROTA_2);
+    expect(gone).toEqual([]);
+  });
+
+  it("vom ersten Teil bis zum Rest: einmal eine neue Aktion, danach ändert sich nur ihr Text", () => {
+    const handOver = handOverSince("2027-01-20", []);
     const NOTHING = { added: [], changed: [], gone: [] };
     const RSV_LINES = ["- RSV-Schutz (Antikörper) (spätestens 31.03.2027)"];
     const [MEN_B, PNEUMO, ROTA] = [

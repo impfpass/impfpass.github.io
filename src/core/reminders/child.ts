@@ -86,21 +86,24 @@ function appointments(recs: Recommendation[], birthDate: ISODate): Dated[][] {
 }
 
 /**
- * Der Tag der ersten Impfung seit dem Termin `due`, null ohne eine. Steht
- * danach noch etwas aus, hat das Kind nur einen Teil bekommen. Mit diesem Tag
- * in der Kennung ist der Rest eine neue Erinnerung, auch bei gleichem Termin.
- * Sonst fehlte er im GTD, wenn die Aktion dort abgehakt ist.
+ * Der Tag der ersten Impfung seit `from`, null ohne eine. `from` ist der
+ * früheste Termin von dem, was noch aussteht: An diesem Impftag war etwas davon
+ * schon möglich, das Kind hat also nur einen Teil bekommen. Mit dem Tag in der
+ * Kennung ist der Rest eine neue Erinnerung, auch bei gleichem Termin. Sonst
+ * fehlte er im GTD, wenn die Aktion dort abgehakt ist.
  *
  * Gespeichert ist der früheste mögliche Tag. Ein Eintrag nur mit Monat oder
- * Jahr zählt deshalb erst, wenn sein ganzer Zeitraum nicht vor `due` liegt.
+ * Jahr zählt deshalb erst, wenn sein ganzer Zeitraum nicht vor `from` liegt.
  *
- * Bewusste Grenzen: Fehlt nach einem zweiten Impftag wieder etwas, bleibt die
- * Kennung. Ein Impftag vor dem Termin ändert sie nicht.
+ * Bewusste Grenzen: Fehlt nach einem zweiten Impftag noch dasselbe, bleibt die
+ * Kennung. Ein Impftag vor `from` ändert sie nicht. Wird die gezählte Impfung
+ * berichtigt oder gelöscht, gilt wieder die frühere Kennung, ebenso, wenn nur
+ * noch fehlt, was an ihrem Tag nicht möglich war.
  */
 function firstGiven(
   recs: Recommendation[],
   { vaccinations, today }: Child,
-  due: ISODate,
+  from: ISODate,
 ): ISODate | null {
   const diseases = new Set(
     recs.filter((r) => !NEVER_JOINT.includes(r.id)).flatMap((r) => r.diseases),
@@ -108,7 +111,7 @@ function firstGiven(
   const given = vaccinations
     .filter(
       (v) =>
-        v.date >= due &&
+        v.date >= from &&
         v.date <= today &&
         v.diseases.some((disease) => diseases.has(disease)),
     )
@@ -125,7 +128,7 @@ function appointment(
 ): Reminder {
   const { personId, personName, recommendations } = input;
   const due = group[group.length - 1].dueDate;
-  const given = firstGiven(recommendations, child, due);
+  const given = firstGiven(recommendations, child, group[0].dueDate);
   const own = new Set<Recommendation>(group);
   const inGroup = (r: Recommendation) => own.has(r);
   const lines = toCards(recommendations, child.birthDate, child.today)

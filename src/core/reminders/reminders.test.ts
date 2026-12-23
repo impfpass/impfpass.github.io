@@ -636,6 +636,36 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       ]);
     });
 
+    it("wird die gezählte Impfung gelöscht, gilt wieder die frühere Kennung", () => {
+      const beyfortus = shot("2027-01-14", "beyfortus");
+      const [counted] = infanrix("2027-03-14");
+      const refs = (...given: Vaccination[]) =>
+        menB("2027-03-20", [beyfortus, ...given]).map(([ref]) => ref);
+      expect(refs(counted)).toEqual([
+        refOf("appointment", "2027-03-14", "2027-03-14"),
+      ]);
+      expect(refs()).toEqual([refOf("appointment", "2027-03-14")]);
+    });
+
+    it("ebenso, wenn nur noch fehlt, was am gezählten Tag nicht möglich war", () => {
+      const partly = [
+        shot("2027-02-25", "rotarix"),
+        ...["infanrix-hexa", "prevenar-20"].map((id) => shot("2027-03-14", id)),
+      ];
+      const refs = (today: ISODate, vaccinations: Vaccination[]) =>
+        joint(childInput(today, { vaccinations }))
+          .filter((r) => r.description.includes("Rotaviren, 2. Dosis"))
+          .map((r) => r.ref);
+      expect(refs("2027-03-14", partly)).toEqual([
+        refOf("appointment", "2027-03-25", "2027-03-14"),
+      ]);
+      // Die 2. Dosis Rotaviren ist erst ab dem 25.03. möglich.
+      const next = [...partly, shot("2027-03-20", "bexsero")];
+      expect(refs("2027-03-20", next)).toEqual([
+        refOf("appointment", "2027-03-25"),
+      ]);
+    });
+
     it.each([
       ["Rotarix", ["2027-02-25", "2027-03-25"], "rotarix"],
       ["RotaTeq", ["2027-02-25", "2027-03-25", "2027-04-22"], "rotateq"],
@@ -1429,9 +1459,10 @@ describe("Titel der gemeinsamen Erinnerung nennt den Termin", () => {
     });
 
     it.each([
-      // Der Termin vom 14.12. bleibt, er war noch nicht fällig.
-      ["2026-12-13", ["14.10.2026"]],
-      // Was am 14.12. fällig war, fehlt nach dem Impftag noch und ist deshalb neu.
+      // Der Termin vom 14.12. bleibt, davon war noch nichts möglich.
+      ["2026-11-24", ["14.10.2026"]],
+      // Die Rotaviren waren ab dem 25.11. möglich und fehlen, der Rest ist deshalb neu.
+      ["2026-11-25", ["14.10.2026", "14.12.2026"]],
       ["2026-12-22", ["14.10.2026", "14.12.2026"]],
     ])("RSV-Schutz am %s: zum Löschen nennt sie %j", (given, days) => {
       const { put } = applyCalendarChanges(
