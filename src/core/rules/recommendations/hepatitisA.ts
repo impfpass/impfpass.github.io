@@ -1,6 +1,7 @@
 import type { Vaccination } from "../../model";
 import { childStatus } from "../child/status";
-import { dosesOf, nextInSeries, rapidFourthDose } from "../helpers";
+import { dosesOf, nextInSeries } from "../helpers";
+import { rapidFourthDose } from "../rapidFourthDose";
 import type { Rule, RuleContext, RuleResult } from "../types";
 import { eb27 } from "./eb27";
 import { eb4 } from "./eb4";
@@ -73,7 +74,7 @@ export const hepatitisARule: Rule = {
     const singles = doses.filter(isSingle).length;
     if (singles >= 2 || doses.length >= 4) return LONG_PROTECTION;
     if (doses.length === 3) {
-      const rapid = rapidFourthDose(doses, ctx.today, ctx.leadMonths);
+      const rapid = rapidFourthDose(doses, ctx);
       if (!rapid) return LONG_PROTECTION;
       return {
         ...withLead(rapid, ctx),

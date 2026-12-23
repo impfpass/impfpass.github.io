@@ -7,7 +7,6 @@ import {
   nextDoseStatus,
   nextInSeries,
   preferKnownProduct,
-  rapidFourthDose,
   startStatus,
 } from "./helpers";
 
@@ -132,69 +131,5 @@ describe("compareVersions", () => {
     expect(compareVersions("2026-12-01.2", "2026-12-01.10")).toBeLessThan(0);
     expect(compareVersions("2027-01-01.1", "2026-12-31.9")).toBeGreaterThan(0);
     expect(compareVersions("2026-12-01.1", "2026-12-01.1")).toBe(0);
-  });
-});
-
-describe("rapidFourthDose", () => {
-  it("Schnellschema: 3. Dosis höchstens 2 Monate nach der 1. ergibt 4. Dosis nach 12 Monaten (Epid Bull 27/2026, S. 62, Tab. 6)", () => {
-    const twinrix = [
-      shot("2026-01-01", "twinrix"),
-      shot("2026-01-08", "twinrix"),
-      shot("2026-01-22", "twinrix"),
-    ];
-    expect(rapidFourthDose(twinrix, "2026-11-27", 6)).toEqual({
-      status: "soon",
-      dueDate: "2027-01-01",
-      latestDate: null,
-      dose: { number: 4, of: 4 },
-      timing: "follow_up",
-    });
-    const engerix = [
-      shot("2026-01-01", "engerix-b"),
-      shot("2026-02-01", "engerix-b"),
-      shot("2026-03-01", "engerix-b"),
-    ];
-    expect(rapidFourthDose(engerix, "2027-01-02", 6)?.status).toBe("due");
-    const standard = [
-      shot("2026-01-01", "twinrix"),
-      shot("2026-02-01", "twinrix"),
-      shot("2026-07-01", "twinrix"),
-    ];
-    expect(rapidFourthDose(standard, "2026-11-27", 6)).toBeNull();
-    expect(rapidFourthDose(twinrix.slice(0, 2), "2026-11-27", 6)).toBeNull();
-  });
-});
-
-describe("Schnellschema und ungenaue Daten", () => {
-  it("Schnellschema: 3. Dosis weniger als 4 Monate nach der 2. ergibt 4. Dosis (Epid Bull 4/2026, S. 40)", () => {
-    const late = [
-      shot("2026-01-10", "engerix-b"),
-      shot("2026-02-10", "engerix-b"),
-      shot("2026-03-12", "engerix-b"),
-    ];
-    expect(rapidFourthDose(late, "2026-11-27", 6)?.dueDate).toBe("2027-01-10");
-    const monthFirst = [
-      shot("2026-01-15", "engerix-b", "month"),
-      shot("2026-02-20", "engerix-b"),
-      shot("2026-03-20", "engerix-b"),
-    ];
-    expect(rapidFourthDose(monthFirst, "2026-11-27", 6)?.dueDate).toBe(
-      "2027-01-01",
-    );
-    const fourMonths = [
-      shot("2026-01-01", "engerix-b"),
-      shot("2026-02-01", "engerix-b"),
-      shot("2026-06-01", "engerix-b"),
-    ];
-    expect(rapidFourthDose(fourMonths, "2026-11-27", 6)).toBeNull();
-  });
-
-  it("Schnellschema: bei nur bekanntem Jahr ist der Abstand offen, kein Schnellschema", () => {
-    const years = [
-      shot("2019-01-01", "twinrix", "year"),
-      shot("2019-02-01", "twinrix", "year"),
-      shot("2019-07-01", "twinrix", "year"),
-    ];
-    expect(rapidFourthDose(years, "2026-11-27", 6)).toBeNull();
   });
 });

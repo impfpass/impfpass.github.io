@@ -1,9 +1,5 @@
-import {
-  addInterval,
-  dosesOf,
-  nextInSeries,
-  rapidFourthDose,
-} from "../helpers";
+import { addInterval, dosesOf, nextInSeries } from "../helpers";
+import { rapidFourthDose } from "../rapidFourthDose";
 import type { Reason, Rule, RuleContext, RuleResult } from "../types";
 import { eb27 } from "./eb27";
 import { eb4 } from "./eb4";
@@ -36,7 +32,7 @@ function seriesResult(
     heplisav[heplisav.length - 1].date >=
       addInterval(heplisav[0].date, { days: 28 });
   const done = practiceComplete || heplisavDone;
-  const rapid = done ? null : rapidFourthDose(doses, ctx.today, ctx.leadMonths);
+  const rapid = done ? null : rapidFourthDose(doses, ctx);
   if (rapid)
     return { ...rapid, reason: { kind: "rapid" }, source: RAPID_SOURCE };
   // Nach erfolgreicher Grundimmunisierung keine Auffrischung (S. 13, Anmerkungen).

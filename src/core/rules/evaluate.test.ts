@@ -391,6 +391,22 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
     expect(next("2045-01-14")).toEqual(expected("future"));
   });
 
+  it("Hepatitis B mit einer Dosis „2009“ neben zwei genauen ist am 18. Geburtstag vollständig wie am Tag davor (Epid Bull 4/2026, S. 40)", () => {
+    const vaccinations = [
+      shot("2009-01-01", "infanrix-hexa", "year"),
+      shot("2009-03-15", "infanrix-hexa"),
+      shot("2009-05-15", "infanrix-hexa"),
+    ];
+    for (const today of ["2027-01-09", "2027-01-10"])
+      expect(
+        find(at(person("2009-01-10"), today, vaccinations), "hepatitis_b"),
+      ).toMatchObject({
+        status: "protected",
+        dueDate: null,
+        reason: { kind: "complete" },
+      });
+  });
+
   describe("kein Termin vor der Geburt (Entwurf, „Ungenaues Datum“)", () => {
     const birthDate = "2025-06-10";
     const kid = person(birthDate, { fsme: "yes" });

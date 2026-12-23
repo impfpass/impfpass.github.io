@@ -200,6 +200,29 @@ describe("hepatitisBRule", () => {
     ).toBe("protected");
   });
 
+  it("Hepatitis B: Kann die Dosis „2009“ die letzte mit dem langen Abstand gewesen sein, ist die Serie vollständig (Epid Bull 4/2026, S. 40)", () => {
+    const at = (second: ISODate, third: ISODate) =>
+      run(hepatitisBRule, {
+        person: person("2009-01-10"),
+        vaccinations: [
+          shot("2009-01-01", "infanrix-hexa", "year"),
+          shot(second, "infanrix-hexa"),
+          shot(third, "infanrix-hexa"),
+        ],
+        today: "2027-06-01",
+      });
+    expect(at("2009-03-15", "2009-05-15")).toMatchObject({
+      status: "protected",
+      dueDate: null,
+      reason: { kind: "complete" },
+    });
+    expect(at("2009-10-15", "2009-11-15")).toMatchObject({
+      status: "due",
+      dose: { number: 4, of: 4 },
+      reason: { kind: "rapid" },
+    });
+  });
+
   describe("Antwort der Praxis an der Dosis", () => {
     const answered = (
       date: ISODate,

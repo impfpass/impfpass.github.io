@@ -101,6 +101,23 @@ describe("hepatitisARule", () => {
     });
   });
 
+  it("Hepatitis A: Kann die Twinrix-Dosis „2009“ die letzte mit dem langen Abstand gewesen sein, ist es kein Schnellschema (Epid Bull 4/2026, S. 40)", () => {
+    const at = (second: string, third: string) =>
+      check([
+        shot("2009-01-01", "twinrix", "year"),
+        shot(second, "twinrix"),
+        shot(third, "twinrix"),
+      ]);
+    expect(at("2009-03-15", "2009-05-15")).toMatchObject({
+      status: "protected",
+      reason: { kind: "long_protection" },
+    });
+    expect(at("2009-10-15", "2009-11-15")).toMatchObject({
+      status: "due",
+      reason: { kind: "rapid" },
+    });
+  });
+
   it("Hepatitis A: gemischt, Twinrix und eine Einzeldosis ergeben 3. Dosis (Epid Bull 27/2026, S. 62)", () => {
     expect(
       check([shot("2026-01-01", "twinrix"), shot("2026-07-01", "havrix")]),
