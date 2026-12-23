@@ -359,4 +359,34 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
       dose: { number: 1 },
     });
   });
+
+  it("Einträge mit derselben Jahreszahl zählen am 18. Geburtstag wie am Tag davor (Epid Bull 4/2026, S. 15, S. 18, S. 68)", () => {
+    const year = (y: number, id: string) => shot(`${y}-01-01`, id, "year");
+    const who = person("2027-01-14", { fsme: "yes" });
+    const vaccinations = [
+      ...[1, 2, 3].map(() => year(2027, "infanrix-hexa")),
+      ...[1, 2].map(() => year(2037, "boostrix-polio")),
+      ...[1, 2].map(() => year(2028, "priorix")),
+      ...[1, 2, 3].map(() => year(2043, "fsme-immun")),
+    ];
+    const next = (today: ISODate) => {
+      const recs = at(who, today, vaccinations);
+      return (
+        ["td", "pertussis", "polio", "hepatitis_b", "mmr", "tbe"] as const
+      )
+        .map((id) => find(recs, id))
+        .map((rec) => [rec?.id, rec?.status, rec?.dueDate, rec?.dose]);
+    };
+    const expected = (pertussis: string) => [
+      ["td", "protected", "2047-01-01", null],
+      ["pertussis", pertussis, "2047-01-01", null],
+      ["polio", "protected", null, null],
+      ["hepatitis_b", "protected", null, null],
+      ["mmr", "protected", null, null],
+      ["tbe", "protected", "2046-01-01", null],
+    ];
+    expect(next("2045-01-13")).toEqual(expected("protected"));
+    // Bei Erwachsenen kommt Keuchhusten mit der nächsten Td-Impfung.
+    expect(next("2045-01-14")).toEqual(expected("future"));
+  });
 });

@@ -109,4 +109,18 @@ describe("mmrRule", () => {
       }).status,
     ).toBe("not_applicable");
   });
+
+  it("MMR: zwei Einträge „1995“ sind zwei Dosen (Epid Bull 4/2026, S. 15, S. 16)", () => {
+    const vaccinations = [1, 2].map(() =>
+      shot("1995-01-01", "priorix", "year"),
+    );
+    for (const job of [{}, { patients: true }])
+      expect(
+        run(mmrRule, {
+          person: person("1990-03-01", { job }),
+          vaccinations,
+          today: "2026-12-23",
+        }),
+      ).toMatchObject({ status: "protected", reason: { kind: "complete" } });
+  });
 });

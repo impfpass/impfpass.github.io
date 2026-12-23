@@ -118,4 +118,14 @@ describe("zosterRule", () => {
     expect(chronic("1966-11-28")).toBe("discuss");
     expect(chronic("1966-11-27")).toBe("due");
   });
+
+  it("Gürtelrose: zwei Einträge mit derselben Jahreszahl sind zwei Dosen (Epid Bull 4/2026, S. 13)", () => {
+    expect(
+      run(zosterRule, {
+        person: person("1960-01-01"),
+        vaccinations: [1, 2].map(() => shot("2024-01-01", "shingrix", "year")),
+        today: "2026-12-23",
+      }),
+    ).toMatchObject({ status: "protected", reason: { kind: "complete" } });
+  });
 });

@@ -91,8 +91,8 @@ export function childDoses(
       v.diseases.includes(disease) &&
       !(v.productId !== null && exclude.includes(v.productId)),
   );
-  return dosesOf(onePerDay(own, prefer), disease, { keepImprecise: true }).map(
-    (v) => toDose(v, ctx.person.birthDate, ctx.today),
+  return dosesOf(onePerDay(own, prefer), disease).map((v) =>
+    toDose(v, ctx.person.birthDate, ctx.today),
   );
 }
 

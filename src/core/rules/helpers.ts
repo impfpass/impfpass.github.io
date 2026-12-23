@@ -13,19 +13,15 @@ export function addInterval(date: ISODate, i: Interval): ISODate {
   return result;
 }
 
-/** Impfungen gegen die Krankheit, aufsteigend, eine Dosis je Tag. */
+/**
+ * Impfungen gegen die Krankheit, aufsteigend. Nur taggenaue Einträge desselben
+ * Tages sind eine Dosis. Einträge mit nur Monat oder Jahr liegen auf dem
+ * frühesten Tag und zählen einzeln: Drei Impfungen „2019“ sind drei Dosen.
+ */
 export function dosesOf(
   vs: Vaccination[],
   disease: DiseaseId,
-  opts: {
-    exclude?: string[];
-    /**
-     * Gleiche Tage nur zusammenfassen, wenn beide Einträge taggenau sind.
-     * Einträge mit nur Monat oder Jahr liegen auf dem frühesten Tag und
-     * zählen einzeln (drei Impfungen „2019“ sind drei Dosen).
-     */
-    keepImprecise?: boolean;
-  } = {},
+  opts: { exclude?: string[] } = {},
 ): Vaccination[] {
   const exclude = opts.exclude ?? [];
   const sorted = vs
@@ -35,15 +31,11 @@ export function dosesOf(
         !(v.productId !== null && exclude.includes(v.productId)),
     )
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return sorted.filter((v, i) => {
-    if (i === 0) return true;
-    const prev = sorted[i - 1];
-    if (v.date !== prev.date) return true;
-    return (
-      opts.keepImprecise === true &&
-      (v.datePrecision !== "day" || prev.datePrecision !== "day")
-    );
-  });
+  const sameDay = (a: Vaccination, b: Vaccination) =>
+    a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
+  return sorted.filter(
+    (v, i) => !sorted.slice(0, i).some((other) => sameDay(v, other)),
+  );
 }
 
 export function startStatus(

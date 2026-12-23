@@ -234,4 +234,39 @@ describe("childTbeRule (S. 11 Tab. 2, S. 22, S. 69 Tab. 12: ab 1 Jahr)", () => {
       imprecise,
     );
   });
+
+  it("drei Einträge mit derselben Jahreszahl sind drei Dosen, Auffrischung nach 3 Jahren (FI Junior, 4.2)", () => {
+    const booster = {
+      dueDate: "2027-01-01",
+      overdueFrom: "2027-01-01",
+      dose: null,
+      reason: {
+        kind: "booster",
+        lastDate: "2024-01-01",
+        intervalYears: 3,
+        lastPrecision: "year",
+      },
+      notes: imprecise,
+    };
+    const born2020 = person("2020-05-10", { fsme: "yes" });
+    const vaccinations = [year("2024"), year("2024"), year("2024")];
+    expect(at(vaccinations, "2026-06-30", born2020)).toMatchObject({
+      status: "protected",
+      ...booster,
+    });
+    expect(at(vaccinations, "2026-12-31", born2020)).toMatchObject({
+      status: "soon",
+      ...booster,
+    });
+    expect(at(vaccinations, "2027-01-01", born2020)).toMatchObject({
+      status: "overdue",
+      ...booster,
+    });
+  });
+
+  it("zwei genaue Einträge desselben Tages bleiben eine Dosis (FI Junior, 4.2)", () => {
+    expect(
+      at(fsmeImmun("2031-03-01", "2031-03-01"), "2031-04-01"),
+    ).toMatchObject(next(2, "2031-04-01", "2031-06-01"));
+  });
 });

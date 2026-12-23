@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { person, run, shot } from "@/test/rules";
+import type { Rule } from "../types";
 import { pertussisRule } from "./pertussis";
+import { tdRule } from "./td";
 
 const p = person("1967-03-01");
 const threeTd = () => [
@@ -132,4 +134,23 @@ describe("pertussisRule", () => {
       source: { page: 17 },
     });
   });
+
+  it.each([
+    [2, "2019-07-01"],
+    [3, "2029-01-01"],
+  ])(
+    "Keuchhusten: %s Einträge „2019“ gegen Tetanus ergeben denselben Termin wie bei Td (Epid Bull 4/2026, S. 16, S. 68)",
+    (count, dueDate) => {
+      const vaccinations = Array.from({ length: count }, () =>
+        shot("2019-01-01", "td-immun", "year"),
+      );
+      const at = (rule: Rule) =>
+        run(rule, { person: p, vaccinations, today: "2026-12-23" });
+      expect(at(tdRule).dueDate).toBe(dueDate);
+      expect(at(pertussisRule)).toMatchObject({
+        dueDate,
+        reason: { kind: "with_td" },
+      });
+    },
+  );
 });

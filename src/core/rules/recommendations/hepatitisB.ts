@@ -25,9 +25,7 @@ function seriesResult(
   ctx: RuleContext,
   reasonFor: (given: number, total: number) => Reason,
 ): RuleResult {
-  const doses = dosesOf(ctx.vaccinations, "hepatitis_b", {
-    keepImprecise: true,
-  });
+  const doses = dosesOf(ctx.vaccinations, "hepatitis_b");
   // „Keine weitere Dosis nötig“: Die Praxis hält die Serie für vollständig.
   const practiceComplete = doses.some(
     (v) => v.practice?.hepatitis_b === "complete",
@@ -85,10 +83,7 @@ export const hepatitisBRule: Rule = {
     const chronicCard =
       ctx.person.answers.chronicIllness &&
       ctx.decision?.kind !== "doctor_not_applicable";
-    if (
-      dosesOf(ctx.vaccinations, "hepatitis_b", { keepImprecise: true }).length >
-      0
-    ) {
+    if (dosesOf(ctx.vaccinations, "hepatitis_b").length > 0) {
       const result = seriesResult(ctx, (given, total) => ({
         kind: "started",
         given,

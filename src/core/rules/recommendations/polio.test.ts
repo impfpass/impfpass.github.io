@@ -251,4 +251,24 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
       });
     },
   );
+
+  it("Einträge mit derselben Jahreszahl sind einzelne Dosen (Epid Bull 4/2026, S. 18, S. 68)", () => {
+    const at = (count: number) =>
+      run(polioRule, {
+        person: person("1975-02-01"),
+        vaccinations: Array.from({ length: count }, () =>
+          shot("1975-01-01", "ipv-merieux", "year"),
+        ),
+        today: "2026-12-23",
+      });
+    expect(at(2)).toMatchObject({
+      dose: { number: 3, of: 3 },
+      reason: { kind: "catch_up", given: 2, total: 3 },
+    });
+    expect(at(3)).toMatchObject({
+      ...open("1985-01-01"),
+      reason: { kind: "series", given: 3, total: 4 },
+    });
+    expect(at(4)).toMatchObject(open("1985-01-01"));
+  });
 });

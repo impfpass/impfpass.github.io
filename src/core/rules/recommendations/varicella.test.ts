@@ -94,4 +94,14 @@ describe("varicellaRule", () => {
       reason: { kind: "complete" },
     });
   });
+
+  it("Windpocken: zwei Einträge mit derselben Jahreszahl sind zwei Dosen (Epid Bull 4/2026, S. 19)", () => {
+    expect(
+      run(varicellaRule, {
+        person: job,
+        vaccinations: [1, 2].map(() => shot("2020-01-01", "varilrix", "year")),
+        today: "2026-12-23",
+      }),
+    ).toMatchObject({ status: "protected", reason: { kind: "complete" } });
+  });
 });

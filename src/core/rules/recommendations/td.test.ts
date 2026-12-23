@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Vaccination } from "@/core/model";
 import { person, run, shot } from "@/test/rules";
 import { tdNextDate, tdRule } from "./td";
 import type { RuleContext } from "../types";
@@ -116,5 +117,36 @@ describe("tdRule", () => {
       "2020-06-01",
     );
     expect(tdNextDate(ctx(boosterShots()))).toBe("2026-11-27");
+  });
+
+  it("Td: Einträge mit derselben Jahreszahl sind einzelne Dosen (Epid Bull 4/2026, S. 18, S. 68)", () => {
+    const year = () => shot("2019-01-01", "td-immun", "year");
+    const at = (...vaccinations: Vaccination[]) =>
+      run(tdRule, { person: p, vaccinations, today: "2026-12-23" });
+    expect(at(year(), year(), year())).toMatchObject({
+      status: "protected",
+      dueDate: "2029-01-01",
+      dose: null,
+      reason: { kind: "booster", lastDate: "2019-01-01", intervalYears: 10 },
+    });
+    expect(at(year(), year())).toMatchObject({
+      dueDate: "2019-07-01",
+      dose: { number: 3, of: 3 },
+      reason: { kind: "catch_up", given: 2, total: 3 },
+    });
+  });
+
+  it("Td: zwei genaue Einträge desselben Tages bleiben eine Dosis (Epid Bull 4/2026, S. 18)", () => {
+    expect(
+      run(tdRule, {
+        person: p,
+        vaccinations: [
+          shot("2018-03-01", "td-immun"),
+          shot("2019-05-04", "td-immun"),
+          shot("2019-05-04", "tetanol"),
+        ],
+        today: "2026-12-23",
+      }),
+    ).toMatchObject({ reason: { kind: "catch_up", given: 2, total: 3 } });
   });
 });

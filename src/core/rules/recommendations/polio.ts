@@ -35,10 +35,9 @@ export const polioRule: Rule = {
       birthDate,
       doses[PRIMARY_DOSES - 1].date,
     );
-    // Auch ein Eintrag „1974“ neben einer Dosis vom 01.01.1974 kann es sein.
-    const boosted = dosesOf(ctx.vaccinations, "polio", {
-      keepImprecise: true,
-    }).some((v) => reaches(toDose(v, birthDate, ctx.today), boosterFrom));
+    const boosted = doses.some((v) =>
+      reaches(toDose(v, birthDate, ctx.today), boosterFrom),
+    );
     if (!boosted) {
       // offen: Die Stelle (Tab. 11E, A1 in der Spalte „Impfintervall alle 10 Jahre“) nennt den
       // Abstand der einmaligen Auffrischung zur letzten Dosis nicht ausdrücklich; umgesetzt sind 10 Jahre.

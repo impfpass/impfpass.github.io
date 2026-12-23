@@ -1,3 +1,4 @@
+import type { DatePrecision } from "@/core/model";
 import { shot } from "@/test/rules";
 import {
   boosterStatus,
@@ -53,6 +54,21 @@ describe("dosesOf", () => {
     ]);
     expect(dosesOf(vs, "zoster")).toHaveLength(1);
     expect(dosesOf(vs, "zoster", { exclude: ["zostavax"] })).toEqual([]);
+  });
+
+  it("Einträge mit nur Monat oder Jahr zählen einzeln, auch neben einer genauen Dosis vom selben Tag", () => {
+    const at = (precision: DatePrecision) =>
+      shot("2019-01-01", "rabipur", precision);
+    const count = (...precisions: DatePrecision[]) =>
+      dosesOf(precisions.map(at), "rabies").length;
+    expect(count("year", "year", "year")).toBe(3);
+    expect(count("month", "month")).toBe(2);
+    expect(count("year", "month")).toBe(2);
+    expect(count("day", "day")).toBe(1);
+    // Die Folge in der Liste ändert nichts.
+    expect(count("day", "day", "year")).toBe(2);
+    expect(count("day", "year", "day")).toBe(2);
+    expect(count("year", "day", "day")).toBe(2);
   });
 });
 
@@ -147,17 +163,5 @@ describe("Schnellschema und ungenaue Daten", () => {
       shot("2019-07-01", "twinrix", "year"),
     ];
     expect(rapidFourthDose(years, "2026-11-27", 6)).toBeNull();
-  });
-
-  it("dosesOf mit keepImprecise: gleiche Tage nur bei taggenauen Einträgen zusammenfassen", () => {
-    const year = () => shot("2019-06-01", "rabipur", "year");
-    expect(dosesOf([year(), year(), year()], "rabies")).toHaveLength(1);
-    expect(
-      dosesOf([year(), year(), year()], "rabies", { keepImprecise: true }),
-    ).toHaveLength(3);
-    const day = () => shot("2019-06-01", "rabipur");
-    expect(
-      dosesOf([day(), day()], "rabies", { keepImprecise: true }),
-    ).toHaveLength(1);
   });
 });

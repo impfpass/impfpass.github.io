@@ -171,4 +171,25 @@ describe("tbeRule", () => {
     expect(at(three, "2023-01-10", yes(), 6).status).toBe("soon");
     expect(at(three, "2023-01-09", yes(), 6).status).toBe("protected");
   });
+
+  it("FSME: drei Einträge „2024“ sind drei Dosen, Auffrischung nach 3 Jahren (FI FSME-IMMUN, 4.2)", () => {
+    const vaccinations = [1, 2, 3].map(() =>
+      shot("2024-01-01", "fsme-immun", "year"),
+    );
+    expect(at(vaccinations, "2026-12-31")).toMatchObject({
+      status: "protected",
+      dueDate: "2027-01-01",
+      dose: null,
+      reason: { kind: "booster", lastDate: "2024-01-01", intervalYears: 3 },
+    });
+    expect(at(vaccinations, "2027-01-01").status).toBe("overdue");
+  });
+
+  it("FSME: zwei genaue Einträge desselben Tages bleiben eine Dosis (FI FSME-IMMUN, 4.2)", () => {
+    const sameDay = [1, 2].map(() => shot("2024-05-04", "fsme-immun"));
+    expect(at(sameDay, "2026-12-23")).toMatchObject({
+      dueDate: "2024-06-04",
+      dose: { number: 2, of: 3 },
+    });
+  });
 });

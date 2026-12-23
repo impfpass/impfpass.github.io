@@ -59,7 +59,7 @@ export const hepatitisARule: Rule = {
     const ordered = [...ctx.vaccinations].sort(
       (a, b) => Number(isSingle(b)) - Number(isSingle(a)),
     );
-    const doses = dosesOf(ordered, "hepatitis_a", { keepImprecise: true });
+    const doses = dosesOf(ordered, "hepatitis_a");
     if (doses.length === 0) {
       return {
         status: "not_applicable",
