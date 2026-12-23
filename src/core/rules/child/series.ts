@@ -115,7 +115,14 @@ type Start = "birth" | "infant" | "toddler" | "older";
  */
 type Basis = "start" | "age" | "practice";
 
-export type PrimaryState = {
+interface NextDose {
+  number: number;
+  due: ISODate;
+  overdueFrom: ISODate;
+  basis: Basis;
+}
+
+type StateWith<Next> = {
   given: number;
   notCounted: number;
   preterm: boolean;
@@ -128,15 +135,11 @@ export type PrimaryState = {
       /** Kennung der Impfung, zu der die Antwort der Praxis gehört; null ohne Knöpfe. */
       answerFor: string | null;
     }
-  | {
-      state: "open";
-      number: number;
-      of: number;
-      due: ISODate;
-      overdueFrom: ISODate;
-      basis: Basis;
-    }
+  | ({ state: "open" } & Next)
 );
+
+/** `of` ist die Zahl der Dosen, wenn jede weitere zu ihrem Termin kommt. */
+export type PrimaryState = StateWith<NextDose & { of: number }>;
 
 /** Mit 11 Monaten ist die letzte Dosis dran. */
 const CLOSING_AGE = 11;
@@ -368,23 +371,24 @@ function secondOfTwo(
   return addInterval(laterOf(birthday, last), twoDoses.gap);
 }
 
+/** Ist das Kind so alt, dass eine einzige Dosis die Serie abschließt? */
+const closesByAge = (ctx: RuleContext, { closeFromAge }: PrimaryOptions) =>
+  closeFromAge !== undefined &&
+  ctx.today >= addInterval(ctx.person.birthDate, closeFromAge);
+
 function nextDose(
   { start, given, last }: Walk,
   another: boolean,
   doses: Dose[],
   ctx: RuleContext,
   opts: PrimaryOptions,
-): Pick<
-  Extract<PrimaryState, { state: "open" }>,
-  "number" | "of" | "due" | "overdueFrom" | "basis"
-> {
+): NextDose {
   const { birthDate } = ctx.person;
   const number = given + 1;
   const second = another ? null : secondOfTwo(doses, last, ctx, opts);
   if (second)
     return {
       number,
-      of: number,
       due: second,
       overdueFrom: overdueAfter(second, birthDate),
       basis: "age",
@@ -394,25 +398,19 @@ function nextDose(
   const step = another ? extra : (steps[number - 1] ?? extra);
 
   let dates = stepDates(step, last, birthDate);
-  let of = Math.max(number, dosesNeeded(start, preterm, opts));
-  if (start === "infant" && preterm && number <= 3) {
-    // Ab 11 Monaten schließt schon die dritte Dosis ab, mit langem Abstand.
-    const closingAge = addMonths(birthDate, CLOSING_AGE);
-    if (number === 3 && !another && dates.due >= closingAge)
-      dates = stepDates(CLOSING, last, birthDate);
-    // Bis zur dritten Dosis liegt zwischen den Dosen je ein Monat.
-    const third = addMonths(laterOf(ctx.today, dates.due), 3 - number);
-    if (third >= closingAge) of = 3;
-  }
-  const closesByAge =
-    opts.closeFromAge !== undefined &&
-    ctx.today >= addInterval(birthDate, opts.closeFromAge);
-  if (closesByAge) of = number;
+  // Ab 11 Monaten schließt schon die dritte Dosis ab, mit langem Abstand.
+  if (
+    start === "infant" &&
+    preterm &&
+    number === 3 &&
+    !another &&
+    dates.due >= addMonths(birthDate, CLOSING_AGE)
+  )
+    dates = stepDates(CLOSING, last, birthDate);
   return {
     number,
-    of,
     ...dates,
-    basis: another ? "practice" : closesByAge ? "age" : "start",
+    basis: another ? "practice" : closesByAge(ctx, opts) ? "age" : "start",
   };
 }
 
@@ -430,12 +428,11 @@ function earliestClosing(walks: Walk[]): ClosedWalk | null {
   return earliest;
 }
 
-/** Grundimmunisierung: Welche Dosen zählen, welche schließt ab, was fehlt? */
-export function primarySeries(
+function seriesState(
   doses: Dose[],
   ctx: RuleContext,
   opts: PrimaryOptions,
-): PrimaryState {
+): StateWith<NextDose> {
   const preterm = isPreterm(ctx, opts);
   const entered = enteredOrder(doses, opts.id);
   const last = entered.doses.at(-1);
@@ -495,6 +492,64 @@ export function primarySeries(
   };
 }
 
+/** Eine Dosis, die es noch nicht gibt, für `totalDoses`. */
+function plannedDose(day: ISODate): Dose {
+  const enteredAt = `${day}T12:00:00.000Z`;
+  return {
+    v: {
+      id: `planned-${day}`,
+      personId: "",
+      date: day,
+      datePrecision: "day",
+      productId: null,
+      label: "",
+      diseases: [],
+      source: "manual",
+      createdAt: enteredAt,
+      updatedAt: enteredAt,
+    },
+    from: day,
+    to: day,
+  };
+}
+
+/**
+ * Wie viele Dosen es werden, wenn ab heute jede zu ihrem Termin kommt. Das hängt
+ * auch vom Alter bei den nächsten Dosen ab, deshalb wird der Plan zu Ende gespielt.
+ */
+function totalDoses(
+  next: { number: number; due: ISODate },
+  doses: Dose[],
+  ctx: RuleContext,
+  opts: PrimaryOptions,
+): number {
+  const day = laterOf(ctx.today, next.due);
+  const planned = [...doses, plannedDose(day)];
+  const later = { ...ctx, today: day };
+  // Die Antwort der Praxis galt der Dosis, die jetzt gegeben ist.
+  const state = seriesState(planned, later, { ...opts, another: false });
+  if (state.state === "complete") return state.given;
+  if (state.state === "open" && state.number > next.number)
+    return totalDoses(state, planned, later, opts);
+  return Math.max(next.number, dosesNeeded(state.start, state.preterm, opts));
+}
+
+/** Grundimmunisierung: Welche Dosen zählen, welche schließt ab, was fehlt? */
+export function primarySeries(
+  doses: Dose[],
+  ctx: RuleContext,
+  opts: PrimaryOptions,
+): PrimaryState {
+  const state = seriesState(doses, ctx, opts);
+  if (state.state !== "open") return state;
+  // Dass ab einem Alter eine Dosis genügt, zählt erst, wenn das Kind so alt ist.
+  // Vorher nennt die App die Dosen der Tabelle.
+  const planOpts = closesByAge(ctx, opts)
+    ? opts
+    : { ...opts, closeFromAge: undefined };
+  return { ...state, of: totalDoses(state, doses, ctx, planOpts) };
+}
+
 /**
  * Könnte eine fehlende Angabe zur Frühgeburt erklären, warum Dosen nicht zählen
  * oder die Serie nicht vollständig ist? `term` ist der Stand ohne die Angabe.
@@ -507,7 +562,7 @@ export function maybePreterm(
 ): boolean {
   // Mit einer Dosis nach der Geburt braucht ein Frühgeborenes mehr Dosen, nicht weniger.
   if (isPreterm(ctx, opts) || opts.birthDose) return false;
-  const preterm = primarySeries(doses, ctx, { ...opts, preterm: true });
+  const preterm = seriesState(doses, ctx, { ...opts, preterm: true });
   if (preterm.state === "complete" && term.state !== "complete") return true;
   return (
     ctx.today < addYears(ctx.person.birthDate, 1) && preterm.given > term.given

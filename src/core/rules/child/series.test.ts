@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { addDays, addMonths } from "@/core/dates";
 import type {
   DatePrecision,
   ISODate,
   PracticeAnswer,
   Vaccination,
 } from "@/core/model";
-import { person, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { eb4 } from "../recommendations/eb4";
-import type { Note, RuleContext } from "../types";
+import type { Note, Rule, RuleContext } from "../types";
 import { childDoses } from "./doses";
+import { childMeningococcalBRule } from "./meningococcalB";
+import { childPneumococcalRule } from "./pneumococcal";
+import { childPolioRule } from "./polio";
 import {
   maybePreterm,
   openPrimary,
@@ -446,6 +450,52 @@ describe("Frühgeborene (S. 8, Anmerkung zu Tab. 1A)", () => {
       ...open(2, 3, "2028-05-01", "2028-06-01"),
     });
   });
+});
+
+describe("Zahl der Dosen: Jede weitere kommt zu ihrem Termin (S. 8, S. 64 bis 67)", () => {
+  it("kommt die 3. Dosis nach 11 Monaten, aber mit weniger als 6 Monaten Abstand, folgt eine 4. (S. 8, S. 40)", () => {
+    const doses = ["2027-05-20", "2027-08-20"];
+    expect(series(doses, "2028-02-19", pretermKid)).toMatchObject({
+      state: "open",
+      number: 3,
+      of: 4,
+    });
+    expect(series(doses, "2028-02-20", pretermKid)).toMatchObject({
+      state: "open",
+      number: 3,
+      of: 3,
+    });
+  });
+
+  it.each<[string, Rule, number]>([
+    ["Kinderlähmung", childPolioRule, 71],
+    // Danach endet das Zeitfenster vor der letzten Dosis.
+    ["Pneumokokken", childPneumococcalRule, 21],
+    ["Meningokokken B", childMeningococcalBRule, 58],
+  ])(
+    "die angesagte Zahl stimmt bei Beginn in jedem Alter: %s",
+    (_name, rule, untilMonth) => {
+      for (const who of [kid, pretermKid])
+        for (let months = 2; months <= untilMonth; months++)
+          for (const days of [0, 3, 15]) {
+            let today = addDays(addMonths(who.birthDate, months), days);
+            const start = today;
+            const vaccinations: Vaccination[] = [];
+            const announced: number[] = [];
+            for (;;) {
+              const result = run(rule, { person: who, vaccinations, today });
+              if (!result.dose || !result.dueDate) break;
+              announced.push(result.dose.of);
+              if (result.dueDate > today) today = result.dueDate;
+              vaccinations.push(freeShot(today, rule.diseases));
+            }
+            expect([start, ...announced]).toEqual([
+              start,
+              ...vaccinations.map(() => vaccinations.length),
+            ]);
+          }
+    },
+  );
 });
 
 describe("Antwort der Praxis (S. 40; Entwurf, „Unklare Fälle“)", () => {

@@ -630,15 +630,16 @@ describe("childMeningococcalBRule: ungenaues Datum (S. 61; Entwurf, „Ungenaues
   });
 
   it("der früheste mögliche Tag entscheidet, nach welcher Zeile die Serie läuft (Festlegung im Plan)", () => {
-    // „2028“ beginnt vor dem 1., „2029“ vor dem 2. Geburtstag.
+    // „2028“ beginnt vor dem 1., „2029“ vor dem 2. Geburtstag. War die Dosis
+    // 2029 erst danach, schließt die 2. zu ihrem Termin ab.
     expect(menB([year("2028")], "2028-02-01")).toMatchObject({
       ...open(2, 3, "2028-03-01", "2028-04-01"),
       reason: schedule(1),
       notes: [until, ...notes],
     });
     expect(menB([year("2029")], "2029-02-01")).toMatchObject({
-      ...open(2, 3, "2029-03-01", "2029-06-01"),
-      reason: catchUp(1, 3),
+      ...open(2, 2, "2029-03-01", "2029-06-01"),
+      reason: catchUp(1, 2),
       notes: [until, ...notes],
     });
     expect(menB([month("2029-02")], "2029-02-10")).toMatchObject(
