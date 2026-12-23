@@ -41,9 +41,9 @@ export function toDose(
 
 /**
  * Von mehreren taggenauen Einträgen eines Tages bleibt einer: der erste, für den
- * `prefer` gilt, sonst der erste. „Noch eine Dosis nötig“ an einem von ihnen
- * gilt immer, gleich in welcher Folge sie in der Liste stehen. Gilt `prefer`,
- * bleibt auch „Keine weitere Dosis nötig“ von den anderen erhalten.
+ * `prefer` gilt, sonst der erste. Eine Antwort der Praxis an einem von ihnen gilt
+ * für den Tag, gleich in welcher Folge sie in der Liste stehen. Widersprechen
+ * sich zwei, fehlt noch eine Dosis.
  */
 function onePerDay(
   vaccinations: Vaccination[],
@@ -54,8 +54,7 @@ function onePerDay(
     const sameDay = vaccinations.filter(
       (other) => other.datePrecision === "day" && other.date === v.date,
     );
-    const preferred = sameDay.find(prefer);
-    if (v !== (preferred ?? sameDay[0])) return [];
+    if (v !== (sameDay.find(prefer) ?? sameDay[0])) return [];
     const practice = { ...v.practice };
     let { updatedAt } = v;
     for (const other of sameDay)
@@ -65,7 +64,7 @@ function onePerDay(
           // Seit wann die Antwort da steht, braucht `enteredOrder`.
           if (Date.parse(other.updatedAt) > Date.parse(updatedAt))
             ({ updatedAt } = other);
-        } else if (preferred) practice[id] ??= answer;
+        } else practice[id] ??= answer;
       }
     return [
       Object.keys(practice).length > 0 ? { ...v, practice, updatedAt } : v,

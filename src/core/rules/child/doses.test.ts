@@ -145,26 +145,46 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
     ]);
   });
 
-  it("Antworten anderer Einträge des Tages gehen nur auf einen über, für den `prefer` gilt", () => {
-    const answered = (v: Vaccination, polio: PracticeAnswer) => ({
-      ...v,
-      practice: { polio },
-    });
-    const free = () => freeShot("2027-03-14", ["polio"]);
-    const first = free();
-    const second = answered(free(), "complete");
-    const product = shot("2027-03-14", "infanrix-hexa");
-    const kept = (vaccinations: Vaccination[]) =>
-      childDoses(ctx(vaccinations, "2028-02-01"), "polio", {
+  /** Was für die Dosis gilt, für jede Folge der Einträge eines Tages. */
+  const answersOfDay = (
+    products: (string | null)[],
+    answers: (PracticeAnswer | undefined)[],
+  ) => {
+    const entries = products.map((product, i) => ({
+      ...(product
+        ? shot("2027-03-14", product)
+        : freeShot("2027-03-14", ["polio"])),
+      ...(answers[i] && { practice: { polio: answers[i] } }),
+    }));
+    return [entries, entries.toReversed()].map((list) =>
+      childDoses(ctx(list, "2028-02-01"), "polio", {
         prefer: (v) => v.productId !== null,
-      }).map((dose) => [dose.v.id, dose.v.practice?.polio]);
-    expect(kept([first, second])).toEqual([[first.id, undefined]]);
-    for (const list of [
-      [first, second, product],
-      [product, second, first],
-    ])
-      expect(kept(list)).toEqual([[product.id, "complete"]]);
-  });
+      }).map((dose) => dose.v.practice?.polio),
+    );
+  };
+
+  it.each<[string, (string | null)[], (PracticeAnswer | undefined)[]]>([
+    ["ohne bevorzugten Eintrag", [null, null], [undefined, "complete"]],
+    ["am anderen", ["infanrix-hexa", null], [undefined, "complete"]],
+    [
+      "zwei bevorzugte",
+      ["infanrix-hexa", "infanrix-hexa"],
+      [undefined, "complete"],
+    ],
+    [
+      "bei drei Einträgen",
+      [null, "infanrix-hexa", null],
+      [undefined, undefined, "complete"],
+    ],
+  ])(
+    "„Keine weitere Dosis nötig“ an einem Eintrag des Tages gilt in jeder Folge, %s",
+    (_name, products, answers) => {
+      expect(answersOfDay(products, answers)).toEqual([
+        ["complete"],
+        ["complete"],
+      ]);
+    },
+  );
 
   it.each<[string, (string | null)[], (PracticeAnswer | undefined)[]]>([
     ["ohne bevorzugten Eintrag", [null, null], ["complete", "another"]],
@@ -179,18 +199,10 @@ describe("childDoses (Entwurf, „Ungenaues Datum“)", () => {
   ])(
     "verschiedene Antworten an einem Tag: „Noch eine Dosis nötig“ gilt in jeder Folge, %s",
     (_name, products, answers) => {
-      const entries = products.map((product, i) => ({
-        ...(product
-          ? shot("2027-03-14", product)
-          : freeShot("2027-03-14", ["polio"])),
-        ...(answers[i] && { practice: { polio: answers[i] } }),
-      }));
-      for (const list of [entries, entries.toReversed()])
-        expect(
-          childDoses(ctx(list, "2028-02-01"), "polio", {
-            prefer: (v) => v.productId !== null,
-          }).map((dose) => dose.v.practice?.polio),
-        ).toEqual(["another"]);
+      expect(answersOfDay(products, answers)).toEqual([
+        ["another"],
+        ["another"],
+      ]);
     },
   );
 

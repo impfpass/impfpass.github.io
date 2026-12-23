@@ -311,6 +311,14 @@ describe("hpvRule bei Kindern (S. 8 Tab. 1B Anm. g, S. 25, 26, 67; FI Gardasil 9
       ).toEqual(complete);
     });
 
+    it("steht sie nur an einem von zwei Einträgen des Tages, gilt sie in jeder Folge, mit 17 wie mit 18", () => {
+      const day = [gardasil("2042-07-31"), answered("2042-07-31", "complete")];
+      for (const list of [day, day.toReversed()]) {
+        expect(hpv([...start, ...list], "2045-01-13")).toEqual(complete);
+        expect(hpv([...start, ...list], "2045-01-14")).toEqual(notApplicable);
+      }
+    });
+
     it.each<[ISODate, string]>([
       ["2042-10-30", "soon"],
       ["2042-10-31", "due"],
