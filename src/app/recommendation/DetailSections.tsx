@@ -7,6 +7,7 @@ import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { vaccinationName } from "../format";
 import { sortByDate } from "../list/grouping";
+import { moveFocus } from "../moveFocus";
 import { usePersonTexts } from "../usePersonTexts";
 import { canHide } from "./canHide";
 import { NotNeededForm } from "./NotNeededForm";
@@ -118,7 +119,7 @@ export function DecisionSection({
   // Wechselt sie aus anderem Grund, bleibt er, wo er ist.
   const focusNext = useRef<(() => HTMLElement | null | undefined) | null>(null);
   useLayoutEffect(() => {
-    focusNext.current?.()?.focus({ preventScroll: true });
+    if (focusNext.current) moveFocus(focusNext.current());
     focusNext.current = null;
   }, [view]);
   const save = async (action: () => Promise<unknown>) => {

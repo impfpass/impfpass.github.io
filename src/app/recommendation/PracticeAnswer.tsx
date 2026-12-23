@@ -5,6 +5,7 @@ import type { Recommendation } from "@/core/rules/types";
 import { useAppData } from "../data/AppData";
 import { vaccinationName } from "../format";
 import { sortByDate } from "../list/grouping";
+import { moveFocus } from "../moveFocus";
 import { usePersonTexts } from "../usePersonTexts";
 import { AnswerButtons } from "./AnswerButtons";
 import { perPart, type PartItem } from "./perPart";
@@ -122,9 +123,10 @@ export function PracticeAnswer({
     tapped.current = null;
     if (answer === null) return;
     // Jede Gruppe hat genau einen gedrückten Knopf.
-    sectionRef.current
-      ?.querySelectorAll<HTMLElement>("[aria-pressed=true]")
-      [shownAnswers.split(",").indexOf(answer)]?.focus({ preventScroll: true });
+    const pressed = sectionRef.current?.querySelectorAll<HTMLElement>(
+      "[aria-pressed=true]",
+    );
+    moveFocus(pressed?.[shownAnswers.split(",").indexOf(answer)]);
   }, [shownAnswers]);
   if (targets.length === 0) return null;
 

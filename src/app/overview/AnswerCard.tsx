@@ -8,6 +8,7 @@ import {
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { T } from "@/texts";
+import { moveFocus } from "../moveFocus";
 import { holdPlace } from "./holdPlace";
 
 interface Choice {
@@ -55,7 +56,8 @@ export function AnswerCard({
     if (!element || !choicesRef.current || tappedAt.current === null) return;
     holdPlace(element, choicesRef.current, tappedAt.current);
     tappedAt.current = null;
-    (confirmationRef.current ?? element).focus({ preventScroll: true });
+    // Die Knöpfe zur Antwort sind nur unsichtbar, nicht weg.
+    moveFocus(confirmationRef.current ?? element, choicesRef.current);
   }, [answered?.text]);
 
   const run = (save: () => Promise<void>) => {

@@ -66,12 +66,7 @@ export function OverviewScreen() {
       <InstallHint />
       <NoticeBanner notices={notices} />
       <ReminderBanner offer />
-      {showTbe && (
-        <TbeQuestion
-          // Die Karte verschwindet, der Fokus fiele auf body.
-          onAnswered={() => heading.current?.focus({ preventScroll: true })}
-        />
-      )}
+      {showTbe && <TbeQuestion pageHeading={heading} />}
       {vaccinations.length === 0 && (
         <div className="flex flex-col items-start gap-4">
           <p>{P.overview.noVaccinations}</p>

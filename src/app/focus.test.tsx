@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { DEFAULT_ANSWERS } from "@/core/model";
@@ -43,6 +43,28 @@ const focused = () => document.activeElement;
 const heading = (name: string) => screen.getByRole("heading", { name });
 const failed = async () =>
   expect((await screen.findByRole("alert")).textContent).toBe(ALERT);
+
+/** Sechsfach-Impfung, bei der Hepatitis B eine andere Antwort der Praxis hat. */
+const seedTwoAnswers = () =>
+  seedChild({
+    shots: [
+      ["2027-03-14", HEXA],
+      ["2027-05-14", HEXA],
+      ["2027-07-14", HEXA],
+      ["2028-02-14", HEXA],
+    ],
+    details: {
+      v3: {
+        practice: {
+          td: "complete",
+          pertussis: "complete",
+          polio: "complete",
+          hib: "complete",
+          hepatitis_b: "another",
+        },
+      },
+    },
+  });
 
 /** Überschriften bekommen den Fokus nur vom Code und ohne Rahmen. */
 function expectHeadingFocused(name: string) {
@@ -300,25 +322,9 @@ describe("Antwort der Praxis, verschiedene Antworten auf der Sechsfach-Seite", (
       .filter((b) => b.getAttribute("aria-pressed") === "true")
       .map((b) => b.textContent);
   const open = (failing = false) =>
-    seedChild({
-      shots: [
-        ["2027-03-14", HEXA],
-        ["2027-05-14", HEXA],
-        ["2027-07-14", HEXA],
-        ["2028-02-14", HEXA],
-      ],
-      details: {
-        v3: {
-          practice: {
-            td: "complete",
-            pertussis: "complete",
-            polio: "complete",
-            hib: "complete",
-            hepatitis_b: "another",
-          },
-        },
-      },
-    }).then(() => show(<CombinedDetail />, "2028-02-20", failing));
+    seedTwoAnswers().then(() =>
+      show(<CombinedDetail />, "2028-02-20", failing),
+    );
 
   it("werden sie gleich, geht der Fokus auf den jetzt gedrückten Knopf", async () => {
     await open();
@@ -351,5 +357,133 @@ describe("Antwort der Praxis, verschiedene Antworten auf der Sechsfach-Seite", (
     await failed();
     expect(groups()).toHaveLength(2);
     expect(focused()).toBe(tapped);
+  });
+});
+
+describe("während des Speicherns woanders hingegangen", () => {
+  const ELSEWHERE = "Woanders";
+
+  /**
+   * Das Speichern wartet, bis `finish` läuft. „Woanders“ steht für die Leiste
+   * unten: Es bleibt stehen, wenn sich die Seite ändert.
+   */
+  async function showHeld(page: ReactNode, today: string) {
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    const later =
+      <A extends unknown[], R>(save: (...args: A) => Promise<R>) =>
+      (...args: A) =>
+        held.then(() => save(...args));
+    await renderWithData(
+      <>
+        {page}
+        <button>{ELSEWHERE}</button>
+      </>,
+      "/",
+      {
+        today,
+        open: async () => {
+          const repo = await openRepository();
+          return {
+            ...repo,
+            savePerson: later(repo.savePerson),
+            saveVaccination: later(repo.saveVaccination),
+            updateVaccinations: later(repo.updateVaccinations),
+            saveDecisions: later(repo.saveDecisions),
+            deleteDecisions: later(repo.deleteDecisions),
+          };
+        },
+      },
+    );
+    return { finish: () => act(async () => finish()) };
+  }
+  const go = (element: HTMLElement) => act(() => element.focus());
+  const gone = (name: string) =>
+    waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+  const zoster = () =>
+    within(screen.getByRole("group", { name: "Gürtelrose" }));
+
+  it("FSME-Karte: Der Fokus bleibt dort", async () => {
+    await seedChild();
+    const { finish } = await showHeld(<OverviewScreen />, "2028-01-14");
+    await press("Ja");
+    go(button(ELSEWHERE));
+    await finish();
+    await gone("Ja");
+    expect(focused()).toBe(button(ELSEWHERE));
+  });
+
+  it("FSME-Karte: Auf dem anderen Knopf der Karte verschwindet er mit ihr und geht auf „Übersicht“", async () => {
+    await seedChild();
+    const { finish } = await showHeld(<OverviewScreen />, "2028-01-14");
+    await press("Ja");
+    go(button("Nein"));
+    await finish();
+    await gone("Ja");
+    expectHeadingFocused("Übersicht");
+  });
+
+  it("Deine Entscheidung: Der Fokus bleibt dort", async () => {
+    await seedChild();
+    const { finish } = await showHeld(
+      <RecommendationDetail id="mmr" />,
+      "2028-05-20",
+    );
+    await press("Möchte ich nicht");
+    go(button(ELSEWHERE));
+    await finish();
+    await screen.findByRole("button", { name: "Wieder anzeigen" });
+    expect(focused()).toBe(button(ELSEWHERE));
+  });
+
+  it("Karte zum Besprechen: Der Fokus bleibt dort, auch nach „Rückgängig“", async () => {
+    await seed({
+      persons: [testPerson({ birthDate: "1990-05-10", answers: ILL })],
+    });
+    const { finish } = await showHeld(<OverviewScreen />, "2026-11-27");
+    await userEvent.click(
+      zoster().getByRole("button", { name: "Trifft nicht zu" }),
+    );
+    go(button(ELSEWHERE));
+    await finish();
+    await screen.findByText("Gemerkt: Trifft nicht zu.");
+    expect(focused()).toBe(button(ELSEWHERE));
+
+    const undo = button("Rückgängig");
+    act(() => {
+      undo.click();
+      button(ELSEWHERE).focus();
+    });
+    await gone("Rückgängig");
+    expect(focused()).toBe(button(ELSEWHERE));
+  });
+
+  it("Antwort der Praxis: Der Fokus bleibt dort", async () => {
+    await seedTwoAnswers();
+    const { finish } = await showHeld(<CombinedDetail />, "2028-02-20");
+    const groups = () => screen.getAllByRole("group", { name: /^Antwort de/ });
+    await userEvent.click(
+      within(groups()[1]).getByRole("button", {
+        name: "Keine weitere Dosis nötig",
+      }),
+    );
+    go(button(ELSEWHERE));
+    await finish();
+    await waitFor(() => expect(groups()).toHaveLength(1));
+    expect(focused()).toBe(button(ELSEWHERE));
+  });
+
+  it("Impfung speichern: Die Bestätigung beginnt oben, der Fokus bleibt dort", async () => {
+    await seed({ persons: [testPerson()] });
+    const { finish } = await showHeld(<EntryForm />, "2026-11-27");
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    await userEvent.type(screen.getByLabelText("Impfstoff"), "Boostrix");
+    await press("Speichern");
+    go(button(ELSEWHERE));
+    await finish();
+    await screen.findByText("Die Impfung ist gespeichert.");
+    expect(focused()).toBe(button(ELSEWHERE));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
   });
 });

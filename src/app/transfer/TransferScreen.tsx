@@ -23,6 +23,7 @@ import type { TransferPayload } from "@/core/model";
 import { useAppData } from "../data/AppData";
 import { BackupHint } from "../entry/BackupHint";
 import { importPageAddress } from "../importAddress";
+import { focusLost } from "../moveFocus";
 import { T } from "@/texts";
 import { ImportPreview } from "./ImportPreview";
 import { Scanner } from "./Scanner";
@@ -58,12 +59,6 @@ interface Problem {
   restartWith?: Rest;
   /** Taugt auch allein nicht als Anfang: „Von vorn beginnen“ verwirft die Teile. */
   startOver?: boolean;
-}
-
-/** Ist der Fokus verloren, etwa weil der fokussierte Knopf verschwunden ist? */
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body;
 }
 
 /** Zeitpunkt einer Übertragung, etwa „27.11.2026, 12:00 Uhr“. */
