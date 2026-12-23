@@ -280,6 +280,27 @@ describe.each(TARGETS)("Erinnerungen eines Kindes, Ziel %s", (target, run) => {
       },
     );
 
+    it("was am selben Tag fällig wird, gehört zusammen, auch wenn es ab da überfällig ist: Sonst hätten zwei Erinnerungen dieselbe Kennung", () => {
+      // So liegt der Termin nach einer Dosis vor dem Geburtsdatum.
+      const late = rec({
+        id: "hepatitis_b",
+        dueDate: BIRTH,
+        overdueFrom: BIRTH,
+      });
+      const open = rec({ id: "hepatitis_a", dueDate: BIRTH });
+      const next = rec({ id: "pneumococcal", dueDate: "2027-01-15" });
+      for (const recs of [
+        [late, open, next],
+        [next, open, late],
+      ]) {
+        const reminders = joint(withRecs("2027-03-01", recs));
+        expect(reminders.map((r) => [r.ref, linesOf(r)])).toEqual([
+          [refOf("appointment", BIRTH), ["- Hepatitis A", "- Hepatitis B"]],
+          [refOf("appointment", "2027-01-15"), ["- Pneumokokken"]],
+        ]);
+      }
+    });
+
     it("RotaTeq nach Plan: Die 3. Dosis wartet nicht auf den Termin mit 4 Monaten, bis dahin wäre sie überfällig", () => {
       const vaccinations = [
         shot("2027-02-25", "rotateq"),

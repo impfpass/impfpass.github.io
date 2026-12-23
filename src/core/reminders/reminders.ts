@@ -213,14 +213,18 @@ type Dated = Recommendation & { dueDate: ISODate };
 /**
  * Passt noch eine Impfung, die an diesem Tag fällig wird, zu diesem Arzttermin?
  * Er rückt damit auf den Tag, und der muss für alle anderen gehen: nicht nach
- * dem spätesten Termin und nicht erst, wenn sie überfällig sind.
+ * dem spätesten Termin und nicht erst, wenn sie überfällig sind. Liegt er schon
+ * auf dem Tag, passt sie immer, denn zwei Termine an einem Tag hätten dieselbe
+ * Kennung.
  */
 const fits = (group: Dated[], day: ISODate): boolean =>
-  day <= addDays(group[0].dueDate, APPOINTMENT_DAYS) &&
-  group.every(
-    ({ latestDate, overdueFrom }) =>
-      (!latestDate || day <= latestDate) && (!overdueFrom || day < overdueFrom),
-  );
+  day === group[group.length - 1].dueDate ||
+  (day <= addDays(group[0].dueDate, APPOINTMENT_DAYS) &&
+    group.every(
+      ({ latestDate, overdueFrom }) =>
+        (!latestDate || day <= latestDate) &&
+        (!overdueFrom || day < overdueFrom),
+    ));
 
 /**
  * Nächste Dosen, die vor dem 2. Geburtstag fällig werden oder wurden, je

@@ -20,8 +20,9 @@ function adultResult(rule: Rule, ctx: RuleContext): RuleResult {
 }
 
 /**
- * Hepatitis A und FSME rechnen vom eingetragenen Datum aus. Bei nur bekanntem
- * Geburtsjahr oder berichtigtem Geburtsdatum läge der Termin sonst vor der Geburt.
+ * Kein Termin liegt vor der Geburt. Sonst käme das vor, wenn nur das Geburtsjahr
+ * eingetragen ist (Hepatitis A und FSME rechnen ab dem 1. Januar) oder das
+ * Geburtsdatum später berichtigt wurde.
  */
 function childResult(rule: Rule, ctx: RuleContext): RuleResult {
   const result = rule.evaluate(ctx);
