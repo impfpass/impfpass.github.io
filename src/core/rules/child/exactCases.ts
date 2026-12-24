@@ -56,11 +56,11 @@ export function* exactCases(
     doses.filter((d) => isExact(d) && isExact(dose) && d.from === dose.from);
   const visits = doses.filter((dose) => (sameDay(dose)[0] ?? dose) === dose);
 
-  const { doses: entered, isFixed } = enteredOrder(visits, rule.id);
+  const entered = enteredOrder(visits, rule.id);
   // Bei Tetanus und Diphtherie zählt auch, wogegen die Dosis war.
   const kindOf = (dose: Dose) =>
     [dose, ...sameDay(dose)].flatMap(({ v }) => v.diseases).join();
-  for (const order of possibleOrders(entered, { kindOf, isFixed })) {
+  for (const order of possibleOrders(entered.doses, { ...entered, kindOf })) {
     // Widersprechen sich die Einträge, gibt es keine Tage dafür.
     if (!isPossibleOrder(order)) continue;
     for (const days of onExactDays(limitToOrder(order), daysOf)) {

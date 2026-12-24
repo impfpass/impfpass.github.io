@@ -364,6 +364,36 @@ describe("eine zu frühe Auffrischung bei ungenauem Datum: Der Hinweis steht nur
   });
 });
 
+it("Kinderlähmung: Eine Antwort zu Hib oder eine zurückgenommene ändert den Hinweis nicht (S. 8 Tab. 1B)", () => {
+  // Die Serie schließt am 01. oder 02.01.2028 ab. Alle Dosen „2028“ danach liegen
+  // vor dem 9. Geburtstag und keine 2 Jahre später, also zu früh.
+  const entry = (
+    date: ISODate,
+    enteredOn: ISODate,
+    precision: Vaccination["datePrecision"] = "day",
+  ): Vaccination => ({
+    ...shot(date, "infanrix-hexa", precision),
+    createdAt: `${enteredOn}T10:00:00.000Z`,
+    updatedAt: `${enteredOn}T10:00:00.000Z`,
+  });
+  const notes = (practice?: Vaccination["practice"]) =>
+    run(childPolioRule, {
+      person: person("2023-05-06"),
+      vaccinations: [
+        entry("2023-05-13", "2023-05-13"),
+        entry("2027-05-15", "2027-05-15"),
+        { ...entry("2028-01-02", "2028-01-02"), ...(practice && { practice }) },
+        entry("2028-01-01", "2028-05-20", "year"),
+        entry("2028-01-01", "2028-12-15", "year"),
+        entry("2028-01-01", "2029-05-05", "year"),
+      ],
+      today: "2029-05-05",
+    }).notes;
+  expect(notes()).toContainEqual(EARLY);
+  expect(notes({ hib: "complete" })).toEqual(notes());
+  expect(notes({})).toEqual(notes());
+});
+
 describe("viele ungenaue Einträge", () => {
   const hexa = Array.from({ length: 12 }, (_, i) =>
     shot(`${2027 + (i % 9)}-01-01`, "infanrix-hexa", "year"),

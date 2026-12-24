@@ -112,6 +112,8 @@ export interface EnteredOrder {
   doses: Dose[];
   /** Kam `a` sicher vor `b`? */
   isFixed: (a: Dose, b: Dose) => boolean;
+  /** Hat die Praxis zu einer davon geantwortet? */
+  isAnswered: boolean;
 }
 
 /**
@@ -145,6 +147,7 @@ export function enteredOrder(
   }
   return {
     doses: order,
+    isAnswered: doses.some((dose) => dose.v.practice?.[recommendation]),
     isFixed: (a, b) =>
       order.indexOf(a) < order.indexOf(b) &&
       answered.some((asked) =>
@@ -212,14 +215,18 @@ export function possibleOrders(
     kindOf?: (dose: Dose) => string | null;
     /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
     isFixed?: EnteredOrder["isFixed"];
+    /** Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war. */
+    isAnswered?: boolean;
   } = {},
 ): Dose[][] {
-  const { kindOf = () => null, isFixed = () => false } = opts;
+  const {
+    kindOf = () => null,
+    isFixed = () => false,
+    isAnswered = false,
+  } = opts;
   const latest = latestOrder(doses);
   if (!latest) return [doses];
   const index = new Map(doses.map((dose, i) => [dose, i]));
-  // Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war.
-  const isAnswered = doses.some((dose) => dose.v.practice);
   /** Muss `b` nie vor `a` stehen, weil die beiden dann auch tauschen könnten? */
   const goesFirst = (a: Dose, b: Dose) =>
     (a.from === b.from && a.to === b.to
@@ -260,7 +267,9 @@ export function possibleOrders(
   // Passt keine zu den festen Paaren, stimmt eines der Daten nicht. Dann zählen
   // alle Reihenfolgen; die eingetragene ergäbe Tage, die es nicht gibt.
   if (all.length === 0)
-    return opts.isFixed ? possibleOrders(doses, { kindOf }) : [doses];
+    return opts.isFixed
+      ? possibleOrders(doses, { kindOf, isAnswered })
+      : [doses];
   if (all.length <= MAX_ORDERS) return all;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.
