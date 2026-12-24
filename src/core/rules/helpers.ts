@@ -14,7 +14,7 @@ export function addInterval(date: ISODate, i: Interval): ISODate {
 }
 
 /** Taggenaue Einträge desselben Tages sind eine Dosis. */
-const sameDay = (a: Vaccination, b: Vaccination) =>
+export const sameDay = (a: Vaccination, b: Vaccination) =>
   a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
 
 /** Der genauere Eintrag später. */

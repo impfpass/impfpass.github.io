@@ -1,5 +1,5 @@
 import { addDays, addMonths, addYears } from "../../dates";
-import type { ISODate } from "../../model";
+import type { ISODate, Vaccination } from "../../model";
 import { addInterval, type Interval } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import type { Note, RuleContext, RuleResult } from "../types";
@@ -169,15 +169,15 @@ function reasonFor(dose: Dose, own: Dose[], birthDate: ISODate): Reason {
 }
 
 /** Ein Eintrag, der gegen eine Krankheit nicht zählt, und warum. */
-interface Uncounted {
-  id: string;
+export interface Uncounted {
+  v: Vaccination;
   reason: Reason;
 }
 
 /** Die nicht zählenden Einträge der Dosen `own` gegen eine Krankheit. */
 export const uncountedDoses = (own: Dose[], birthDate: ISODate): Uncounted[] =>
   countLive(own, birthDate).notCounted.map((dose) => ({
-    id: dose.v.id,
+    v: dose.v,
     reason: reasonFor(dose, own, birthDate),
   }));
 
@@ -187,7 +187,7 @@ export const uncountedDoses = (own: Dose[], birthDate: ISODate): Uncounted[] =>
  */
 export function notCountedNotes(uncounted: Uncounted[]): Note[] {
   return (["gap", "age", "unknown"] as const).flatMap((reason): Note[] => {
-    const ids = uncounted.filter((r) => r.reason === reason).map((r) => r.id);
+    const ids = uncounted.filter((r) => r.reason === reason).map((r) => r.v.id);
     if (ids.length === 0) return [];
     return [
       {
