@@ -24,7 +24,14 @@ export function dosesOfRule(rule: Rule, ctx: RuleContext): Dose[] {
       .flatMap((disease) => childDoses(ctx, disease))
       .map((dose) => [dose.v.id, dose]),
   );
-  return [...byId.values()].sort((a, b) => a.from.localeCompare(b.from));
+  // Die Reihenfolge in der Liste soll keine Rolle spielen, auch an der Grenze
+  // von `MAX_CASES` nicht.
+  return [...byId.values()].sort(
+    (a, b) =>
+      a.from.localeCompare(b.from) ||
+      a.v.createdAt.localeCompare(b.v.createdAt) ||
+      a.v.id.localeCompare(b.v.id),
+  );
 }
 
 /**

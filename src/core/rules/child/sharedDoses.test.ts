@@ -19,6 +19,12 @@ function entry(date: string, ...diseases: DiseaseId[]): Vaccination {
   };
 }
 
+/** Eingetragen am genannten Tag, das begrenzt ein ungenaues Datum. */
+const enteredOn = (day: ISODate, v: Vaccination): Vaccination => ({
+  ...v,
+  createdAt: `${day}T12:00:00.000Z`,
+});
+
 const at = (
   rule: Rule,
   birthDate: ISODate,
@@ -114,6 +120,102 @@ describe("einzeln geimpft und eine gemeinsame Impfung mit ungenauem Datum: Volls
       );
       expect(result).toMatchObject({ status: "protected", dose: null });
     });
+  });
+
+  // Jeder dieser Fälle passt nur mit einem der Tage, die die App versucht.
+  describe("Vollständig ist es auch, wenn der passende Tag", () => {
+    const both = ["tetanus", "diphtheria"] as const;
+
+    it("6 Monate nach der vorigen Dosis liegt (S. 40)", () => {
+      // „2013“ am 04.10.: gegen Tetanus die 3. nach dem 25.12. und 04.04., gegen
+      // Diphtherie die 3. nach dem 25.11. und 04.04., der 25.12. kam zu früh.
+      const result = at(
+        childTdRule,
+        "2012-01-15",
+        [
+          entry("2012-11-25", "diphtheria"),
+          entry("2012-12-25", ...both),
+          entry("2013-04-04", ...both),
+          entry("2013", ...both),
+        ].map((v) => enteredOn("2015-01-01", v)),
+        "2015-02-01",
+      );
+      expect(result).toMatchObject({ status: "protected", dose: null });
+    });
+
+    it("der 1. Geburtstag ist (S. 40)", () => {
+      // „2013“ am 15.01.: Ab 12 Monaten reichen 4 Wochen bis zum 14.02., vorher
+      // wären es 8. Danach schließen der 02.09. und der 01.11. ab.
+      const result = at(
+        childTdRule,
+        "2012-01-15",
+        [
+          entry("2013", ...both),
+          entry("2013-02-14", ...both),
+          entry("2013-09-02", "diphtheria"),
+          entry("2013-11-01", ...both),
+        ].map((v) => enteredOn("2015-01-01", v)),
+        "2015-02-01",
+      );
+      expect(result).toMatchObject({ status: "protected", dose: null });
+    });
+
+    it("mit 9 Monaten ist, ab da zählt Masern (S. 27)", () => {
+      // Das erste „2013“ am 17.02., mit 9 Monaten. Mumps zählt auch am 14.04.,
+      // Masern und Röteln brauchen das zweite „2013“ oder den 26.10.
+      const result = at(
+        childMmrRule,
+        "2012-05-17",
+        [
+          enteredOn("2013-03-26", {
+            ...shot("2013-01-01", "priorix"),
+            datePrecision: "year",
+          }),
+          enteredOn("2013-04-14", entry("2013-04-14", "mumps")),
+          enteredOn("2014-11-20", {
+            ...shot("2013-01-01", "priorix"),
+            datePrecision: "year",
+          }),
+          enteredOn("2013-10-26", entry("2013-10-26", "rubella")),
+        ],
+        "2015-01-24",
+      );
+      expect(result).toMatchObject({ status: "protected", dose: null });
+    });
+
+    it("der Tag nach der vorigen Dosis ist (S. 40)", () => {
+      // Zwei Einträge „08/2014“ brauchen zwei Tage, 5 oder 6 Monate vor dem
+      // 11.01.2015 müssen beide am Monatsanfang liegen.
+      const result = at(
+        childTdRule,
+        "2012-12-24",
+        [
+          enteredOn("2013-06-14", entry("2013-06-14", "diphtheria")),
+          enteredOn("2013-12-12", entry("2013-12-12", ...both)),
+          enteredOn("2014-02-10", entry("2014-02-10", "tetanus")),
+          enteredOn("2014-08-13", entry("2014-08", ...both)),
+          enteredOn("2014-11-22", entry("2014-08", ...both)),
+          enteredOn("2015-01-11", entry("2015-01-11", ...both)),
+        ],
+        "2015-11-14",
+      );
+      expect(result).toMatchObject({ status: "protected", dose: null });
+    });
+  });
+
+  it("bei zwei Einträgen „2013“ entscheidet nicht, welcher zuerst in der Liste steht", () => {
+    // Kein Tag passt für beide Krankheiten, in keiner Reihenfolge.
+    const list = [
+      enteredOn("2013-03-11", entry("2013-03-11", "diphtheria")),
+      enteredOn("2013-09-22", entry("2013", "tetanus", "diphtheria")),
+      enteredOn("2014-12-16", entry("2013", "tetanus", "diphtheria")),
+      enteredOn("2014-01-06", entry("2014-01-06", "tetanus")),
+    ];
+    const [d, first, second, t] = list;
+    for (const vaccinations of [list, [d, second, first, t]])
+      expect(
+        at(childTdRule, "2012-12-27", vaccinations, "2015-04-28"),
+      ).toMatchObject({ status: "overdue", dose: { number: 3 } });
   });
 
   describe("Masern, Mumps und Röteln (S. 8, S. 27)", () => {
