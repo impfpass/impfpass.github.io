@@ -61,9 +61,12 @@ const withoutAnswer = (dose: Dose): Dose => ({
 /** Der Abschluss mit dem langen Abstand oder durch „Keine weitere Dosis nötig“. */
 function closingByGap(doses: Dose[], ctx: RuleContext): Dose | null {
   const state = primarySeries(
-    // Die App fragt erst ab der 3. Dosis, davor schließt keine Antwort ab.
+    // Die App fragt erst ab der 3. Dosis, davor schließt keine Antwort ab. Bei
+    // ungenauem Datum sagt die Stelle in der Liste nicht, die wievielte es war.
     doses.map((dose, i) =>
-      i < PRIMARY_DOSES - 1 && isAnswered(dose, "complete")
+      i < PRIMARY_DOSES - 1 &&
+      dose.v.datePrecision === "day" &&
+      isAnswered(dose, "complete")
         ? withoutAnswer(dose)
         : dose,
     ),

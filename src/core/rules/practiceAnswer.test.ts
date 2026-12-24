@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addYears } from "@/core/dates";
 import type {
+  DatePrecision,
   Decision,
   ISODate,
   Person,
@@ -547,6 +548,34 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
       expect(
         recommendations(person(birthDate), list, today)("polio"),
       ).toMatchObject({ status: expect.stringMatching(/overdue|due/) });
+  });
+
+  it("Polio: „Keine weitere Dosis nötig“ an einer Dosis „2014“ schließt ab, auch wenn ihr Datum sie an die 2. Stelle setzt, mit 17 wie mit 18 (Entwurf, „Unklare Fälle“)", () => {
+    const polio = (date: ISODate, day: ISODate, practice?: Answers) => ({
+      ...dose(date, "repevax", practice),
+      createdAt: `${day}T10:00:00.000Z`,
+      updatedAt: `${day}T10:00:00.000Z`,
+    });
+    // „2014“ kam nach dem 02.03. und schloss ab, 2019 war die Auffrischung.
+    const at = (precision: DatePrecision) => {
+      const list = [
+        polio("2013-08-31", "2013-08-31"),
+        polio("2014-02-02", "2014-02-02"),
+        polio("2014-03-02", "2014-03-02", another("polio")),
+        {
+          ...polio("2014-01-01", "2014-05-05", { polio: "complete" }),
+          datePrecision: precision,
+        },
+        polio("2019-05-08", "2019-05-08"),
+      ];
+      return ["2008-12-22", "2008-12-23"].map((birthDate) =>
+        recommendations(person(birthDate), list, today)("polio"),
+      );
+    };
+    for (const rec of at("year"))
+      expect(rec).toMatchObject({ status: "protected", dueDate: null });
+    // Genau am 1. Januar war sie die 2. Dosis, danach fragt die App nicht.
+    expect(at("day")[0]).toMatchObject({ dueDate: "2029-05-08" });
   });
 
   it("Polio: Kannte die Praxis beide Dosen „2014“, schließt keine davon die Serie ab, die Auffrischung fehlt mit 17 wie mit 18 (S. 40)", () => {
