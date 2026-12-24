@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import type {
+  DiseaseId,
+  ISODate,
+  PracticeAnswer,
+  Vaccination,
+} from "@/core/model";
+import { freeShot, person, run, shot } from "@/test/rules";
+import type { Rule } from "../types";
+import { childMmrRule } from "./mmr";
+import { childTdRule } from "./td";
+
+/** Ein Eintrag „2017“, „12/2016“ oder „28.05.2017“, hier als ISO-Datum. */
+function entry(date: string, ...diseases: DiseaseId[]): Vaccination {
+  const [year, month = "01", day] = date.split("-");
+  return {
+    ...freeShot(`${year}-${month}-${day ?? "01"}`, diseases),
+    datePrecision: day ? "day" : date.length > 4 ? "month" : "year",
+  };
+}
+
+const at = (
+  rule: Rule,
+  birthDate: ISODate,
+  vaccinations: Vaccination[],
+  today: ISODate,
+) => run(rule, { person: person(birthDate), vaccinations, today });
+
+describe("einzeln geimpft und eine gemeinsame Impfung mit ungenauem Datum: Vollständig ist es nur, wenn ein Tag für alle Krankheiten passt (S. 16; Entwurf, „Ungenaues Datum“)", () => {
+  describe("Tetanus und Diphtherie (S. 40)", () => {
+    // Gegen Diphtherie schließt „2017“ ab dem 28.10. ab, 5 Monate nach dem 28.05.
+    // Gegen Tetanus muss es 5 Monate vor der letzten gewesen sein.
+    const td = (last: ISODate) => [
+      entry("2016-12", "diphtheria"),
+      entry("2017-05-22", "tetanus"),
+      entry("2017-05-28", "tetanus", "diphtheria"),
+      entry(last, "tetanus"),
+      entry("2017", "tetanus", "diphtheria"),
+    ];
+    const state = (vaccinations: Vaccination[], today: ISODate) =>
+      at(childTdRule, "2011-12-05", vaccinations, today);
+
+    it("passt keiner, entscheidet die Praxis", () => {
+      for (const last of ["2017-11-28", "2018-03-27"]) {
+        const result = state(td(last), "2018-04-13");
+        expect(result).toMatchObject({
+          status: "discuss",
+          reason: { topic: "unclear", cause: { kind: "last_gap" } },
+        });
+        expect(result.notes).toContainEqual({ kind: "imprecise" });
+      }
+    });
+
+    it("passt genau der 28.10.2017, ist sie vollständig", () => {
+      expect(state(td("2018-03-28"), "2018-04-13")).toMatchObject({
+        status: "protected",
+        dose: null,
+      });
+    });
+
+    it.each<[PracticeAnswer, object]>([
+      ["complete", { status: "protected", dose: null }],
+      ["another", { dose: { number: 4, of: 4 } }],
+    ])(
+      "nach der Antwort „%s“ kommt die Frage nicht noch einmal",
+      (answer, expected) => {
+        const vaccinations = td("2017-11-28");
+        const { reason } = state(vaccinations, "2018-04-13");
+        const answered = vaccinations.map((v) =>
+          "answerFor" in reason && v.id === reason.answerFor
+            ? { ...v, practice: { td: answer } }
+            : v,
+        );
+        expect(answered).not.toEqual(vaccinations);
+        expect(state(answered, "2018-04-13")).toMatchObject(expected);
+      },
+    );
+
+    it("eine Antwort an der einzelnen Impfung gilt nicht für die gemeinsame am selben Tag", () => {
+      // „07/2015“ kann am 24.07. gewesen sein, 8 Wochen nach der 1. Dosis. 6 Monate
+      // danach schließt gegen Diphtherie der 30.01. ab, gegen Tetanus der 09.03.
+      const result = at(
+        childTdRule,
+        "2014-07-29",
+        [
+          entry("2015-05-29", "tetanus", "diphtheria"),
+          entry("2015-07", "tetanus", "diphtheria"),
+          entry("2016-01-30", "diphtheria"),
+          entry("2016-03-09", "tetanus", "diphtheria"),
+          {
+            ...entry("2016-03-09", "diphtheria"),
+            practice: { td: "another" },
+          },
+        ],
+        "2017-01-28",
+      );
+      expect(result).toMatchObject({ status: "protected", dose: null });
+    });
+  });
+
+  describe("Masern, Mumps und Röteln (S. 8, S. 27)", () => {
+    // „2013“ muss gegen Mumps 4 Wochen vor der im Dezember liegen und gegen Röteln
+    // 4 Wochen nach „10/2013“, das mit 11 Monaten zählt, also ab dem 08.11.
+    const mmr = (mumps: ISODate) =>
+      at(
+        childMmrRule,
+        "2012-11-11",
+        [
+          entry("2013-10", "rubella"),
+          { ...shot("2013-01-01", "priorix"), datePrecision: "year" },
+          entry(mumps, "measles", "mumps"),
+          entry("2014-02-13", "measles"),
+          shot("2014-03-16", "varivax"),
+        ],
+        "2014-05-15",
+      );
+
+    it("passt kein Tag, fehlt noch eine Dosis", () => {
+      const result = mmr("2013-12-05");
+      // 4 Wochen nach der letzten Lebendimpfung, hier gegen Windpocken (S. 40)
+      expect(result).toMatchObject({
+        dose: { number: 2, of: 2 },
+        dueDate: "2014-04-13",
+      });
+      expect(result.notes).toContainEqual({ kind: "imprecise" });
+      // Warum eine nicht zählt, hängt vom Tag ab.
+      for (const note of result.notes ?? [])
+        if (note.kind === "not_counted") expect(note.because).toBe("unknown");
+    });
+
+    it("passt genau der 08.11.2013, ist sie vollständig", () => {
+      expect(mmr("2013-12-06").status).toBe("protected");
+    });
+  });
+});

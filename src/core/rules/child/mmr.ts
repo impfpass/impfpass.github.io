@@ -11,6 +11,7 @@ import {
   uncountedDoses,
   type Uncounted,
 } from "./liveSeries";
+import { completeTogether } from "./sharedDoses";
 
 const DISEASES: DiseaseId[] = ["measles", "mumps", "rubella"];
 
@@ -90,7 +91,7 @@ export const childMmrRule: Rule = {
     const canStartEarly =
       all.length === 0 &&
       ctx.today < addMonths(ctx.person.birthDate, FIRST_AGE);
-    return {
+    return completeTogether(childMmrRule, ctx, {
       ...result,
       reason:
         result.reason.kind === "schedule"
@@ -102,6 +103,6 @@ export const childMmrRule: Rule = {
         { kind: "measles_proof" },
         ...(canStartEarly ? [{ kind: "early_daycare" } as const] : []),
       ],
-    };
+    });
   },
 };
