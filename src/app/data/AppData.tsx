@@ -459,13 +459,13 @@ export function AppDataProvider(props: {
     [apply],
   );
 
-  /** Alles neu lesen, nachdem es sich in der Datenbank geändert hat. */
   // Jeder Tab behält beim Neuladen sein Profil; beim Start gibt es noch keins.
   const shownId = useCallback(() => {
     const { persons, settings } = latest.current;
     return activePerson(persons, settings.activePersonId)?.id;
   }, []);
 
+  /** Alles neu lesen, nachdem es sich in der Datenbank geändert hat. */
   const reloadAll = useCallback(
     async (r: Repository, change: TabChange, keep?: string) => {
       let loaded: Loaded;
