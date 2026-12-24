@@ -200,7 +200,8 @@ export function isPossibleOrder(order: Dose[]): boolean {
 /**
  * Reihenfolgen, in denen die Dosen gewesen sein können, die eingetragene zuerst.
  * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
- * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
+ * Dosis braucht einen eigenen Tag; geht das auch ohne feste Paare nie, bleibt die
+ * eingetragene.
  *
  * Es zählt nur, an welchen Tagen Dosen waren, nicht welche an welchem. Von zwei
  * Reihenfolgen mit denselben Tagen reicht deshalb eine.
@@ -257,7 +258,10 @@ export function possibleOrders(
     isPossibleOrder(doses) && followsFixed(doses)
       ? [doses, ...orders.filter((order) => !isEntered(order))]
       : orders;
-  if (all.length === 0) return [doses];
+  // Passt keine zu den festen Paaren, stimmt eines der Daten nicht. Dann zählen
+  // alle Reihenfolgen; die eingetragene ergäbe Tage, die es nicht gibt.
+  if (all.length === 0)
+    return opts.isFixed ? possibleOrders(doses, { kindOf }) : [doses];
   if (all.length <= MAX_ORDERS) return all;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.
