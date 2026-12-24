@@ -10,6 +10,7 @@ import { freeShot, person, run, shot } from "@/test/rules";
 import { eb4 } from "../recommendations/eb4";
 import type { Note, Rule, RuleContext } from "../types";
 import { childDoses } from "./doses";
+import { childHibRule } from "./hib";
 import { childMeningococcalBRule } from "./meningococcalB";
 import { childPneumococcalRule } from "./pneumococcal";
 import { childPolioRule } from "./polio";
@@ -496,6 +497,38 @@ describe("Zahl der Dosen: Jede weitere kommt zu ihrem Termin (S. 8, S. 64 bis 67
           }
     },
   );
+});
+
+describe("Zahl der Dosen bei ungenauem Datum: Drei zählen, die nächste ist die 4. von 4 (S. 8, S. 40)", () => {
+  it("Pneumokokken: keine der drei schließt ab, ab dem 1. Geburtstag folgt eine nach 8 Wochen (S. 17, S. 64)", () => {
+    // Es zählen etwa 01.02., 28.03. und 23.05.2028. 6 Monate nach dem 28.03.
+    // wäre der 28.09., die 3. Dosis schließt also nicht ab.
+    expect(
+      run(childPneumococcalRule, {
+        person: person("2027-05-01"),
+        vaccinations: [
+          shot("2028-02-01", "prevenar-20", "month"),
+          shot("2028-03-01", "prevenar-20", "month"),
+          shot("2028-01-01", "prevenar-20", "year"),
+        ],
+        today: "2028-09-11",
+      }).dose,
+    ).toEqual({ number: 4, of: 4 });
+  });
+
+  it("Hib bei Frühgeborenen: drei im Abstand von 4 Wochen, die 4. nach 6 Monaten (S. 8, S. 40)", () => {
+    expect(
+      run(childHibRule, {
+        person: person("2027-10-26", { preterm: true }),
+        vaccinations: [
+          shot("2028-01-05", "act-hib"),
+          shot("2028-01-01", "act-hib", "year"),
+          shot("2028-05-12", "act-hib"),
+        ],
+        today: "2028-07-18",
+      }),
+    ).toMatchObject({ dueDate: "2028-11-12", dose: { number: 4, of: 4 } });
+  });
 });
 
 describe("Antwort der Praxis (S. 40; Entwurf, „Unklare Fälle“)", () => {

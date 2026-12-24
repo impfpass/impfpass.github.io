@@ -528,7 +528,9 @@ function totalDoses(
   const later = { ...ctx, today: day };
   // Die Antwort der Praxis galt der Dosis, die jetzt gegeben ist.
   const state = seriesState(planned, later, { ...opts, another: false });
-  if (state.state === "complete") return state.given;
+  // Nicht `state.given`: Bei ungenauem Datum schließt vielleicht eine andere
+  // Reihenfolge ab als die, aus der `next` kommt, und in ihr zählen weniger.
+  if (state.state === "complete") return next.number;
   if (state.state === "open" && state.number > next.number)
     return totalDoses(state, planned, later, opts);
   return Math.max(next.number, dosesNeeded(state.start, state.preterm, opts));
