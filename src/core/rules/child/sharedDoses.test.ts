@@ -76,6 +76,24 @@ describe("einzeln geimpft und eine gemeinsame Impfung mit ungenauem Datum: Volls
       },
     );
 
+    it("im 1. Lebensjahr zählt die gemeinsame 8 Wochen nach der 1. Dosis, das kann für beide passen", () => {
+      // „2020“ zählt ab dem 17.01. Gegen Diphtherie schließt der 29.08. nur ab,
+      // wenn sie bis zum 29.02. war, 6 Monate davor. Gegen Tetanus reicht das auch.
+      expect(
+        at(
+          childTdRule,
+          "2019-08-30",
+          [
+            entry("2019-11-22", "tetanus", "diphtheria"),
+            entry("2020", "tetanus", "diphtheria"),
+            entry("2020-08-29", "diphtheria"),
+            entry("2021-01-29", "tetanus"),
+          ],
+          "2021-03-30",
+        ),
+      ).toMatchObject({ status: "protected", dose: null });
+    });
+
     it("eine Antwort an der einzelnen Impfung gilt nicht für die gemeinsame am selben Tag", () => {
       // „07/2015“ kann am 24.07. gewesen sein, 8 Wochen nach der 1. Dosis. 6 Monate
       // danach schließt gegen Diphtherie der 30.01. ab, gegen Tetanus der 09.03.
