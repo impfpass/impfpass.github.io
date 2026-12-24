@@ -125,6 +125,18 @@ it("jeder Tab zeigt weiter sein Profil; ist es weg, das des anderen", async () =
   expect(b.data().persons).toHaveLength(1);
 });
 
+it("übernimmt ein Tab Profile, zeigt er weiter sein Profil, auch wenn der andere inzwischen gewechselt hat", async () => {
+  await seed({ persons: [testPerson(), ben], vaccinations: [] });
+  const [a, b] = [await tab(), await tab()];
+  await act(() => a.data().actions.selectPerson("p2"));
+  await settle();
+  const anna = testPerson({ id: "p3", name: "Anna" });
+  await act(() => b.data().actions.importProfiles(() => importOf(anna)));
+  await waitFor(() => expect(a.data().persons).toHaveLength(3));
+  expect(b.data().person?.id).toBe("p1");
+  expect(a.data().person?.id).toBe("p2");
+});
+
 it("nach einer Übernahme und einer Wiederherstellung bauen sich die Formulare auch im anderen Tab neu auf", async () => {
   await seed({});
   const [a, b] = [await tab(), await tab()];

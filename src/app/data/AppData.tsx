@@ -460,6 +460,12 @@ export function AppDataProvider(props: {
   );
 
   /** Alles neu lesen, nachdem es sich in der Datenbank geändert hat. */
+  // Jeder Tab behält beim Neuladen sein Profil; beim Start gibt es noch keins.
+  const shownId = useCallback(() => {
+    const { persons, settings } = latest.current;
+    return activePerson(persons, settings.activePersonId)?.id;
+  }, []);
+
   const reloadAll = useCallback(
     async (r: Repository, change: TabChange, keep?: string) => {
       let loaded: Loaded;
@@ -482,11 +488,6 @@ export function AppDataProvider(props: {
   useEffect(() => {
     let cancelled = false;
     let connected: Promise<void>;
-    // Jeder Tab behält beim Neuladen sein Profil; beim Start gibt es noch keins.
-    const shownId = () => {
-      const { persons, settings } = latest.current;
-      return activePerson(persons, settings.activePersonId)?.id;
-    };
     // Vor dem ersten Lesen: Was ein anderer Tab ab jetzt ändert, kommt an.
     const channel = connectTabs((change) => {
       if (change === "restored") replaced.current += 1;
@@ -525,7 +526,7 @@ export function AppDataProvider(props: {
       tabs.current = NO_TABS;
       channel.close();
     };
-  }, [open, reload, adoptStoredRuleState, apply, inTurn, reloadAll]);
+  }, [open, reload, adoptStoredRuleState, apply, inTurn, reloadAll, shownId]);
 
   const { status, repo, persons, allVaccinations, allDecisions, settings } =
     state;
@@ -788,9 +789,9 @@ export function AppDataProvider(props: {
     (plan) =>
       write(async (r) => {
         await r.applyProfileWrites(plan);
-        await reloadAll(r, "imported");
+        await reloadAll(r, "imported", shownId());
       }, "imported"),
-    [write, reloadAll],
+    [write, reloadAll, shownId],
   );
 
   const saveVaccination = useCallback(
