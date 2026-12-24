@@ -62,19 +62,18 @@ function onePerDay(
     );
     if (v !== (sameDay.find(prefer) ?? sameDay[0])) return [];
     const practice = { ...v.practice };
-    let { updatedAt } = v;
+    // Seit wann „Noch eine Dosis nötig“ da steht, braucht `enteredOrder`.
+    let askedAt: string | undefined;
     for (const other of sameDay)
       for (const [id, answer] of Object.entries(other.practice ?? {})) {
         if (answer === "another") {
           practice[id] = answer;
-          // Seit wann die Antwort da steht, braucht `enteredOrder`.
-          if (Date.parse(other.updatedAt) > Date.parse(updatedAt))
-            ({ updatedAt } = other);
+          if (!askedAt || Date.parse(other.updatedAt) > Date.parse(askedAt))
+            askedAt = other.updatedAt;
         } else practice[id] ??= answer;
       }
-    return [
-      Object.keys(practice).length > 0 ? { ...v, practice, updatedAt } : v,
-    ];
+    if (Object.keys(practice).length === 0) return [v];
+    return [{ ...v, practice, updatedAt: askedAt ?? v.updatedAt }];
   });
 }
 
@@ -113,6 +112,8 @@ export interface EnteredOrder {
   doses: Dose[];
   /** Kam `a` sicher vor `b`? */
   isFixed: (a: Dose, b: Dose) => boolean;
+  /** Hat die Praxis zu einer davon geantwortet? */
+  isAnswered: boolean;
 }
 
 /**
@@ -146,6 +147,7 @@ export function enteredOrder(
   }
   return {
     doses: order,
+    isAnswered: doses.some((dose) => dose.v.practice?.[recommendation]),
     isFixed: (a, b) =>
       order.indexOf(a) < order.indexOf(b) &&
       answered.some((asked) =>
@@ -200,7 +202,8 @@ export function isPossibleOrder(order: Dose[]): boolean {
 /**
  * Reihenfolgen, in denen die Dosen gewesen sein können, die eingetragene zuerst.
  * Ein Eintrag „2027“ steht sonst immer vor den genauen Daten des Jahres. Jede
- * Dosis braucht einen eigenen Tag; geht das nie, bleibt die eingetragene.
+ * Dosis braucht einen eigenen Tag; geht das auch ohne feste Paare nie, bleibt die
+ * eingetragene.
  *
  * Es zählt nur, an welchen Tagen Dosen waren, nicht welche an welchem. Von zwei
  * Reihenfolgen mit denselben Tagen reicht deshalb eine.
@@ -212,14 +215,18 @@ export function possibleOrders(
     kindOf?: (dose: Dose) => string | null;
     /** Paare, deren Folge feststeht, siehe `enteredOrder`. */
     isFixed?: EnteredOrder["isFixed"];
+    /** Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war. */
+    isAnswered?: boolean;
   } = {},
 ): Dose[][] {
-  const { kindOf = () => null, isFixed = () => false } = opts;
+  const {
+    kindOf = () => null,
+    isFixed = () => false,
+    isAnswered = false,
+  } = opts;
   const latest = latestOrder(doses);
   if (!latest) return [doses];
   const index = new Map(doses.map((dose, i) => [dose, i]));
-  // Mit einer Antwort der Praxis zählt auch, an welchem Tag die Dosis war.
-  const isAnswered = doses.some((dose) => dose.v.practice);
   /** Muss `b` nie vor `a` stehen, weil die beiden dann auch tauschen könnten? */
   const goesFirst = (a: Dose, b: Dose) =>
     (a.from === b.from && a.to === b.to
@@ -257,7 +264,12 @@ export function possibleOrders(
     isPossibleOrder(doses) && followsFixed(doses)
       ? [doses, ...orders.filter((order) => !isEntered(order))]
       : orders;
-  if (all.length === 0) return [doses];
+  // Passt keine zu den festen Paaren, stimmt eines der Daten nicht. Dann zählen
+  // alle Reihenfolgen; die eingetragene ergäbe Tage, die es nicht gibt.
+  if (all.length === 0)
+    return opts.isFixed
+      ? possibleOrders(doses, { kindOf, isAnswered })
+      : [doses];
   if (all.length <= MAX_ORDERS) return all;
   // Die Suche ändert zuerst die hinteren Plätze. Mit den ungenauen Einträgen
   // am Ende schließt die Serie am ehesten ab.

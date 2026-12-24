@@ -135,7 +135,7 @@ export const childMeningococcalBRule: Rule = {
     // Schließt eine empfohlene Dosis die Serie ab, entscheidet trotzdem die Praxis
     // über weitere. Das steht von da an da, nicht erst ab dem 5. Geburtstag.
     const recommended = afterRecommendation(ctx);
-    if (result.status === "protected" && recommended?.status === "protected")
+    if (result.status === "protected" && recommended)
       return {
         ...result,
         ...withNotes([...(result.notes ?? []), ...(recommended.notes ?? [])]),

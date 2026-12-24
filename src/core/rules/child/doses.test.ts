@@ -8,6 +8,7 @@ import {
   countDoses,
   countNext,
   doseNotes,
+  enteredOrder,
   gapAfter,
   gapPossible,
   limitToOrder,
@@ -396,12 +397,16 @@ describe("possibleOrders (Entwurf, „Ungenaues Datum“)", () => {
     expect(possibleOrders(doses)).toEqual([doses]);
     // „03/2027“ kann davor, danach und mitten in „2027“ liegen.
     expect(orders([late, ipv("2027-03-01", "month")])).toHaveLength(2);
-    // Mit einer Antwort der Praxis zählt, welche von beiden es war.
+    // Mit einer Antwort der Praxis zählt, welche von beiden es war, aber nur
+    // mit einer zu dieser Empfehlung.
     const answered = polio([
       early,
       { ...late, practice: { polio: "complete" as const } },
     ]);
-    expect(possibleOrders(answered)).toHaveLength(2);
+    const known = (id: string) =>
+      possibleOrders(answered, enteredOrder(answered, id));
+    expect(known("polio")).toHaveLength(2);
+    expect(known("hib")).toEqual([answered]);
   });
 
   it("höchstens 120, dabei immer die eingetragene und die nach dem spätesten Tag", () => {

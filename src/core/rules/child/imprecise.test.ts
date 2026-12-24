@@ -178,3 +178,43 @@ describe("ungenaue Daten: vollständig genau dann, wenn es mit einzelnen Tagen s
     expect(complete).toBeLessThan(135);
   });
 });
+
+describe("ungenaue Daten: Die nächste Dosis ist nie mehr als die letzte („4. Dosis von 3“)", () => {
+  it.each<[string, Rule, string]>([
+    ["Kinderlähmung", childPolioRule, "ipv-merieux"],
+    ["Keuchhusten", childPertussisRule, "infanrix"],
+    ["Hib", childHibRule, "act-hib"],
+    ["Pneumokokken", childPneumococcalRule, "prevenar-20"],
+    ["Meningokokken B", childMeningococcalBRule, "bexsero"],
+  ])("%s, auch bei Frühgeborenen", (_name, rule, product) => {
+    const random = randomFrom(2028);
+    const wrong: object[] = [];
+    let open = 0;
+    for (let i = 0; i < 1000; i++) {
+      const birthDate = addDays("2027-01-01", random.int(0, 364));
+      const vaccinations = randomEntries(random, birthDate, [product]);
+      const last = vaccinations.map((v) => v.date).sort()[
+        vaccinations.length - 1
+      ];
+      const today = addDays(last, random.pick([3, 40, 120, 370]));
+      const preterm = random.pick([true, false]);
+      const { dose } = run(rule, {
+        person: person(birthDate, { preterm }),
+        vaccinations,
+        today,
+      });
+      if (!dose) continue;
+      open += 1;
+      if (dose.number > dose.of)
+        wrong.push({
+          birthDate,
+          preterm,
+          today,
+          dose,
+          entries: vaccinations.map((v) => `${v.date} ${v.datePrecision}`),
+        });
+    }
+    expect(wrong).toEqual([]);
+    expect(open).toBeGreaterThan(100);
+  });
+});

@@ -1,14 +1,17 @@
 import { addMonths } from "../../dates";
-import type { DiseaseId } from "../../model";
+import type { DiseaseId, Vaccination } from "../../model";
+import { sameDay } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
-import type { Note, Reason, Rule, RuleResult } from "../types";
-import { childDoses, type Dose } from "./doses";
+import type { Note, Rule, RuleResult } from "../types";
+import { childDoses } from "./doses";
 import {
   FIRST_AGE,
   liveSeries,
   notCountedNotes,
   uncountedDoses,
+  type Uncounted,
 } from "./liveSeries";
+import { completeTogether } from "./sharedDoses";
 
 const DISEASES: DiseaseId[] = ["measles", "mumps", "rubella"];
 
@@ -45,25 +48,30 @@ function mergedNotes(
 }
 
 /**
- * Die Dosen gegen die Krankheit, die entscheidet, und alle aus den Hinweisen. Aus
- * deren Zahlen folgt das nicht: Eine Dosis kann gegen Masern zählen und gegen
- * Mumps nicht, oder gegen beide aus verschiedenen Gründen nicht.
+ * Alle Einträge gegen dieselbe Krankheit am Tag einer Dosis, die nicht zählt. Von
+ * ihnen kennt die Serie nur einen, und welcher das ist, hängt an der Liste.
  */
-function withEntered(
-  reason: Reason,
-  deciding: Dose[],
-  uncounted: string[],
-): Reason {
-  if (reason.kind !== "schedule" || uncounted.length === 0) return reason;
-  const ids = new Set([...deciding.map(({ v }) => v.id), ...uncounted]);
-  return { ...reason, entered: ids.size };
-}
+const allOfDay = (
+  { v, reason }: Uncounted,
+  disease: DiseaseId,
+  entries: Vaccination[],
+): Uncounted[] =>
+  entries
+    .filter(
+      (other) =>
+        other.id === v.id ||
+        (sameDay(other, v) && other.diseases.includes(disease)),
+    )
+    .map((other) => ({ v: other, reason }));
 
 export const childMmrRule: Rule = {
   id: "mmr",
   diseases: DISEASES,
   source: eb4(8, "Tab. 1A"),
   evaluate(ctx) {
+    const entries = ctx.vaccinations.filter((v) =>
+      v.diseases.some((disease) => DISEASES.includes(disease)),
+    );
     const components = DISEASES.map((disease) => childDoses(ctx, disease));
     const all = components.flat();
     const varicella = childDoses(ctx, "varicella");
@@ -74,25 +82,27 @@ export const childMmrRule: Rule = {
       }),
     );
     const result = results.reduce(leastAdvanced);
-    const uncounted = components.flatMap((own) =>
-      uncountedDoses(own, ctx.person.birthDate),
+    const uncounted = components.flatMap((own, i) =>
+      uncountedDoses(own, ctx.person.birthDate).flatMap((dose) =>
+        allOfDay(dose, DISEASES[i], entries),
+      ),
     );
     // Vor dem ersten Termin, etwa für die Kita (S. 27)
     const canStartEarly =
       all.length === 0 &&
       ctx.today < addMonths(ctx.person.birthDate, FIRST_AGE);
-    return {
+    return completeTogether(childMmrRule, ctx, {
       ...result,
-      reason: withEntered(
-        result.reason,
-        components[results.indexOf(result)],
-        uncounted.map(({ id }) => id),
-      ),
+      reason:
+        result.reason.kind === "schedule"
+          ? // Einzeln geimpft sind es mehr, als gegen eine der drei zählen.
+            { ...result.reason, entered: entries.length }
+          : result.reason,
       notes: [
         ...mergedNotes(result, results, notCountedNotes(uncounted)),
         { kind: "measles_proof" },
         ...(canStartEarly ? [{ kind: "early_daycare" } as const] : []),
       ],
-    };
+    });
   },
 };

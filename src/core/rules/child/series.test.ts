@@ -10,6 +10,7 @@ import { freeShot, person, run, shot } from "@/test/rules";
 import { eb4 } from "../recommendations/eb4";
 import type { Note, Rule, RuleContext } from "../types";
 import { childDoses } from "./doses";
+import { childHibRule } from "./hib";
 import { childMeningococcalBRule } from "./meningococcalB";
 import { childPneumococcalRule } from "./pneumococcal";
 import { childPolioRule } from "./polio";
@@ -498,6 +499,38 @@ describe("Zahl der Dosen: Jede weitere kommt zu ihrem Termin (S. 8, S. 64 bis 67
   );
 });
 
+describe("Zahl der Dosen bei ungenauem Datum: Drei zählen, die nächste ist die 4. von 4 (S. 8, S. 40)", () => {
+  it("Pneumokokken: keine der drei schließt ab, ab dem 1. Geburtstag folgt eine nach 8 Wochen (S. 17, S. 64)", () => {
+    // Es zählen etwa 01.02., 28.03. und 23.05.2028. 6 Monate nach dem 28.03.
+    // wäre der 28.09., die 3. Dosis schließt also nicht ab.
+    expect(
+      run(childPneumococcalRule, {
+        person: person("2027-05-01"),
+        vaccinations: [
+          shot("2028-02-01", "prevenar-20", "month"),
+          shot("2028-03-01", "prevenar-20", "month"),
+          shot("2028-01-01", "prevenar-20", "year"),
+        ],
+        today: "2028-09-11",
+      }).dose,
+    ).toEqual({ number: 4, of: 4 });
+  });
+
+  it("Hib bei Frühgeborenen: drei im Abstand von 4 Wochen, die 4. nach 6 Monaten (S. 8, S. 40)", () => {
+    expect(
+      run(childHibRule, {
+        person: person("2027-10-26", { preterm: true }),
+        vaccinations: [
+          shot("2028-01-05", "act-hib"),
+          shot("2028-01-01", "act-hib", "year"),
+          shot("2028-05-12", "act-hib"),
+        ],
+        today: "2028-07-18",
+      }),
+    ).toMatchObject({ dueDate: "2028-11-12", dose: { number: 4, of: 4 } });
+  });
+});
+
 describe("Antwort der Praxis (S. 40; Entwurf, „Unklare Fälle“)", () => {
   const first = ["2027-03-14", "2027-05-14"];
 
@@ -968,6 +1001,30 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
       });
     });
 
+    it("ein zweiter Eintrag des Tages ohne Antwort ändert nicht, wann sie kam, gleich in welcher Folge", () => {
+      // „2027“ steht erst seit Januar da, 6 Monate nach der 3. ist der 14.12.
+      const third = at(
+        answered("2027-06-14", { polio: "another" }),
+        "2027-06-20",
+      );
+      const pair = [third, at(ipv("2027-06-14"), "2028-01-20")];
+      for (const list of [pair, pair.toReversed()])
+        expect(
+          series(
+            [
+              "2027-03-14",
+              "2027-05-14",
+              ...list,
+              at(year("2027"), "2028-01-20"),
+            ],
+            "2028-02-01",
+          ),
+        ).toMatchObject({
+          state: "complete",
+          closing: { from: "2027-12-14", to: "2027-12-31" },
+        });
+    });
+
     it("lässt ihr Zeitraum keinen Tag danach zu, bleibt sie davor", () => {
       const march = ipv("2029-03-01", "month");
       expect(state(at(march, "2029-11-20"))).toMatchObject({
@@ -1076,6 +1133,74 @@ describe("die früheste mögliche Dosis schließt ab (S. 40, S. 62)", () => {
       ),
     ).toMatchObject({ closing: { from: "2032-02-01" } });
   });
+
+  // Alle Dosen standen bei der Antwort schon da, in dieser Folge haben sie aber
+  // nicht genug Tage: Vor dem 2. oder 3. Januar müssten zu viele liegen.
+  type Known = [ISODate, DatePrecision, createdAt: ISODate, asked?: ISODate];
+  it.each<[string, Rule, string, ISODate, Known[], ISODate, object]>([
+    [
+      // Je 4 Wochen Abstand gehen: 03.01., 31.01., 28.02., 28.03., 05.05.
+      "Kinderlähmung, die 6. Dosis 6 Monate nach dem 05.05.",
+      childPolioRule,
+      "ipv-merieux",
+      "2011-02-03",
+      [
+        ["2013-01-01", "year", "2013-04-04"],
+        ["2013-01-01", "year", "2013-05-05"],
+        ["2013-01-01", "year", "2013-08-03"],
+        ["2013-01-03", "day", "2013-01-03"],
+        ["2013-05-05", "day", "2013-05-05", "2013-09-03"],
+      ],
+      "2014-08-29",
+      { dueDate: "2013-11-05", dose: { number: 6, of: 6 } },
+    ],
+    [
+      // Je 8 Wochen Abstand gehen: 02.01., 27.02., 24.04., 01.07., 26.08.
+      "Pneumokokken, die 6. Dosis 6 Monate nach dem 26.08.",
+      childPneumococcalRule,
+      "prevenar-13",
+      "2014-01-01",
+      [
+        ["2014-01-02", "day", "2014-01-02"],
+        ["2014-01-01", "year", "2014-04-30"],
+        ["2014-01-01", "year", "2014-06-29"],
+        ["2014-01-01", "year", "2014-09-29"],
+        ["2014-07-01", "month", "2014-07-27", "2014-09-29"],
+      ],
+      "2014-09-30",
+      { dueDate: "2015-02-26", dose: { number: 6, of: 6 } },
+    ],
+    [
+      // Je 8 Wochen Abstand gehen: 01.01.2012, 02.01., 27.02., 24.04.2013
+      "Meningokokken B, die 5. Dosis 6 Monate nach dem 24.04.",
+      childMeningococcalBRule,
+      "bexsero",
+      "2011-11-12",
+      [
+        ["2012-01-01", "year", "2013-08-30"],
+        ["2013-01-01", "year", "2013-07-01"],
+        ["2013-01-01", "year", "2013-07-01"],
+        ["2013-01-02", "day", "2013-07-01", "2013-08-30"],
+      ],
+      "2014-07-16",
+      { dueDate: "2013-10-24", dose: { number: 5, of: 5 } },
+    ],
+  ])(
+    "auch dann nicht, wenn die Einträge in der Folge von damals nicht gewesen sein können: %s (S. 40)",
+    (_name, rule, product, birthDate, known, today, expected) => {
+      const vaccinations = known.map(
+        ([date, precision, createdAt, asked]): Vaccination => ({
+          ...shot(date, product, precision),
+          createdAt: `${createdAt}T10:00:00.000Z`,
+          updatedAt: `${asked ?? createdAt}T10:00:00.000Z`,
+          ...(asked && { practice: { [rule.id]: "another" } }),
+        }),
+      );
+      expect(
+        run(rule, { person: person(birthDate), vaccinations, today }),
+      ).toMatchObject(expected);
+    },
+  );
 });
 
 describe("closeFromAge: Eine Dosis ab diesem Alter schließt allein ab", () => {

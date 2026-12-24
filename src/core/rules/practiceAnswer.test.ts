@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addYears } from "@/core/dates";
 import type {
+  DatePrecision,
   Decision,
   ISODate,
   Person,
@@ -529,6 +530,71 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
         ).toMatchObject({ status: "protected", dose: null });
   });
 
+  it.each([
+    ["Hepatitis B", "hepatitis_b", "engerix-b"],
+    ["Tetanus und Diphtherie", "td", "repevax"],
+    ["Kinderlähmung", "polio", "repevax"],
+  ] as const)(
+    "%s: Eine nach der Antwort eingetragene Dosis „2024“ kam nach der beantworteten vom 12.02.2024, mit 17 wie mit 18 (S. 40)",
+    (_name, id, productId) => {
+      // „2024“ kann ab dem 12.07. gewesen sein, 5 Monate nach der beantworteten.
+      // Dann sind es drei Dosen mit dem langen Abstand vor der letzten.
+      const at = (date: ISODate, day: ISODate, practice?: Answers) => ({
+        ...dose(date, productId, practice),
+        createdAt: `${date}T10:00:00.000Z`,
+        updatedAt: `${day}T10:00:00.000Z`,
+      });
+      const list = [
+        at("2023-05-10", "2023-05-10"),
+        at("2024-02-12", "2024-02-13", another(id)),
+        {
+          ...at("2024-01-01", "2024-11-08"),
+          datePrecision: "year" as const,
+          createdAt: "2024-11-08T10:00:00.000Z",
+        },
+      ];
+      for (const birthDate of ["2008-12-22", "2008-12-23"])
+        expect(
+          recommendations(person(birthDate), list, today)(id),
+        ).toMatchObject({ status: "protected", dose: null });
+    },
+  );
+
+  it("Tetanus und Diphtherie: Fragt die später eingetragene „2024“ bei Kinderlähmung nach, bleibt sie hier die verlangte (S. 40)", () => {
+    // Die Antwort zu Tetanus kam vor dem Eintrag der zweiten „2024“. Mit ihr sind
+    // es vier Dosen, die Auffrischung ist 10 Jahre nach „2024“ dran (S. 68).
+    const year = (
+      enteredOn: ISODate,
+      answeredOn: ISODate,
+      id: "td" | "polio",
+    ) => ({
+      ...shot("2024-01-01", "repevax", "year"),
+      createdAt: `${enteredOn}T10:00:00.000Z`,
+      updatedAt: `${answeredOn}T10:00:00.000Z`,
+      practice: another(id),
+    });
+    const pair = [
+      year("2025-01-10", "2026-01-02", "td"),
+      year("2026-05-01", "2026-05-01", "polio"),
+    ];
+    for (const list of [pair, pair.toReversed()])
+      expect(
+        recommendations(
+          person("2008-12-22"),
+          [
+            dose("2023-01-10", "repevax"),
+            dose("2023-03-10", "repevax"),
+            ...list,
+          ],
+          today,
+        )("td"),
+      ).toMatchObject({
+        status: "protected",
+        dueDate: "2034-01-01",
+        dose: null,
+      });
+  });
+
   it("Polio: Eine nach der Antwort eingetragene Dosis „2010“ kam danach und schließt zu früh nicht ab, die Auffrischung fehlt mit 17 wie mit 18 (S. 40)", () => {
     const polio = (date: ISODate, day: ISODate, practice?: Answers) => ({
       ...dose(date, "repevax", practice),
@@ -547,6 +613,34 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
       expect(
         recommendations(person(birthDate), list, today)("polio"),
       ).toMatchObject({ status: expect.stringMatching(/overdue|due/) });
+  });
+
+  it("Polio: „Keine weitere Dosis nötig“ an einer Dosis „2014“ schließt ab, auch wenn ihr Datum sie an die 2. Stelle setzt, mit 17 wie mit 18 (Entwurf, „Unklare Fälle“)", () => {
+    const polio = (date: ISODate, day: ISODate, practice?: Answers) => ({
+      ...dose(date, "repevax", practice),
+      createdAt: `${day}T10:00:00.000Z`,
+      updatedAt: `${day}T10:00:00.000Z`,
+    });
+    // „2014“ kam nach dem 02.03. und schloss ab, 2019 war die Auffrischung.
+    const at = (precision: DatePrecision) => {
+      const list = [
+        polio("2013-08-31", "2013-08-31"),
+        polio("2014-02-02", "2014-02-02"),
+        polio("2014-03-02", "2014-03-02", another("polio")),
+        {
+          ...polio("2014-01-01", "2014-05-05", { polio: "complete" }),
+          datePrecision: precision,
+        },
+        polio("2019-05-08", "2019-05-08"),
+      ];
+      return ["2008-12-22", "2008-12-23"].map((birthDate) =>
+        recommendations(person(birthDate), list, today)("polio"),
+      );
+    };
+    for (const rec of at("year"))
+      expect(rec).toMatchObject({ status: "protected", dueDate: null });
+    // Genau am 1. Januar war sie die 2. Dosis, danach fragt die App nicht.
+    expect(at("day")[0]).toMatchObject({ dueDate: "2029-05-08" });
   });
 
   it("Polio: Kannte die Praxis beide Dosen „2014“, schließt keine davon die Serie ab, die Auffrischung fehlt mit 17 wie mit 18 (S. 40)", () => {

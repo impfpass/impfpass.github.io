@@ -5,6 +5,7 @@ import { lastDoseCounts, tdBoosterCount, tdBoosters } from "./boosters";
 import { onlyCertainEarlyBooster } from "./certainBooster";
 import { childDoses, enteredOrder, type Dose } from "./doses";
 import { primaryResult, primarySeries, type PrimaryOptions } from "./series";
+import { completeTogether } from "./sharedDoses";
 import { enteredAfter, withNotes } from "./status";
 
 const DISEASES: DiseaseId[] = ["tetanus", "diphtheria"];
@@ -181,7 +182,11 @@ export const childTdRule: Rule = {
   source: eb4(8, "Tab. 1A und 1B"),
   evaluate(ctx) {
     const { tetanus, diphtheria, shared } = judge(ctx);
-    const result = combined(tetanus, diphtheria, shared);
+    const result = completeTogether(
+      childTdRule,
+      ctx,
+      combined(tetanus, diphtheria, shared),
+    );
     return onlyCertainEarlyBooster(childTdRule, ctx, result);
   },
 };
