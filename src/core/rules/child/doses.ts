@@ -1,6 +1,12 @@
 import { addDays, addMonths, todayISO } from "../../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../../model";
-import { addInterval, compareDoses, dosesOf, type Interval } from "../helpers";
+import {
+  addInterval,
+  askedLast,
+  byPrecision,
+  dosesOf,
+  type Interval,
+} from "../helpers";
 import type { Note, RuleContext } from "../types";
 import { earlierOf, enteredAfter, laterOf } from "./status";
 
@@ -78,7 +84,7 @@ function onePerDay(
  * die taggenaue nach hinten, dann passte eine feste Reihenfolge nie.
  */
 export const byEnteredDate = (a: Vaccination, b: Vaccination) =>
-  a.date.localeCompare(b.date) || compareDoses(b, a);
+  a.date.localeCompare(b.date) || byPrecision(b, a) || askedLast(a, b);
 
 /** Dosen gegen die Krankheit in der Reihenfolge von `byEnteredDate`. */
 export function childDoses(
