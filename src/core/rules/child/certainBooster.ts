@@ -4,6 +4,7 @@ import type { Rule, RuleContext, RuleResult } from "../types";
 import {
   childDoses,
   enteredOrder,
+  isPossibleOrder,
   limitToOrder,
   possibleOrders,
   type Dose,
@@ -32,6 +33,25 @@ function decisiveDays({ from, to }: Dose, previous?: ISODate): ISODate[] {
   );
 }
 
+/**
+ * Diese Dosen an ihren entscheidenden Tagen, ein Fall nach dem anderen. Alle auf
+ * einmal wären bei vielen ungenauen Einträgen zu viele für den Speicher.
+ */
+function* onExactDays(
+  [dose, ...later]: Dose[],
+  given: Vaccination[] = [],
+): Generator<Vaccination[]> {
+  if (!dose) {
+    yield given;
+    return;
+  }
+  for (const date of decisiveDays(dose, given.at(-1)?.date))
+    yield* onExactDays(later, [
+      ...given,
+      { ...dose.v, date, datePrecision: "day" },
+    ]);
+}
+
 /** Die Einträge der Regel mit genauen Tagen, in jeder möglichen Reihenfolge. */
 function* exactCases(doses: Dose[], id: string): Generator<Vaccination[]> {
   // Einzeln gegen Tetanus und Diphtherie am selben Tag: Das ist ein Termin.
@@ -45,15 +65,10 @@ function* exactCases(doses: Dose[], id: string): Generator<Vaccination[]> {
   const kindOf = (dose: Dose) =>
     [dose, ...sameDay(dose)].flatMap(({ v }) => v.diseases).join();
   for (const order of possibleOrders(entered, { kindOf, isFixed })) {
-    let cases: Vaccination[][] = [[]];
-    for (const dose of limitToOrder(order))
-      cases = cases.flatMap((given) =>
-        decisiveDays(dose, given.at(-1)?.date).map((date) => [
-          ...given,
-          { ...dose.v, date, datePrecision: "day" as const },
-        ]),
-      );
-    for (const given of cases) yield [...given, ...others];
+    // Widersprechen sich die Einträge, gibt es keine Tage dafür.
+    if (!isPossibleOrder(order)) continue;
+    for (const given of onExactDays(limitToOrder(order)))
+      yield [...given, ...others];
   }
 }
 

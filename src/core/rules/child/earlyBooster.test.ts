@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ISODate, Vaccination } from "@/core/model";
 import { freeShot, person, run, shot } from "@/test/rules";
+import type { RuleResult } from "../types";
+import { onlyCertainEarlyBooster } from "./certainBooster";
 import { childPertussisRule } from "./pertussis";
 import { childPolioRule } from "./polio";
 import { childTdRule } from "./td";
@@ -359,5 +361,70 @@ describe("eine zu frühe Auffrischung bei ungenauem Datum: Der Hinweis steht nur
         "2030-08-01",
       ).notes,
     ).toEqual([IMPRECISE]);
+  });
+});
+
+describe("viele ungenaue Einträge", () => {
+  const hexa = Array.from({ length: 12 }, (_, i) =>
+    shot(`${2027 + (i % 9)}-01-01`, "infanrix-hexa", "year"),
+  );
+  const who = person("2027-01-14");
+  const today = "2035-12-30";
+  // Drei Einträge „2035“ vom 2. Januar 2035: Für drei Dosen fehlt ein Tag.
+  const inTwoDays = [1, 2, 3].map(() => ({
+    ...shot("2035-01-01", "infanrix-hexa", "year"),
+    createdAt: "2035-01-02T10:00:00.000Z",
+  }));
+
+  it.each<[string, Vaccination[], number]>([
+    ["mögliche Tage", hexa, 60],
+    ["zu wenige Tage für drei davon", [...hexa.slice(0, 8), ...inTwoDays], 0],
+  ])(
+    "die Prüfung baut nur die Fälle, die sie sich ansieht, nicht alle Kombinationen der Tage: %s",
+    (_name, entries, cases) => {
+      // Jeder Fall übernimmt jeden Eintrag einmal. Hier zählt das Kopieren mit.
+      let copied = 0;
+      const counting = entries.map((v) =>
+        Object.defineProperty({ ...v }, "label", {
+          enumerable: true,
+          get: () => {
+            copied += 1;
+            return v.label;
+          },
+        }),
+      );
+      let checked = 0;
+      const early: RuleResult = {
+        ...run(childPolioRule, { person: who, today }),
+        notes: [{ kind: "early_booster" }],
+      };
+      onlyCertainEarlyBooster(
+        {
+          ...childPolioRule,
+          evaluate: () => {
+            checked += 1;
+            return early;
+          },
+        },
+        {
+          person: who,
+          vaccinations: counting,
+          decision: undefined,
+          today,
+          leadMonths: 6,
+          seasonDay: "09-01",
+        },
+        early,
+      );
+      expect(checked).toBe(cases);
+      expect(copied).toBeLessThanOrEqual((cases + 1) * entries.length);
+    },
+  );
+
+  it("auch mit zwölf steht ein Ergebnis da: Offen ist nur die Auffrischung ab 9 Jahren (S. 8 Tab. 1B)", () => {
+    for (const rule of [childTdRule, childPertussisRule])
+      expect(
+        run(rule, { person: who, vaccinations: hexa, today }),
+      ).toMatchObject({ dose: null, reason: { kind: "booster_age" } });
   });
 });
