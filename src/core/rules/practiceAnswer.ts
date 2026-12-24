@@ -48,13 +48,13 @@ function withDayAnswers(
 }
 
 /** Der lange Abstand vor der letzten Dosis beim Schema 0, 1, 6 Monate (S. 67). */
-const LONG_GAP: Interval = { months: 5 };
+export const LONG_GAP: Interval = { months: 5 };
 
 /**
  * Kam `next` nach der beantworteten `dose`? Eine „2024“, die erst nach der
  * Antwort eingetragen ist, kam danach, auch wenn ihr Datum davor steht.
  */
-export const cameAfter = (
+const cameAfter = (
   next: Vaccination,
   dose: Vaccination,
   { person, today }: RuleContext,
@@ -67,7 +67,7 @@ export const cameAfter = (
  * Kann `next` die Dosis sein, die die Praxis nach `dose` verlangt hat? Sie kam
  * später, gegen dieselben Krankheiten und mit dem langen Abstand.
  */
-export function followsUp(
+function followsUp(
   next: Vaccination,
   dose: Vaccination,
   diseases: DiseaseId[],

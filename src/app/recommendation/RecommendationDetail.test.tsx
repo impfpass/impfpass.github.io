@@ -1378,6 +1378,18 @@ describe("Kind, geboren am 14.01.2027", () => {
         "Ob weitere Dosen nötig sind, entscheidet die Kinderarztpraxis.",
       ],
       [
+        "Meningokokken-Dosis der Praxis: offen ist nur, was vor der mit 12 kommt",
+        "meningococcal_acwy",
+        "2032-03-01",
+        {
+          ...ill,
+          shots: [["2032-02-14", "nimenrix"]],
+          details: { v1: { createdAt: "2032-02-14T10:00:00.000Z" } },
+          decisions: doctor("meningococcal_acwy"),
+        },
+        "Ob bis dahin weitere Dosen nötig sind, entscheidet die Kinderarztpraxis.",
+      ],
+      [
         "Zahl der Dosen offen, ab 15",
         "meningococcal_b",
         "2043-03-01",

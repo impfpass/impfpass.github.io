@@ -280,6 +280,29 @@ describe("tbeRule", () => {
     },
   );
 
+  it("FSME: Ist an einem Tag ein Impfstoff bekannt, bestimmt er allein das Schema (FI Encepur, 4.2)", () => {
+    // Ohne Impfstoff gilt FSME-IMMUN, dort wäre die 2. Dosis erst am 01.11. dran.
+    expect(
+      at(
+        [freeShot("2026-10-01", ["tbe"]), shot("2026-10-01", "encepur")],
+        "2026-12-23",
+      ),
+    ).toMatchObject({ dueDate: "2026-10-15", dose: { number: 2, of: 3 } });
+  });
+
+  it("FSME: „August 2026“ und der 1. August 2026 sind zwei Dosen, das Schema bestimmt die genaue als letzte (FI FSME-IMMUN, 4.2)", () => {
+    const exact = shot("2026-08-01", "fsme-immun");
+    const month = shot("2026-08-01", "encepur", "month");
+    for (const list of [
+      [exact, month],
+      [month, exact],
+    ])
+      expect(at(list, "2026-12-23")).toMatchObject({
+        dueDate: "2027-01-01",
+        dose: { number: 3, of: 3 },
+      });
+  });
+
   it("FSME: zwei genaue Einträge desselben Tages bleiben eine Dosis (FI FSME-IMMUN, 4.2)", () => {
     const sameDay = [1, 2].map(() => shot("2024-05-04", "fsme-immun"));
     expect(at(sameDay, "2026-12-23")).toMatchObject({

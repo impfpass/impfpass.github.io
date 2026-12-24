@@ -1251,6 +1251,8 @@ function childTexts(audience: Exclude<Audience, "adult">) {
           menbContinued: `Die Impfung wurde im 1. Lebensjahr begonnen. Ab 2 Jahren können weniger Dosen reichen, das entscheidet die ${practice}.`,
           hepbJob: `Wegen der Tätigkeit deines Kindes kann eine weitere Dosis mit Blutkontrolle nötig sein. Frag beim Betriebsarzt oder in der ${practice} nach.`,
           practiceOpen: `Ob weitere Dosen nötig sind, entscheidet die ${practice}.`,
+          /** Steht nach `acwyEarlier`: „bis dahin“ ist der 12. Geburtstag. */
+          practiceOpenBefore: `Ob bis dahin weitere Dosen nötig sind, entscheidet die ${practice}.`,
           mmrVaricellaGap:
             "Impfungen gegen Masern, Mumps, Röteln und gegen Windpocken werden am selben Tag gegeben oder mit mindestens 4 Wochen Abstand.",
           /** `other`: die Impfung, zu der der Abstand zu kurz war. */

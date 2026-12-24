@@ -17,14 +17,28 @@ export function addInterval(date: ISODate, i: Interval): ISODate {
 const sameDay = (a: Vaccination, b: Vaccination) =>
   a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
 
+/** Der genauere Eintrag später. */
+export const byPrecision = (a: Vaccination, b: Vaccination): number =>
+  SIGNIFICANT_LENGTH[a.datePrecision] - SIGNIFICANT_LENGTH[b.datePrecision];
+
+/**
+ * Von zwei Einträgen desselben Monats oder Jahres der mit „Noch eine Dosis nötig“
+ * später. Sonst hinge es an der Folge der Liste, ob noch eine Dosis fehlt.
+ */
+export function askedLast(a: Vaccination, b: Vaccination): number {
+  if (a.datePrecision === "day") return 0;
+  const isAsked = (v: Vaccination) =>
+    Object.values(v.practice ?? {}).includes("another");
+  return Number(isAsked(a)) - Number(isAsked(b));
+}
+
 /**
  * Reihenfolge der Dosen: nach dem Datum, bei gleichem der genauere Eintrag
  * später. So ist neben „2019“ die Dosis vom 1. Januar 2019 die letzte, gleich in
  * welcher Folge beide in der Liste stehen.
  */
 export const compareDoses = (a: Vaccination, b: Vaccination): number =>
-  a.date.localeCompare(b.date) ||
-  SIGNIFICANT_LENGTH[a.datePrecision] - SIGNIFICANT_LENGTH[b.datePrecision];
+  a.date.localeCompare(b.date) || byPrecision(a, b) || askedLast(a, b);
 
 /**
  * Alle Einträge gegen die Krankheit, in ihrer Reihenfolge. Ist an einem Tag der

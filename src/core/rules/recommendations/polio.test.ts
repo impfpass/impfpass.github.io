@@ -269,6 +269,21 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
         );
     });
 
+    it("ein späterer Eintrag ohne Impfstoff ändert nichts am Abschluss davor", () => {
+      expect(
+        polio([
+          ...ipv("1970-07-05", "1970-08-05", "1971-02-05", "1975-06-01"),
+          freeShot("1980-06-01", ["polio"]),
+        ]),
+      ).toMatchObject(complete);
+    });
+
+    it("die 2. Dosis zählt, auch wenn sie wenige Tage nach der 1. kam", () => {
+      expect(
+        polio(ipv("1970-07-05", "1970-07-15", "1971-01-15", "1975-06-01")),
+      ).toMatchObject(complete);
+    });
+
     it("steht am selben Tag auch ein Eintrag ohne Impfstoff, zählt der mit Impfstoff, gleich in welcher Folge sie in der Liste stehen", () => {
       const free = freeShot("1970-07-05", ["polio"]);
       const rest = [second, third, ...lateFourth];
@@ -279,12 +294,26 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
         expect(polio([...day, ...rest])).toMatchObject(openLate("1985-06-01"));
     });
 
+    /** Nur das Jahr ist bekannt, eingetragen noch im selben Jahr. */
+    const year = (savedOn: ISODate): Vaccination => ({
+      ...shot(savedOn, "ipv-merieux", "year"),
+      createdAt: `${savedOn}T12:00:00.000Z`,
+      updatedAt: `${savedOn}T12:00:00.000Z`,
+    });
+
+    it("5 Monate genügen nur, wenn auch der Beginn ab dem 5. Geburtstag gewesen sein kann", () => {
+      // Vom 6. Mai sind es keine 5 Monate, vom 2. Januar 6.
+      const at = (third: ISODate) =>
+        polio([
+          year("1975-06-30"),
+          year("1975-06-30"),
+          ...ipv(third, "1981-06-01"),
+        ]);
+      expect(at("1975-07-01")).toMatchObject(openLate("1991-06-01"));
+      expect(at("1975-07-02")).toMatchObject(complete);
+    });
+
     it("kann eine Dosis „1970“ 6 Monate nach den anderen gewesen sein, schloss sie ab", () => {
-      const year = (savedOn: ISODate): Vaccination => ({
-        ...shot("1970-01-01", "ipv-merieux", "year"),
-        createdAt: `${savedOn}T12:00:00.000Z`,
-        updatedAt: `${savedOn}T12:00:00.000Z`,
-      });
       const at = (savedOn: ISODate) =>
         polio([
           year(savedOn),
@@ -293,6 +322,64 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
         ]);
       expect(at("1970-12-20")).toMatchObject(complete);
       expect(at("1970-12-19")).toMatchObject(openLate("1985-06-01"));
+    });
+
+    it("nach „Noch eine Dosis nötig“ schließt erst die verlangte Dosis ab, trotz des langen Abstands (Entwurf, „Unklare Fälle“)", () => {
+      // Der Abstand zur 2. war lang genug, der Grund nennt also keinen zu kurzen.
+      const [a, b, asked, next] = ipv(
+        "2010-05-19",
+        "2010-06-22",
+        "2011-02-19",
+        "2013-02-19",
+      );
+      expect(polio([a, b, asked, next])).toMatchObject(complete);
+      expect(polio([a, b, answered(asked, "another"), next]).reason).toEqual({
+        kind: "polio_booster",
+      });
+    });
+
+    it("ohne Impfstoff schließt nach „Noch eine Dosis nötig“ erst eine Dosis 5 Monate danach ab (Entwurf, „Unklare Fälle“)", () => {
+      const at = (third: ISODate) =>
+        polio([
+          freeShot("2000-03-25", ["polio"]),
+          answered(freeShot("2002-04-03", ["polio"]), "another"),
+          ...ipv(third, "2012-08-31"),
+        ]);
+      expect(at("2002-08-31")).toMatchObject(open("2022-08-31"));
+      expect(at("2002-09-03")).toMatchObject(complete);
+      // Auch die 3. Dosis schließt nicht ab, wenn die Antwort an ihr steht.
+      const free = (date: ISODate) => freeShot(date, ["polio"]);
+      const three = (last: Vaccination) =>
+        polio([
+          free("2000-03-25"),
+          free("2000-04-25"),
+          last,
+          ...ipv("2012-08-31"),
+        ]);
+      expect(three(free("2000-05-25"))).toMatchObject(complete);
+      expect(three(answered(free("2000-05-25"), "another")).reason).toEqual({
+        kind: "polio_booster",
+      });
+    });
+
+    it("ohne Impfstoff ist auch eine nach der Antwort eingetragene Dosis „2010“ die verlangte (Entwurf, „Unklare Fälle“)", () => {
+      const at = (savedOn: ISODate) =>
+        run(polioRule, {
+          person: person("2008-01-10"),
+          vaccinations: [
+            freeShot("2009-05-18", ["polio"]),
+            {
+              ...answered(freeShot("2010-01-13", ["polio"]), "another"),
+              updatedAt: "2010-01-18T12:00:00.000Z",
+            },
+            year(savedOn),
+            ...ipv("2014-08-31"),
+          ],
+          today: "2026-12-22",
+        });
+      // Sie war spätestens am Tag des Eintragens, 5 Monate sind am 13.06. um.
+      expect(at("2010-06-13")).toMatchObject(complete);
+      expect(at("2010-06-12")).toMatchObject(open("2024-08-31"));
     });
 
     it("sagt die Praxis „Keine weitere Dosis nötig“, schloss diese Dosis ab, auch nach „Noch eine Dosis nötig“ (Entwurf, „Unklare Fälle“)", () => {
@@ -308,6 +395,10 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
           ...lateFourth,
         ]),
       ).toMatchObject(complete);
+      // Die App fragt erst ab der 3. Dosis.
+      expect(
+        polio([first, answered(second, "complete"), third, ...lateFourth]),
+      ).toMatchObject(openLate("1985-06-01"));
     });
   });
 
@@ -328,15 +419,15 @@ describe("polioRule: Auffrischung nach der Grundimmunisierung", () => {
     expect(polio([...infant(), year, exact])).toMatchObject(complete);
   });
 
-  it("eine 3. Dosis „1990“ rechnet vom 1. Januar (Epid Bull 4/2026, S. 18)", () => {
+  it("eine 3. Dosis „1990“ schließt frühestens 5 Monate nach der 2. ab (Epid Bull 4/2026, S. 18, S. 67)", () => {
     const series = [
       ...ipv("1989-09-01", "1989-10-01"),
       shot("1990-01-01", "ipv-merieux", "year"),
     ];
-    expect(polio([...series, ...ipv("1991-12-31")])).toMatchObject(
-      open("2001-12-31"),
+    expect(polio([...series, ...ipv("1992-02-28")])).toMatchObject(
+      open("2002-02-28"),
     );
-    expect(polio([...series, ...ipv("1992-01-01")])).toMatchObject(complete);
+    expect(polio([...series, ...ipv("1992-03-01")])).toMatchObject(complete);
   });
 
   it("„2026“ liegt nicht nach heute und nicht nach dem Tag des Eintragens (Epid Bull 4/2026, S. 18)", () => {

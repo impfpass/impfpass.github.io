@@ -103,7 +103,10 @@ export const meningococcalAcwyRule: Rule = {
     const planned = openResult(ctx, true);
     return {
       ...planned,
-      notes: [...(planned.notes ?? []), ...(recommended.notes ?? [])],
+      notes: [
+        ...(planned.notes ?? []),
+        { kind: "practice_open", beforeNext: true },
+      ],
     };
   },
 };

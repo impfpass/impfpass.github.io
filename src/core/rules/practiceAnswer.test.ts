@@ -468,6 +468,30 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
     },
   );
 
+  it("Hepatitis A: Trägt auch die Dosis danach „Noch eine Dosis nötig“, zählt keine von beiden (S. 23)", () => {
+    const vaqta = (date: ISODate, practice?: Answers) =>
+      dose(date, "vaqta", practice);
+    const answer = another("hepatitis_a");
+    const rec = recommendations(
+      person("2007-07-20", { job: { patients: true, bloodContact: true } }),
+      [
+        vaqta("2030-09-06"),
+        vaqta("2031-01-06", answer),
+        vaqta("2032-01-07", answer),
+      ],
+      "2032-12-22",
+    )("hepatitis_a");
+    expect(rec?.dose).toEqual({ number: 2, of: 2 });
+  });
+
+  it("Hepatitis A: „2018“ stand bei der Antwort schon da und ist nicht die verlangte Dosis (S. 23)", () => {
+    const rec = at(
+      shot("2018-01-01", "twinrix", "year"),
+      dose("2018-05-08", "twinrix", another("hepatitis_a")),
+    )("hepatitis_a");
+    expect(rec?.dose).toEqual({ number: 2, of: 3 });
+  });
+
   it("Hepatitis B: Folgt die nächste schon nach 4 Wochen, fehlt der lange Abstand weiter", () => {
     expect(
       at(
@@ -576,6 +600,53 @@ describe("„Noch eine Dosis nötig“ an einer früheren Dosis, ab 18: Sie zäh
       for (const rec of td(newYear(another("td")), year()))
         expect(rec).toMatchObject({ status: "protected", dose: null });
     });
+  });
+});
+
+describe("zwei Einträge „2020“ mit verschiedenen Antworten: „Noch eine Dosis nötig“ gilt für die spätere, gleich in welcher Folge sie in der Liste stehen (S. 13, S. 40)", () => {
+  const year = (productId: string, practice?: Answers): Vaccination => ({
+    ...shot("2020-01-01", productId, "year"),
+    ...(practice && { practice }),
+  });
+
+  /** Mit 18 und am Tag davor, in beiden Folgen der Liste. */
+  const results = (
+    id: RecommendationId,
+    productId: string,
+    other?: PracticeAnswer,
+  ) => {
+    const pair = [
+      year(productId, other && { [id]: other }),
+      year(productId, another(id)),
+    ];
+    return ["2008-12-22", "2008-12-23"].map((birthDate) =>
+      [pair, pair.toReversed()].map((list) =>
+        recommendations(person(birthDate), list, "2026-12-22")(id),
+      ),
+    );
+  };
+
+  it.each<[string, RecommendationId, string, PracticeAnswer | undefined]>([
+    ["Td", "td", "revaxis", "complete"],
+    ["Td, eine ohne Antwort", "td", "revaxis", undefined],
+    ["Polio", "polio", "revaxis", "complete"],
+    ["Hepatitis B", "hepatitis_b", "engerix-b", "complete"],
+    ["Hepatitis B, eine ohne Antwort", "hepatitis_b", "engerix-b", undefined],
+    ["HPV", "hpv", "gardasil-9", "complete"],
+    ["HPV, eine ohne Antwort", "hpv", "gardasil-9", undefined],
+  ])("%s", (_name, id, productId, other) => {
+    for (const [listed, reversed] of results(id, productId, other))
+      expect(listed).toEqual(reversed);
+  });
+
+  it("ohne Antwort an der früheren fehlt noch eine Dosis, mit 17 wie mit 18", () => {
+    for (const rec of results("hpv", "gardasil-9").flat())
+      expect(rec?.dose).toEqual({ number: 3, of: 3 });
+  });
+
+  it("„Keine weitere Dosis nötig“ an der früheren schließt die Serie ab, mit 17 wie mit 18", () => {
+    for (const rec of results("hepatitis_b", "engerix-b", "complete").flat())
+      expect(rec).toMatchObject({ status: "protected", dose: null });
   });
 });
 

@@ -1,12 +1,6 @@
 import { addMonths } from "../dates";
 import type { Vaccination } from "../model";
-import {
-  limitToOrder,
-  possibleOrders,
-  reaches,
-  toDose,
-  type Dose,
-} from "./child/doses";
+import { possibleOrders, reaches, toDose, type Dose } from "./child/doses";
 import { FOUR_WEEKS } from "./child/series";
 import { laterOf } from "./child/status";
 import {
@@ -23,8 +17,7 @@ const LONG_GAP_MONTHS = 4;
  * Passt das Standardschema 0, 1, 6 Monate in diese Reihenfolge? Liegen die ersten
  * beiden keine 28 Tage auseinander, war es ein Schnellschema.
  */
-function fitsStandard(order: Dose[]): boolean {
-  const [first, second, third] = limitToOrder(order);
+function fitsStandard([first, second, third]: Dose[]): boolean {
   const earliest = laterOf(second.from, addInterval(first.from, FOUR_WEEKS));
   return (
     reaches(second, earliest) &&
@@ -48,10 +41,12 @@ export function rapidFourthDose(
   "status" | "dueDate" | "latestDate" | "dose" | "timing" | "notes"
 > | null {
   if (doses.length !== 3) return null;
-  const [first, second, third] = doses;
-  if (third.date >= addMonths(second.date, LONG_GAP_MONTHS)) return null;
   const periods = doses.map((v) => toDose(v, ctx.person.birthDate, ctx.today));
+  // Ab dem ersten möglichen Tag: „2008“ beginnt im Geburtsjahr mit der Geburt.
+  const [, second, third] = periods;
+  if (third.from >= addMonths(second.from, LONG_GAP_MONTHS)) return null;
   if (possibleOrders(periods).some(fitsStandard)) return null;
+  const [first] = doses;
   const due = addMonths(first.date, 12);
   return {
     status: nextDoseStatus(due, null, ctx.today, ctx.leadMonths),

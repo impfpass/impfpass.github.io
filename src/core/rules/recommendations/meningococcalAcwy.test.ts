@@ -233,7 +233,7 @@ describe("meningococcalAcwyRule bei chronischer Erkrankung unter 12 Jahren (S. 1
       // Ob die Erkrankung weitere Dosen verlangt, weiß nur die Praxis.
       expect(at(doses, today, "doctor_recommends")).toEqual({
         ...normal,
-        notes: [...earlier, { kind: "practice_open" }],
+        notes: [...earlier, { kind: "practice_open", beforeNext: true }],
       });
     },
   );

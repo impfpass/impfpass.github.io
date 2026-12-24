@@ -64,6 +64,19 @@ describe("Schnellschema und ungenaue Daten", () => {
     expect(rapid(fourMonths, "2026-11-27")).toBeNull();
   });
 
+  it("kein Schnellschema: 4 Monate nach der 2. genügen, auch wenn die 1. keine 4 Wochen davor war (Epid Bull 4/2026, S. 40)", () => {
+    const at = (third: ISODate) =>
+      rapid(
+        ["2026-01-05", "2026-01-20", third].map((date) =>
+          shot(date, "twinrix"),
+        ),
+        "2026-12-23",
+      );
+    expect(at("2026-06-01")).toBeNull();
+    expect(at("2026-05-20")).toBeNull();
+    expect(at("2026-05-19")).toMatchObject({ dueDate: "2027-01-05" });
+  });
+
   it("Schnellschema: bei nur bekanntem Jahr ist der Abstand offen, kein Schnellschema", () => {
     const years = [
       shot("2019-01-01", "twinrix", "year"),

@@ -3,7 +3,6 @@ import type { Vaccination } from "../../model";
 import {
   addInterval,
   boosterStatus,
-  compareDoses,
   dosesOf,
   impreciseNote,
   nextInSeries,
@@ -118,7 +117,9 @@ export const tbeRule: Rule = {
     // Den Impfstoff bestimmt die letzte Dosis. Stehen an ihrem Datum zwei
     // verschiedene, gilt der spätere Termin.
     const schemes = own
-      .filter((v) => compareDoses(v, last) === 0)
+      .filter(
+        (v) => v.date === last.date && v.datePrecision === last.datePrecision,
+      )
       .map(schemeOf);
     return [FSME_IMMUN, ENCEPUR]
       .filter((scheme) => schemes.includes(scheme))
