@@ -1001,6 +1001,30 @@ describe("Ungenaues Datum (S. 61; Entwurf, „Ungenaues Datum“)", () => {
       });
     });
 
+    it("ein zweiter Eintrag des Tages ohne Antwort ändert nicht, wann sie kam, gleich in welcher Folge", () => {
+      // „2027“ steht erst seit Januar da, 6 Monate nach der 3. ist der 14.12.
+      const third = at(
+        answered("2027-06-14", { polio: "another" }),
+        "2027-06-20",
+      );
+      const pair = [third, at(ipv("2027-06-14"), "2028-01-20")];
+      for (const list of [pair, pair.toReversed()])
+        expect(
+          series(
+            [
+              "2027-03-14",
+              "2027-05-14",
+              ...list,
+              at(year("2027"), "2028-01-20"),
+            ],
+            "2028-02-01",
+          ),
+        ).toMatchObject({
+          state: "complete",
+          closing: { from: "2027-12-14", to: "2027-12-31" },
+        });
+    });
+
     it("lässt ihr Zeitraum keinen Tag danach zu, bleibt sie davor", () => {
       const march = ipv("2029-03-01", "month");
       expect(state(at(march, "2029-11-20"))).toMatchObject({

@@ -62,19 +62,18 @@ function onePerDay(
     );
     if (v !== (sameDay.find(prefer) ?? sameDay[0])) return [];
     const practice = { ...v.practice };
-    let { updatedAt } = v;
+    // Seit wann „Noch eine Dosis nötig“ da steht, braucht `enteredOrder`.
+    let askedAt: string | undefined;
     for (const other of sameDay)
       for (const [id, answer] of Object.entries(other.practice ?? {})) {
         if (answer === "another") {
           practice[id] = answer;
-          // Seit wann die Antwort da steht, braucht `enteredOrder`.
-          if (Date.parse(other.updatedAt) > Date.parse(updatedAt))
-            ({ updatedAt } = other);
+          if (!askedAt || Date.parse(other.updatedAt) > Date.parse(askedAt))
+            askedAt = other.updatedAt;
         } else practice[id] ??= answer;
       }
-    return [
-      Object.keys(practice).length > 0 ? { ...v, practice, updatedAt } : v,
-    ];
+    if (Object.keys(practice).length === 0) return [v];
+    return [{ ...v, practice, updatedAt: askedAt ?? v.updatedAt }];
   });
 }
 
