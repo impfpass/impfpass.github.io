@@ -421,6 +421,15 @@ describe("childRotavirusRule (S. 34 Kap. 3.2 Rotaviren)", () => {
         expect(result).not.toHaveProperty("notes");
       },
     );
+
+    it("von zwei Impfstoffen entscheidet RotaTeq mit drei Dosen, gleich in welcher Reihenfolge", () => {
+      const both = [...rotarix("2027-02-25"), ...rotateq("2027-02-25")];
+      const [free] = unknown("2027-02-25");
+      for (const day of [both, both.toReversed(), [free, ...both]])
+        expect(
+          at([...day, ...rotateq("2027-03-25")], "2027-04-01"),
+        ).toMatchObject(open(3, 3, "2027-04-22", "2027-08-26"));
+    });
   });
 
   it("Frühgeborene: Es zählt das Alter seit der Geburt (S. 34)", () => {

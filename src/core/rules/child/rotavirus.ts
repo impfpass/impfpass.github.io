@@ -1,5 +1,6 @@
 import { addDays } from "../../dates";
-import { addInterval } from "../helpers";
+import type { Vaccination } from "../../model";
+import { addInterval, sameDay } from "../helpers";
 import { eb4 } from "../recommendations/eb4";
 import type { ExpiredCause, Rule, UnclearCause } from "../types";
 import {
@@ -120,8 +121,15 @@ export const childRotavirusRule: Rule = {
     // Es zählt das Alter seit der Geburt, auch bei Frühgeborenen (S. 34).
     const age = (weeks: number) => addDays(ctx.person.birthDate, weeks * 7);
     const start = age(FROM_AGE);
+    // Von zwei Impfstoffen an einem Tag zählt der, der mehr Dosen braucht.
+    const besideRotateq = (v: Vaccination) =>
+      ctx.vaccinations.some(
+        (other) => other.productId === "rotateq" && sameDay(other, v),
+      );
     const doses = childDoses(ctx, "rotavirus", {
-      prefer: (v) => v.productId !== null,
+      prefer: (v) =>
+        v.productId === "rotateq" ||
+        (v.productId !== null && !besideRotateq(v)),
     }).map((dose) =>
       // Vorher wird nicht geimpft. Reicht der Zeitraum nicht so weit, gilt er
       // wie eingetragen.
