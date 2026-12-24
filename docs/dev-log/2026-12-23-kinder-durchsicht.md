@@ -415,3 +415,7 @@ Bei den 43 Kleinigkeiten:
 54. Bekommt ein Kind nur einen Teil, gibt es genau eine neue Erinnerung für den
     Rest, nicht bei jedem weiteren Termin. Falls falsch: Eine Erinnerung fehlt,
     die Übersicht zeigt es weiter.
+55. Passen die Antworten der Praxis zu keiner möglichen Reihenfolge der Dosen,
+    probiert die App alle Reihenfolgen durch. Falls falsch: Eine Dosis zu viel.
+56. Stehen am selben Tag zwei Rotavirus-Impfstoffe, rechnet die App mit drei
+    Dosen. Falls falsch: Eine Dosis zu viel.

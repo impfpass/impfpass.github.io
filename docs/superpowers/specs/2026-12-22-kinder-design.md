@@ -174,6 +174,9 @@ die es bei der Antwort schon gab. Eine später eingetragene kam danach, wenn ihr
 Zeitraum das zulässt. Stehen zwei Einträge auf demselben Datum, kam der
 taggenaue zuerst, dann der mit Monat, dann der mit Jahr. Von zwei Einträgen
 desselben Monats oder Jahres gilt der mit „Noch eine Dosis nötig“ als der spätere.
+Passen die Antworten zu keiner Reihenfolge, probiert die App alle durch. Eine
+Impfung gegen mehrere Krankheiten hat einen Tag: Vollständig ist die Serie nur,
+wenn er für alle passt, geprüft bis 60 Möglichkeiten.
 Der nächste Termin rechnet wie bei Erwachsenen vom frühesten möglichen Tag, und
 die Detailseite sagt, dass er ungefähr ist.
 
