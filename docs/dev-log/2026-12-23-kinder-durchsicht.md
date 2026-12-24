@@ -95,6 +95,8 @@ Aus den letzten Korrekturen:
 - Bei manchen Erkrankungen, etwa einem geschwächten Immunsystem oder fehlender
   Milz, empfiehlt die STIKO die Impfung schon früher. (Meningokokken ACWY,
   Kinder unter 12)
+- Ob bis dahin weitere Dosen nötig sind, entscheidet die Kinderarztpraxis.
+  (Meningokokken ACWY, nach einer Dosis auf Rat der Praxis)
 - Bei einer Pneumokokken-Impfung ist kein Impfstoff eingetragen. ImpfPass nimmt
   den längsten Abstand an. Trag den Impfstoff nach, wenn er im Impfpass steht.
   (bei Kindern „… im Impfpass deines Kindes steht“)
@@ -301,7 +303,9 @@ Einzelne Impfungen:
 17. Polio bei Erwachsenen: Eine späte vierte Dosis zählt nicht als Auffrischung,
     wenn vor der dritten Dosis IPV der lange Abstand fehlt. Er ist derselbe wie
     bei Kindern: 6 Monate, bei Beginn ab dem 5. Geburtstag 5. Schluckimpfung und
-    Einträge ohne Impfstoff bleiben vollständig. Die STIKO sagt nicht, wie eine
+    Einträge ohne Impfstoff bleiben vollständig. Bei ungenauem Datum gilt dieselbe
+    Rechnung wie bei Kindern; nur zählt bei Erwachsenen auch eine 2. Dosis, die
+    weniger als 8 Wochen nach der 1. kam. Die STIKO sagt nicht, wie eine
     solche alte Serie bei Erwachsenen zu bewerten ist. Falls falsch: Die App
     zeigt eine Auffrischung, die nicht nötig wäre.
 18. Hepatitis A wird bei Kindern vor dem 2. Geburtstag 4 Wochen vorher gelb.

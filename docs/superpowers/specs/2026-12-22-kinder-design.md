@@ -172,8 +172,10 @@ davon ist, geplant wird aus der mit den meisten zählenden Dosen. Trägt eine
 Dosis die Antwort „Noch eine Dosis nötig“, steht die Reihenfolge der Dosen fest,
 die es bei der Antwort schon gab. Eine später eingetragene kam danach, wenn ihr
 Zeitraum das zulässt. Stehen zwei Einträge auf demselben Datum, kam der
-taggenaue zuerst, dann der mit Monat, dann der mit Jahr. Der nächste Termin rechnet wie bei Erwachsenen vom frühesten
-möglichen Tag, und die Detailseite sagt, dass er ungefähr ist.
+taggenaue zuerst, dann der mit Monat, dann der mit Jahr. Von zwei Einträgen
+desselben Monats oder Jahres gilt der mit „Noch eine Dosis nötig“ als der spätere.
+Der nächste Termin rechnet wie bei Erwachsenen vom frühesten möglichen Tag, und
+die Detailseite sagt, dass er ungefähr ist.
 
 **Fester Termin.** Kinderregeln nennen ein Fälligkeitsdatum, auch bei
 überfälligen Impfungen. Die gemeinsame Erinnerung braucht es. Ausnahmen sind
@@ -483,7 +485,10 @@ Entscheidungen oben hinaus *(Vorschläge Claude)*:
    Grundimmunisierung abgeschlossen. Der Abstand ist derselbe wie bei Kindern,
    6 Monate, bei Beginn ab dem 5. Geburtstag 5. Schluckimpfung und Einträge ohne
    Impfstoff bleiben vollständig, weil sich der Abstand dort nicht beurteilen
-   lässt.
+   lässt. Welche Dosis bei ungenauem Datum abschließt und ab welchem Tag, bestimmt
+   dieselbe Berechnung wie bei Kindern. Zwei Unterschiede: Bei Erwachsenen zählt
+   auch eine 2. Dosis, die weniger als 8 Wochen nach der 1. kam, und eine
+   Frühgeburt spielt keine Rolle.
 
 ## Unklare Fälle
 
