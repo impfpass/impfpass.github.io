@@ -15,6 +15,7 @@ export function InfoScreen() {
       <BackLink href="/einstellungen">{T.settings.title}</BackLink>
       <h1 className="text-2xl font-semibold">{T.info.title}</h1>
       <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground">{versionLine()}</p>
         <button
           type="button"
           onClick={() => setTourOpen(true)}
@@ -94,7 +95,6 @@ export function InfoScreen() {
           {T.licenseScreen.infoLink}
         </Link>
       </section>
-      <p className="text-muted-foreground">{versionLine()}</p>
     </div>
   );
 }

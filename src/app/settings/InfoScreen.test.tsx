@@ -5,6 +5,20 @@ import { RULEBOOK } from "@/core/rules/rulebook";
 import { openRepository } from "@/core/storage/repository";
 import { renderWithData, seed } from "@/test/helpers";
 import { InfoScreen } from "./InfoScreen";
+import { versionLine } from "./version";
+
+it("zeigt die Version direkt unter der Überschrift, vor „Tour ansehen“", async () => {
+  await seed({});
+  await renderWithData(<InfoScreen />);
+  const isBefore = (a: Element, b: Element) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  // Nur einmal auf der Seite, getByText scheitert sonst.
+  const version = screen.getByText(versionLine());
+  const title = screen.getByRole("heading", { level: 1, name: "Info" });
+  const tour = screen.getByRole("button", { name: "Tour ansehen" });
+  expect(isBefore(title, version)).toBe(true);
+  expect(isBefore(version, tour)).toBe(true);
+});
 
 it("verweist innerhalb der App auf die verwendete Software", async () => {
   await seed({});
