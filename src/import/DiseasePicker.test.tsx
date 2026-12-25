@@ -43,6 +43,27 @@ it("zeigt im Dialog alle Krankheiten als Kästchen, die gewählten angehakt", as
   ).toBe("false");
 });
 
+it("ordnet die Krankheiten alphabetisch nach ihrem Namen", async () => {
+  render(<DiseasePicker value={[]} onChange={() => {}} rowNumber={1} />);
+  await userEvent.click(screen.getByRole("button", { name: /Krankheiten/ }));
+  const names = screen
+    .getAllByRole("listitem")
+    .map((li) => li.querySelector("label span")!.textContent);
+  expect(names).toHaveLength(DISEASE_IDS.length);
+  expect(names.slice(0, 9)).toEqual([
+    "Chikungunya",
+    "Cholera",
+    "COVID-19",
+    "Dengue",
+    "Diphtherie",
+    "FSME",
+    "Gelbfieber",
+    "Grippe",
+    "Gürtelrose",
+  ]);
+  expect(names.slice(-3)).toEqual(["Tuberkulose", "Typhus", "Windpocken"]);
+});
+
 it.each([
   ["RSV", "Impfung für Erwachsene"],
   ["RSV-Schutz (Antikörper)", "für Babys, zum Beispiel Beyfortus"],

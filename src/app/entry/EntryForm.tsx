@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DISEASE_IDS,
+  DISEASES_BY_NAME,
   DISEASES,
   diseaseLabel,
   type DiseaseId,
@@ -366,7 +367,7 @@ export function EntryForm({
           <legend className="mb-1 font-medium">{T.entry.diseases}</legend>
           <p className="text-muted-foreground">{T.entry.diseasesHint}</p>
           <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-            {DISEASE_IDS.map((d) => {
+            {DISEASES_BY_NAME.map((d) => {
               const nameId = `entry-disease-${d}`;
               const hint = T.common.diseaseHints[d];
               return (

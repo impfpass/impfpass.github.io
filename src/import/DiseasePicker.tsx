@@ -12,7 +12,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { DISEASE_IDS, DISEASES, type DiseaseId } from "@/core/catalog/diseases";
+import {
+  DISEASE_IDS,
+  DISEASES,
+  DISEASES_BY_NAME,
+  type DiseaseId,
+} from "@/core/catalog/diseases";
 import { T } from "@/texts";
 
 /** Krankheiten von Hand wählen, für Zeilen ohne erkannten Impfstoff. */
@@ -67,7 +72,7 @@ export function DiseasePicker({
           <DialogDescription>{p.description}</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-x-6 sm:grid-cols-2 md:grid-cols-3">
-          {DISEASE_IDS.map((id) => {
+          {DISEASES_BY_NAME.map((id) => {
             const boxId = `${ids}-${id}`;
             const hint = T.common.diseaseHints[id];
             return (

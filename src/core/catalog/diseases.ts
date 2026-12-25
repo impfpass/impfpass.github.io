@@ -87,6 +87,11 @@ export const DISEASES: Record<DiseaseId, { name: string; aliases: string[] }> =
     smallpox: { name: "Pocken", aliases: ["Variola"] },
   };
 
+/** Alle Krankheiten alphabetisch nach deutschem Namen, für Listen zum Auswählen. */
+export const DISEASES_BY_NAME: readonly DiseaseId[] = [...DISEASE_IDS].sort(
+  (a, b) => DISEASES[a].name.localeCompare(DISEASES[b].name, "de"),
+);
+
 /** Deutsche Krankheitsnamen in der Reihenfolge der Krankheitsliste, mit Komma getrennt. */
 export function diseaseLabel(ids: readonly DiseaseId[]): string {
   return DISEASE_IDS.filter((d) => ids.includes(d))

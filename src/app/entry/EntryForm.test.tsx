@@ -89,6 +89,31 @@ it.each([
   },
 );
 
+it("ordnet die Krankheiten alphabetisch, gespeichert wird in der Reihenfolge der Krankheitsliste", async () => {
+  await seed({ persons: [testPerson()] });
+  const user = userEvent.setup();
+  const { data } = await renderWithData(<EntryForm />, "/impfungen/neu");
+  const names = screen
+    .getAllByRole("checkbox")
+    .map(
+      (box) => box.closest("label")!.querySelector("span span")!.textContent,
+    );
+  expect(names.slice(0, 5)).toEqual([
+    "Chikungunya",
+    "Cholera",
+    "COVID-19",
+    "Dengue",
+    "Diphtherie",
+  ]);
+  expect(names.slice(-3)).toEqual(["Tuberkulose", "Typhus", "Windpocken"]);
+
+  await user.click(screen.getByRole("checkbox", { name: "Diphtherie" }));
+  await user.click(screen.getByRole("checkbox", { name: "Tetanus" }));
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(data().vaccinations).toHaveLength(1));
+  expect(data().vaccinations[0].diseases).toEqual(["tetanus", "diphtheria"]);
+});
+
 it("erklärt sonst keine Krankheit", async () => {
   await seed({ persons: [testPerson()] });
   await renderWithData(<EntryForm />, "/impfungen/neu");
