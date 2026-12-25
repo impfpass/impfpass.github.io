@@ -20,11 +20,15 @@ import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { moveFocus } from "../moveFocus";
 import { LINK_CLASS } from "../settings/Section";
+import { DotScopeChoice } from "./DotScopeChoice";
 
 const HEADING_ID = "settings-profiles";
 const nameIdOf = (p: Person) => `profile-name-${p.id}`;
 
-/** Abschnitt „Profile“ der Einstellungen: anzeigen, löschen, weitergeben. */
+/**
+ * Abschnitt „Profile“ der Einstellungen: anzeigen, löschen, weitergeben und ab
+ * zwei Profilen die Wahl für den Punkt neben dem Namen.
+ */
 export function ProfilesSection() {
   const { persons, vaccinationCounts, person, reminderTarget, actions } =
     useAppData();
@@ -162,6 +166,7 @@ export function ProfilesSection() {
           <ChevronRight aria-hidden="true" className="size-5" />
         </Link>
       </div>
+      {persons.length > 1 && <DotScopeChoice />}
     </section>
   );
 }

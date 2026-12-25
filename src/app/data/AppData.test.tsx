@@ -1032,6 +1032,27 @@ describe("Tour-Einstellung beim Wiederherstellen", () => {
     await act(() => data().actions.restore(fileWith(DEFAULT_SETTINGS)));
     expect(data().settings.tourDismissed).toBe(true);
   });
+
+  it("die Wahl für den Punkt neben dem Namen kommt aus der Sicherung", async () => {
+    await seed({ settings: { ...DEFAULT_SETTINGS, dotScope: "shown" } });
+    const { data } = await renderWithData(null);
+    await act(() =>
+      data().actions.restore(
+        fileWith({ ...DEFAULT_SETTINGS, dotScope: "all" }),
+      ),
+    );
+    expect(data().settings.dotScope).toBe("all");
+  });
+
+  it("fehlt sie in der Sicherung, bleibt die des Geräts", async () => {
+    await seed({ settings: { ...DEFAULT_SETTINGS, dotScope: "shown" } });
+    const { data } = await renderWithData(null);
+    await act(() => data().actions.restore(fileWith(DEFAULT_SETTINGS)));
+    expect(data().settings.dotScope).toBe("shown");
+    expect((await (await openRepository()).getSettings()).dotScope).toBe(
+      "shown",
+    );
+  });
 });
 
 describe("mehrere Profile", () => {

@@ -331,3 +331,68 @@ it("scheitert das Löschen, bleibt das Profil mit einem Hinweis", async () => {
   );
   expect(within(section()).getAllByRole("listitem")).toHaveLength(2);
 });
+
+describe("Punkt neben dem Namen", () => {
+  const choice = () =>
+    within(section()).getByRole("radiogroup", {
+      name: "Punkt neben dem Namen",
+    });
+  const option = (name: string) =>
+    within(choice()).getByRole("radio", { name });
+  const help = () =>
+    document.getElementById(choice().getAttribute("aria-describedby")!)
+      ?.textContent;
+
+  it("ohne Wahl gilt „Alle Profile“, und ein Tipp auf „Nur dieses Profil“ wird gespeichert", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const user = userEvent.setup();
+    const { data } = await renderWithData(<SettingsScreen />, "/einstellungen");
+
+    expect(option("Alle Profile").getAttribute("aria-checked")).toBe("true");
+    expect(help()).toBe(
+      "Der Punkt zeigt das Dringendste aus allen Profilen. Bei wem es ansteht, siehst du nach einem Tipp auf den Namen.",
+    );
+
+    await user.click(option("Nur dieses Profil"));
+
+    await waitFor(() => expect(data().settings.dotScope).toBe("shown"));
+    expect(option("Nur dieses Profil").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(help()).toBe(
+      "Der Punkt zeigt nur, was beim angezeigten Profil ansteht. Wie es bei den anderen aussieht, siehst du nach einem Tipp auf den Namen.",
+    );
+    expect((await (await openRepository()).getSettings()).dotScope).toBe(
+      "shown",
+    );
+  });
+
+  it("bei nur einem Profil gibt es die Wahl nicht", async () => {
+    await seed({});
+    await renderWithData(<SettingsScreen />, "/einstellungen");
+    expect(within(section()).queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("scheitert das Speichern, bleibt die Wahl mit einem Hinweis", async () => {
+    await seed({ persons: [testPerson(), ben] });
+    const user = userEvent.setup();
+    window.location.hash = "#/einstellungen";
+    render(
+      <App
+        tourOnStart={false}
+        open={async () => ({
+          ...(await openRepository()),
+          saveSettings: () => Promise.reject(new Error("kaputt")),
+        })}
+      />,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Einstellungen" });
+
+    await user.click(option("Nur dieses Profil"));
+
+    expect((await within(section()).findByRole("alert")).textContent).toBe(
+      "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    );
+    expect(option("Alle Profile").getAttribute("aria-checked")).toBe("true");
+  });
+});

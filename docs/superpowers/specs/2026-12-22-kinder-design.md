@@ -52,9 +52,10 @@ verlassen sich darauf, und ein Zeitfenster verstreicht.
     „Geschützt“, Grau „Später“. Jede Gruppe hat ein eigenes Symbol.
 16. Die neuen Farben gelten in allen Profilen, auch bei Erwachsenen.
 17. Die Profilliste zeigt je Profil die dringendste Gruppe mit Farbe, Symbol
-    und Anzahl, auch Gelb. Der Punkt neben dem Namen im Kopf gehört zum
-    angezeigten Profil (so entschieden am 25.12.2026, vorher zeigte er die
-    anderen Profile und kein Gelb).
+    und Anzahl, auch Gelb. Der Punkt neben dem Namen im Kopf zeigt das
+    Dringendste aus allen Profilen; in den Einstellungen lässt er sich auf das
+    angezeigte beschränken (so entschieden am 25.12.2026, vorher zeigte er nur
+    die anderen Profile und kein Gelb).
 
 Alles mit *(Festlegung Claude)* hat Claude ergänzt. Der User hat den Entwurf
 damit am 22.12.2026 freigegeben, auch die Erweiterungen bei Polio, HPV und der
@@ -608,8 +609,12 @@ Es steht nur die dringendste Farbe da. Jährliche Impfungen zählen als gelb, wi
 in der Übersicht, Karten zum Besprechen zählen nicht. Die Titelzeile „Wessen
 Impfpass?“ bleibt.
 
-Der Punkt im Kopf hat die Farbe des dringendsten Falls im angezeigten Profil,
-auch wenn es nur eins gibt. Vorleseprogramme bekommen ihn als Text.
+Der Punkt im Kopf hat die Farbe des dringendsten Falls aus allen Profilen, auch
+wenn es nur eins gibt. Ab zwei Profilen steht im Abschnitt „Profile“ der
+Einstellungen die Wahl „Punkt neben dem Namen“: „Alle Profile“ (gilt ohne Wahl)
+oder „Nur dieses Profil“. Sie gilt für die ganze App und kommt mit in die
+Sicherung; fehlt sie dort, bleibt die des Geräts. Vorleseprogramme bekommen den
+Punkt als Text.
 
 Dafür wertet die App künftig immer alle Profile aus, auch bei Erinnerungen
 „Aus“.
@@ -831,7 +836,10 @@ später. Frag dann in der Kinderarztpraxis nach.“ (S. 12)
 | Stelle | Text |
 |---|---|
 | Profil | nichts fällig · 1 bald fällig · 1 jetzt fällig · 2 überfällig |
-| Punkt im Kopf, zum Vorlesen | derselbe Text wie in der Liste, etwa „Profil wechseln, angezeigt: Anna, 2 überfällig“ |
+| Punkt im Kopf, zum Vorlesen | „Profil wechseln, angezeigt: Anna. Alle Profile: 3 überfällig“, bei „Nur dieses Profil“ und bei einem einzigen „Profil wechseln, angezeigt: Anna, 2 überfällig“ |
+| Einstellungen, Profile | Punkt neben dem Namen: Alle Profile · Nur dieses Profil |
+| bei „Alle Profile“ | Der Punkt zeigt das Dringendste aus allen Profilen. Bei wem es ansteht, siehst du nach einem Tipp auf den Namen. |
+| bei „Nur dieses Profil“ | Der Punkt zeigt nur, was beim angezeigten Profil ansteht. Wie es bei den anderen aussieht, siehst du nach einem Tipp auf den Namen. |
 | Vorlauf, neuer Satz (sobald es ein Profil unter 18 gibt) | Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen. |
 
 ### Erinnerungen
@@ -1038,8 +1046,9 @@ anders da oder fehlten:
   dort „geschützt“, obwohl die Praxis etwas anderes gesagt hat.
 - **Grippe und COVID-19** nennen auf der Detailseite ihren Anlass.
 - **Punkt neben dem Namen:** Er zeigte zuerst die anderen Profile. Der User hat
-  ihn beim Lesen der Release-Notizen für den Stand des angezeigten gehalten,
-  jetzt ist er das auch. Gelb ist dazugekommen, auch in der Profilliste.
+  ihn beim Lesen der Release-Notizen für den Stand des angezeigten gehalten.
+  Jetzt zählt das angezeigte mit, und in den Einstellungen lässt sich der Punkt
+  darauf beschränken. Gelb ist dazugekommen, auch in der Profilliste.
 - **Unklare Fälle:** Eine beantwortete Karte bleibt mit „Rückgängig“ stehen.
   Seit den Korrekturen vor der Übernahme gilt das auch für Karten mit „Praxis
   empfiehlt sie“ und „Trifft nicht zu“, in allen Profilen.

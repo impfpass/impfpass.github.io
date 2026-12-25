@@ -939,6 +939,10 @@ export function AppDataProvider(props: {
         ) {
           settings.reminderTarget = device.reminderTarget;
         }
+        // Und die Wahl für den Punkt neben dem Namen, neu in 1.4.
+        if (settings.dotScope === undefined && device.dotScope !== undefined) {
+          settings.dotScope = device.dotScope;
+        }
         await r.replaceAll({
           persons: b.persons,
           vaccinations: b.vaccinations,

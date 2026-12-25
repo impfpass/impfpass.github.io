@@ -716,6 +716,16 @@ export const T = {
     soonCount: (n: number) => `${n} bald fällig`,
     dueCount: (n: number) => `${n} jetzt fällig`,
     overdueCount: (n: number) => `${n} überfällig`,
+    /** Zum Vorlesen, wenn der Punkt neben dem Namen für alle Profile gilt. */
+    allProfiles: (status: string) => `Alle Profile: ${status}`,
+    dot: "Punkt neben dem Namen",
+    dotAll: "Alle Profile",
+    dotShown: "Nur dieses Profil",
+    dotHelp: {
+      all: "Der Punkt zeigt das Dringendste aus allen Profilen. Bei wem es ansteht, siehst du nach einem Tipp auf den Namen.",
+      shown:
+        "Der Punkt zeigt nur, was beim angezeigten Profil ansteht. Wie es bei den anderen aussieht, siehst du nach einem Tipp auf den Namen.",
+    },
     switchFailed:
       "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
     addTitle: "Profil hinzufügen",

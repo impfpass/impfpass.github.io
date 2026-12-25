@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { STYLE } from "../overview/lightStyle";
-import type { Urgency } from "../overview/urgency";
+import { mostUrgent, type Urgency } from "../overview/urgency";
 
 function dueText({ light, count }: Urgency): string {
   if (light === "red") return T.profiles.overdueCount(count);
@@ -26,18 +26,23 @@ function dueText({ light, count }: Urgency): string {
 /**
  * Knopf im Kopf mit dem Namen des angezeigten Profils. Er öffnet die Liste
  * „Wessen Impfpass?“; verwaltet werden die Profile in den Einstellungen.
- * Der Punkt neben dem Namen gehört zu diesem Profil und hat die Farbe seiner
- * dringendsten Karte; wie es bei den anderen steht, zeigt die Liste.
+ * Der Punkt neben dem Namen hat die Farbe der dringendsten Karte aus allen
+ * Profilen oder, je nach Einstellung, nur aus dem angezeigten. Bei wem etwas
+ * ansteht, zeigt die Liste.
  */
 export function ProfileSwitcher() {
-  const { persons, person, urgencies, actions } = useAppData();
+  const { persons, person, urgencies, settings, actions } = useAppData();
   const [location, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!person) return null;
   const shownId = person.id;
-  const own = urgencies[shownId];
+  const forAll = persons.length > 1 && settings.dotScope !== "shown";
+  const dot = forAll
+    ? mostUrgent(persons.map((p) => urgencies[p.id]))
+    : urgencies[shownId];
+  const label = T.profiles.switchLabel(person.name);
 
   async function choose(id: string) {
     if (id === shownId) {
@@ -72,18 +77,21 @@ export function ProfileSwitcher() {
         <Button
           variant="ghost"
           className="h-11 max-w-[60%] gap-1 px-2 text-base"
-          aria-label={[
-            T.profiles.switchLabel(person.name),
-            ...(own.light ? [dueText(own)] : []),
-          ].join(", ")}
+          aria-label={
+            !dot.light
+              ? label
+              : forAll
+                ? `${label}. ${T.profiles.allProfiles(dueText(dot))}`
+                : `${label}, ${dueText(dot)}`
+          }
         >
           <span className="truncate">{person.name}</span>
-          {own.light && (
+          {dot.light && (
             <span
               aria-hidden="true"
               className={cn(
                 "size-3 shrink-0 rounded-full",
-                STYLE[own.light].dot,
+                STYLE[dot.light].dot,
               )}
             />
           )}

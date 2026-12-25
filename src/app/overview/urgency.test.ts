@@ -4,7 +4,7 @@ import type {
   RecStatus,
   Timing,
 } from "@/core/rules/types";
-import { urgencyOf } from "./urgency";
+import { mostUrgent, urgencyOf } from "./urgency";
 
 const TODAY = "2027-04-01";
 const BABY = "2027-01-14";
@@ -87,4 +87,29 @@ it("Karten zum Besprechen, Geschütztes, Späteres und Abgelaufenes zählen nich
 
 it("ohne Empfehlungen ist nichts fällig", () => {
   expect(urgencyOf([], BABY, TODAY)).toEqual({ light: null, count: 0 });
+});
+
+it("mostUrgent nimmt die dringendste Farbe aller Profile und zählt sie zusammen", () => {
+  expect(
+    mostUrgent([
+      { light: "red", count: 1 },
+      { light: "orange", count: 4 },
+      { light: null, count: 0 },
+      { light: "red", count: 2 },
+    ]),
+  ).toEqual({ light: "red", count: 3 });
+  expect(
+    mostUrgent([
+      { light: "yellow", count: 2 },
+      { light: "orange", count: 1 },
+    ]),
+  ).toEqual({ light: "orange", count: 1 });
+  expect(mostUrgent([{ light: "yellow", count: 2 }])).toEqual({
+    light: "yellow",
+    count: 2,
+  });
+  expect(mostUrgent([{ light: null, count: 0 }])).toEqual({
+    light: null,
+    count: 0,
+  });
 });

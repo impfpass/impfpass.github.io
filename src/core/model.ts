@@ -141,6 +141,12 @@ export function normalizeListSort(value: unknown): ListSort {
 /** Wohin Erinnerungen gehen: nirgends, in den Kalender oder an die GTD-App. */
 export type ReminderTarget = "off" | "calendar" | "gtd";
 
+/**
+ * Was der Punkt neben dem Namen zeigt: das Dringendste aus allen Profilen oder
+ * nur aus dem angezeigten.
+ */
+export type DotScope = "all" | "shown";
+
 export interface Settings {
   leadMonths: number;
   /** Tag für Saison-Erinnerungen als `MM-DD`. */
@@ -166,6 +172,8 @@ export interface Settings {
    * mit in die Sicherung.
    */
   reminderTarget?: ReminderTarget;
+  /** Fehlt es, gilt "all". Kommt mit in die Sicherung. */
+  dotScope?: DotScope;
 }
 
 export const DEFAULT_ANSWERS: PersonAnswers = {

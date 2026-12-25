@@ -98,6 +98,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     .enum(["off", "calendar", "gtd"])
     .optional()
     .catch(undefined),
+  dotScope: z.enum(["all", "shown"]).optional().catch(undefined),
 });
 
 export const ruleStateSchema: z.ZodType<RuleState> = z.object({

@@ -233,6 +233,15 @@ it("reminderTarget kommt mit in die Sicherung und wieder heraus", () => {
   );
 });
 
+it("dotScope kommt mit in die Sicherung, ohne deren Version zu erhöhen", () => {
+  const b = createBackup(
+    { ...data, settings: { ...DEFAULT_SETTINGS, dotScope: "shown" } },
+    now,
+  );
+  expect(b.version).toBe(1);
+  expect(parseBackup(serializeBackup(b)).settings.dotScope).toBe("shown");
+});
+
 it("eine Sicherung mit unbekanntem reminderTarget lässt sich lesen", () => {
   const file = JSON.parse(serializeBackup(createBackup(data, now)));
   file.settings.reminderTarget = "sms";

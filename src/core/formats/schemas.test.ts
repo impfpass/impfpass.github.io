@@ -93,6 +93,22 @@ describe("settingsSchema", () => {
         .reminderTarget,
     ).toBeUndefined();
   });
+
+  it.each(["all", "shown"] as const)(
+    "Einstellungen nehmen dotScope %s an",
+    (dotScope) => {
+      expect(
+        settingsSchema.parse({ ...DEFAULT_SETTINGS, dotScope }).dotScope,
+      ).toBe(dotScope);
+    },
+  );
+
+  it("ein unbekanntes dotScope fällt weg, statt zu scheitern", () => {
+    expect(
+      settingsSchema.parse({ ...DEFAULT_SETTINGS, dotScope: "family" })
+        .dotScope,
+    ).toBeUndefined();
+  });
 });
 
 describe("calendarStateSchema", () => {

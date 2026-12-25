@@ -9,6 +9,8 @@ export interface Urgency {
   count: number;
 }
 
+const LIGHTS = ["red", "orange", "yellow"] as const;
+
 /**
  * Zählt die überfälligen Karten, ohne solche die fälligen und ohne beide die
  * bald fälligen. Die Karten und Farben sind die der Übersicht: Die
@@ -22,8 +24,19 @@ export function urgencyOf(
   const lights = toCards(recs, birthDate, today).map((card) =>
     lightOf(leading(card)),
   );
-  for (const light of ["red", "orange", "yellow"] as const) {
+  for (const light of LIGHTS) {
     const count = lights.filter((l) => l === light).length;
+    if (count > 0) return { light, count };
+  }
+  return { light: null, count: 0 };
+}
+
+/** Die dringendste Farbe mehrerer Profile und die Zahl ihrer Karten darin. */
+export function mostUrgent(urgencies: Urgency[]): Urgency {
+  for (const light of LIGHTS) {
+    const count = urgencies
+      .filter((u) => u.light === light)
+      .reduce((sum, u) => sum + u.count, 0);
     if (count > 0) return { light, count };
   }
   return { light: null, count: 0 };

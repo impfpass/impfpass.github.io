@@ -49,8 +49,18 @@ Seit den letzten Korrekturen auch das:
   Rückgängig
 - 1 bald fällig (in der Profilliste, wenn nichts überfällig oder jetzt fällig
   ist)
-- Profil wechseln, angezeigt: Anna, 2 überfällig (zum Vorlesen, für den Punkt
-  neben dem Namen)
+- Profil wechseln, angezeigt: Anna. Alle Profile: 3 überfällig (zum Vorlesen, für
+  den Punkt neben dem Namen)
+- Profil wechseln, angezeigt: Anna, 2 überfällig (dasselbe bei „Nur dieses
+  Profil“ und wenn es nur ein Profil gibt)
+
+Einstellungen, Abschnitt „Profile“, ab zwei Profilen:
+
+- Punkt neben dem Namen: Alle Profile / Nur dieses Profil
+- Der Punkt zeigt das Dringendste aus allen Profilen. Bei wem es ansteht, siehst
+  du nach einem Tipp auf den Namen.
+- Der Punkt zeigt nur, was beim angezeigten Profil ansteht. Wie es bei den
+  anderen aussieht, siehst du nach einem Tipp auf den Namen.
 
 - Gemerkt: Praxis empfiehlt sie. / Gemerkt: Arzt empfiehlt sie mir. / Gemerkt:
   Trifft nicht zu.

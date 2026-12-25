@@ -86,7 +86,9 @@ The list "Wessen Impfpass?" (whose record?) shows for each name what is due: "2 
 
 It counts the lines listed under "Überfällig", "Jetzt fällig" and "Bald fällig" in the overview. The six-in-one vaccination counts as one. It does not count what you still need to discuss with the practice. So even with "nichts fällig" it is worth looking at the overview now and then.
 
-The coloured dot next to the name at the top of the page shows the same for the profile you are looking at: red, orange or yellow. If there is no dot, none of this is due. To see how the other profiles are doing, tap the name.
+The coloured dot next to the name at the top of the page shows the most urgent thing across all profiles: red, orange or yellow. So it can be red although nothing is overdue in the profile you are looking at. Tap the name to see who it is about. If there is no dot, nothing is due for anyone, not even soon.
+
+If you want the dot to stand only for the profile shown, go to the settings, "Profile", and under "Punkt neben dem Namen" (dot next to the name) choose "Nur dieses Profil" (this profile only) instead of "Alle Profile" (all profiles). The choice appears once there are at least two profiles.
 
 ### Children
 

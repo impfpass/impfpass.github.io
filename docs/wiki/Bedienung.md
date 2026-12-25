@@ -84,7 +84,9 @@ Die Liste „Wessen Impfpass?“ zeigt bei jedem Namen, was ansteht: „2 überf
 
 Gezählt werden die Zeilen, die in der Übersicht unter „Überfällig“, „Jetzt fällig“ und „Bald fällig“ stehen. Die Sechsfach-Impfung zählt als eine. Nicht gezählt wird, was du noch mit der Praxis besprechen sollst. Auch bei „nichts fällig“ lohnt sich deshalb ab und zu ein Blick in die Übersicht.
 
-Der farbige Punkt neben dem Namen oben auf der Seite zeigt dasselbe für das Profil, das du gerade ansiehst: rot, orange oder gelb. Steht dort kein Punkt, ist nichts davon fällig. Wie es bei den anderen Profilen aussieht, siehst du nach einem Tipp auf den Namen.
+Der farbige Punkt neben dem Namen oben auf der Seite zeigt das Dringendste aus allen Profilen: rot, orange oder gelb. Er kann also rot sein, obwohl bei dem Profil, das du gerade ansiehst, nichts überfällig ist. Bei wem es ansteht, siehst du nach einem Tipp auf den Namen. Fehlt der Punkt, ist bei niemandem etwas fällig, auch nicht bald.
+
+Soll der Punkt nur für das angezeigte Profil gelten, wähl in den Einstellungen unter „Profile“ bei „Punkt neben dem Namen“ die Möglichkeit „Nur dieses Profil“. Die Wahl erscheint, sobald es mindestens zwei Profile gibt.
 
 ### Kinder
 
