@@ -97,7 +97,7 @@ export const PRODUCTS: Product[] = [
   {
     id: "polio-oral",
     name: "Polio-Schluckimpfung",
-    aliases: ["OPV"],
+    aliases: ["OPV", "Oral-Virelon", "Oral-Virelon (trivalent)"],
     diseases: ["polio"],
     historic: true,
   },
@@ -401,6 +401,13 @@ export const PRODUCTS: Product[] = [
     name: "Pocken-Impfstoff",
     aliases: ["Pockenschutzimpfung"],
     diseases: ["smallpox"],
+    historic: true,
+  },
+  {
+    id: "typhus-paratyphus",
+    name: "Typhus-Paratyphus-Impfstoff",
+    aliases: ["Typhus-Paratyphus", "Typhus-Paratyphus A/B"],
+    diseases: ["typhoid", "paratyphoid"],
     historic: true,
   },
 ];

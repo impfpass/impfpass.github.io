@@ -24,6 +24,7 @@ export const DISEASE_IDS = [
   "rotavirus",
   "yellow_fever",
   "typhoid",
+  "paratyphoid",
   "rabies",
   "japanese_encephalitis",
   "cholera",
@@ -67,6 +68,15 @@ export const DISEASES: Record<DiseaseId, { name: string; aliases: string[] }> =
     rotavirus: { name: "Rotaviren", aliases: ["Rotavirus"] },
     yellow_fever: { name: "Gelbfieber", aliases: [] },
     typhoid: { name: "Typhus", aliases: [] },
+    paratyphoid: {
+      name: "Paratyphus",
+      aliases: [
+        "Paratyphus A",
+        "Paratyphus B",
+        "Paratyphus A/B",
+        "Paratyphus A und B",
+      ],
+    },
     rabies: { name: "Tollwut", aliases: [] },
     japanese_encephalitis: { name: "Japanische Enzephalitis", aliases: [] },
     cholera: { name: "Cholera", aliases: [] },

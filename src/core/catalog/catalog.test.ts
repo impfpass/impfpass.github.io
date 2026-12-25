@@ -162,3 +162,11 @@ it("die Mittel für Kinder schützen vor diesen Krankheiten", () => {
   }
   expect(diseaseLabel(["rsv_antibody"])).toBe("RSV-Schutz (Antikörper)");
 });
+
+it("der alte Impfstoff gegen Typhus und Paratyphus schützt vor beidem und ist nicht mehr im Handel", () => {
+  expect(getProduct("typhus-paratyphus")).toMatchObject({
+    diseases: ["typhoid", "paratyphoid"],
+    historic: true,
+  });
+  expect(diseaseLabel(["paratyphoid", "typhoid"])).toBe("Typhus, Paratyphus");
+});

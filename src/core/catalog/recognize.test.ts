@@ -101,6 +101,12 @@ describe("recognizeDisease", () => {
     ["Grippe", "influenza"],
     ["FSME", "tbe"],
     ["Gürtelrose", "zoster"],
+    ["Typhus", "typhoid"],
+    ["Paratyphus", "paratyphoid"],
+    ["Paratyphus A", "paratyphoid"],
+    ["Paratyphus B", "paratyphoid"],
+    ["Paratyphus A/B", "paratyphoid"],
+    ["Paratyphus A und B", "paratyphoid"],
   ])("erkennt %j als %s", (label, id) => {
     expect(recognizeDisease(label)).toBe(id);
   });
@@ -120,6 +126,9 @@ it.each([
   ["Infanrix-IPV+Hib", "infanrix-ipv-hib"],
   ["Hiberix", "hiberix"],
   ["Imovax Polio", "imovax-polio"],
+  ["Oral-Virelon", "polio-oral"],
+  ["Oral-Virelon (trivalent)", "polio-oral"],
+  ["Typhus-Paratyphus", "typhus-paratyphus"],
   ["Synflorix", "synflorix"],
   ["HBVAXPRO 5 Mikrogramm", "hbvaxpro"],
   ["Encepur Kinder", "encepur"],
