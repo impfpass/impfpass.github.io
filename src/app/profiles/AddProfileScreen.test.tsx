@@ -94,7 +94,9 @@ it("scheitert das Anlegen, bleibt die Seite mit einem Hinweis", async () => {
     "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
   );
   expect(
-    screen.getByRole("button", { name: "Profil wechseln, angezeigt: Christa" }),
+    screen.getByRole("button", {
+      name: /^Profil wechseln, angezeigt: Christa/,
+    }),
   ).toBeTruthy();
   await waitFor(() =>
     expect(

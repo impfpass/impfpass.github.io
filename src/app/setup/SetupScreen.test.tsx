@@ -99,7 +99,9 @@ it("bei der Einrichtung führt „Profile übernehmen“ zur Seite, danach zeigt
   await screen.findByRole("heading", { level: 1, name: "Übersicht" });
   expect(window.location.hash).toBe("#/");
   expect(
-    screen.getByRole("button", { name: "Profil wechseln, angezeigt: Christa" }),
+    screen.getByRole("button", {
+      name: /^Profil wechseln, angezeigt: Christa/,
+    }),
   ).toBeTruthy();
 });
 

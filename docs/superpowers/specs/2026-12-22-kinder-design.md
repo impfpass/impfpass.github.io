@@ -52,8 +52,9 @@ verlassen sich darauf, und ein Zeitfenster verstreicht.
     „Geschützt“, Grau „Später“. Jede Gruppe hat ein eigenes Symbol.
 16. Die neuen Farben gelten in allen Profilen, auch bei Erwachsenen.
 17. Die Profilliste zeigt je Profil die dringendste Gruppe mit Farbe, Symbol
-    und Anzahl. Neben dem Namen im Kopf steht ein Punkt, wenn bei einem anderen
-    Profil etwas fällig oder überfällig ist.
+    und Anzahl, auch Gelb. Der Punkt neben dem Namen im Kopf gehört zum
+    angezeigten Profil (so entschieden am 25.12.2026, vorher zeigte er die
+    anderen Profile und kein Gelb).
 
 Alles mit *(Festlegung Claude)* hat Claude ergänzt. Der User hat den Entwurf
 damit am 22.12.2026 freigegeben, auch die Erweiterungen bei Polio, HPV und der
@@ -599,15 +600,16 @@ Wessen Impfpass?
   ✓ Christian     nichts fällig
     Anna          ▲ 2 überfällig        (rot)
     Ben           ! 1 jetzt fällig      (orange)
+    Carla         ◷ 1 bald fällig       (gelb)
 ```
 
 Gezählt werden Karten, nicht Krankheiten: Die Sechsfach-Impfung zählt einmal.
-Hat ein Profil Überfälliges und Fälliges, steht nur das Überfällige da. Gelbes,
-Karten zum Besprechen und jährliche Impfungen zählen nicht. Die Titelzeile
-„Wessen Impfpass?“ bleibt.
+Es steht nur die dringendste Farbe da. Jährliche Impfungen zählen als gelb, wie
+in der Übersicht, Karten zum Besprechen zählen nicht. Die Titelzeile „Wessen
+Impfpass?“ bleibt.
 
-Der Punkt im Kopf hat die Farbe des dringendsten Falls in den *anderen*
-Profilen. Vorleseprogramme bekommen ihn als Text.
+Der Punkt im Kopf hat die Farbe des dringendsten Falls im angezeigten Profil,
+auch wenn es nur eins gibt. Vorleseprogramme bekommen ihn als Text.
 
 Dafür wertet die App künftig immer alle Profile aus, auch bei Erinnerungen
 „Aus“.
@@ -828,8 +830,8 @@ später. Frag dann in der Kinderarztpraxis nach.“ (S. 12)
 
 | Stelle | Text |
 |---|---|
-| Profil | nichts fällig · 1 jetzt fällig · 2 überfällig |
-| Punkt im Kopf, zum Vorlesen | Bei einem anderen Profil ist etwas fällig. / … überfällig. |
+| Profil | nichts fällig · 1 bald fällig · 1 jetzt fällig · 2 überfällig |
+| Punkt im Kopf, zum Vorlesen | derselbe Text wie in der Liste, etwa „Profil wechseln, angezeigt: Anna, 2 überfällig“ |
 | Vorlauf, neuer Satz (sobald es ein Profil unter 18 gibt) | Für alles, was vor dem 2. Geburtstag fällig wird, sind es immer 4 Wochen. |
 
 ### Erinnerungen
@@ -1035,6 +1037,9 @@ anders da oder fehlten:
 - **„Noch eine Dosis nötig“** wirkt über den 18. Geburtstag hinaus. Sonst stünde
   dort „geschützt“, obwohl die Praxis etwas anderes gesagt hat.
 - **Grippe und COVID-19** nennen auf der Detailseite ihren Anlass.
+- **Punkt neben dem Namen:** Er zeigte zuerst die anderen Profile. Der User hat
+  ihn beim Lesen der Release-Notizen für den Stand des angezeigten gehalten,
+  jetzt ist er das auch. Gelb ist dazugekommen, auch in der Profilliste.
 - **Unklare Fälle:** Eine beantwortete Karte bleibt mit „Rückgängig“ stehen.
   Seit den Korrekturen vor der Übernahme gilt das auch für Karten mit „Praxis
   empfiehlt sie“ und „Trifft nicht zu“, in allen Profilen.

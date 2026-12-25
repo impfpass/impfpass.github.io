@@ -82,11 +82,11 @@ So a couple can start in two ways: each person creates their own profile on thei
 
 ### Profile list
 
-The list "Wessen Impfpass?" (whose record?) shows for each name what is due: "nichts fällig" (nothing due), "1 jetzt fällig" (1 due now) with the orange symbol or "2 überfällig" (2 overdue) with the red one. If something is overdue, the list names only that. This way you see who needs an appointment without opening each profile.
+The list "Wessen Impfpass?" (whose record?) shows for each name what is due: "2 überfällig" (2 overdue) with the red symbol, "1 jetzt fällig" (1 due now) with the orange one, "1 bald fällig" (1 due soon) with the yellow one, or "nichts fällig" (nothing due). It only ever names the most urgent. This way you see who needs an appointment without opening each profile.
 
-It counts the lines listed under "Überfällig" and "Jetzt fällig" in the overview. The six-in-one vaccination counts as one. It does not count what is only due soon, what you still need to discuss with the practice, and yearly vaccinations such as flu. So even with "nichts fällig" it is worth looking at the overview now and then.
+It counts the lines listed under "Überfällig", "Jetzt fällig" and "Bald fällig" in the overview. The six-in-one vaccination counts as one. It does not count what you still need to discuss with the practice. So even with "nichts fällig" it is worth looking at the overview now and then.
 
-A coloured dot next to the name at the top of the page means that something is due in another profile. It is red if something is overdue there, otherwise orange.
+The coloured dot next to the name at the top of the page shows the same for the profile you are looking at: red, orange or yellow. If there is no dot, none of this is due. To see how the other profiles are doing, tap the name.
 
 ### Children
 

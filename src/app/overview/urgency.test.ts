@@ -60,11 +60,22 @@ it("Überfälliges geht vor: 1 überfällig und 3 fällig → red, 1", () => {
   expect(urgencyOf(recs, BABY, TODAY)).toEqual({ light: "red", count: 1 });
 });
 
-it("Gelbes, Karten zum Besprechen, jährliche Impfungen und Abgelaufenes zählen nicht", () => {
+it("ohne Überfälliges und Fälliges zählt das bald Fällige, auch Jährliches", () => {
   const recs = [
     rec("mmr", "soon"),
-    rec("varicella", "discuss"),
     rec("influenza", "due", "season"),
+    rec("hpv", "protected"),
+  ];
+  expect(urgencyOf(recs, BABY, TODAY)).toEqual({ light: "yellow", count: 2 });
+  expect(urgencyOf([...recs, rec("tbe", "due")], BABY, TODAY)).toEqual({
+    light: "orange",
+    count: 1,
+  });
+});
+
+it("Karten zum Besprechen, Geschütztes, Späteres und Abgelaufenes zählen nicht", () => {
+  const recs = [
+    rec("varicella", "discuss"),
     rec("rotavirus", "expired"),
     rec("pneumococcal", "declined"),
     rec("tbe", "not_needed"),

@@ -5,13 +5,14 @@ import { lightOf } from "./lights";
 
 /** Wie dringend ein Profil ist: Farbe und Zahl der Karten in dieser Farbe. */
 export interface Urgency {
-  light: "red" | "orange" | null;
+  light: "red" | "orange" | "yellow" | null;
   count: number;
 }
 
 /**
- * Zählt die überfälligen Karten, ohne solche die fälligen. Die Karten sind die
- * der Übersicht, die Sechsfach-Impfung zählt also einmal.
+ * Zählt die überfälligen Karten, ohne solche die fälligen und ohne beide die
+ * bald fälligen. Die Karten und Farben sind die der Übersicht: Die
+ * Sechsfach-Impfung zählt einmal, jährliche Impfungen sind gelb.
  */
 export function urgencyOf(
   recs: Recommendation[],
@@ -21,7 +22,7 @@ export function urgencyOf(
   const lights = toCards(recs, birthDate, today).map((card) =>
     lightOf(leading(card)),
   );
-  for (const light of ["red", "orange"] as const) {
+  for (const light of ["red", "orange", "yellow"] as const) {
     const count = lights.filter((l) => l === light).length;
     if (count > 0) return { light, count };
   }

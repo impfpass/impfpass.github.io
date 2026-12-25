@@ -80,11 +80,11 @@ Ein Paar kann also auf zwei Wegen anfangen: Jeder legt auf seinem Handy sein eig
 
 ### Profilliste
 
-Die Liste „Wessen Impfpass?“ zeigt bei jedem Namen, was ansteht: „nichts fällig“, „1 jetzt fällig“ mit dem orangen Zeichen oder „2 überfällig“ mit dem roten. Ist etwas überfällig, nennt die Liste nur das. So siehst du, für wen ihr einen Termin braucht, ohne jedes Profil zu öffnen.
+Die Liste „Wessen Impfpass?“ zeigt bei jedem Namen, was ansteht: „2 überfällig“ mit dem roten Zeichen, „1 jetzt fällig“ mit dem orangen, „1 bald fällig“ mit dem gelben oder „nichts fällig“. Sie nennt immer nur das Dringendste. So siehst du, für wen ihr einen Termin braucht, ohne jedes Profil zu öffnen.
 
-Gezählt werden die Zeilen, die in der Übersicht unter „Überfällig“ und „Jetzt fällig“ stehen. Die Sechsfach-Impfung zählt als eine. Nicht gezählt wird, was erst bald fällig ist, was du noch mit der Praxis besprechen sollst, und jährliche Impfungen wie die gegen Grippe. Auch bei „nichts fällig“ lohnt sich deshalb ab und zu ein Blick in die Übersicht.
+Gezählt werden die Zeilen, die in der Übersicht unter „Überfällig“, „Jetzt fällig“ und „Bald fällig“ stehen. Die Sechsfach-Impfung zählt als eine. Nicht gezählt wird, was du noch mit der Praxis besprechen sollst. Auch bei „nichts fällig“ lohnt sich deshalb ab und zu ein Blick in die Übersicht.
 
-Ein farbiger Punkt neben dem Namen oben auf der Seite heißt, dass bei einem anderen Profil etwas ansteht. Er ist rot, wenn dort etwas überfällig ist, sonst orange.
+Der farbige Punkt neben dem Namen oben auf der Seite zeigt dasselbe für das Profil, das du gerade ansiehst: rot, orange oder gelb. Steht dort kein Punkt, ist nichts davon fällig. Wie es bei den anderen Profilen aussieht, siehst du nach einem Tipp auf den Namen.
 
 ### Kinder
 

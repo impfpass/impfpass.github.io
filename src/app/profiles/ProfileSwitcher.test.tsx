@@ -26,7 +26,7 @@ async function show(hash: string, heading: string, props = {}) {
 
 const switcher = (name: string) =>
   screen.getByRole("button", {
-    name: new RegExp(`^Profil wechseln, angezeigt: ${name}(\\.|$)`),
+    name: new RegExp(`^Profil wechseln, angezeigt: ${name}(,|$)`),
   });
 
 it("der Kopf nennt das angezeigte Profil, auch wenn es nur eins gibt", async () => {
@@ -246,6 +246,18 @@ describe("was fällig ist", () => {
     );
   });
 
+  it("bald Fälliges steht gelb in der Liste, wenn sonst nichts fällig ist", async () => {
+    const { user } = await setup([testPerson(), anna], {
+      p2: { td: "soon", mmr: "soon" },
+    });
+    const [, annaRow] = await rows(user);
+    expect(annaRow.getAttribute("aria-label")).toBe("Anna, 2 bald fällig");
+    expect(annaRow.textContent).toBe("Anna2 bald fällig");
+    expect(annaRow.querySelector("svg")?.getAttribute("class")).toContain(
+      "text-yellow-650",
+    );
+  });
+
   it("auch das angezeigte Profil hat seinen Stand", async () => {
     const { user } = await setup([testPerson(), anna], {
       p1: { td: "due" },
@@ -276,28 +288,43 @@ describe("was fällig ist", () => {
     expect(row.getAttribute("aria-label")).toBe("Anna, 1 jetzt fällig");
   });
 
-  it("der Punkt im Kopf hat die dringendste Farbe der anderen Profile und wird vorgelesen", async () => {
-    await setup([testPerson(), anna, carl], {
-      p2: { tbe: "due" },
-      p3: { tbe: "overdue" },
-    });
-    expect(header().getAttribute("aria-label")).toBe(
-      "Profil wechseln, angezeigt: Christa. Bei einem anderen Profil ist etwas überfällig.",
-    );
-    expect(dot()?.getAttribute("aria-hidden")).toBe("true");
+  it.each<[string, Statuses[string], string, string]>([
+    [
+      "rot, auch wenn daneben etwas fällig ist",
+      { td: "overdue", tbe: "due" },
+      "1 überfällig",
+      "bg-red-600",
+    ],
+    [
+      "orange, auch wenn daneben etwas bald fällig ist",
+      { td: "soon", tbe: "due", mmr: "due" },
+      "2 jetzt fällig",
+      "bg-orange-600",
+    ],
+    ["gelb", { tbe: "soon" }, "1 bald fällig", "bg-yellow-650"],
+  ])(
+    "der Punkt im Kopf gehört zum angezeigten Profil und wird vorgelesen: %s",
+    async (_, statuses, status, color) => {
+      await setup([testPerson(), anna], { p1: statuses });
+      expect(header().getAttribute("aria-label")).toBe(
+        `Profil wechseln, angezeigt: Christa, ${status}`,
+      );
+      expect(dot()?.getAttribute("aria-hidden")).toBe("true");
+      expect(dot()?.className).toContain(color);
+    },
+  );
+
+  it("ein einziges Profil hat den Punkt auch", async () => {
+    await setup([testPerson()], { p1: { tbe: "overdue" } });
     expect(dot()?.className).toContain("bg-red-600");
-    expect(dot()?.className).not.toContain("bg-orange-600");
   });
 
-  it("ist bei den anderen nur etwas fällig, ist der Punkt orange", async () => {
-    await setup([testPerson(), anna], {
-      p1: { tbe: "overdue" },
-      p2: { tbe: "due" },
-    });
+  it("der Stand der anderen Profile ändert am Punkt nichts", async () => {
+    await setup([testPerson(), anna], { p2: { tbe: "overdue" } });
     expect(header().getAttribute("aria-label")).toBe(
-      "Profil wechseln, angezeigt: Christa. Bei einem anderen Profil ist etwas fällig.",
+      "Profil wechseln, angezeigt: Christa",
     );
-    expect(dot()?.className).toContain("bg-orange-600");
+    expect(dot()).toBeNull();
   });
 
   it("der Punkt folgt dem Wechsel des angezeigten Profils", async () => {
@@ -305,22 +332,11 @@ describe("was fällig ist", () => {
       p1: { tbe: "due" },
       p2: { tbe: "overdue" },
     });
-    expect(dot()?.className).toContain("bg-red-600");
+    expect(dot()?.className).toContain("bg-orange-600");
     await act(() => data().actions.selectPerson("p2"));
     expect(header().getAttribute("aria-label")).toBe(
-      "Profil wechseln, angezeigt: Anna. Bei einem anderen Profil ist etwas fällig.",
+      "Profil wechseln, angezeigt: Anna, 1 überfällig",
     );
-    expect(dot()?.className).toContain("bg-orange-600");
-  });
-
-  it.each([
-    ["betrifft es nur das angezeigte Profil", [testPerson(), anna]],
-    ["mit einem einzigen Profil", [testPerson()]],
-  ])("%s, gibt es keinen Punkt", async (_, persons) => {
-    await setup(persons, { p1: { tbe: "overdue" } });
-    expect(header().getAttribute("aria-label")).toBe(
-      "Profil wechseln, angezeigt: Christa",
-    );
-    expect(dot()).toBeNull();
+    expect(dot()?.className).toContain("bg-red-600");
   });
 });

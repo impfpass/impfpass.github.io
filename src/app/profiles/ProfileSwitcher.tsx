@@ -19,23 +19,15 @@ import type { Urgency } from "../overview/urgency";
 function dueText({ light, count }: Urgency): string {
   if (light === "red") return T.profiles.overdueCount(count);
   if (light === "orange") return T.profiles.dueCount(count);
+  if (light === "yellow") return T.profiles.soonCount(count);
   return T.profiles.nothingDue;
-}
-
-/** Die dringendste Farbe der Profile, die gerade nicht angezeigt werden. */
-function mostUrgent(others: Urgency[]): Urgency["light"] {
-  return (
-    (["red", "orange"] as const).find((light) =>
-      others.some((u) => u.light === light),
-    ) ?? null
-  );
 }
 
 /**
  * Knopf im Kopf mit dem Namen des angezeigten Profils. Er öffnet die Liste
  * „Wessen Impfpass?“; verwaltet werden die Profile in den Einstellungen.
- * Ein Punkt neben dem Namen sagt, dass bei einem anderen Profil etwas
- * fällig oder überfällig ist.
+ * Der Punkt neben dem Namen gehört zu diesem Profil und hat die Farbe seiner
+ * dringendsten Karte; wie es bei den anderen steht, zeigt die Liste.
  */
 export function ProfileSwitcher() {
   const { persons, person, urgencies, actions } = useAppData();
@@ -45,11 +37,7 @@ export function ProfileSwitcher() {
   const [failed, setFailed] = useState(false);
   if (!person) return null;
   const shownId = person.id;
-  const other = mostUrgent(
-    persons.filter((p) => p.id !== shownId).map((p) => urgencies[p.id]),
-  );
-  const otherText =
-    other === "red" ? T.profiles.otherOverdue : T.profiles.otherDue;
+  const own = urgencies[shownId];
 
   async function choose(id: string) {
     if (id === shownId) {
@@ -86,14 +74,17 @@ export function ProfileSwitcher() {
           className="h-11 max-w-[60%] gap-1 px-2 text-base"
           aria-label={[
             T.profiles.switchLabel(person.name),
-            ...(other ? [otherText] : []),
-          ].join(". ")}
+            ...(own.light ? [dueText(own)] : []),
+          ].join(", ")}
         >
           <span className="truncate">{person.name}</span>
-          {other && (
+          {own.light && (
             <span
               aria-hidden="true"
-              className={cn("size-3 shrink-0 rounded-full", STYLE[other].dot)}
+              className={cn(
+                "size-3 shrink-0 rounded-full",
+                STYLE[own.light].dot,
+              )}
             />
           )}
           <ChevronDown aria-hidden="true" className="size-5 shrink-0" />

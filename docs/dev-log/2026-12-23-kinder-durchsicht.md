@@ -47,8 +47,10 @@ Seit den letzten Korrekturen auch das:
 - 2. Dosis überfällig seit 05/2027, spätestens 01.07.2027
 - Gemerkt: Noch eine Dosis nötig. / Gemerkt: Keine weitere Dosis nötig. /
   Rückgängig
-- Bei einem anderen Profil ist etwas überfällig. (zum Vorlesen, für den roten
-  Punkt neben dem Namen)
+- 1 bald fällig (in der Profilliste, wenn nichts überfällig oder jetzt fällig
+  ist)
+- Profil wechseln, angezeigt: Anna, 2 überfällig (zum Vorlesen, für den Punkt
+  neben dem Namen)
 
 - Gemerkt: Praxis empfiehlt sie. / Gemerkt: Arzt empfiehlt sie mir. / Gemerkt:
   Trifft nicht zu.

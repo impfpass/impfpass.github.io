@@ -713,11 +713,9 @@ export const T = {
     add: "Profil hinzufügen",
     manage: "Profile verwalten",
     nothingDue: "nichts fällig",
+    soonCount: (n: number) => `${n} bald fällig`,
     dueCount: (n: number) => `${n} jetzt fällig`,
     overdueCount: (n: number) => `${n} überfällig`,
-    /** Zum Vorlesen für den Punkt neben dem Namen. */
-    otherDue: "Bei einem anderen Profil ist etwas fällig.",
-    otherOverdue: "Bei einem anderen Profil ist etwas überfällig.",
     switchFailed:
       "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
     addTitle: "Profil hinzufügen",

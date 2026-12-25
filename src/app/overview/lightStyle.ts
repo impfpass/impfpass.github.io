@@ -24,6 +24,7 @@ export const STYLE = {
     Icon: Clock,
     color: "text-yellow-650 dark:text-yellow-400",
     border: "border-l-yellow-650 dark:border-l-yellow-400",
+    dot: "bg-yellow-650 dark:bg-yellow-400",
   },
   green: {
     Icon: CircleCheck,
