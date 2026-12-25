@@ -16,6 +16,10 @@ const appSources = import.meta.glob<string>(
   ["../app/**/*.{ts,tsx}", "!../app/**/*.test.{ts,tsx}"],
   { query: "?raw", import: "default", eager: true },
 );
+const componentSources = import.meta.glob<string>(
+  ["../components/**/*.{ts,tsx}", "!../components/**/*.test.{ts,tsx}"],
+  { query: "?raw", import: "default", eager: true },
+);
 
 // Erfasst `from "x"`, `import "x"` und `import("x")`.
 const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(?\s*)["']([^"']+)["']/g;
@@ -43,12 +47,12 @@ function offenders(
 
 it("die Handy-App scrollt nur über pageScroll.ts: In ihrem Rahmen rollt der Inhalt, nicht das Fenster", () => {
   const direct =
-    /\b(?:window\.)?scroll(?:To|By)\(|\bscrollY\b|\bpageYOffset\b|\.scrollTop\b|["']scroll["']/;
+    /\bscroll(?:To|By)?\(|\b(?:scrollY|pageYOffset|scrollTop)\b|["']scroll["']/;
   // Kommentare dürfen davon sprechen.
   const code = (source: string) =>
     source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
   expect(
-    Object.entries(appSources)
+    Object.entries({ ...appSources, ...componentSources })
       .filter(([, source]) => direct.test(code(source)))
       .map(([file]) => file),
   ).toEqual(["../app/pageScroll.ts"]);

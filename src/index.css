@@ -9,6 +9,11 @@
 /* Helles und dunkles Design folgen der Systemeinstellung. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* Hoch genug für Kopf und Leiste neben dem Inhalt. Quer gehaltene Handys sind
+   es nicht; bei größerer Schrift im Browser wächst die Grenze mit (em). Auf
+   Papier gilt es nie. */
+@custom-variant tall (@media screen and (min-height: 34em));
+
 html {
   /* Grundschrift 18 px, gut lesbar auch für Ältere */
   font-size: 112.5%;

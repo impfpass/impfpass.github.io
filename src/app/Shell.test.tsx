@@ -47,14 +47,40 @@ function fakeViewport() {
 
 // Auf einem iPhone wanderte die Leiste mit `position: fixed` beim Scrollen mit
 // der Seite weg. Rollt nur der Inhalt dazwischen, kann sie das nicht mehr.
-it("es rollt nur der Inhalt, Kopf und Leiste stehen außerhalb davon", async () => {
+it("es rollt nur der Inhalt, die Leiste steht darunter und nicht darüber", async () => {
   await show();
   const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
   expect(scroller()).not.toBeNull();
   expect(scroller()!.contains(nav)).toBe(false);
-  expect(scroller()!.contains(screen.getByRole("banner"))).toBe(false);
   expect(scroller()!.nextElementSibling).toBe(nav);
   expect(nav.className).not.toMatch(/\b(?:fixed|sticky|absolute)\b/);
+  // jsdom rechnet kein Layout. Fehlt eine dieser Klassen, rollt der Inhalt
+  // nicht mehr für sich, und die Leiste stünde am Ende der Seite.
+  expect([...scroller()!.parentElement!.classList]).toEqual(
+    expect.arrayContaining(["fixed", "inset-0", "flex", "flex-col"]),
+  );
+  expect([...scroller()!.classList]).toEqual(
+    expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]),
+  );
+});
+
+it("der Kopf bleibt oben stehen; fehlt es an Höhe, rollt er mit und lässt dem Inhalt Platz", async () => {
+  await show();
+  const header = screen.getByRole("banner");
+  expect(scroller()!.contains(header)).toBe(true);
+  expect(header.className).toContain("tall:sticky");
+  expect(header.className).toContain("tall:top-0");
+  // Felder, die beim Springen ins Bild kommen, stehen nicht unter dem Kopf.
+  expect(scroller()!.className).toContain("tall:scroll-pt-");
+});
+
+it("Tasten rollen den Inhalt, auch ohne Fokus darin", async () => {
+  await show();
+  scroller()!.scrollTop = 100;
+  document.body.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+  );
+  expect(scroller()!.scrollTop).toBe(140);
 });
 
 it("in der Einrichtung gibt es keinen Rahmen, dort rollt das Fenster", async () => {
@@ -72,6 +98,19 @@ describe("das iPhone schiebt für die Tastatur das ganze Fenster hoch", () => {
     expect(phone.windowY()).toBe(120);
 
     phone.change({ height: window.innerHeight });
+    expect(phone.windowY()).toBe(0);
+  });
+
+  it("solange ein Feld den Fokus hat, bleibt es im Bild, auch wenn die Höhe nichts verrät", async () => {
+    const phone = fakeViewport();
+    await show("#/impfungen/neu");
+    const field = screen.getByLabelText("Impfstoff");
+    field.focus();
+    phone.change({ windowY: 120 });
+    expect(phone.windowY()).toBe(120);
+
+    field.blur();
+    phone.change({});
     expect(phone.windowY()).toBe(0);
   });
 

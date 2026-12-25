@@ -1,6 +1,6 @@
 /**
  * Was beim Scrollen rollt: im Rahmen mit Kopf und Leiste (`Shell`) nur der
- * Inhalt dazwischen, auf Seiten ohne Rahmen, etwa in der Einrichtung, das
+ * Inhalt über der Leiste, auf Seiten ohne Rahmen, etwa in der Einrichtung, das
  * Fenster. Die ganze Handy-App liest und setzt die Stelle nur hierüber, das
  * prüft `src/core/boundaries.test.ts`.
  */
@@ -29,6 +29,59 @@ export function onPageScroll(listener: () => void): () => void {
   return () => window.removeEventListener("scroll", listener, options);
 }
 
+/** Wohin eine Taste den Inhalt rollt, wie im Browser; `null` für alle anderen. */
+function keyTarget(key: string, element: Element): number | null {
+  const { scrollTop: y, clientHeight, scrollHeight } = element;
+  const page = clientHeight * 0.9;
+  switch (key) {
+    case "ArrowDown":
+      return y + 40;
+    case "ArrowUp":
+      return y - 40;
+    case "PageDown":
+    case " ":
+      return y + page;
+    case "PageUp":
+      return y - page;
+    case "Home":
+      return 0;
+    case "End":
+      return scrollHeight;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Am PC rollen die Tasten nur, worin der Fokus liegt. Nach dem Öffnen liegt er
+ * nirgends und nach einem Klick auf einen Tab in der Leiste, beides außerhalb
+ * des Inhalts; dann rollt ihn ImpfPass. Gibt zurück, wie man aufhört.
+ */
+export function scrollWithKeys(): () => void {
+  const onKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)
+      return;
+    const element = scroller();
+    const { target } = event;
+    if (!element || !(target instanceof Element)) return;
+    if (element.contains(target) || target.closest('[role$="dialog"]')) return;
+    // Hinter einem offenen Dialog steht die Seite still.
+    if (document.body.hasAttribute("data-scroll-locked")) return;
+    if (event.key === " " && target !== document.body) return;
+    const to = keyTarget(event.key, element);
+    if (to === null) return;
+    event.preventDefault();
+    element.scrollTop = to;
+  };
+  window.addEventListener("keydown", onKey);
+  return () => window.removeEventListener("keydown", onKey);
+}
+
+/** Felder, für die eine Tastatur aufgeht. */
+const TYPING =
+  "textarea, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file])";
+
 /** So viel Höhe nimmt eine Tastatur mindestens weg, kleinere Reste zählen nicht. */
 const KEYBOARD_MIN = 100;
 
@@ -46,6 +99,8 @@ export function keepWindowInPlace(): () => void {
     // Mit zwei Fingern vergrößert, ist der Ausschnitt gewollt.
     if (viewport.scale !== 1) return;
     if (window.innerHeight - viewport.height >= KEYBOARD_MIN) return;
+    // Schrumpft auf einem Gerät auch das Fenster, verrät die Höhe nichts.
+    if (document.activeElement?.matches(TYPING)) return;
     if (window.scrollY !== 0) window.scrollTo(0, 0);
   };
   putBack();

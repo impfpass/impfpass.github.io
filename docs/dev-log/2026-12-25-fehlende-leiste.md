@@ -38,8 +38,8 @@ Stand 25.12.2026, aufgetreten mit Version 1.4.0, behoben auf dem Zweig
 
 ## Was geändert ist
 
-Kopf und Leiste stehen fest, nur der Inhalt dazwischen rollt. Das Fenster rollt
-nie, also kann iOS die Leiste nicht mehr mitziehen.
+Die Leiste steht fest, nur der Inhalt darüber rollt. Das Fenster rollt nie, also
+kann iOS die Leiste nicht mehr mitziehen. Der Kopf bleibt oben stehen.
 
 - `src/app/Shell.tsx`: Rahmen über den ganzen Bildschirm, die Leiste liegt nicht
   mehr über dem Inhalt, sondern darunter.
@@ -48,6 +48,11 @@ nie, also kann iOS die Leiste nicht mehr mitziehen.
 - Schiebt das iPhone für die Tastatur das Fenster hoch, kommt es danach zurück
   (`keepWindowInPlace`). Das ist Vorsorge, auf einem Gerät gesehen haben wir es
   nicht.
+- Am PC rollen Bild ab, Pfeil, Leertaste, Pos1 und Ende den Inhalt auch dann,
+  wenn der Fokus außerhalb davon liegt, etwa gleich nach dem Öffnen
+  (`scrollWithKeys`). Der Browser selbst rollt dann nur das Fenster.
+- Fehlt es an Höhe (weniger als 34 em, etwa quer gehalten oder mit sehr großer
+  Schrift), rollt der Kopf mit, und die Leiste zeigt nur die Namen ohne Symbole.
 - Gedruckt wird ohne Rahmen, sonst käme nur die erste Seite aufs Papier.
 
 Die Messseite ist wieder entfernt.
@@ -56,11 +61,13 @@ Die Messseite ist wieder entfernt.
 
 - In Safari selbst, also ohne Web-App, wird die Adressleiste beim Scrollen nicht
   mehr kleiner.
-- Kopf und Leiste nehmen auch im Querformat Platz weg. Mit sehr großer Schrift
-  bleibt dort für den Inhalt etwa die halbe Höhe.
+- Mit doppelt so großer Schrift nimmt die Leiste auf kleinen Geräten viel Platz
+  weg. In Chrome blieben für den Inhalt bei 320 × 568 noch 270 Pixel Höhe, bei
+  568 × 320 noch 121.
 
 ## Offen
 
 - Test auf dem iPhone unter `/mein/`: Leiste, „Zurück“ an die alte Stelle,
-  Eingabe mit Tastatur, Tippen auf die Uhrzeit oben.
+  Eingabe mit Tastatur, kräftig wischen und sofort einen Tab antippen, Tippen
+  auf die Uhrzeit oben, quer halten.
 - Danach Release 1.4.1.

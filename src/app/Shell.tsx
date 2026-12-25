@@ -3,7 +3,7 @@ import { House, List, Plus, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { T } from "@/texts";
-import { keepWindowInPlace, scrollPageTo } from "./pageScroll";
+import { keepWindowInPlace, scrollPageTo, scrollWithKeys } from "./pageScroll";
 import { ProfileSwitcher } from "./profiles/ProfileSwitcher";
 
 const ITEMS = [
@@ -35,14 +35,17 @@ const ITEMS = [
 
 /**
  * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. Er füllt
- * den Bildschirm und steht fest, nur der Inhalt dazwischen rollt
+ * den Bildschirm, es rollt nur der Inhalt über der Leiste
  * (`data-page-scroller`, dazu die Regel in `src/index.css`). Vorher rollte das
  * Fenster, und die Leiste lag mit `position: fixed` darüber; auf einem iPhone
- * wanderte sie dabei mit der Seite weg (25.12.2026). Beim Drucken gibt es
- * keinen Rahmen, sonst käme nur die erste Seite aufs Papier.
+ * wanderte sie dabei mit der Seite weg (25.12.2026).
  *
- * Das
- * Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
+ * Der Kopf bleibt oben stehen. Fehlt es an Höhe (`tall` in `src/index.css`),
+ * etwa beim quer gehaltenen Handy, rollt er mit, und die Leiste zeigt nur die
+ * Namen; sonst bliebe bei großer Schrift kaum Platz für den Inhalt. Beim
+ * Drucken gibt es keinen Rahmen, sonst käme nur die erste Seite aufs Papier.
+ *
+ * Das Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
  * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich. Steht man
  * schon auf genau dieser Seite, entsteht dabei kein neuer Eintrag im Verlauf,
  * sonst führte Zurück auf dieselbe Seite.
@@ -56,18 +59,19 @@ export function Shell({
 }) {
   const [location] = useLocation();
   useEffect(keepWindowInPlace, []);
+  useEffect(scrollWithKeys, []);
   return (
-    <div className="fixed inset-0 flex flex-col print:static">
-      <header className="border-b px-4 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
-          <p className="py-2 font-semibold">{T.app.name}</p>
-          <ProfileSwitcher />
-        </div>
-      </header>
+    <div className="fixed inset-0 flex flex-col pt-[env(safe-area-inset-top)] print:static">
       <div
         data-page-scroller
-        className="min-h-0 flex-1 overflow-y-auto print:overflow-visible"
+        className="min-h-0 flex-1 overflow-y-auto tall:scroll-pt-14 print:overflow-visible"
       >
+        <header className="z-10 border-b bg-background px-4 tall:sticky tall:top-0">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+            <p className="py-2 font-semibold">{T.app.name}</p>
+            <ProfileSwitcher />
+          </div>
+        </header>
         <main className="mx-auto w-full max-w-xl px-4 pt-4 pb-8">
           {children}
         </main>
@@ -94,13 +98,16 @@ export function Shell({
                     onReselect?.(href);
                   }}
                   className={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[clamp(0.725rem,4vw,0.875rem)]",
+                    "flex min-h-11 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[clamp(0.725rem,4vw,0.875rem)] tall:min-h-14",
                     active
                       ? "font-semibold text-foreground"
                       : "text-muted-foreground",
                   )}
                 >
-                  <Icon aria-hidden="true" className="size-6" />
+                  <Icon
+                    aria-hidden="true"
+                    className="hidden size-6 tall:block"
+                  />
                   {label}
                 </Link>
               </li>
