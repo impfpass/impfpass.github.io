@@ -64,7 +64,7 @@ export function Shell({
     <div className="fixed inset-0 flex flex-col pt-[env(safe-area-inset-top)] print:static">
       <div
         data-page-scroller
-        className="min-h-0 flex-1 overflow-y-auto tall:scroll-pt-14 print:overflow-visible"
+        className="min-h-0 flex-1 overflow-y-auto print:overflow-visible"
       >
         <header className="z-10 border-b bg-background px-4 tall:sticky tall:top-0">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
@@ -72,7 +72,7 @@ export function Shell({
             <ProfileSwitcher />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-xl px-4 pt-4 pb-8">
+        <main className="mx-auto w-full max-w-xl px-4 pt-4 pb-8 tall:**:scroll-mt-14">
           {children}
         </main>
       </div>

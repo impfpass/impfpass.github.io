@@ -71,7 +71,11 @@ it("der Kopf bleibt oben stehen; fehlt es an Höhe, rollt er mit und lässt dem 
   expect(header.className).toContain("tall:sticky");
   expect(header.className).toContain("tall:top-0");
   // Felder, die beim Springen ins Bild kommen, stehen nicht unter dem Kopf.
-  expect(scroller()!.className).toContain("tall:scroll-pt-");
+  expect(main().className).toContain("tall:**:scroll-mt-");
+  // Als Abstand des Rollbereichs gälte er auch für den Kopf selbst: Beim
+  // Schließen der Profilauswahl geht der Fokus auf den Namen, und Chrome rollte
+  // die Seite dabei ein Stück nach oben.
+  expect(scroller()!.className).not.toContain("scroll-pt");
 });
 
 it("Tasten rollen den Inhalt, auch ohne Fokus darin", async () => {
