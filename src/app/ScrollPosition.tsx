@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { entryKey, markEntry } from "./historyEntry";
+import { onPageScroll, pageY, scrollPageTo } from "./pageScroll";
 
 /**
- * So lange hält ImpfPass eine wiederhergestellte Stelle fest. Safari auf dem
- * iPhone setzt nach dem Zurückgehen offenbar noch selbst eine Stelle, nach
- * der von ImpfPass (Test am 18.12.2026).
+ * So lange hält ImpfPass eine wiederhergestellte Stelle fest. Als noch das
+ * Fenster rollte, setzte Safari auf dem iPhone nach dem Zurückgehen offenbar
+ * selbst eine Stelle, nach der von ImpfPass (Test am 18.12.2026). Im Rahmen
+ * rollt nur noch der Inhalt; ob es dort ohne Festhalten ginge, ist nicht geprüft.
  */
 const HOLD_MS = 1000;
 const CHECK_MS = 50;
@@ -24,7 +26,7 @@ function hold(y: number): () => void {
     for (const type of OWN_INPUT) window.removeEventListener(type, stop);
   };
   const check = () => {
-    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    if (Math.abs(pageY() - y) > 1) scrollPageTo(y);
     if (Date.now() < until) timer = setTimeout(check, CHECK_MS);
     else stop();
   };
@@ -55,7 +57,7 @@ const PAGE_LINKS = "main a";
  * Zugeklapptem hat er keine Höhe.
  */
 function scrollBack({ y, link }: Place): number {
-  window.scrollTo(0, y);
+  scrollPageTo(y);
   if (link === null) return y;
   const [moved = 0] = [...document.querySelectorAll(PAGE_LINKS)]
     .filter((a) => a.getAttribute("href") === link.href)
@@ -64,8 +66,8 @@ function scrollBack({ y, link }: Place): number {
     .sort((a, b) => Math.abs(a) - Math.abs(b));
   // Kleinere Abweichungen kommen vom Runden.
   if (Math.abs(moved) <= 1) return y;
-  const to = Math.max(0, window.scrollY + moved);
-  window.scrollTo(0, to);
+  const to = Math.max(0, pageY() + moved);
+  scrollPageTo(to);
   return to;
 }
 
@@ -98,7 +100,7 @@ export function ScrollPosition() {
     // Ereignisse allein reichen nicht, der Browser schickt sie nur, wenn er
     // gerade zeichnet.
     const note = () => {
-      leaving.current = { y: window.scrollY, link: null };
+      leaving.current = { y: pageY(), link: null };
     };
     const noteClick = (event: MouseEvent) => {
       note();
@@ -112,12 +114,12 @@ export function ScrollPosition() {
           top: link.getBoundingClientRect().top,
         };
     };
-    window.addEventListener("scroll", note, { passive: true });
+    const stopScroll = onPageScroll(note);
     window.addEventListener("popstate", note);
     document.addEventListener("click", noteClick, { capture: true });
     return () => {
       stopHolding.current();
-      window.removeEventListener("scroll", note);
+      stopScroll();
       window.removeEventListener("popstate", note);
       document.removeEventListener("click", noteClick, { capture: true });
     };

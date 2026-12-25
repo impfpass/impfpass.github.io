@@ -41,6 +41,19 @@ function offenders(
     .map(([file]) => file);
 }
 
+it("die Handy-App scrollt nur über pageScroll.ts: In ihrem Rahmen rollt der Inhalt, nicht das Fenster", () => {
+  const direct =
+    /\b(?:window\.)?scroll(?:To|By)\(|\bscrollY\b|\bpageYOffset\b|\.scrollTop\b|["']scroll["']/;
+  // Kommentare dürfen davon sprechen.
+  const code = (source: string) =>
+    source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  expect(
+    Object.entries(appSources)
+      .filter(([, source]) => direct.test(code(source)))
+      .map(([file]) => file),
+  ).toEqual(["../app/pageScroll.ts"]);
+});
+
 it("die Suche findet statische und dynamische Importe, aber keine Aufrufe von from", () => {
   const code = `
     import { a } from "./a";

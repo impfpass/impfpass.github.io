@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
+import { scrollPageTo } from "../pageScroll";
 import { STYLE } from "../overview/lightStyle";
 import { mostUrgent, type Urgency } from "../overview/urgency";
 
@@ -56,7 +57,7 @@ export function ProfileSwitcher() {
       setOpen(false);
       // Auf der Übersicht kein neuer Eintrag im Verlauf, wie beim erneuten
       // Antippen des Tabs; Zurück fände ihre Stelle sonst nicht wieder.
-      if (location === "/") window.scrollTo(0, 0);
+      if (location === "/") scrollPageTo(0);
       else navigate("/");
     } catch {
       setFailed(true);

@@ -296,7 +296,8 @@ it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Fo
   const another = await screen.findByRole("button", {
     name: "Weitere Impfung eintragen",
   });
-  const scrollTo = vi.spyOn(window, "scrollTo");
+  const scroller = screen.getByRole("main").parentElement!;
+  scroller.scrollTop = 500;
   await user.click(another);
 
   const label = (await screen.findByLabelText("Impfstoff")) as HTMLInputElement;
@@ -305,8 +306,7 @@ it("nach dem Speichern führt „Weitere Impfung eintragen“ zu einem leeren Fo
   expect(document.activeElement).toBe(heading);
   expect(heading.tabIndex).toBe(-1);
   expect(heading.className).toContain("outline-none");
-  expect(scrollTo).toHaveBeenCalledWith(0, 0);
-  scrollTo.mockRestore();
+  expect(scroller.scrollTop).toBe(0);
 
   window.location.hash = "/impfungen";
   expect(await screen.findByText("Shingrix")).toBeTruthy();

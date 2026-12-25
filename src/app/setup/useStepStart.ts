@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { moveFocus } from "../moveFocus";
+import { scrollPageTo } from "../pageScroll";
 
 /**
  * Ein neuer Schritt ist für den Nutzer eine neue Seite, die Adresse bleibt aber
@@ -16,7 +17,7 @@ export function useStepStart<E extends HTMLElement = HTMLHeadingElement>(
   useLayoutEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    window.scrollTo(0, 0);
+    scrollPageTo(0);
     // Der vorige Schritt ist schon weg, und mit ihm der angetippte Knopf.
     moveFocus(start.current);
   }, [step]);

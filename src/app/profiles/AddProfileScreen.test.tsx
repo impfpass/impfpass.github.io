@@ -34,11 +34,13 @@ it("das Anlegen prüft Name und Geburtsdatum", async () => {
 
 it("jeder Schritt beginnt oben, mit dem Fokus auf der Überschrift; beim Öffnen passiert nichts", async () => {
   await seed({});
-  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const scrolled = vi.spyOn(Element.prototype, "scrollTop", "set");
+  onTestFinished(() => scrolled.mockRestore());
   const user = userEvent.setup();
   await showAdd();
   expect(document.activeElement).toBe(document.body);
-  expect(scrollTo).not.toHaveBeenCalled();
+  expect(scrolled).not.toHaveBeenCalled();
+  const scroller = screen.getByRole("main").parentElement!;
   await user.type(screen.getByLabelText("Name"), "Ben");
   await user.type(screen.getByLabelText("Geburtsdatum"), "1970-02-01");
 
@@ -46,14 +48,13 @@ it("jeder Schritt beginnt oben, mit dem Fokus auf der Überschrift; beim Öffnen
     ["Weiter", T.answers.title],
     ["Zurück", "Profil hinzufügen"],
   ]) {
-    scrollTo.mockClear();
+    scroller.scrollTop = 400;
     await user.click(screen.getByRole("button", { name: button }));
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toBe(title);
     expect(document.activeElement).toBe(heading);
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    expect(scroller.scrollTop).toBe(0);
   }
-  scrollTo.mockRestore();
 });
 
 it("nach dem Anlegen zeigt die Übersicht das neue Profil", async () => {

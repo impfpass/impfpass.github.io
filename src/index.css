@@ -149,4 +149,12 @@ html {
   [data-app="phone"] :is(h1, h2, h3, [data-slot="button"]) {
     @apply hyphens-auto;
   }
+  /* Im Rahmen der Handy-App (Shell) rollt nur der Inhalt, nie das Fenster. */
+  @media screen {
+    html:has([data-page-scroller]),
+    html:has([data-page-scroller]) body {
+      height: 100%;
+      overflow: hidden;
+    }
+  }
 }

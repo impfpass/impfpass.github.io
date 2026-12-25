@@ -1,3 +1,5 @@
+import { onPageScroll, pageY, scrollPageTo } from "../pageScroll";
+
 /** Kleinere Abweichungen kommen vom Runden. */
 const TOLERANCE = 1;
 
@@ -21,7 +23,7 @@ export function holdPlace(
   const moved = () => topOf(anchor) - top;
   const follow = () => {
     const by = moved();
-    if (Math.abs(by) > TOLERANCE) window.scrollTo(0, window.scrollY + by);
+    if (Math.abs(by) > TOLERANCE) scrollPageTo(pageY() + by);
   };
   card.style.marginTop = "";
   card.style.marginBottom = "";
@@ -41,15 +43,15 @@ export function holdPlace(
  * der Karte auf etwas, das sich dabei nicht bewegt, ist er gleich weg.
  */
 function closeGap(card: HTMLElement, side: Side, gap: number): () => void {
-  const start = window.scrollY;
+  const start = pageY();
   let left = gap;
   const stop = () => {
-    window.removeEventListener("scroll", shrink);
+    stopScroll();
     document.removeEventListener("pointerdown", press, { capture: true });
     document.removeEventListener("keydown", press, { capture: true });
   };
   const shrink = () => {
-    const rolled = window.scrollY - start;
+    const rolled = pageY() - start;
     left = Math.min(left, gap - (side === "marginTop" ? rolled : -rolled));
     card.style[side] = left > TOLERANCE ? `${left}px` : "";
     if (left <= TOLERANCE) stop();
@@ -58,7 +60,7 @@ function closeGap(card: HTMLElement, side: Side, gap: number): () => void {
     if (!(target instanceof Element)) return;
     // Umfasst es die Karte, läge danach vielleicht sie unter dem Finger.
     if (card.contains(target) || target.contains(card)) return;
-    const y = window.scrollY;
+    const y = pageY();
     const before = topOf(target);
     card.style[side] = "";
     if (Math.abs(topOf(target) - before) <= TOLERANCE) {
@@ -66,9 +68,9 @@ function closeGap(card: HTMLElement, side: Side, gap: number): () => void {
       return;
     }
     card.style[side] = `${left}px`;
-    window.scrollTo(0, y);
+    scrollPageTo(y);
   };
-  window.addEventListener("scroll", shrink, { passive: true });
+  const stopScroll = onPageScroll(shrink);
   document.addEventListener("pointerdown", press, { capture: true });
   document.addEventListener("keydown", press, { capture: true });
   return stop;

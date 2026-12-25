@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { House, List, Plus, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { T } from "@/texts";
+import { keepWindowInPlace, scrollPageTo } from "./pageScroll";
 import { ProfileSwitcher } from "./profiles/ProfileSwitcher";
 
 const ITEMS = [
@@ -33,7 +34,14 @@ const ITEMS = [
 ];
 
 /**
- * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. Das
+ * Rahmen mit Kopf (samt Wechsel des Profils) und unterer Navigation. Er füllt
+ * den Bildschirm und steht fest, nur der Inhalt dazwischen rollt
+ * (`data-page-scroller`, dazu die Regel in `src/index.css`). Vorher rollte das
+ * Fenster, und die Leiste lag mit `position: fixed` darüber; auf einem iPhone
+ * wanderte sie dabei mit der Seite weg (25.12.2026). Beim Drucken gibt es
+ * keinen Rahmen, sonst käme nur die erste Seite aufs Papier.
+ *
+ * Das
  * Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
  * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich. Steht man
  * schon auf genau dieser Seite, entsteht dabei kein neuer Eintrag im Verlauf,
@@ -47,21 +55,26 @@ export function Shell({
   onReselect?: (href: string) => void;
 }) {
   const [location] = useLocation();
+  useEffect(keepWindowInPlace, []);
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="fixed inset-0 flex flex-col print:static">
       <header className="border-b px-4 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
           <p className="py-2 font-semibold">{T.app.name}</p>
           <ProfileSwitcher />
         </div>
       </header>
-      {/* Der Platz unten reicht auch für zwei Reihen der Leiste. */}
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
-        {children}
-      </main>
+      <div
+        data-page-scroller
+        className="min-h-0 flex-1 overflow-y-auto print:overflow-visible"
+      >
+        <main className="mx-auto w-full max-w-xl px-4 pt-4 pb-8">
+          {children}
+        </main>
+      </div>
       <nav
         aria-label={T.nav.label}
-        className="fixed inset-x-0 bottom-0 border-t bg-background pb-[env(safe-area-inset-bottom)]"
+        className="border-t pb-[env(safe-area-inset-bottom)]"
       >
         {/* Spalten nach Inhalt, sonst reicht der Platz auf schmalen Handys nicht
             für „Neue Impfung“ und „Einstellungen“. Bei stark vergrößerter
@@ -77,7 +90,7 @@ export function Shell({
                   onClick={(event) => {
                     if (!active) return;
                     if (location === href) event.preventDefault();
-                    window.scrollTo(0, 0);
+                    scrollPageTo(0);
                     onReselect?.(href);
                   }}
                   className={cn(
