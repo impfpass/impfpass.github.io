@@ -72,9 +72,14 @@ Die Messseite ist wieder entfernt.
   weg. In Chrome blieben für den Inhalt bei 320 × 568 noch 270 Pixel Höhe, bei
   568 × 320 noch 121.
 
+## Test auf dem iPhone
+
+- Mit f5ef889 klappte alles bis auf das seitliche Ziehen, mit 9e45fe0 ist auch
+  das weg.
+- Auf dem iPhone, bei dem die Leiste wanderte, war der Fehler schon vor dem
+  Umbau verschwunden. Dass der Umbau ihn dort behebt, ist deshalb nicht am Gerät
+  belegt.
+
 ## Offen
 
-- Der Test auf dem iPhone mit f5ef889 klappte bis auf das seitliche Ziehen.
-  Offen ist, ob es dort jetzt weg ist und die Wischgeste vom linken Rand weiter
-  zurückführt.
-- Danach Release 1.4.1.
+- Release 1.4.1.
