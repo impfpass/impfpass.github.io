@@ -77,7 +77,7 @@ export function ProfileSwitcher() {
       <DialogTrigger asChild>
         <Button
           variant="ghost"
-          className="h-11 max-w-[60%] gap-1 px-2 text-base"
+          className="h-11 max-w-[min(100%,max(60%,9rem))] gap-1 px-2 text-base"
           aria-label={
             !dot.light
               ? label

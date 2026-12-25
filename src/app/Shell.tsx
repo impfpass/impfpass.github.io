@@ -45,6 +45,10 @@ const ITEMS = [
  * Namen; sonst bliebe bei großer Schrift kaum Platz für den Inhalt. Beim
  * Drucken gibt es keinen Rahmen, sonst käme nur die erste Seite aufs Papier.
  *
+ * Zur Seite rollt nichts, auf dem iPhone ließ sich sonst jede Seite quer
+ * ziehen. Was breiter als der Bildschirm ist, wäre damit unerreichbar; alles
+ * muss deshalb auch bei großer Schrift umbrechen.
+ *
  * Das Antippen des Tabs, der schon gewählt ist, springt nach oben, wie in den
  * meisten Apps auf dem iPhone; `onReselect` meldet es zusätzlich. Steht man
  * schon auf genau dieser Seite, entsteht dabei kein neuer Eintrag im Verlauf,
@@ -64,10 +68,10 @@ export function Shell({
     <div className="fixed inset-0 flex flex-col pt-[env(safe-area-inset-top)] print:static">
       <div
         data-page-scroller
-        className="min-h-0 flex-1 overflow-y-auto print:overflow-visible"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-x-none print:overflow-visible"
       >
         <header className="z-10 border-b bg-background px-4 tall:sticky tall:top-0">
-          <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-2">
             <p className="py-2 font-semibold">{T.app.name}</p>
             <ProfileSwitcher />
           </div>

@@ -64,6 +64,15 @@ it("es rollt nur der Inhalt, die Leiste steht darunter und nicht darüber", asyn
   );
 });
 
+// Nur mit `overflow-y` rollt der Bereich nach den Regeln von CSS auch quer, und
+// auf dem iPhone ließ sich jede Seite zur Seite ziehen, obwohl dort nichts kommt.
+it("der Inhalt rollt nur nach oben und unten, nicht zur Seite", async () => {
+  await show();
+  expect([...scroller()!.classList]).toEqual(
+    expect.arrayContaining(["overflow-x-hidden", "overscroll-x-none"]),
+  );
+});
+
 it("der Kopf bleibt oben stehen; fehlt es an Höhe, rollt er mit und lässt dem Inhalt Platz", async () => {
   await show();
   const header = screen.getByRole("banner");

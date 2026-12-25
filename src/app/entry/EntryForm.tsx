@@ -250,7 +250,7 @@ export function EntryForm({
         {title}
       </h1>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 font-medium">{T.entry.precision.label}</legend>
         <ChoiceGroup
           options={PRECISIONS}

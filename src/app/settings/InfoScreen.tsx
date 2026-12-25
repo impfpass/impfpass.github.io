@@ -48,7 +48,7 @@ export function InfoScreen() {
                 href={s.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center underline"
+                className="inline-flex min-h-11 items-center wrap-anywhere hyphens-auto underline"
               >
                 {s.label}
               </a>

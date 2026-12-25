@@ -53,6 +53,13 @@ kann iOS die Leiste nicht mehr mitziehen. Der Kopf bleibt oben stehen.
   (`scrollWithKeys`). Der Browser selbst rollt dann nur das Fenster.
 - Fehlt es an Höhe (weniger als 34 em, etwa quer gehalten oder mit sehr großer
   Schrift), rollt der Kopf mit, und die Leiste zeigt nur die Namen ohne Symbole.
+- Zur Seite rollt nichts. Im ersten Stand (f5ef889) stand am Rollbereich nur
+  `overflow-y-auto`; damit gilt nach CSS auch quer `auto`, und auf dem iPhone
+  ließ sich jede Seite zur Seite ziehen. In Chrome war das nicht zu sehen, dort
+  war bei normaler Schrift keine Seite breiter als der Bildschirm. Jetzt stehen
+  dort `overflow-x-hidden` und `overscroll-x-none`. Was bei doppelter Schrift auf
+  320 Pixeln noch zu breit war (Kopf, ein Link in der Info, das Datumsfeld),
+  bricht jetzt um.
 - Gedruckt wird ohne Rahmen, sonst käme nur die erste Seite aufs Papier.
 
 Die Messseite ist wieder entfernt.
@@ -67,7 +74,7 @@ Die Messseite ist wieder entfernt.
 
 ## Offen
 
-- Test auf dem iPhone unter `/mein/`: Leiste, „Zurück“ an die alte Stelle,
-  Eingabe mit Tastatur, kräftig wischen und sofort einen Tab antippen, Tippen
-  auf die Uhrzeit oben, quer halten.
+- Der Test auf dem iPhone mit f5ef889 klappte bis auf das seitliche Ziehen.
+  Offen ist, ob es dort jetzt weg ist und die Wischgeste vom linken Rand weiter
+  zurückführt.
 - Danach Release 1.4.1.

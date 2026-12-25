@@ -142,7 +142,7 @@ export function AnswersFields(props: {
             href={A.fsmeLinkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center underline"
+            className="inline-flex min-h-11 items-center wrap-anywhere hyphens-auto underline"
           >
             {A.fsmeLink}
           </a>
