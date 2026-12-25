@@ -182,7 +182,7 @@ describe("tdRule", () => {
     expect(at("day")).not.toHaveProperty("notes");
   });
 
-  it("Td: neben „2019“ nennt der Grund die genaue Dosis vom 1. Januar 2019 (Epid Bull 4/2026, S. 68)", () => {
+  it("Td: „2019“ kam nach dem 1. Januar 2019, der Termin ist also ungefähr (Epid Bull 4/2026, S. 68)", () => {
     const early = [
       shot("1980-05-04", "td-immun"),
       shot("1981-05-04", "td-immun"),
@@ -201,9 +201,10 @@ describe("tdRule", () => {
       expect(result.reason).toEqual({
         kind: "booster",
         lastDate: "2019-01-01",
+        lastPrecision: "year",
         intervalYears: 10,
       });
-      expect(result).not.toHaveProperty("notes");
+      expect(result.notes).toEqual([{ kind: "imprecise" }]);
     }
   });
 

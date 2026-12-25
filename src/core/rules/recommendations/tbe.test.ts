@@ -290,7 +290,7 @@ describe("tbeRule", () => {
     ).toMatchObject({ dueDate: "2026-10-15", dose: { number: 2, of: 3 } });
   });
 
-  it("FSME: „August 2026“ und der 1. August 2026 sind zwei Dosen, das Schema bestimmt die genaue als letzte (FI FSME-IMMUN, 4.2)", () => {
+  it("FSME: „August 2026“ und der 1. August 2026 sind zwei Dosen, das Schema bestimmt „August 2026“ als letzte (FI Encepur, 4.2)", () => {
     const exact = shot("2026-08-01", "fsme-immun");
     const month = shot("2026-08-01", "encepur", "month");
     for (const list of [
@@ -298,8 +298,9 @@ describe("tbeRule", () => {
       [month, exact],
     ])
       expect(at(list, "2026-12-23")).toMatchObject({
-        dueDate: "2027-01-01",
+        dueDate: "2027-05-01",
         dose: { number: 3, of: 3 },
+        notes: [{ kind: "imprecise" }],
       });
   });
 

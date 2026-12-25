@@ -1,5 +1,5 @@
 import type { DiseaseId, ISODate, PracticeAnswer, Vaccination } from "../model";
-import { byEnteredDate, reaches, toDose } from "./child/doses";
+import { reaches, toDose } from "./child/doses";
 import { childHepatitisBRule } from "./child/hepatitisB";
 import { childPertussisRule } from "./child/pertussis";
 import { childPolioRule } from "./child/polio";
@@ -7,6 +7,7 @@ import { enteredAfter } from "./child/status";
 import { childTdRule, tdAfterAnother } from "./child/td";
 import {
   addInterval,
+  compareDoses,
   impreciseNote,
   nextDoseStatus,
   precisionOf,
@@ -59,7 +60,7 @@ const cameAfter = (
   dose: Vaccination,
   { person, today }: RuleContext,
 ): boolean =>
-  byEnteredDate(dose, next) < 0 ||
+  compareDoses(dose, next) < 0 ||
   (enteredAfter(next, dose.updatedAt) &&
     toDose(next, person.birthDate, today).to > dose.date);
 
@@ -119,14 +120,14 @@ export function afterAnother(
   const vaccinations = withDayAnswers(ctx.vaccinations, id);
   const doses = vaccinations
     .filter((v) => v.diseases.some((d) => child.diseases.includes(d)))
-    .toSorted(byEnteredDate);
+    .toSorted(compareDoses);
   const last = doses.at(-1);
   if (!last) return null;
   // Welche von zwei Dosen „2024“ die letzte war, ist offen: Die Antwort an einer
   // von beiden genügt. Erst nach der Antwort eingetragen, ist es die verlangte.
   const answered = doses.find(
     (v) =>
-      byEnteredDate(v, last) === 0 &&
+      compareDoses(v, last) === 0 &&
       v.practice?.[id] === "another" &&
       !enteredAfter(last, v.updatedAt),
   );

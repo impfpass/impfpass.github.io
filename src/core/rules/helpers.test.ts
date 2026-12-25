@@ -4,6 +4,7 @@ import {
   boosterStatus,
   compareVersions,
   dosesOf,
+  inEntryOrder,
   nextDoseStatus,
   nextInSeries,
   preferKnownProduct,
@@ -71,7 +72,7 @@ describe("dosesOf", () => {
     expect(count("year", "day", "day")).toBe(2);
   });
 
-  it("bei gleichem Datum steht der genauere Eintrag hinten, gleich in welcher Folge sie in der Liste stehen", () => {
+  it("„2019“ kam nach der Dosis vom 01.01.2019, gleich in welcher Folge beide in der Liste stehen", () => {
     const [year, month, day] = (["year", "month", "day"] as const).map(
       (precision) => shot("2019-01-01", "rabipur", precision),
     );
@@ -80,7 +81,27 @@ describe("dosesOf", () => {
       [day, month, year],
       [month, day, year],
     ])
-      expect(dosesOf(list, "rabies")).toEqual([year, month, day]);
+      expect(dosesOf(list, "rabies")).toEqual([day, month, year]);
+  });
+});
+
+describe("inEntryOrder", () => {
+  it("zuerst Eingetragenes vorn, bei gleichem Zeitpunkt nach Kennung, die offene Nachfrage zuletzt", () => {
+    const entry = (id: string, year: number, practice = {}) => ({
+      ...freeShot("2023-01-01", ["polio"]),
+      id,
+      createdAt: `${year}-05-01T10:00:00.000Z`,
+      practice,
+    });
+    const list = [
+      entry("e", 2024, { polio: "another" }),
+      entry("a", 2026),
+      entry("d", 2025, { td: "another" }),
+      entry("c", 2025),
+    ];
+    const ids = (vs: typeof list) => inEntryOrder(vs, "polio").map((v) => v.id);
+    expect(ids(list)).toEqual(["c", "d", "a", "e"]);
+    expect(ids(list.toReversed())).toEqual(["c", "d", "a", "e"]);
   });
 });
 

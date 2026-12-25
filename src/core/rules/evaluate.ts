@@ -1,6 +1,7 @@
 import type { Decision, ISODate, Person, Vaccination } from "../model";
 import { isChild, rulesFor } from "./audience";
 import { laterOf } from "./child/status";
+import { inEntryOrder } from "./helpers";
 import { afterAnother, countingFor } from "./practiceAnswer";
 import type {
   Recommendation,
@@ -57,7 +58,7 @@ export function evaluate(
     );
     const ctx: RuleContext = {
       person,
-      vaccinations: own,
+      vaccinations: inEntryOrder(own, rule.id),
       decision,
       today,
       leadMonths: options.leadMonths,

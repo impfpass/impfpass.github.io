@@ -1,6 +1,6 @@
 import { addDays, addMonths, addYears, SIGNIFICANT_LENGTH } from "../dates";
 import type { DiseaseId, ISODate, Vaccination } from "../model";
-import type { LastPrecision, RuleResult } from "./types";
+import type { LastPrecision, RecommendationId, RuleResult } from "./types";
 
 export type Interval = { days?: number; months?: number; years?: number };
 
@@ -17,28 +17,37 @@ export function addInterval(date: ISODate, i: Interval): ISODate {
 export const sameDay = (a: Vaccination, b: Vaccination) =>
   a.datePrecision === "day" && b.datePrecision === "day" && a.date === b.date;
 
-/** Der genauere Eintrag später. */
-export const byPrecision = (a: Vaccination, b: Vaccination): number =>
-  SIGNIFICANT_LENGTH[a.datePrecision] - SIGNIFICANT_LENGTH[b.datePrecision];
+/** Der genauere Eintrag zuerst. */
+const byPrecision = (a: Vaccination, b: Vaccination): number =>
+  SIGNIFICANT_LENGTH[b.datePrecision] - SIGNIFICANT_LENGTH[a.datePrecision];
 
 /**
- * Von zwei Einträgen desselben Monats oder Jahres der mit „Noch eine Dosis nötig“
- * später. Sonst hinge es an der Folge der Liste, ob noch eine Dosis fehlt.
+ * Die Einträge in der Reihenfolge, die für diese Empfehlung bei gleichem Datum
+ * gilt. Ohne sie hinge das Ergebnis an der Liste, die der Speicher nach der
+ * zufälligen Kennung liefert. Vorn steht, was zuerst eingetragen wurde. Einträge,
+ * zu denen die Praxis hier „Noch eine Dosis nötig“ gesagt hat, kommen zuletzt,
+ * damit diese Antwort gilt.
  */
-export function askedLast(a: Vaccination, b: Vaccination): number {
-  if (a.datePrecision === "day") return 0;
-  const isAsked = (v: Vaccination) =>
-    Object.values(v.practice ?? {}).includes("another");
-  return Number(isAsked(a)) - Number(isAsked(b));
+export function inEntryOrder(
+  vaccinations: Vaccination[],
+  id: RecommendationId,
+): Vaccination[] {
+  const isAsked = (v: Vaccination) => v.practice?.[id] === "another";
+  return vaccinations.toSorted(
+    (a, b) =>
+      Number(isAsked(a)) - Number(isAsked(b)) ||
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 /**
- * Reihenfolge der Dosen: nach dem Datum, bei gleichem der genauere Eintrag
- * später. So ist neben „2019“ die Dosis vom 1. Januar 2019 die letzte, gleich in
- * welcher Folge beide in der Liste stehen.
+ * Reihenfolge der Dosen: aufsteigend nach dem eingetragenen Datum, bei gleichem
+ * der genauere Eintrag zuerst. „2019“ und der 1. Januar 2019 sind zwei Dosen an
+ * verschiedenen Tagen, „2019“ kam also danach.
  */
 export const compareDoses = (a: Vaccination, b: Vaccination): number =>
-  a.date.localeCompare(b.date) || byPrecision(a, b) || askedLast(a, b);
+  a.date.localeCompare(b.date) || byPrecision(a, b);
 
 /**
  * Alle Einträge gegen die Krankheit, in ihrer Reihenfolge. Ist an einem Tag der

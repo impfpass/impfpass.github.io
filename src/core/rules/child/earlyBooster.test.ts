@@ -328,6 +328,51 @@ describe("eine zu frühe Auffrischung bei ungenauem Datum: Der Hinweis steht nur
     expect(result.notes).toEqual([IMPRECISE]);
   });
 
+  it("er fehlt auch, wenn nur die Tage 4 Wochen nach der 1. Dosis dagegen sprechen, bei Beginn ab 1 Jahr (S. 65)", () => {
+    // Zählt „2022“ schon am 11.08., kann „2023“ am 11.02. abschließen. Dann ist die
+    // Impfung vom Februar 2025 zwei Jahre später die Auffrischung.
+    const at = (vaccinations: Vaccination[]) =>
+      run(childTdRule, {
+        person: person("2020-03-10"),
+        vaccinations,
+        today: "2025-09-14",
+      });
+    const exact = hexa(
+      "2022-07-14",
+      "2022-08-11",
+      "2023-02-11",
+      "2025-01-19",
+      "2025-02-11",
+    );
+    expect(at(exact)).not.toHaveProperty("notes");
+    const [first, , , fourth] = exact;
+    const imprecise = [
+      first,
+      shot("2022-01-01", "infanrix-hexa", "year"),
+      shot("2023-01-01", "infanrix-hexa", "year"),
+      fourth,
+      shot("2025-02-01", "infanrix-hexa", "month"),
+    ];
+    expect(at(imprecise).notes).toEqual([IMPRECISE]);
+  });
+
+  it("er fehlt auch, wenn nur wenige Tage dagegen sprechen, 8 Wochen nach der vorigen Dosis (S. 65)", () => {
+    // Vom 10.04. bis 04.05. zählt „2011“, und der 04.11. schließt 6 Monate danach
+    // ab. Dann ist die letzte die Auffrischung, sonst schließt erst „2014“ ab.
+    const result = run(childPertussisRule, {
+      person: person("2010-12-17"),
+      vaccinations: [
+        shot("2011-02-13", "infanrix-hexa"),
+        shot("2011-01-01", "infanrix-hexa", "year"),
+        shot("2011-11-04", "infanrix-hexa"),
+        shot("2014-01-01", "infanrix-hexa", "year"),
+        shot("2015-10-31", "infanrix-hexa"),
+      ],
+      today: "2015-11-10",
+    });
+    expect(result.notes).toEqual([{ kind: "imprecise" }]);
+  });
+
   it("nur die Impfung gegen Diphtherie ist ungenau: Dann entscheidet auch sie mit (S. 16)", () => {
     const [first, third] = hexa("2027-03-14", "2027-12-14");
     const withDiphtheria = (v: Vaccination) =>
@@ -407,7 +452,7 @@ describe("viele ungenaue Einträge", () => {
   }));
 
   it.each<[string, Vaccination[], number]>([
-    ["mögliche Tage", hexa, 60],
+    ["mögliche Tage", hexa, 600],
     ["zu wenige Tage für drei davon", [...hexa.slice(0, 8), ...inTwoDays], 0],
   ])(
     "die Prüfung baut nur die Fälle, die sie sich ansieht, nicht alle Kombinationen der Tage: %s",
@@ -428,7 +473,7 @@ describe("viele ungenaue Einträge", () => {
         ...run(childPolioRule, { person: who, today }),
         notes: [{ kind: "early_booster" }],
       };
-      onlyCertainEarlyBooster(
+      const result = onlyCertainEarlyBooster(
         {
           ...childPolioRule,
           evaluate: () => {
@@ -446,6 +491,8 @@ describe("viele ungenaue Einträge", () => {
         },
         early,
       );
+      // Nicht alle geprüft heißt nicht sicher, dann fehlt der Hinweis.
+      expect(result).not.toHaveProperty("notes");
       expect(checked).toBe(cases);
       expect(copied).toBeLessThanOrEqual((cases + 1) * entries.length);
     },

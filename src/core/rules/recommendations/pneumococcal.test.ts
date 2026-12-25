@@ -452,7 +452,7 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
       });
   });
 
-  it("bei gleichem Datum nennt sie den genauen Eintrag, nicht den nur mit dem Jahr", () => {
+  it("„2024“ kam nach dem 1. Januar 2024 und ist deshalb die letzte Dosis", () => {
     const doses = [
       ppsv23("2024-01-01"),
       shot("2024-01-01", "pneumovax-23", "year"),
@@ -463,8 +463,11 @@ describe("pneumococcalRule: Jede frühere Dosis verlangt ihren Abstand (Epid Bul
         vaccinations,
         today: "2026-12-23",
       });
-      expect(result.reason).toEqual(after("2024-01-01", 6));
-      expect(result).not.toHaveProperty("notes");
+      expect(result.reason).toEqual({
+        ...after("2024-01-01", 6),
+        lastPrecision: "year",
+      });
+      expect(result.notes).toEqual([{ kind: "imprecise" }]);
     }
   });
 

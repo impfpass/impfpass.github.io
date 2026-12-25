@@ -3,6 +3,7 @@ import {
   boosterStatus,
   dosesOf,
   impreciseNote,
+  inEntryOrder,
   nextInSeries,
   precisionOf,
 } from "../helpers";
@@ -28,12 +29,15 @@ function tetanusDoses(ctx: RuleContext) {
 
 /**
  * Termin der nächsten Td-Dosis mit seinen Hinweisen; null = sofort. `ctx` enthält
- * alle Impfungen, auch die mit „Noch eine Dosis nötig“.
+ * alle Impfungen, auch die mit „Noch eine Dosis nötig“, in der Reihenfolge der
+ * Regel, die hier fragt.
  */
 export function tdNext(
   ctx: RuleContext,
 ): Pick<RuleResult, "dueDate" | "notes"> {
-  return afterAnother("td", ctx) ?? tdRule.evaluate(ctx);
+  const vaccinations = inEntryOrder(ctx.vaccinations, tdRule.id);
+  const forTd = { ...ctx, vaccinations };
+  return afterAnother(tdRule.id, forTd) ?? tdRule.evaluate(forTd);
 }
 
 export const tdRule: Rule = {

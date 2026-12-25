@@ -20,7 +20,9 @@ const isComplete = ({ dose, reason }: RuleResult) =>
 /**
  * Einzeln geimpft wird jede Krankheit für sich gerechnet und legt eine gemeinsame
  * Dosis mit ungenauem Datum auf den Tag, der ihr passt. Vollständig sind sie nur,
- * wenn ein Tag für alle passt, sonst gilt der erste mögliche Fall.
+ * wenn ein Tag für alle passt, sonst gilt der erste mögliche Fall. Er gilt auch,
+ * wenn es zu viele Fälle zu prüfen gibt: lieber eine Dosis zu viel als falscher
+ * Schutz.
  */
 export function completeTogether(
   rule: Rule,
@@ -52,8 +54,9 @@ export function completeTogether(
   let checked = 0;
   for (const vaccinations of exactCases(rule, ctx, fittingDays)) {
     checked += 1;
+    if (checked > MAX_CASES) break;
     const exact = rule.evaluate({ ...ctx, vaccinations });
-    if (checked > MAX_CASES || isComplete(exact)) return result;
+    if (isComplete(exact)) return result;
     first ??= exact;
   }
   if (!first) return result;

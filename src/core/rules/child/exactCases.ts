@@ -9,8 +9,11 @@ import {
   type Dose,
 } from "./doses";
 
-/** So viele Fälle werden höchstens geprüft. */
-export const MAX_CASES = 60;
+/**
+ * So viele Fälle werden höchstens geprüft. Übliche Impfpässe kommen auch mit
+ * vielen ungenauen Daten nicht an diese Grenze.
+ */
+export const MAX_CASES = 600;
 
 /** Die Tage einer Dosis, die zu prüfen sind; `given` sind die Tage der Dosen davor. */
 export type DaysOf = (dose: Dose, given: ISODate[]) => ISODate[];

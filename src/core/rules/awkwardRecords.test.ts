@@ -171,9 +171,10 @@ it("Tetanus und Diphtherie: Die Antwort gilt für beide mit ihrem Tag, auch „2
   ).toMatchObject({ dueDate: "2028-07-13", dose: { number: 3, of: 3 } });
 });
 
-it("Keuchhusten: Sind es mehr als 60 Fälle, steht nicht da, dass die letzte zu früh kam", () => {
-  // Zwei Dosen „2028“ mit bis zu 6 entscheidenden Tagen, „2033“ und „2035“ mit
-  // je 2: 128 Fälle. Nicht alle geprüft heißt nicht sicher.
+it("Keuchhusten: Auch bei sechs Dosen, vier davon nur mit Jahr, steht da, dass die letzte zu früh kam (S. 65, S. 70)", () => {
+  // Bis Ende 2028 war es vollständig, „2033“ war die Auffrischung ab 5 Jahren.
+  // „2035“ kam vor dem 9. Geburtstag und keine 5 Jahre danach. Das sind mehr als
+  // 60 Fälle, geprüft werden alle.
   expect(
     kinds(
       result("pertussis", "2027-04-09", "2035-11-14", [
@@ -185,7 +186,7 @@ it("Keuchhusten: Sind es mehr als 60 Fälle, steht nicht da, dass die letzte zu 
         ["2035", "infanrix", "2035-09-15"],
       ]),
     ),
-  ).toEqual(["imprecise"]);
+  ).toEqual(["early_booster", "imprecise"]);
 });
 
 it("Keuchhusten: Bei weniger Fällen steht es da (S. 65, S. 70)", () => {

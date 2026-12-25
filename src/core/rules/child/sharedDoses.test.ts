@@ -218,6 +218,38 @@ describe("einzeln geimpft und eine gemeinsame Impfung mit ungenauem Datum: Volls
       ).toMatchObject({ status: "overdue", dose: { number: 3 } });
   });
 
+  it("auch wenn dafür mehr als 60 Fälle zu prüfen sind: Zwei gemeinsame nur mit Jahr passen hier nie (S. 40)", () => {
+    // Gegen Diphtherie schließt nur eine „2011“ ab dem 26.10. ab, 4 Wochen und 6
+    // Monate nach dem 29.03., oder ab dem 29.09., wenn die andere davor war. Gegen
+    // Tetanus fehlen dann 6 Monate bis zum 07.10. oder danach.
+    const vaccinations = [
+      entry("2011", "tetanus", "diphtheria"),
+      entry("2011", "tetanus", "diphtheria"),
+      entry("2011-03-29", "diphtheria"),
+      entry("2011-10-07", "tetanus"),
+    ];
+    const result = at(childTdRule, "2010-02-12", vaccinations, "2011-12-06");
+    expect(result).toMatchObject({ dose: { number: 3, of: 3 } });
+    expect(result.notes).toContainEqual({ kind: "imprecise" });
+  });
+
+  it("sind es zu viele Fälle für die Prüfung, fehlt eher eine Dosis, als dass Schutz dasteht", () => {
+    // Kein Tag passt hier für beide Krankheiten, das zeigen erst über 1000 Fälle.
+    const vaccinations = [
+      shot("2029-01-01", "infanrix-hexa", "year"),
+      shot("2029-01-01", "infanrix-hexa", "year"),
+      entry("2029-05-17", "diphtheria"),
+      entry("2029-10", "tetanus"),
+      entry("2029-11", "tetanus"),
+    ];
+    const result = at(childTdRule, "2029-02-23", vaccinations, "2031-04-04");
+    expect(result).toMatchObject({
+      status: "overdue",
+      dose: { number: 3, of: 3 },
+    });
+    expect(result.notes).toContainEqual({ kind: "imprecise" });
+  });
+
   describe("Masern, Mumps und Röteln (S. 8, S. 27)", () => {
     // „2013“ muss gegen Mumps 4 Wochen vor der im Dezember liegen und gegen Röteln
     // 4 Wochen nach „10/2013“, das mit 11 Monaten zählt, also ab dem 08.11.

@@ -7,7 +7,7 @@ import type {
   PracticeAnswer,
   Vaccination,
 } from "@/core/model";
-import { person, run, shot } from "@/test/rules";
+import { freeShot, person, run, shot } from "@/test/rules";
 import { childTbeRule } from "./child/tbe";
 import { evaluate } from "./evaluate";
 import { hpvRule } from "./recommendations/hpv";
@@ -689,5 +689,144 @@ describe("Kinder und Erwachsene, mit dem echten Regelwerk", () => {
       expect(dueDate("2043-06-09")).toBe(birthDate);
       expect(dueDate("2043-06-10")).toBe("2025-02-01");
     });
+  });
+});
+
+describe("Die Reihenfolge der Liste entscheidet nie", () => {
+  const all = (
+    who: Person,
+    today: ISODate,
+    vaccinations: Vaccination[],
+  ): Recommendation[] =>
+    evaluate(who, vaccinations, [], today, RULEBOOK, {
+      leadMonths: 6,
+      seasonDay: "09-01",
+    });
+  const enteredOn = (day: ISODate, v: Vaccination): Vaccination => ({
+    ...v,
+    createdAt: `${day}T12:00:00.000Z`,
+    updatedAt: `${day}T12:00:00.000Z`,
+  });
+
+  it("zwei Einträge „2023“ mit verschiedenen Antworten der Praxis", () => {
+    const hexa = (day: ISODate, pertussis: PracticeAnswer) =>
+      enteredOn(day, {
+        ...shot("2023-01-01", "infanrix-hexa", "year"),
+        practice: { pertussis, polio: "another" },
+      });
+    const list = [
+      hexa("2023-08-02", "complete"),
+      hexa("2026-06-04", "another"),
+    ];
+    const who = person("2012-01-27");
+    expect(all(who, "2026-06-04", list.toReversed())).toEqual(
+      all(who, "2026-06-04", list),
+    );
+  });
+
+  it("zwei Einträge desselben Tages neben einem nur mit Jahr", () => {
+    const twinrix = (
+      day: ISODate,
+      date: ISODate,
+      precision: DatePrecision,
+      hepatitis_b: PracticeAnswer,
+    ) =>
+      enteredOn(day, {
+        ...shot(date, "twinrix", precision),
+        practice: { hepatitis_b },
+      });
+    const list = [
+      twinrix("2022-02-21", "2021-09-07", "day", "another"),
+      twinrix("2022-04-20", "2021-01-01", "year", "another"),
+      twinrix("2022-05-21", "2021-09-07", "day", "complete"),
+    ];
+    const who = person("2010-08-20");
+    expect(all(who, "2022-05-21", list.toReversed())).toEqual(
+      all(who, "2022-05-21", list),
+    );
+  });
+
+  it("„Noch eine Dosis nötig“ gilt der Impfung, zu der die Praxis das gesagt hat", () => {
+    // Zu Polio fehlt nach allen drei Dosen noch eine. Dass die Praxis das an einem
+    // später eingetragenen auch zu Hib gesagt hat, ändert daran nichts.
+    const hexa = (day: ISODate, practice?: Vaccination["practice"]) => ({
+      ...enteredOn(day, shot("2029-01-01", "infanrix-hexa", "year")),
+      updatedAt: "2034-01-01T12:00:00.000Z",
+      ...(practice && { practice }),
+    });
+    const list = [
+      hexa("2032-09-07", { hib: "another" }),
+      hexa("2030-05-07", { polio: "another" }),
+      hexa("2030-07-25"),
+    ];
+    const kid = person("2028-11-05");
+    // Auch mit 18 fehlt sie noch, dort heißt es „fällig“.
+    for (const [today, status] of [
+      ["2034-11-04", "overdue"],
+      ["2046-11-05", "due"],
+    ])
+      for (const entries of [list, list.toReversed()])
+        expect(
+          all(kid, today, entries).find((r) => r.id === "polio"),
+        ).toMatchObject({ status, dose: { number: 4, of: 4 } });
+  });
+
+  it("Keuchhusten bei Erwachsenen kommt mit Tetanus und Diphtherie, auch wenn dort die Praxis noch eine Dosis verlangt", () => {
+    const list: Vaccination[] = [
+      {
+        ...enteredOn("2032-12-16", freeShot("2025-01-01", ["tetanus"])),
+        datePrecision: "month",
+        practice: { td: "another" },
+      },
+      {
+        ...enteredOn("2027-04-22", shot("2025-01-01", "td-immun", "year")),
+        practice: { td: "another" },
+      },
+      {
+        ...enteredOn("2030-01-23", shot("2025-01-01", "infanrix-hexa", "year")),
+        practice: { polio: "another" },
+      },
+    ];
+    for (const entries of [list, list.toReversed()]) {
+      const results = all(person("2009-05-10"), "2033-07-30", entries);
+      const dueDate = (id: string) => results.find((r) => r.id === id)?.dueDate;
+      expect(dueDate("td")).toBe("2025-07-29");
+      expect(dueDate("pertussis")).toBe(dueDate("td"));
+    }
+  });
+
+  it("auch nicht bei gleichem Zeitpunkt, wie ihn der Import vom PC setzt", () => {
+    // Welche der drei die Frage an die Praxis betrifft, muss feststehen.
+    const list = [1, 2, 3].map(() =>
+      enteredOn("2022-09-20", shot("2022-01-01", "infanrix-hexa", "year")),
+    );
+    const baby = person("2022-03-10");
+    const results = all(baby, "2022-09-20", list);
+    expect(results.find((r) => r.id === "td")?.reason).toHaveProperty(
+      "answerFor",
+    );
+    expect(all(baby, "2022-09-20", list.toReversed())).toEqual(results);
+  });
+});
+
+describe("„2019“ neben dem 01.01.2019: Der Termin ist bei jeder Auffrischung ungefähr (Epid Bull 4/2026, S. 8, S. 18, S. 68)", () => {
+  it.each([["1990-03-01"], ["2009-03-01"]])("geboren am %s", (birthDate) => {
+    const results = evaluate(
+      person(birthDate),
+      [
+        shot("2018-01-10", "repevax"),
+        shot("2018-03-10", "repevax"),
+        shot("2019-01-01", "repevax"),
+        shot("2019-01-01", "repevax", "year"),
+      ],
+      [],
+      "2026-12-23",
+      RULEBOOK,
+      { leadMonths: 6, seasonDay: "09-01" },
+    );
+    for (const id of ["td", "polio"])
+      expect(results.find((r) => r.id === id)?.notes).toContainEqual({
+        kind: "imprecise",
+      });
   });
 });
