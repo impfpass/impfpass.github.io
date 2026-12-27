@@ -80,6 +80,11 @@ Die Messseite ist wieder entfernt.
   Umbau verschwunden. Dass der Umbau ihn dort behebt, ist deshalb nicht am Gerät
   belegt.
 
-## Offen
+## Release 1.4.1 (25.12.2026)
 
-- Release 1.4.1.
+- Tag `v1.4.1` auf cb5af3d, beide Läufe von `pages.yml` grün.
+- Live in Chrome geprüft: `/` zeigt „Version 1.4.1“, `/mein/` „Version 1.4.1,
+  Stand cb5af3d“. In beiden steht die Leiste auch ganz unten fest, quer rollt
+  nichts, und „Zurück“ landet an der alten Stelle. Die öffentliche Fassung
+  enthält kein GTD, beide PC-Apps und das Wiki sind erreichbar.
+- Auf Android nicht getestet.
