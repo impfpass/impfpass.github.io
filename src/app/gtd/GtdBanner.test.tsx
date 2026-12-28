@@ -180,3 +180,23 @@ it.each([
     );
   },
 );
+
+it("geht der ganze Hinweis, etwa weil ein anderer Tab trennt, geht der Fokus an die Überschrift", async () => {
+  await seed({ settings: GTD, gtdConnection: connection });
+  server(500);
+  const { data, container } = await open();
+  await screen.findByRole("alert");
+  act(() =>
+    screen.getByRole("button", { name: "Noch einmal versuchen" }).focus(),
+  );
+  await settle();
+
+  await act(() => data().actions.disconnectGtd());
+
+  expect(container.querySelector("section")).toBeNull();
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(document.activeElement).toBe(heading);
+  // Ohne Rahmen, wie jede Überschrift, die den Fokus vom Code bekommt.
+  expect(heading.tabIndex).toBe(-1);
+  expect(heading.className).toContain("outline-none");
+});

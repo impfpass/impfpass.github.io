@@ -4,6 +4,7 @@ import { Route } from "wouter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toBase64Url } from "@/core/formats/base64url";
 import { formatLocalDay } from "@/core/dates";
+import type { BackupFile } from "@/core/formats/backup";
 import {
   DEFAULT_SETTINGS,
   type GtdConnection,
@@ -13,6 +14,7 @@ import { openRepository } from "@/core/storage/repository";
 import { openLetter } from "@/test/gtd";
 import { renderWithData, seed } from "@/test/helpers";
 import vector from "@/test/letter-vector.json";
+import { useAppData } from "../data/AppData";
 import { InfoScreen } from "../settings/InfoScreen";
 import { GtdLinkProvider } from "./GtdLink";
 import { GtdSettingsSection } from "./GtdSettingsSection";
@@ -87,16 +89,23 @@ function deferred() {
 }
 
 afterEach(() => {
+  Reflect.deleteProperty(navigator, "locks");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/** Wie in den Einstellungen: `resetKey` zählt die Wiederherstellungen. */
+function Section() {
+  const { restoreCount } = useAppData();
+  return <GtdSettingsSection ready resetKey={restoreCount} />;
+}
 
 async function open() {
   const user = userEvent.setup();
   const result = await renderWithData(
     <GtdLinkProvider>
       <Route path="/einstellungen">
-        <GtdSettingsSection ready resetKey={0} />
+        <Section />
       </Route>
     </GtdLinkProvider>,
     "/einstellungen",
@@ -382,7 +391,6 @@ describe("Zustand der Verbindung", () => {
     await settle();
     expect(document.activeElement).toBe(heading());
     expect(button("Noch einmal versuchen")).toBeTruthy();
-    Reflect.deleteProperty(navigator, "locks");
   });
 
   it("nach 401: neu verbinden, trennen geht, alles noch einmal nicht", async () => {
@@ -670,5 +678,92 @@ describe("Safari auf dem iPhone", () => {
 
     await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
     expect(document.activeElement).toBe(field());
+  });
+});
+
+describe("Nach Wiederherstellung, neuem Verbinden und Fehlern", () => {
+  it.each(["restore", "import"])(
+    "%s während der Prüfung: Die Antwort verbindet trotzdem",
+    async (kind) => {
+      await seed({ settings: GTD });
+      const check = deferred();
+      server({ get: [check.promise] });
+      const { user, data } = await open();
+      await enter(user, code());
+      const before = data().restoreCount;
+
+      await act(async () => {
+        if (kind === "import") {
+          await data().actions.importProfiles(() => ({
+            persons: [],
+            vaccinations: [],
+            deleteVaccinationIds: [],
+            decisions: [],
+          }));
+        } else {
+          const stored = await data().actions.exportData();
+          await data().actions.restore({
+            ...stored,
+            settings: data().settings,
+            createdAt: "2026-11-27T10:00:00.000Z",
+          } as BackupFile);
+        }
+      });
+      expect(data().restoreCount).toBeGreaterThan(before);
+      expect(screen.getByText("Prüfe die Verbindung…")).toBeTruthy();
+      expect(field().value).toBe(code());
+
+      await act(async () => check.resolve(204));
+
+      await screen.findByText(/^Verbunden mit/);
+      expect((await stored())?.token).toBe(NEW_TOKEN);
+    },
+  );
+
+  it("die Meldung über ein gescheitertes Trennen geht mit der alten Verbindung", async () => {
+    await seed({ settings: GTD, gtdConnection: connection });
+    server();
+    const { user } = await open();
+    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    const remove = IDBObjectStore.prototype.delete;
+    const spy = vi
+      .spyOn(IDBObjectStore.prototype, "delete")
+      .mockImplementation(function (this: IDBObjectStore, key) {
+        if (this.name === "gtdConnection") {
+          throw new DOMException("voll", "QuotaExceededError");
+        }
+        return remove.call(this, key);
+      });
+    await user.click(button("Trennen"));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Trennen",
+      }),
+    );
+    await screen.findByText(
+      "Speichern hat nicht geklappt. Bitte versuche es noch einmal.",
+    );
+    spy.mockRestore();
+
+    await enter(user, code());
+
+    await screen.findByText(
+      `Verbunden mit gtd.example seit ${formatLocalDay(new Date().toISOString())}.`,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("derselbe unbrauchbare Code wird noch einmal gemeldet", async () => {
+    await seed({ settings: GTD });
+    server();
+    const { user } = await open();
+    await enter(user, "Unsinn");
+    const first = screen.getByRole("alert");
+
+    await user.click(button("Verbinden"));
+
+    const second = screen.getByRole("alert");
+    expect(second.textContent).toBe(first.textContent);
+    expect(second).not.toBe(first);
   });
 });

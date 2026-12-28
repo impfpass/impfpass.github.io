@@ -89,8 +89,9 @@ function GtdForm() {
  * Verbindung und Adresse der Übergabe im Abschnitt „Erinnerungen“ der
  * Einstellungen, wenn „GTD“ das Ziel ist. Beides erscheint erst nach dem
  * Laden (`ready`),
- * sonst stünde die gespeicherte Adresse nicht im Feld; `resetKey` baut es
- * nach einer Wiederherstellung neu auf.
+ * sonst stünde die gespeicherte Adresse nicht im Feld; `resetKey` baut das
+ * Adressformular nach einer Wiederherstellung neu auf. An der Verbindung kommt
+ * nichts aus einer Sicherung.
  */
 export function GtdSettingsSection({
   ready,
@@ -101,8 +102,8 @@ export function GtdSettingsSection({
 }) {
   return ready ? (
     <>
-      <GtdConnectionSection key={`connection-${resetKey}`} />
-      <GtdForm key={`address-${resetKey}`} />
+      <GtdConnectionSection />
+      <GtdForm key={resetKey} />
     </>
   ) : null;
 }

@@ -696,6 +696,22 @@ describe("Senden", () => {
     await waitFor(() => expect(data().gtd.changes).toEqual(empty));
   });
 
+  it("derselbe Code noch einmal ist eine neue Verbindung", async () => {
+    await seeded();
+    let answer!: (status: number) => void;
+    const gtd = server("offline", new Promise<number>((r) => (answer = r)));
+    const { data, link } = await open();
+    await waitFor(() => expect(link().problem).toBe("offline"));
+    await settle();
+
+    await act(() => data().actions.connectGtd(connection));
+
+    await waitFor(() => expect(gtd.fetch).toHaveBeenCalledTimes(2));
+    expect(link().problem).toBeNull();
+    await act(async () => answer(201));
+    await waitFor(() => expect(data().gtd.changes).toEqual(empty));
+  });
+
   it("meldet 401 auch, wenn sich der Widerruf nicht speichern lässt", async () => {
     await seeded();
     server(401);

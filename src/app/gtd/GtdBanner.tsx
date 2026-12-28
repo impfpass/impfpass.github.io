@@ -13,13 +13,17 @@ const BOX = "flex flex-col gap-3 rounded-lg border p-4";
 /** Die Überschrift der Seite, auf der der Hinweis steht. */
 function pageHeading() {
   const heading = document.querySelector("h1");
-  if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+  if (!heading) return null;
+  // Den Fokus bekommt sie nur vom Code, deshalb ohne Rahmen.
+  heading.tabIndex = -1;
+  heading.classList.add("outline-none");
   return heading;
 }
 
 /** Bei bestehender Verbindung: nur, wenn das Senden gescheitert ist. */
 function LinkNotice({ open }: { open: number }) {
   const { sending, problem, retry } = useGtdLink();
+  // Für den Knopf, der allein verschwindet; der Rest liegt bei `GtdBanner`.
   const keepFocus = useFocusKeeper(pageHeading);
   if (open === 0 || !problem) return null;
   return (
@@ -57,15 +61,26 @@ function LinkNotice({ open }: { open: number }) {
  */
 export function GtdBanner() {
   const { settings, gtd } = useAppData();
+  // Hier, weil der Hinweis als Ganzes verschwinden kann, etwa wenn ein anderer
+  // Tab trennt.
+  const keepFocus = useFocusKeeper(pageHeading);
   const n = gtd.changes.upserts.length + gtd.changes.cancels.length;
-  if (gtd.connection) return <LinkNotice open={n} />;
-  if (!gtdAddress(settings) || n === 0) return null;
+  let notice = null;
+  if (gtd.connection) {
+    notice = <LinkNotice open={n} />;
+  } else if (gtdAddress(settings) && n > 0) {
+    notice = (
+      <section className={BOX}>
+        <p>{TG.gtd.pending(n)}</p>
+        <Button asChild className="self-start">
+          <Link href="/gtd">{TG.gtd.open}</Link>
+        </Button>
+      </section>
+    );
+  }
   return (
-    <section className={BOX}>
-      <p>{TG.gtd.pending(n)}</p>
-      <Button asChild className="self-start">
-        <Link href="/gtd">{TG.gtd.open}</Link>
-      </Button>
-    </section>
+    <div className="contents" {...keepFocus}>
+      {notice}
+    </div>
   );
 }

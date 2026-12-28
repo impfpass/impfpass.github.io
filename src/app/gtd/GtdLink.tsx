@@ -16,6 +16,7 @@ import {
   type GtdChanges,
 } from "@/core/gtd/handover";
 import { sealLetter } from "@/core/gtd/letter";
+import type { GtdConnection } from "@/core/model";
 import { useAppData } from "../data/AppData";
 import { postLetter, type SendProblem } from "./post";
 
@@ -48,32 +49,40 @@ async function alone<T>(run: () => Promise<T>): Promise<T | undefined> {
   );
 }
 
+/**
+ * Woran der Sender eine Verbindung erkennt. Derselbe Code noch einmal ergibt
+ * eine neue.
+ */
+function idOf({ token, connectedAt }: GtdConnection): string {
+  return `${connectedAt} ${token}`;
+}
+
 const GtdLinkContext = createContext<GtdLink | null>(null);
 
 /**
  * Schickt von selbst, was offen ist, einen Brief nach dem anderen. Ein Versuch
  * folgt nur auf einen Anlass: geladen, anderer offener Inhalt als beim letzten
- * Versuch, anderes Zugangswort, wieder sichtbar, wieder online, `retry`. Kommt
+ * Versuch, neue Verbindung, wieder sichtbar, wieder online, `retry`. Kommt
  * ein Brief an, wird weniger offen, und so geht der nächste hinaus.
  */
 export function GtdLinkProvider({ children }: { children: ReactNode }) {
   const { status, reminderTarget, gtd, today, actions } = useAppData();
   const { changes, connection } = gtd;
   // Nach jedem Neuladen ein neues Objekt, deshalb zählen nur diese Angaben.
-  const token = connection?.token;
+  const id = connection ? idOf(connection) : undefined;
   const revoked = connection?.revoked ?? false;
   const content = useMemo(() => contentOf(changes), [changes]);
   const allowed =
     status === "ready" &&
     reminderTarget === "gtd" &&
-    token !== undefined &&
+    id !== undefined &&
     !revoked &&
     content !== "";
 
   const [sending, setSending] = useState(false);
   // Das Problem gilt nur der Verbindung, mit der gesendet wurde.
   const [result, setResult] = useState<{
-    token: string;
+    id: string;
     problem: LinkProblem | null;
   } | null>(null);
   // Zähler, damit der Effekt unten noch einmal läuft.
@@ -82,7 +91,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
 
   const running = useRef(false);
   const wanted = useRef(false);
-  const last = useRef<{ token: string; content: string } | null>(null);
+  const last = useRef<{ id: string; content: string } | null>(null);
   // Für den Versuch: der neueste Stand, nicht der beim Anlegen der Funktion.
   const newest = useRef({
     allowed,
@@ -112,8 +121,9 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
       newest.current;
     if (!allowed || !connection) return;
     const { token } = connection;
-    last.current = { token, content };
-    const outcome = (problem: LinkProblem | null) => ({ token, problem });
+    const id = idOf(connection);
+    last.current = { id, content };
+    const outcome = (problem: LinkProblem | null) => ({ id, problem });
     const letter = firstLetter(changes);
     try {
       // Erst vormerken: Ein Brief ohne Antwort kann angekommen sein.
@@ -136,12 +146,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     const answer = await postLetter(connection, sealed);
     try {
       if (answer === "ok") await actions.markHandedOver(letter, token);
-      if (answer === "revoked") {
-        await actions.markGtdRevoked(token);
-        // Ab jetzt sagt es die Verbindung. Als Ergebnis bliebe es an diesem
-        // Zugangswort hängen, auch wenn derselbe Code neu eingegeben wird.
-        return outcome(null);
-      }
+      if (answer === "revoked") await actions.markGtdRevoked(token);
     } catch {
       // Nach 401 bleibt es dabei; die Verbindung merkt es beim nächsten Mal.
       return outcome(answer === "ok" ? "storage" : "revoked");
@@ -175,16 +180,12 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     // Ein Anlass während eines Briefs bleibt gemerkt.
     if (running.current) return;
     const before = last.current;
-    if (
-      !wanted.current &&
-      before?.token === token &&
-      before?.content === content
-    ) {
+    if (!wanted.current && before?.id === id && before?.content === content) {
       return;
     }
-    last.current = { token: token!, content };
+    last.current = { id: id!, content };
     void attempt();
-  }, [allowed, token, content, nudges, ended, attempt]);
+  }, [allowed, id, content, nudges, ended, attempt]);
 
   const retry = useCallback(() => {
     wanted.current = true;
@@ -205,7 +206,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
 
   const problem: LinkProblem | null = revoked
     ? "revoked"
-    : result && result.token === token
+    : result && result.id === id
       ? result.problem
       : null;
   const value = useMemo(

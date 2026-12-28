@@ -163,6 +163,8 @@ function useConnect() {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<{
     text: string;
+    /** Je Versuch ein neues Element, sonst wird dieselbe Meldung nicht angesagt. */
+    attempt: number;
     /** Am Code selbst liegt es, nicht an der Verbindung. */
     code?: boolean;
   } | null>(null);
@@ -197,28 +199,30 @@ function useConnect() {
     e.preventDefault();
     if (busy.current) return;
     setError(null);
+    const mine = ++run.current;
+    const current = () => mine === run.current;
+    const fail = (text: string, code?: boolean) =>
+      setError({ text, code, attempt: mine });
     const parts = readConnectionCode(code);
     if (typeof parts === "string") {
       const text = parts === "newerVersion" ? TG.link.newer : TG.link.invalid;
-      setError({ text, code: true });
+      fail(text, true);
       return;
     }
     busy.current = true;
     setChecking(true);
-    const mine = ++run.current;
-    const current = () => mine === run.current;
     try {
       const answer = await checkConnection(parts);
       // Wer die Seite verlassen oder getrennt hat, will nicht mehr verbinden.
       if (!shown.current || !current()) return;
       if (answer !== "ok") {
-        setError({ text: TG.problems[answer] });
+        fail(TG.problems[answer]);
         return;
       }
       await actions.connectGtd(parts);
       if (current()) setCode("");
     } catch {
-      if (current()) setError({ text: T.common.saveFailed });
+      if (current()) fail(T.common.saveFailed);
     } finally {
       // Sonst gehörte beides schon der nächsten Prüfung.
       if (current()) {
@@ -262,7 +266,9 @@ function ConnectForm({
           }
         />
         {error && (
-          <ErrorAlert id="settings-gtd-code-error">{error.text}</ErrorAlert>
+          <ErrorAlert key={error.attempt} id="settings-gtd-code-error">
+            {error.text}
+          </ErrorAlert>
         )}
         <p id="settings-gtd-code-help" className="text-muted-foreground">
           {TG.link.help}
@@ -290,7 +296,9 @@ export function GtdConnectionSection() {
         {TG.link.title}
       </h3>
       {gtd.connection && (
+        // Mit einer neuen Verbindung beginnt auch ihr Zustand neu.
         <ConnectionState
+          key={gtd.connection.connectedAt}
           connection={gtd.connection}
           onDisconnect={connect.abort}
         />
