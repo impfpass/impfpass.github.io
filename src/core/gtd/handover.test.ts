@@ -288,6 +288,17 @@ describe("pendingChangesAll mit Kennungen", () => {
     });
   });
 
+  it.each(["sent", "unconfirmed", "withdrawn"] as const)(
+    "nennt eine Kennung aus Stand und Kennungen (%s) nur einmal als Rückzug",
+    (state) => {
+      // Das GTD lehnt einen ganzen Brief ab, der eine ref zweimal nennt.
+      const sent: GtdSent[] = [{ ref: second.ref, state }];
+      expect(pendingChangesAll([first], handedOver, sent).cancels).toEqual([
+        second.ref,
+      ]);
+    },
+  );
+
   it("zieht eine bestätigt zurückgezogene Kennung nicht noch einmal zurück", () => {
     const sent: GtdSent[] = [
       { ref: "ip-aaaaaaaaaaaaaaaa", state: "withdrawn" },

@@ -234,7 +234,8 @@ export interface GtdState {
 
 /**
  * Was ImpfPass über eine je geschickte Erinnerung weiß. `unconfirmed`: Sie
- * stand in einem Brief ohne Antwort, das GTD hat ihn vielleicht oder nicht.
+ * stand in einem Brief ohne Antwort, ob er ankam, ist offen. `sent` und
+ * `withdrawn` sind bestätigt: Das GTD hat sie bekommen oder ihren Rückzug.
  */
 export interface GtdSent {
   ref: string;

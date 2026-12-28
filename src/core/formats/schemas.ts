@@ -5,6 +5,8 @@ import type {
   CalendarState,
   Decision,
   Draft,
+  GtdConnection,
+  GtdSent,
   GtdState,
   Person,
   PersonAnswers,
@@ -123,16 +125,32 @@ export const ruleStateSchema: z.ZodType<RuleState> = z.object({
   child: z.boolean().optional(),
 });
 
+const gtdRefSchema = z.string().regex(/^ip-[0-9a-f]{16}$/);
+
 /** Stand der GTD-Übergabe (Plan 4). */
 export const gtdStateSchema: z.ZodType<GtdState> = z.object({
   personId: z.string().min(1),
   handedOver: z.array(
     z.object({
-      ref: z.string().regex(/^ip-[0-9a-f]{16}$/),
+      ref: gtdRefSchema,
       contentHash: z.string().min(1),
       at: timestampSchema,
     }),
   ),
+});
+
+export const gtdSentSchema: z.ZodType<GtdSent> = z.object({
+  ref: gtdRefSchema,
+  state: z.enum(["unconfirmed", "sent", "withdrawn"]),
+});
+
+/** Geprüft wurde beim Eingeben (`readConnectionCode`), hier nur die Form. */
+export const gtdConnectionSchema: z.ZodType<GtdConnection> = z.object({
+  url: z.string().min(1),
+  token: z.string().min(1),
+  key: z.string().min(1),
+  connectedAt: timestampSchema,
+  revoked: z.boolean(),
 });
 
 /** Was je Person im Kalender steht (Release 1.3). */

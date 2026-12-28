@@ -3,6 +3,8 @@ import { z } from "zod";
 import { DEFAULT_SETTINGS } from "../model";
 import {
   calendarStateSchema,
+  gtdConnectionSchema,
+  gtdSentSchema,
   gtdStateSchema,
   personSchema,
   ruleStateSchema,
@@ -161,4 +163,48 @@ it("der Regel-Stand behält, ob er für ein Kind berechnet wurde", () => {
     child: true,
   };
   expect(ruleStateSchema.parse(state)).toEqual(state);
+});
+
+describe("gtdSentSchema", () => {
+  const ref = "ip-0123456789abcdef";
+  it.each(["unconfirmed", "sent", "withdrawn"] as const)(
+    "akzeptiert den Stand %s",
+    (state) => {
+      expect(gtdSentSchema.parse({ ref, state })).toEqual({ ref, state });
+    },
+  );
+  it("lehnt eine falsche Kennung und einen unbekannten Stand ab", () => {
+    expect(
+      gtdSentSchema.safeParse({ ref: "0123456789abcdef", state: "sent" })
+        .success,
+    ).toBe(false);
+    expect(gtdSentSchema.safeParse({ ref, state: "weg" }).success).toBe(false);
+  });
+});
+
+describe("gtdConnectionSchema", () => {
+  const valid = {
+    url: "https://gtd.example/api/impfpass",
+    token: "t",
+    key: "k",
+    connectedAt: "2026-12-28T10:00:00.000Z",
+    revoked: false,
+  };
+  it("akzeptiert eine Verbindung", () => {
+    expect(gtdConnectionSchema.parse(valid)).toEqual(valid);
+  });
+  it.each(["url", "token", "key"] as const)(
+    "lehnt ein leeres %s ab",
+    (name) => {
+      expect(
+        gtdConnectionSchema.safeParse({ ...valid, [name]: "" }).success,
+      ).toBe(false);
+    },
+  );
+  it("lehnt einen falschen Zeitpunkt ab", () => {
+    expect(
+      gtdConnectionSchema.safeParse({ ...valid, connectedAt: "gestern" })
+        .success,
+    ).toBe(false);
+  });
 });

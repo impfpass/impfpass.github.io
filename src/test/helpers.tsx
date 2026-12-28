@@ -8,6 +8,8 @@ import {
   DEFAULT_SETTINGS,
   type CalendarState,
   type Decision,
+  type GtdConnection,
+  type GtdSent,
   type GtdState,
   type ISODate,
   type Person,
@@ -60,6 +62,8 @@ export async function seed(data: {
   decisions?: Decision[];
   ruleStates?: RuleState[];
   gtdStates?: GtdState[];
+  gtdSent?: GtdSent[];
+  gtdConnection?: GtdConnection;
   calendarStates?: CalendarState[];
 }) {
   const repo = await openRepository();
@@ -68,6 +72,8 @@ export async function seed(data: {
   await repo.saveDecisions(data.decisions ?? []);
   for (const s of data.ruleStates ?? []) await repo.saveRuleState(s);
   for (const s of data.gtdStates ?? []) await repo.saveGtdState(s);
+  await repo.saveGtdSent(data.gtdSent ?? []);
+  await repo.saveGtdConnection(data.gtdConnection ?? null);
   await repo.updateCalendarStates(data.calendarStates ?? [], []);
   await repo.saveSettings(data.settings ?? DEFAULT_SETTINGS);
   return repo;

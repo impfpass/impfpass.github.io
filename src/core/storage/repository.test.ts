@@ -3,6 +3,8 @@ import { openDB } from "idb";
 import type {
   CalendarState,
   Decision,
+  GtdConnection,
+  GtdSent,
   GtdState,
   ListSort,
   Person,
@@ -11,7 +13,7 @@ import type {
   Vaccination,
 } from "../model";
 import { DEFAULT_ANSWERS } from "../model";
-import { DB_VERSION, dbName } from "./db";
+import { DB_VERSION, dbName, openDatabase } from "./db";
 import {
   openRepository,
   requestPersistence,
@@ -413,7 +415,7 @@ it("getAllGtdStates liefert alle lesbaren Stände", async () => {
 it("updateGtdStates speichert und entfernt in einem Zug", async () => {
   await repo.saveGtdState(gtdState);
   const next: GtdState = { personId: "p2", handedOver: gtdState.handedOver };
-  await repo.updateGtdStates([next], ["p1"]);
+  await repo.updateGtdStates([next], ["p1"], []);
   expect(await repo.getAllGtdStates()).toEqual([next]);
 });
 
@@ -607,4 +609,113 @@ it("exportAll enthält die Kalender-Stände nicht", async () => {
     "vaccinations",
   ]);
   expect(JSON.stringify(data)).not.toContain(calendarState.exported[0].uid);
+});
+
+describe("Verbindung und Kennungen", () => {
+  const connection: GtdConnection = {
+    url: "https://gtd.example/api/impfpass",
+    token: "Zugangswort-nur-im-Test",
+    key: "Schluessel-nur-im-Test",
+    connectedAt: "2026-12-28T10:00:00.000Z",
+    revoked: false,
+  };
+  const sent: GtdSent[] = [
+    { ref: "ip-0123456789abcdef", state: "sent" },
+    { ref: "ip-fedcba9876543210", state: "unconfirmed" },
+  ];
+  const stored = async () => ({
+    connection: await repo.getGtdConnection(),
+    sent: await repo.getGtdSent(),
+  });
+
+  beforeEach(async () => {
+    await repo.saveGtdConnection(connection);
+    await repo.saveGtdSent(sent);
+  });
+
+  it("speichert beide, ersetzt eine Kennung und trennt wieder", async () => {
+    expect(await stored()).toEqual({ connection, sent });
+
+    await repo.saveGtdSent([{ ref: sent[1].ref, state: "withdrawn" }]);
+    expect(await repo.getGtdSent()).toEqual([
+      sent[0],
+      { ref: sent[1].ref, state: "withdrawn" },
+    ]);
+
+    await repo.saveGtdConnection(null);
+    expect(await repo.getGtdConnection()).toBeNull();
+    expect(await repo.getGtdSent()).toHaveLength(2);
+  });
+
+  it("eine Sicherung enthält weder Verbindung noch Kennungen", async () => {
+    const json = JSON.stringify(await repo.exportAll());
+    for (const secret of [
+      connection.url,
+      connection.token,
+      connection.key,
+      ...sent.map((s) => s.ref),
+    ]) {
+      expect(json).not.toContain(secret);
+    }
+  });
+
+  it("Wiederherstellen und Löschen eines Profils lassen Verbindung und Kennungen stehen", async () => {
+    await repo.savePerson(person("p1"));
+    await repo.deletePerson("p1");
+    expect(await stored()).toEqual({ connection, sent });
+
+    const data = await repo.exportAll();
+    await repo.replaceAll({ ...data, persons: [person("p2")] });
+    expect(await stored()).toEqual({ connection, sent });
+
+    await repo.applyProfileWrites(() => ({
+      persons: [person("p3")],
+      vaccinations: [],
+      deleteVaccinationIds: [],
+      decisions: [],
+    }));
+    expect(await stored()).toEqual({ connection, sent });
+  });
+
+  it("eine unlesbare Verbindung gilt als keine", async () => {
+    const db = await openDatabase();
+    const broken = { ...connection, token: "" };
+    await db.put("gtdConnection", broken, "connection");
+
+    expect(await repo.getGtdConnection()).toBeNull();
+    // Lesen löscht nichts.
+    expect(await db.get("gtdConnection", "connection")).toEqual(broken);
+    db.close();
+  });
+
+  it("eine unlesbare Kennung fällt weg, die anderen bleiben", async () => {
+    const db = await openDatabase();
+    await db.put("gtdSent", {
+      ref: "ip-aaaaaaaaaaaaaaaa",
+      state: "weg",
+    } as unknown as GtdSent);
+    db.close();
+
+    expect(await repo.getGtdSent()).toEqual(sent);
+  });
+
+  it("updateGtdStates schreibt Stände und Kennungen ganz oder gar nicht", async () => {
+    const before: GtdState = { personId: "p1", handedOver: [] };
+    await repo.saveGtdState(before);
+    // Eine Funktion lässt sich nicht speichern und wirft sofort.
+    const broken = {
+      ref: "ip-aaaaaaaaaaaaaaaa",
+      state: () => "sent",
+    } as unknown as GtdSent;
+
+    await expect(
+      repo.updateGtdStates(
+        [{ personId: "p2", handedOver: [] }],
+        ["p1"],
+        [{ ref: sent[1].ref, state: "sent" }, broken],
+      ),
+    ).rejects.toThrow();
+    expect(await repo.getAllGtdStates()).toEqual([before]);
+    expect(await repo.getGtdSent()).toEqual(sent);
+  });
 });

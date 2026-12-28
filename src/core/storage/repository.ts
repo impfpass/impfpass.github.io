@@ -1,11 +1,15 @@
 import {
   calendarStateSchema,
+  gtdConnectionSchema,
+  gtdSentSchema,
   gtdStateSchema,
   ruleStateSchema,
 } from "../formats/schemas";
 import type {
   CalendarState,
   Decision,
+  GtdConnection,
+  GtdSent,
   GtdState,
   Person,
   RuleState,
@@ -14,6 +18,7 @@ import type {
 } from "../model";
 import { DEFAULT_SETTINGS, normalizeListSort } from "../model";
 import {
+  CONNECTION_KEY,
   openDatabase,
   SETTINGS_KEY,
   STORE_NAMES,
@@ -97,8 +102,23 @@ export interface Repository {
   saveGtdState(s: GtdState): Promise<void>;
   /** Alle lesbaren GTD-Stände; unlesbare fallen weg. */
   getAllGtdStates(): Promise<GtdState[]>;
-  /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
-  updateGtdStates(put: GtdState[], remove: string[]): Promise<void>;
+  /**
+   * Speichert `put`, entfernt die Stände der Personen in `remove` und schreibt
+   * die Kennungen in `sent`, alles in einer Transaktion oder nichts.
+   */
+  updateGtdStates(
+    put: GtdState[],
+    remove: string[],
+    sent: GtdSent[],
+  ): Promise<void>;
+  /** Alle lesbaren geschickten Kennungen; unlesbare fallen weg. */
+  getGtdSent(): Promise<GtdSent[]>;
+  /** Alle oder keine; eine Kennung ersetzt ihren alten Stand. */
+  saveGtdSent(sent: GtdSent[]): Promise<void>;
+  /** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
+  getGtdConnection(): Promise<GtdConnection | null>;
+  /** null entfernt die Verbindung. */
+  saveGtdConnection(c: GtdConnection | null): Promise<void>;
   /** Alle lesbaren Kalender-Stände; unlesbare fallen weg. */
   getAllCalendarStates(): Promise<CalendarState[]>;
   /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
@@ -109,8 +129,8 @@ export interface Repository {
   exportAll(): Promise<BackupData>;
   /**
    * Ersetzt alle Daten in einer einzigen Transaktion. Die GTD- und die
-   * Kalender-Stände bleiben: Sie beschreiben, was im GTD und im Kalender
-   * steht, nicht die Daten der App.
+   * Kalender-Stände, die geschickten Kennungen und die Verbindung bleiben:
+   * Sie beschreiben, was im GTD und im Kalender steht, nicht die Daten der App.
    */
   replaceAll(data: BackupData): Promise<void>;
 }
@@ -129,6 +149,14 @@ export async function openRepository(
   }
   return createRepository(db);
 }
+
+/** Was `replaceAll` stehen lässt. */
+const KEPT_ON_REPLACE: ReadonlySet<(typeof STORE_NAMES)[number]> = new Set([
+  "gtdStates",
+  "gtdSent",
+  "gtdConnection",
+  "calendarStates",
+]);
 
 /**
  * Stellt für jeden Wert eine Anfrage in derselben Transaktion: Alle gelten oder
@@ -275,13 +303,35 @@ function createRepository(db: ImpfPassDatabase): Repository {
         return parsed.success ? [parsed.data] : [];
       });
     },
-    updateGtdStates: async (put, remove) => {
-      const tx = db.transaction("gtdStates", "readwrite");
-      await Promise.all([
-        ...remove.map((personId) => tx.store.delete(personId)),
-        ...put.map((s) => tx.store.put(s)),
-        tx.done,
-      ]);
+    updateGtdStates: async (put, remove, sent) => {
+      const tx = db.transaction(["gtdStates", "gtdSent"], "readwrite");
+      const states = tx.objectStore("gtdStates");
+      const writes: (() => Promise<unknown>)[] = [
+        ...remove.map((personId) => () => states.delete(personId)),
+        ...put.map((s) => () => states.put(s)),
+        ...sent.map((s) => () => tx.objectStore("gtdSent").put(s)),
+      ];
+      await allOrNone(tx, writes, (write) => write());
+    },
+    getGtdSent: async () => {
+      const stored: unknown[] = await db.getAll("gtdSent");
+      return stored.flatMap((s) => {
+        const parsed = gtdSentSchema.safeParse(s);
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    saveGtdSent: async (sent) => {
+      const tx = db.transaction("gtdSent", "readwrite");
+      await allOrNone(tx, sent, (s) => tx.store.put(s));
+    },
+    getGtdConnection: async () => {
+      const stored: unknown = await db.get("gtdConnection", CONNECTION_KEY);
+      const parsed = gtdConnectionSchema.safeParse(stored);
+      return parsed.success ? parsed.data : null;
+    },
+    saveGtdConnection: async (c) => {
+      if (c === null) await db.delete("gtdConnection", CONNECTION_KEY);
+      else await db.put("gtdConnection", c, CONNECTION_KEY);
     },
     getAllCalendarStates: async () => {
       const stored: unknown[] = await db.getAll("calendarStates");
@@ -325,8 +375,8 @@ function createRepository(db: ImpfPassDatabase): Repository {
     },
     replaceAll: async (data) => {
       // Auch den Regel-Stand leeren: Er gehört zu den alten Daten und wird
-      // neu berechnet. Die GTD- und die Kalender-Stände bleiben: Sie
-      // beschreiben, was im GTD und im Kalender steht. Für Personen, die die
+      // neu berechnet. Die GTD- und die Kalender-Stände, die Kennungen und die
+      // Verbindung bleiben: Sie beschreiben, was im GTD und im Kalender steht. Für Personen, die die
       // Sicherung nicht kennt, ergeben sie bei der nächsten Übergabe Rückzüge
       // und im Kalender Termine zum Löschen.
       // Anfragen einer Transaktion laufen in der gestellten Reihenfolge, die
@@ -335,7 +385,7 @@ function createRepository(db: ImpfPassDatabase): Repository {
       const requests: Promise<unknown>[] = [];
       try {
         for (const name of STORE_NAMES) {
-          if (name === "gtdStates" || name === "calendarStates") continue;
+          if (KEPT_ON_REPLACE.has(name)) continue;
           requests.push(tx.objectStore(name).clear());
         }
         for (const p of data.persons) {

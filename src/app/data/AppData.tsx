@@ -18,6 +18,7 @@ import {
 import { todayISO } from "@/core/dates";
 import type { BackupFile } from "@/core/formats/backup";
 import type { ProfileData } from "@/core/formats/profiles";
+import type { ConnectionParts } from "@/core/gtd/connection";
 import type { GtdChanges } from "@/core/gtd/handover";
 import type { GtdReminder } from "@/core/gtd/reminders";
 import { gtdFeature } from "@/app/gtd/feature";
@@ -29,6 +30,8 @@ import {
   type CalendarExported,
   type CalendarState,
   type Decision,
+  type GtdConnection,
+  type GtdSent,
   type GtdState,
   type ISODate,
   type Person,
@@ -99,12 +102,19 @@ export interface AppData {
    */
   reminderTarget: ReminderTarget | null;
   /**
-   * Erinnerungen für die GTD-App über alle Profile und was davon noch nicht
-   * übergeben ist (Plan 4, Familienprofile). `changes` bleibt dasselbe
-   * Objekt, solange sich nichts ändert. Ist „GTD“ nicht das Ziel, ist beides
-   * leer: Ein Vergleich mit einer leeren Liste ergäbe Rückzüge für alles.
+   * Erinnerungen für die GTD-App über alle Profile, was davon noch nicht
+   * übergeben ist (Plan 4, Familienprofile), jede Kennung, die das GTD haben
+   * kann, und die Verbindung. `changes` bleibt dasselbe Objekt, solange sich
+   * nichts ändert. Ist „GTD“ nicht das Ziel, sind die drei Listen leer: Ein
+   * Vergleich mit einer leeren Liste ergäbe Rückzüge für alles. Die
+   * Verbindung steht bei jedem Ziel da.
    */
-  gtd: { reminders: GtdReminder[]; changes: GtdChanges };
+  gtd: {
+    reminders: GtdReminder[];
+    changes: GtdChanges;
+    allRefs: string[];
+    connection: GtdConnection | null;
+  };
   /**
    * Kalendertermine über alle Profile. `events` gibt es bei Ziel „Kalender“
    * und ohne Wahl (dann weiß die Oberfläche, ob es etwas anzubieten gibt),
@@ -191,10 +201,26 @@ export interface AppData {
     /** Alle gespeicherten Daten für eine Sicherung. */
     exportData(): Promise<BackupData>;
     /**
-     * Merkt sich genau diese Änderungen als übergeben. Speichert zuerst;
-     * scheitert das, wirft es, und alles bleibt offen.
+     * Merkt sich genau diese Änderungen als übergeben, in den Ständen und bei
+     * den Kennungen. Speichert zuerst; scheitert das, wirft es, und alles
+     * bleibt offen.
      */
     markHandedOver(changes: GtdChanges): Promise<void>;
+    /**
+     * Merkt sich vor dem Senden, dass für diese Kennungen offen ist, was das
+     * GTD hat, auch für schon bestätigte. Kehrt erst zurück, wenn das
+     * gespeichert ist; wirft es, darf nichts geschickt werden.
+     */
+    markUnconfirmed(refs: string[]): Promise<void>;
+    /** Speichert die Verbindung und stellt das Ziel auf „GTD“. */
+    connectGtd(parts: ConnectionParts): Promise<void>;
+    /** Entfernt die Verbindung; was geschickt ist, bleibt gemerkt. */
+    disconnectGtd(): Promise<void>;
+    /**
+     * Das GTD lehnt dieses Zugangswort ab. Gilt nur der Verbindung, die es
+     * noch hat.
+     */
+    markGtdRevoked(token: string): Promise<void>;
     /**
      * Merkt sich diese Termine als im Kalender, nachdem ihre Datei gespeichert
      * ist, und räumt verstrichene Einträge weg. Speichert zuerst; scheitert
@@ -217,6 +243,8 @@ interface Loaded {
   /** Regel-Stand des angezeigten Profils. */
   ruleState: RuleState | null;
   gtdStates: GtdState[];
+  gtdSent: GtdSent[];
+  gtdConnection: GtdConnection | null;
   calendarStates: CalendarState[];
   settings: Settings;
 }
@@ -226,6 +254,7 @@ interface Loaded {
 const NO_REMINDERS: GtdReminder[] = [];
 const NO_EVENTS: CalendarEvent[] = [];
 const NO_GTD_CHANGES: GtdChanges = { upserts: [], cancels: [] };
+const NO_REFS: string[] = [];
 const NO_CALENDAR_CHANGES: CalendarChanges = {
   add: [],
   remove: [],
@@ -260,6 +289,12 @@ function withActive(settings: Settings, id: string | undefined): Settings {
   return next;
 }
 
+/** Mit diesen Kennungen; eine vorhandene bekommt den neuen Stand. */
+function withSent(all: GtdSent[], changed: GtdSent[]): GtdSent[] {
+  const byRef = new Map([...all, ...changed].map((s) => [s.ref, s]));
+  return [...byRef.values()];
+}
+
 /** Ohne die Entscheidungen der Person zu diesen Empfehlungen. */
 const withoutDecisions = (all: Decision[], personId: string, ids: string[]) =>
   all.filter(
@@ -284,12 +319,15 @@ function withVaccinations(all: Vaccination[], vs: Vaccination[]) {
  * `activePersonId` oder das erste.
  */
 async function loadAll(repo: Repository, keep?: string): Promise<Loaded> {
-  const [data, stored, gtdStates, calendarStates] = await Promise.all([
-    repo.exportAll(),
-    repo.getSettings(),
-    repo.getAllGtdStates(),
-    repo.getAllCalendarStates(),
-  ]);
+  const [data, stored, gtdStates, gtdSent, gtdConnection, calendarStates] =
+    await Promise.all([
+      repo.exportAll(),
+      repo.getSettings(),
+      repo.getAllGtdStates(),
+      repo.getGtdSent(),
+      repo.getGtdConnection(),
+      repo.getAllCalendarStates(),
+    ]);
   const persons = [...data.persons].sort(byCreatedAt);
   const settings = persons.some((p) => p.id === keep)
     ? withActive(stored, keep)
@@ -302,6 +340,8 @@ async function loadAll(repo: Repository, keep?: string): Promise<Loaded> {
     allDecisions: data.decisions,
     ruleState,
     gtdStates,
+    gtdSent,
+    gtdConnection,
     calendarStates,
     settings,
   };
@@ -321,6 +361,8 @@ const INITIAL: State = {
   allDecisions: [],
   ruleState: null,
   gtdStates: [],
+  gtdSent: [],
+  gtdConnection: null,
   calendarStates: [],
   settings: DEFAULT_SETTINGS,
   restoreCount: 0,
@@ -564,7 +606,7 @@ export function AppDataProvider(props: {
     [person, vaccinations, decisions, leadMonths, seasonDay, today, rulebook],
   );
 
-  const { gtdStates, calendarStates } = state;
+  const { gtdStates, gtdSent, gtdConnection, calendarStates } = state;
   const target = targetOf(settings, gtdFeature.available);
 
   // Die Empfehlungen aller Profile, einmal ausgewertet für die Dringlichkeit
@@ -617,17 +659,29 @@ export function AppDataProvider(props: {
       ),
     [persons, evaluated, today],
   );
-  const gtd = useMemo(() => {
-    if (target !== "gtd")
-      return { reminders: NO_REMINDERS, changes: NO_GTD_CHANGES };
+  // Ohne die Verbindung gerechnet: Ändert nur sie sich, bleibt `changes`
+  // dasselbe Objekt.
+  const handover = useMemo(() => {
+    if (target !== "gtd") {
+      return {
+        reminders: NO_REMINDERS,
+        changes: NO_GTD_CHANGES,
+        allRefs: NO_REFS,
+      };
+    }
     const reminders = evaluated
       .flatMap((input) => gtdFeature.remindersFor(input))
       .sort(byDay);
     return {
       reminders,
-      changes: gtdFeature.pendingChangesAll(reminders, gtdStates, []),
+      changes: gtdFeature.pendingChangesAll(reminders, gtdStates, gtdSent),
+      allRefs: gtdFeature.allRefs(reminders, gtdStates, gtdSent),
     };
-  }, [target, evaluated, gtdStates]);
+  }, [target, evaluated, gtdStates, gtdSent]);
+  const gtd = useMemo(
+    () => ({ ...handover, connection: gtdConnection }),
+    [handover, gtdConnection],
+  );
   // Ohne Wahl nur die Termine: Daran sieht die Übersicht, ob es etwas
   // anzubieten gibt.
   const events = useMemo(
@@ -974,18 +1028,86 @@ export function AppDataProvider(props: {
   const markHandedOver = useCallback(
     (changes: GtdChanges) =>
       write(async (r) => {
-        const { put, remove } = gtdFeature.applyHandoverAll(
-          latest.current.gtdStates,
+        // Aus der Datenbank wie bei den Kennungen: Aus einem veralteten Stand
+        // käme zurück, was ein anderer Tab gerade herausgenommen hat.
+        const { put, remove, sent } = gtdFeature.applyHandoverAll(
+          await r.getAllGtdStates(),
           changes,
           new Date().toISOString(),
         );
-        await r.updateGtdStates(put, remove);
+        await r.updateGtdStates(put, remove, sent);
         apply((s) => {
           const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
           for (const id of remove) byPerson.delete(id);
           for (const g of put) byPerson.set(g.personId, g);
-          return { ...s, gtdStates: [...byPerson.values()] };
+          return {
+            ...s,
+            gtdStates: [...byPerson.values()],
+            gtdSent: withSent(s.gtdSent, sent),
+          };
         });
+      }),
+    [write, apply],
+  );
+
+  // Was gilt, lesen die folgenden drei aus der Datenbank: Was ein anderer Tab
+  // gerade gespeichert hat, ist hier vielleicht noch nicht angekommen. Eine
+  // Bestätigung von dort ließe sonst einen Brief ohne Vermerk hinausgehen.
+  const markUnconfirmed = useCallback(
+    (refs: string[]) =>
+      write(async (r) => {
+        const known = new Map(
+          (await r.getGtdSent()).map((s) => [s.ref, s.state]),
+        );
+        const changed = [...new Set(refs)]
+          .filter((ref) => known.get(ref) !== "unconfirmed")
+          .map((ref): GtdSent => ({ ref, state: "unconfirmed" }));
+        if (changed.length === 0) return;
+        await r.saveGtdSent(changed);
+        apply((s) => ({ ...s, gtdSent: withSent(s.gtdSent, changed) }));
+      }),
+    [write, apply],
+  );
+
+  const connectGtd = useCallback(
+    ({ url, token, key }: ConnectionParts) =>
+      write(async (r) => {
+        const settings: Settings = {
+          ...latest.current.settings,
+          reminderTarget: "gtd",
+        };
+        await r.saveSettings(settings);
+        apply((s) => ({ ...s, settings }));
+        const gtdConnection: GtdConnection = {
+          url,
+          token,
+          key,
+          connectedAt: new Date().toISOString(),
+          revoked: false,
+        };
+        await r.saveGtdConnection(gtdConnection);
+        apply((s) => ({ ...s, gtdConnection }));
+      }),
+    [write, apply],
+  );
+
+  const disconnectGtd = useCallback(
+    () =>
+      write(async (r) => {
+        await r.saveGtdConnection(null);
+        apply((s) => ({ ...s, gtdConnection: null }));
+      }),
+    [write, apply],
+  );
+
+  const markGtdRevoked = useCallback(
+    (token: string) =>
+      write(async (r) => {
+        const stored = await r.getGtdConnection();
+        if (stored?.token !== token) return;
+        const gtdConnection = { ...stored, revoked: true };
+        await r.saveGtdConnection(gtdConnection);
+        apply((s) => ({ ...s, gtdConnection }));
       }),
     [write, apply],
   );
@@ -1059,6 +1181,10 @@ export function AppDataProvider(props: {
         restore,
         exportData,
         markHandedOver,
+        markUnconfirmed,
+        connectGtd,
+        disconnectGtd,
+        markGtdRevoked,
         markCalendarExported,
         markCalendarRemoved,
       },
@@ -1096,6 +1222,10 @@ export function AppDataProvider(props: {
       restore,
       exportData,
       markHandedOver,
+      markUnconfirmed,
+      connectGtd,
+      disconnectGtd,
+      markGtdRevoked,
       markCalendarExported,
       markCalendarRemoved,
     ],

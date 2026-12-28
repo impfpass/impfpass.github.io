@@ -14,6 +14,8 @@ import {
   DEFAULT_ANSWERS,
   DEFAULT_SETTINGS,
   type CalendarState,
+  type GtdConnection,
+  type GtdSent,
   type Person,
   type RuleState,
   type Settings,
@@ -966,6 +968,282 @@ describe("GTD-Übergabe", () => {
       act(() => data().actions.markHandedOver(before)),
     ).rejects.toThrow();
     expect(data().gtd.changes).toEqual(before);
+  });
+});
+
+describe("Verbindung und Kennungen", () => {
+  const GTD_TODAY = "2026-11-28";
+  const parts = {
+    url: "https://gtd.example/api/impfpass",
+    token: "Zugangswort-nur-im-Test",
+    key: "Schluessel-nur-im-Test",
+  };
+  const connection: GtdConnection = {
+    ...parts,
+    connectedAt: "2026-11-27T10:00:00.000Z",
+    revoked: false,
+  };
+  const OTHER = "ip-aaaaaaaaaaaaaaaa";
+  const open = () => renderWithData(null, "/", { today: GTD_TODAY });
+  const storedSent = async () => (await openRepository()).getGtdSent();
+  const storedConnection = async () =>
+    (await openRepository()).getGtdConnection();
+  const stateOf = (sent: GtdSent[], ref: string) =>
+    sent.find((s) => s.ref === ref)?.state;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("markHandedOver schreibt Stand und Kennungen zusammen", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    const before = data().gtd.changes;
+    const put = IDBObjectStore.prototype.put;
+    const spy = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (this: IDBObjectStore, value, key) {
+        if (this.name === "gtdSent") {
+          throw new DOMException("voll", "QuotaExceededError");
+        }
+        return put.call(this, value, key);
+      });
+
+    await expect(
+      act(() => data().actions.markHandedOver(before)),
+    ).rejects.toThrow("voll");
+    expect(data().gtd.changes).toBe(before);
+    expect(await (await openRepository()).getAllGtdStates()).toEqual([]);
+    expect(await storedSent()).toEqual([]);
+
+    spy.mockRestore();
+    await act(() => data().actions.markHandedOver(before));
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+    expect(await (await openRepository()).getAllGtdStates()).toHaveLength(1);
+    expect(await storedSent()).toEqual(
+      before.upserts
+        .map((r) => ({ ref: r.ref, state: "sent" }))
+        .sort((a, b) => a.ref.localeCompare(b.ref)),
+    );
+  });
+
+  it("markHandedOver holt nichts in den Stand zurück, was ein anderer Tab herausgenommen hat", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const [gone, kept] = data().gtd.reminders;
+    // Ein anderer Tab hat den Rückzug bestätigt, sein Bescheid ist noch nicht da.
+    const repo = await openRepository();
+    const [state] = await repo.getAllGtdStates();
+    await repo.updateGtdStates(
+      [
+        {
+          ...state,
+          handedOver: state.handedOver.filter((h) => h.ref !== gone.ref),
+        },
+      ],
+      [],
+      [{ ref: gone.ref, state: "withdrawn" }],
+    );
+
+    await act(() =>
+      data().actions.markHandedOver({ upserts: [kept], cancels: [] }),
+    );
+    const [after] = await repo.getAllGtdStates();
+    expect(after.handedOver.map((h) => h.ref)).not.toContain(gone.ref);
+  });
+
+  it("markUnconfirmed überlebt einen Neustart", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data, unmount } = await open();
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const refs = data().gtd.reminders.map((r) => r.ref);
+
+    await act(() => data().actions.markUnconfirmed(refs));
+    expect(data().gtd.changes.upserts).toEqual(data().gtd.reminders);
+    unmount();
+
+    const again = await open();
+    expect(again.data().gtd.reminders.length).toBeGreaterThan(0);
+    expect(again.data().gtd.changes.upserts).toEqual(
+      again.data().gtd.reminders,
+    );
+  });
+
+  it("zieht eine Erinnerung zurück, die nach einem bestätigten Rückzug in einem verlorenen Brief stand", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const shot = testVaccination({ date: "2020-05-04" });
+    await act(() => data().actions.saveVaccination(shot));
+    const gone = data().gtd.changes.cancels;
+    expect(gone.length).toBeGreaterThan(0);
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    expect(stateOf(await storedSent(), gone[0])).toBe("withdrawn");
+
+    // Sie gilt wieder, der Brief damit bleibt ohne Antwort.
+    await act(() => data().actions.deleteVaccination(shot.id));
+    const letter = data().gtd.changes.upserts.map((r) => r.ref);
+    expect(letter).toContain(gone[0]);
+    await act(() => data().actions.markUnconfirmed(letter));
+    expect(stateOf(await storedSent(), gone[0])).toBe("unconfirmed");
+
+    await act(() => data().actions.saveVaccination(shot));
+    expect(data().gtd.changes.cancels).toContain(gone[0]);
+  });
+
+  it("markUnconfirmed schreibt nichts, wenn sich nichts ändert", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdSent: [{ ref: OTHER, state: "unconfirmed" }],
+    });
+    const { data } = await open();
+    const before = data().gtd.changes;
+    const put = vi.spyOn(IDBObjectStore.prototype, "put");
+
+    await act(() => data().actions.markUnconfirmed([OTHER]));
+    await act(() => data().actions.markUnconfirmed([]));
+    expect(put).not.toHaveBeenCalled();
+    expect(data().gtd.changes).toBe(before);
+  });
+
+  it("markUnconfirmed gilt auch nach einer Bestätigung, die noch wartet", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdSent: [{ ref: OTHER, state: "unconfirmed" }],
+    });
+    const { data } = await open();
+    const { actions } = data();
+
+    // Beides in der Reihe: erst die Bestätigung, dann „noch einmal schicken“.
+    await act(async () => {
+      await Promise.all([
+        actions.markHandedOver({ upserts: [], cancels: [OTHER] }),
+        actions.markUnconfirmed([OTHER]),
+      ]);
+    });
+    expect(stateOf(await storedSent(), OTHER)).toBe("unconfirmed");
+    expect(data().gtd.changes.cancels).toEqual([OTHER]);
+  });
+
+  it("markUnconfirmed geht vom gespeicherten Stand aus, nicht vom gezeigten", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdSent: [{ ref: OTHER, state: "unconfirmed" }],
+    });
+    const { data } = await open();
+    // Ein anderer Tab hat bestätigt, sein Bescheid ist noch nicht da.
+    await (await openRepository()).saveGtdSent([{ ref: OTHER, state: "sent" }]);
+
+    await act(() => data().actions.markUnconfirmed([OTHER]));
+    expect(stateOf(await storedSent(), OTHER)).toBe("unconfirmed");
+  });
+
+  it("markUnconfirmed wirft, wenn es nicht speichern kann", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw new DOMException("voll", "QuotaExceededError");
+    });
+
+    await expect(
+      act(() => data().actions.markUnconfirmed([OTHER])),
+    ).rejects.toThrow("voll");
+    expect(data().gtd.changes.cancels).toEqual([]);
+  });
+
+  it("connectGtd speichert die Verbindung und stellt das Ziel auf GTD, die Adresse für den Link bleibt", async () => {
+    const gtdUrl = "https://gtd.example/impfpass";
+    await seed({
+      settings: { ...DEFAULT_SETTINGS, gtdUrl, reminderTarget: "calendar" },
+    });
+    const { data } = await open();
+    expect(data().gtd.connection).toBeNull();
+
+    await act(() => data().actions.connectGtd(parts));
+    const stored = await storedConnection();
+    expect(stored).toEqual({
+      ...parts,
+      connectedAt: expect.any(String),
+      revoked: false,
+    });
+    expect(data().gtd.connection).toEqual(stored);
+    expect(data().reminderTarget).toBe("gtd");
+    expect(await (await openRepository()).getSettings()).toMatchObject({
+      reminderTarget: "gtd",
+      gtdUrl,
+    });
+  });
+
+  it("die Verbindung bleibt bei jedem Ziel sichtbar, Erinnerungen und Kennungen nur bei GTD", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdConnection: connection,
+      gtdSent: [{ ref: OTHER, state: "sent" }],
+    });
+    const { data } = await open();
+    expect(data().gtd.allRefs).toContain(OTHER);
+    expect(data().gtd.allRefs.length).toBe(data().gtd.reminders.length + 1);
+
+    await act(() =>
+      data().actions.updateSettings((s) => ({
+        ...s,
+        reminderTarget: "calendar",
+      })),
+    );
+    expect(data().gtd.connection).toEqual(connection);
+    expect(data().gtd.reminders).toEqual([]);
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+    expect(data().gtd.allRefs).toEqual([]);
+    expect(await storedSent()).toHaveLength(1);
+  });
+
+  it("disconnectGtd entfernt die Verbindung und merkt sich das Geschickte weiter", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdConnection: connection,
+      gtdSent: [{ ref: OTHER, state: "sent" }],
+    });
+    const { data } = await open();
+    const before = data().gtd.changes;
+
+    await act(() => data().actions.disconnectGtd());
+    expect(data().gtd.connection).toBeNull();
+    expect(data().gtd.changes).toBe(before);
+    expect(await storedConnection()).toBeNull();
+    expect(await storedSent()).toHaveLength(1);
+  });
+
+  it("markGtdRevoked merkt sich, dass das Zugangswort nicht mehr gilt", async () => {
+    await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+    const { data } = await open();
+    const before = data().gtd.changes;
+
+    await act(() => data().actions.markGtdRevoked(connection.token));
+    expect(data().gtd.connection).toEqual({ ...connection, revoked: true });
+    expect(await storedConnection()).toEqual({ ...connection, revoked: true });
+    expect(data().gtd.changes).toBe(before);
+  });
+
+  it("markGtdRevoked trifft keine neue Verbindung", async () => {
+    await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+    const { data } = await open();
+    const { actions } = data();
+
+    await act(async () => {
+      await Promise.all([
+        actions.connectGtd({ ...parts, token: "neues-Zugangswort" }),
+        actions.markGtdRevoked(connection.token),
+      ]);
+    });
+    expect(data().gtd.connection?.revoked).toBe(false);
+    expect((await storedConnection())?.revoked).toBe(false);
+
+    // Auch wenn der andere Tab verbunden hat und sein Bescheid noch aussteht.
+    const newer = { ...connection, token: "noch-ein-Zugangswort" };
+    await (await openRepository()).saveGtdConnection(newer);
+    await act(() => data().actions.markGtdRevoked("neues-Zugangswort"));
+    expect(await storedConnection()).toEqual(newer);
   });
 });
 

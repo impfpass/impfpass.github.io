@@ -333,3 +333,24 @@ it("der Kanal heißt wie die Datenbank und wird beim Schließen geschlossen", as
   unmount();
   expect(closed).toEqual([dbName()]);
 });
+
+it("ein anderer Tab erfährt von Verbindung und Trennen", async () => {
+  await seed({});
+  const [a, b] = [await tab(), await tab()];
+  const parts = {
+    url: "https://gtd.example/api/impfpass",
+    token: "Zugangswort-nur-im-Test",
+    key: "Schluessel-nur-im-Test",
+  };
+
+  await act(() => a.data().actions.connectGtd(parts));
+  await waitFor(() => expect(b.data().gtd.connection).toMatchObject(parts));
+  expect(b.data().reminderTarget).toBe("gtd");
+
+  await act(() => b.data().actions.markGtdRevoked(parts.token));
+  await waitFor(() => expect(a.data().gtd.connection?.revoked).toBe(true));
+
+  await act(() => a.data().actions.disconnectGtd());
+  await waitFor(() => expect(b.data().gtd.connection).toBeNull());
+  expect(b.data().restoreCount).toBe(0);
+});

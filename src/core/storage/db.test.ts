@@ -98,11 +98,12 @@ it("das Upgrade von Version 1 legt calendarStates an und behält alle Daten", as
 
   const db = await openDatabase();
 
-  expect(DB_VERSION).toBe(2);
-  expect(db.version).toBe(2);
+  expect(db.version).toBe(DB_VERSION);
   expect([...db.objectStoreNames].sort()).toEqual([
     "calendarStates",
     "decisions",
+    "gtdConnection",
+    "gtdSent",
     "gtdStates",
     "persons",
     "ruleStates",
@@ -118,5 +119,44 @@ it("das Upgrade von Version 1 legt calendarStates an und behält alle Daten", as
 it("eine neue Datenbank hat calendarStates mit der Person als Schlüssel", async () => {
   const db = await openDatabase();
   expect(db.transaction("calendarStates").store.keyPath).toBe("personId");
+  db.close();
+});
+
+it("Version 3 legt zwei Speicher an und lässt die Daten von Version 2 stehen", async () => {
+  // Die Datenbank, wie Version 1.3 sie angelegt hat.
+  const old = await openDB(dbName(), 2, {
+    upgrade(db) {
+      db.createObjectStore("persons", { keyPath: "id" });
+      db.createObjectStore("vaccinations", {
+        keyPath: "id",
+      }).createIndex("byPerson", "personId");
+      db.createObjectStore("decisions", {
+        keyPath: ["personId", "recommendationId"],
+      });
+      db.createObjectStore("ruleStates", { keyPath: "personId" });
+      db.createObjectStore("gtdStates", { keyPath: "personId" });
+      db.createObjectStore("settings");
+      db.createObjectStore("calendarStates", { keyPath: "personId" });
+    },
+  });
+  const person = { id: "p1", name: "Anna" };
+  const gtdState = { personId: "p1", handedOver: [] };
+  const calendarState = { personId: "p1", exported: [] };
+  await old.put("persons", person);
+  await old.put("gtdStates", gtdState);
+  await old.put("calendarStates", calendarState);
+  old.close();
+
+  const db = await openDatabase();
+
+  expect(DB_VERSION).toBe(3);
+  expect(db.version).toBe(3);
+  expect(db.transaction("gtdSent").store.keyPath).toBe("ref");
+  expect(db.transaction("gtdConnection").store.keyPath).toBeNull();
+  expect(await db.getAll("persons")).toEqual([person]);
+  expect(await db.getAll("gtdStates")).toEqual([gtdState]);
+  expect(await db.getAll("calendarStates")).toEqual([calendarState]);
+  expect(await db.getAll("gtdSent")).toEqual([]);
+  expect(await db.getAll("gtdConnection")).toEqual([]);
   db.close();
 });
