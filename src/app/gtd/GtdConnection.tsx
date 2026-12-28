@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatLocalDay } from "@/core/dates";
+import { readConnectionCode } from "@/core/gtd/connection";
+import type { GtdConnection } from "@/core/model";
+import { T, TG } from "@/texts";
+import { useAppData } from "../data/AppData";
+import { useGtdLink } from "./GtdLink";
+import { checkConnection } from "./post";
+import { problemText } from "./problemText";
+import { useFocusKeeper } from "./useFocusKeeper";
+
+const HEADING_ID = "settings-gtd-link";
+const heading = () => document.getElementById(HEADING_ID);
+
+/** Was mit der bestehenden Verbindung ist, und was man mit ihr tun kann. */
+function ConnectionState({ connection }: { connection: GtdConnection }) {
+  const { gtd, actions } = useAppData();
+  const { sending, problem, retry } = useGtdLink();
+  const [failed, setFailed] = useState(false);
+  const keepFocus = useFocusKeeper(heading);
+  const { revoked } = connection;
+  const open = gtd.changes.upserts.length + gtd.changes.cancels.length;
+
+  let state;
+  if (revoked) {
+    state = <ErrorAlert>{TG.problems.revoked}</ErrorAlert>;
+  } else if (sending) {
+    state = <p role="status">{TG.link.sending}</p>;
+  } else if (problem) {
+    state = <ErrorAlert>{problemText(problem)}</ErrorAlert>;
+  } else if (open > 0) {
+    state = <p>{TG.gtd.pending(open)}</p>;
+  } else {
+    state = <p role="status">{TG.link.upToDate}</p>;
+  }
+  // Während eines neuen Versuchs bleibt der Knopf stehen, der ihn ausgelöst hat.
+  const retryable = !revoked && (problem !== null || (!sending && open > 0));
+
+  async function resend() {
+    setFailed(false);
+    try {
+      await actions.markUnconfirmed(gtd.allRefs);
+      retry();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  async function disconnect() {
+    setFailed(false);
+    try {
+      await actions.disconnectGtd();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3" onFocus={keepFocus}>
+      <p className="wrap-anywhere">
+        {TG.link.connected(
+          new URL(connection.url).host,
+          formatLocalDay(connection.connectedAt),
+        )}
+      </p>
+      {state}
+      {retryable && (
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={sending || undefined}
+          onClick={() => {
+            if (!sending) retry();
+          }}
+        >
+          {TG.retry}
+        </Button>
+      )}
+      {!revoked && gtd.allRefs.length > 0 && (
+        <Confirmed
+          name={TG.link.resend}
+          text={TG.link.resendConfirm}
+          onConfirm={() => void resend()}
+        />
+      )}
+      <Confirmed
+        name={TG.link.disconnect}
+        text={TG.link.disconnectConfirm}
+        destructive
+        onConfirm={() => void disconnect()}
+      />
+      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
+    </div>
+  );
+}
+
+/** Knopf, der erst nach einer Rückfrage wirkt. */
+function Confirmed(props: {
+  name: string;
+  text: string;
+  destructive?: boolean;
+  onConfirm(): void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button type="button" variant="outline">
+          {props.name}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{props.name}</AlertDialogTitle>
+          <AlertDialogDescription>{props.text}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{T.common.cancel}</AlertDialogCancel>
+          <AlertDialogAction
+            variant={props.destructive ? "destructive" : "default"}
+            onClick={props.onConfirm}
+          >
+            {props.name}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Feld für den Code. Ein neuer Code ersetzt die bestehende Verbindung. */
+function ConnectForm() {
+  const { actions } = useAppData();
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<{
+    text: string;
+    /** Am Code selbst liegt es, nicht an der Verbindung. */
+    code?: boolean;
+  } | null>(null);
+  // Sofort gesetzt, auch bevor React neu gezeichnet hat.
+  const busy = useRef(false);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy.current) return;
+    setError(null);
+    const parts = readConnectionCode(code);
+    if (typeof parts === "string") {
+      const text = parts === "newerVersion" ? TG.link.newer : TG.link.invalid;
+      setError({ text, code: true });
+      return;
+    }
+    busy.current = true;
+    setChecking(true);
+    try {
+      const answer = await checkConnection(parts);
+      // Wer die Seite verlassen hat, will nicht mehr verbinden.
+      if (!shown.current) return;
+      if (answer !== "ok") {
+        setError({ text: TG.problems[answer] });
+        return;
+      }
+      await actions.connectGtd(parts);
+      setCode("");
+    } catch {
+      setError({ text: T.common.saveFailed });
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="settings-gtd-code">{TG.link.label}</Label>
+        <Textarea
+          id="settings-gtd-code"
+          rows={3}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          className="break-all"
+          value={code}
+          readOnly={checking}
+          onChange={(e) => setCode(e.target.value)}
+          aria-invalid={error?.code ? true : undefined}
+          aria-describedby={
+            error
+              ? "settings-gtd-code-error settings-gtd-code-help"
+              : "settings-gtd-code-help"
+          }
+        />
+        {error && (
+          <ErrorAlert id="settings-gtd-code-error">{error.text}</ErrorAlert>
+        )}
+        <p id="settings-gtd-code-help" className="text-muted-foreground">
+          {TG.link.help}
+        </p>
+      </div>
+      <Button
+        type="submit"
+        variant="outline"
+        aria-disabled={checking || undefined}
+      >
+        {TG.link.connect}
+      </Button>
+      {checking && <p role="status">{TG.link.checking}</p>}
+    </form>
+  );
+}
+
+export function GtdConnectionSection() {
+  const { gtd } = useAppData();
+  const keepFocus = useFocusKeeper(heading);
+  return (
+    <div className="flex flex-col gap-4" onFocus={keepFocus}>
+      <h3 id={HEADING_ID} tabIndex={-1} className="font-semibold outline-none">
+        {TG.link.title}
+      </h3>
+      {gtd.connection && <ConnectionState connection={gtd.connection} />}
+      <ConnectForm />
+    </div>
+  );
+}

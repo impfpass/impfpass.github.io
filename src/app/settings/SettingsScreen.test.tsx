@@ -157,7 +157,7 @@ it("Info nennt Hinweis, Datenschutz und Version", async () => {
     screen.getByText(/ImpfPass ersetzt keine ärztliche Beratung\./),
   ).toBeTruthy();
   expect(
-    screen.getByText(/ImpfPass schickt nichts ins Internet\./),
+    screen.getByText(/ImpfPass schickt nichts ins Internet, solange/),
   ).toBeTruthy();
   expect(
     screen.getByText(

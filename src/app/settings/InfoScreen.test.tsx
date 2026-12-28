@@ -56,12 +56,12 @@ it("nennt STIKO-Stand, Regelwerk-Version und Quellen", async () => {
   ).toBeTruthy();
 });
 
-it("Datenschutz nennt Sicherung, Kalenderdatei und die Übergabe ans GTD als Wege aus dem Gerät", async () => {
+it("Datenschutz nennt die Verbindung zum GTD, Sicherung und Kalenderdatei als Wege aus dem Gerät", async () => {
   await seed({});
   await renderWithData(<InfoScreen />);
   expect(
     screen.getByText(
-      "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung, einer Kalenderdatei oder bei der Übergabe ans GTD.",
+      "Deine Daten liegen auf diesem Gerät. ImpfPass schickt nichts ins Internet, solange du es nicht mit deinem GTD verbindest. Danach gehen neue und geänderte Erinnerungen von selbst dorthin, verschlüsselt, sodass nur deine GTD-App sie lesen kann. Alles andere verlässt das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.",
     ),
   ).toBeTruthy();
 });

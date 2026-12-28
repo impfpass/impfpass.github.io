@@ -1344,7 +1344,7 @@ export const TP = {
  */
 export const TG = {
   privacy:
-    "Deine Daten bleiben auf diesem Gerät. ImpfPass schickt nichts ins Internet. Daten verlassen das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung, einer Kalenderdatei oder bei der Übergabe ans GTD.",
+    "Deine Daten liegen auf diesem Gerät. ImpfPass schickt nichts ins Internet, solange du es nicht mit deinem GTD verbindest. Danach gehen neue und geänderte Erinnerungen von selbst dorthin, verschlüsselt, sodass nur deine GTD-App sie lesen kann. Alles andere verlässt das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.",
   /** Zusatz beim Löschen eines Profils. */
   profileDeleteNote:
     "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
@@ -1358,6 +1358,37 @@ export const TG = {
     save: "Adresse speichern",
     open: "Ins GTD übernehmen",
   },
+  // Die Verbindung, über die Erinnerungen von selbst ans GTD gehen.
+  link: {
+    title: "Mit dem GTD verbinden",
+    label: "Verbindungscode",
+    connect: "Verbinden",
+    checking: "Prüfe die Verbindung…",
+    help: "Den Code bekommst du in deiner GTD-App auf der Seite „ImpfPass-Übergabe“ unter „Automatisch verbinden“. Danach schickt ImpfPass Erinnerungen von selbst, solange es offen ist.",
+    connected: (host: string, date: string) =>
+      `Verbunden mit ${host} seit ${date}.`,
+    upToDate: "Dein GTD hat alle Erinnerungen bekommen.",
+    sending: "Schicke Erinnerungen…",
+    resend: "Alles noch einmal schicken",
+    resendConfirm:
+      "ImpfPass schickt alle aktuellen Erinnerungen und alle Rückzüge noch einmal. Aktionen, die du im GTD endgültig gelöscht hast, kommen dadurch wieder.",
+    disconnect: "Trennen",
+    disconnectConfirm:
+      "ImpfPass schickt dann nichts mehr von selbst. Trenne auch in der GTD-App, damit der Code nicht mehr gilt.",
+    invalid:
+      "Das ist kein Verbindungscode. Kopiere ihn in der GTD-App noch einmal ganz.",
+    newer: "Dieser Code stammt aus einer neueren GTD-App. Lade ImpfPass neu.",
+  },
+  problems: {
+    offline: "Dein GTD war nicht erreichbar.",
+    busy: "Dein GTD nimmt gerade nichts an. Öffne es einmal, damit es die wartenden Erinnerungen übernimmt.",
+    refused: "Dein GTD hat die Erinnerungen abgelehnt. Lade beide Apps neu.",
+    server: "In deiner GTD-App ist etwas schiefgegangen.",
+    revoked:
+      "Der Verbindungscode gilt nicht mehr. Hol in der GTD-App einen neuen und verbinde neu.",
+  },
+  retry: "Noch einmal versuchen",
+  reconnect: "Zu den Einstellungen",
   // Erinnerungen für die GTD-App (Spec 9). Die Texte der Aktionen landen im GTD.
   gtd: {
     pending: (n: number) =>

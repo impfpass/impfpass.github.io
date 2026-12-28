@@ -9,6 +9,7 @@ import type { Settings } from "@/core/model";
 import { T, TG } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { LINK_CLASS } from "../settings/Section";
+import { GtdConnectionSection } from "./GtdConnection";
 
 function GtdForm() {
   const { settings, actions } = useAppData();
@@ -85,8 +86,9 @@ function GtdForm() {
 }
 
 /**
- * Adresse der Übergabe im Abschnitt „Erinnerungen“ der Einstellungen, wenn
- * „GTD“ das Ziel ist. Das Formular erscheint erst nach dem Laden (`ready`),
+ * Verbindung und Adresse der Übergabe im Abschnitt „Erinnerungen“ der
+ * Einstellungen, wenn „GTD“ das Ziel ist. Beides erscheint erst nach dem
+ * Laden (`ready`),
  * sonst stünde die gespeicherte Adresse nicht im Feld; `resetKey` baut es
  * nach einer Wiederherstellung neu auf.
  */
@@ -97,5 +99,10 @@ export function GtdSettingsSection({
   ready: boolean;
   resetKey: number;
 }) {
-  return ready ? <GtdForm key={resetKey} /> : null;
+  return ready ? (
+    <>
+      <GtdConnectionSection key={`connection-${resetKey}`} />
+      <GtdForm key={`address-${resetKey}`} />
+    </>
+  ) : null;
 }
