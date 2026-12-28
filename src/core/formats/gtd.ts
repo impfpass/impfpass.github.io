@@ -30,12 +30,17 @@ export const GTD_TEXT_PREFIX = "IMPFPASS-GTD:1:";
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 
 /**
- * JSON als UTF-8, gepackt mit raw DEFLATE (RFC 1951, ohne zlib-Kopf), in
- * Base64url ohne `=`. Im Browser liest das `DecompressionStream("deflate-raw")`.
+ * JSON als UTF-8, gepackt mit raw DEFLATE (RFC 1951, ohne zlib-Kopf). Im
+ * Browser liest das `DecompressionStream("deflate-raw")`.
  */
-export function encodeGtdData(p: GtdPayload): string {
+export function packGtdPayload(p: GtdPayload): Uint8Array {
   const json = new TextEncoder().encode(JSON.stringify(p));
-  return toBase64Url(deflateSync(json, { level: 9 }));
+  return deflateSync(json, { level: 9 });
+}
+
+/** Die gepackte Übergabe in Base64url ohne `=`, für Link und Text. */
+export function encodeGtdData(p: GtdPayload): string {
+  return toBase64Url(packGtdPayload(p));
 }
 
 /**

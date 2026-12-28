@@ -12,3 +12,14 @@ export function toBase64Url(bytes: Uint8Array): string {
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
+
+/**
+ * Liest Base64url ohne `=` zurück. Wirft bei allem anderen: `atob` allein
+ * überginge Leerzeichen und nähme Auffüllzeichen an.
+ */
+export function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
+  // Ein Rest von einem Zeichen ergibt kein ganzes Byte, das lehnt atob ab.
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error("kein Base64url");
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}

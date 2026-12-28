@@ -1,0 +1,48 @@
+{
+  "recipient": {
+    "publicKey": "BK5zOWKwJ9OOz1r1rRfEIVczEVs3vg8iJBC6556jHa87dDcgkxgzPDQV95xAKOjHqyCZKvBwxe8_xf2k4eL9Ftg",
+    "privateJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "rnM5YrAn047PWvWtF8QhVzMRWze-DyIkELrnnqMdrzs",
+      "y": "dDcgkxgzPDQV95xAKOjHqyCZKvBwxe8_xf2k4eL9Ftg",
+      "d": "WtGovN2L8djeHYuoOoER0KDbNKrI9UvWln3xQtml1uc"
+    }
+  },
+  "once": {
+    "publicKey": "BKmFf2hF1IDvypUvaKSOaNPVCpHucN2TmAb_eX2g0mDu0dhtkkVUNkAHBVhcLkgZFTGCRcWuISEJ-KgxpWPBRsg",
+    "privateJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "qYV_aEXUgO_KlS9opI5o09UKke5w3ZOYBv95faDSYO4",
+      "y": "0dhtkkVUNkAHBVhcLkgZFTGCRcWuISEJ-KgxpWPBRsg",
+      "d": "Qpiiq-UsD8qMZSVgOxb4ARKhAUiP8Gvi9T1dtAjaLfo"
+    }
+  },
+  "iv": "ez4a2fS8uyiYI6OX",
+  "packed": "fY89TgMxGAWvYr3aG3mdbH7c0YAiJEAiFVEKx_5218J2LNtLQZTbcBMuhghCoqJ71byZM_pTDrpCwYXUJ11KM1QLjjfKxZ0iVMthMulKFgpSyGXTykZ2u1YqIZQQMyHECzhcpVCg9mdk6r95qRGtnC-65Wq90UdjqQfHKUFhSoVyBUd11RMUdpSDi-xILrCb_F6ZnkrQZqSo2F12KRE4rK70o7BqRNu03RUQCCpO3nNYKia7VK_WuP388N4NzOupsufd9v5xBg4zknn1rlSo_T-v4HjQZmSWMtuG1E9xYC5e55MuhZGLNeuBIg4X_ie4J2uOerNeLbvFXLbiN9joaMjjcrh8AQ",
+  "letter": "IMPFPASS-BRIEF:1:BKmFf2hF1IDvypUvaKSOaNPVCpHucN2TmAb_eX2g0mDu0dhtkkVUNkAHBVhcLkgZFTGCRcWuISEJ-KgxpWPBRsh7PhrZ9Ly7KJgjo5egAa7Tf51_hdOHlXWJH5uiZTB95K2DfVTZzhIF5qBGQyG6HkXIThQI2tYsE1MYpiPUm0OxQU6uFarSBqLDRzfUsdgozfvfUmmNjtoSkUjC1E3H7qj6rnGhSqyQjBArNL--HGzY7VnjZCb-_Dpd7rfUEjgT_JyTxbVu5oVo138dfubYF8Sl08QoMQEk3jDaz38PEFHVklpn9KFQUb26fplWgDngE3eEWc8yLpK9ZbqgvCVTueM-tAvp45T1I-9a8CeAt_BEgixbGBlstImcs_MyywUTzrJ_b6Tw1fwI2Kf6-0d7N8aIwNOrc7o_aXhzOzgTwLbMbcVxdfRy142U9qT3Ut1eMO-CzHb-D4_1lOwos7EeH031qw",
+  "payload": {
+    "format": "impfpass-gtd",
+    "version": 1,
+    "created": "2026-12-25T12:00:00.000Z",
+    "items": [
+      {
+        "ref": "ip-0123456789abcdef",
+        "op": "upsert",
+        "title": "Termin beim Arzt ausmachen: Grippe",
+        "date": "2027-01-15",
+        "time": null,
+        "description": "Fällig laut STIKO.",
+        "checklist": [
+          "Termin beim Arzt ausmachen",
+          "Nach der Impfung in ImpfPass eintragen"
+        ]
+      },
+      {
+        "ref": "ip-fedcba9876543210",
+        "op": "cancel"
+      }
+    ]
+  }
+}
