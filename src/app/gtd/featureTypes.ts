@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type {
   allRefs,
   applyHandoverAll,
@@ -22,6 +22,8 @@ export interface GtdFeature {
   targetLabel: string | null;
   /** Adressformular und Link im Abschnitt „Erinnerungen“ der Einstellungen. */
   SettingsSection: ComponentType<{ ready: boolean; resetKey: number }> | null;
+  /** Um alle Seiten herum: schickt bei bestehender Verbindung von selbst. */
+  Provider: ComponentType<{ children: ReactNode }>;
   /** Datenschutz-Satz der Info-Seite. */
   privacyText: string;
   remindersFor: typeof remindersFor;

@@ -12,6 +12,7 @@ export const gtdFeature: GtdFeature = {
   Banner: () => null,
   Screen: null,
   SettingsSection: null,
+  Provider: ({ children }) => children,
   privacyText: T.info.privacy,
   remindersFor: () => [],
   pendingChangesAll: () => ({ upserts: [], cancels: [] }),

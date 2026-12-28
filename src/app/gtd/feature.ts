@@ -7,6 +7,7 @@ import { remindersFor } from "@/core/gtd/reminders";
 import { TG } from "@/texts";
 import type { GtdFeature } from "./featureTypes";
 import { GtdBanner } from "./GtdBanner";
+import { GtdLinkProvider } from "./GtdLink";
 import { GtdScreen } from "./GtdScreen";
 import { GtdSettingsSection } from "./GtdSettingsSection";
 
@@ -21,6 +22,7 @@ export const gtdFeature: GtdFeature = {
   Banner: GtdBanner,
   Screen: GtdScreen,
   SettingsSection: GtdSettingsSection,
+  Provider: GtdLinkProvider,
   privacyText: TG.privacy,
   remindersFor,
   pendingChangesAll,

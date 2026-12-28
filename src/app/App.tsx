@@ -201,7 +201,9 @@ export function App({
     <AppDataProvider open={open}>
       <Router hook={useHashLocation}>
         <ScrollPosition />
-        <Screens tourOnStart={tourOnStart} />
+        <gtdFeature.Provider>
+          <Screens tourOnStart={tourOnStart} />
+        </gtdFeature.Provider>
       </Router>
     </AppDataProvider>
   );

@@ -87,6 +87,21 @@ it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
   ).toThrow("handover unavailable");
 });
 
+it("öffentliche Fassung: der Provider der Übergabe zeigt nur seine Kinder", () => {
+  const fetchStub = vi.fn();
+  vi.stubGlobal("fetch", fetchStub);
+  const { Provider } = gtdFeature;
+  // Ohne AppDataProvider: Er liest nichts und schickt nichts.
+  const { container } = render(
+    <Provider>
+      <p>Inhalt</p>
+    </Provider>,
+  );
+  expect(container.innerHTML).toBe("<p>Inhalt</p>");
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
 it("öffentliche Fassung: allRefs ist leer", () => {
   expect(
     gtdFeature.allRefs([], [], [{ ref: "ip-0123456789abcdef", state: "sent" }]),

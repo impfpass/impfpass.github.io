@@ -7,7 +7,15 @@ import {
 } from "@/core/formats/gtd";
 import { openLetter } from "@/test/gtd";
 import vector from "@/test/letter-vector.json";
+import { sha256Hex } from "@/core/formats/sha256";
+import { DEFAULT_ANSWERS } from "@/core/model";
+import { isChild } from "@/core/rules/audience";
+import { evaluate } from "@/core/rules/evaluate";
+import { RULEBOOK } from "@/core/rules/rulebook";
+import { person } from "@/test/rules";
+import { buildPayload, LETTER_ITEMS } from "./handover";
 import { sealLetter } from "./letter";
+import { remindersFor, type GtdReminder } from "./reminders";
 
 // Derselbe Testfall liegt in der GTD-App, erfundene Daten und ein Schlüssel nur dafür.
 const payload = vector.payload as GtdPayload;
@@ -43,5 +51,68 @@ describe("Brief an das GTD", () => {
 
   it("packt wie die Übergabe von Hand", () => {
     expect(toBase64Url(packGtdPayload(payload))).toBe(encodeGtdData(payload));
+  });
+
+  it("bleibt auch mit den längsten Erinnerungen unter der Grenze des GTD", async () => {
+    // Die GTD-App lehnt längere Briefe ab.
+    const today = "2026-12-28";
+    const births = [
+      "2026-10-01",
+      "2026-04-01",
+      "2025-09-01",
+      "2023-03-01",
+      "2018-05-01",
+      "2012-05-01",
+      "1990-05-01",
+      "1950-05-01",
+    ];
+    const answers = {
+      ...DEFAULT_ANSWERS,
+      chronicIllness: true,
+      job: {
+        patients: true,
+        communityFacility: true,
+        bloodContact: true,
+        animalContact: true,
+      },
+    };
+    // Erfundene lange Namen, jeder anders: Gleiches ließe sich zu gut packen.
+    const all: GtdReminder[] = Array.from({ length: 160 }, (_, i) => {
+      const birthDate = births[i % births.length];
+      const name = sha256Hex(`Name ${i}`).slice(0, 40);
+      return remindersFor({
+        personId: `p${i}`,
+        personName: name,
+        recommendations: evaluate(
+          { ...person(birthDate), answers },
+          [],
+          [],
+          today,
+          RULEBOOK,
+          { leadMonths: 6, seasonDay: "09-01" },
+        ),
+        leadMonths: 6,
+        seasonDay: "09-01",
+        rulebook: RULEBOOK,
+        ...(isChild(birthDate, today) && {
+          child: { birthDate, today, vaccinations: [] },
+        }),
+      });
+    }).flat();
+    const longest = all
+      .sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length)
+      .slice(0, LETTER_ITEMS)
+      .map((r, i) => ({
+        ...r,
+        ref: `ip-${sha256Hex(String(i)).slice(0, 16)}`,
+      }));
+    expect(longest).toHaveLength(LETTER_ITEMS);
+
+    const letter = await sealLetter(
+      buildPayload({ upserts: longest, cancels: [] }, today, new Date()),
+      publicKey,
+    );
+
+    expect(letter.length).toBeLessThan(262144);
   });
 });
