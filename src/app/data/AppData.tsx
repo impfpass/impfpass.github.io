@@ -105,9 +105,9 @@ export interface AppData {
    * Erinnerungen für die GTD-App über alle Profile, was davon noch nicht
    * übergeben ist (Plan 4, Familienprofile), jede Kennung, die das GTD haben
    * kann, und die Verbindung. `changes` bleibt dasselbe Objekt, solange sich
-   * nichts ändert. Ist „GTD“ nicht das Ziel, sind die drei Listen leer: Ein
-   * Vergleich mit einer leeren Liste ergäbe Rückzüge für alles. Die
-   * Verbindung steht bei jedem Ziel da.
+   * nichts ändert. Ist „GTD“ nicht das Ziel, sind `reminders`, `changes` und
+   * `allRefs` leer: Ein Vergleich mit einer leeren Liste ergäbe Rückzüge für
+   * alles. Die Verbindung steht bei jedem Ziel da.
    */
   gtd: {
     reminders: GtdReminder[];
@@ -204,8 +204,14 @@ export interface AppData {
      * Merkt sich genau diese Änderungen als übergeben, in den Ständen und bei
      * den Kennungen. Speichert zuerst; scheitert das, wirft es, und alles
      * bleibt offen.
+     *
+     * `token` ist das Zugangswort, mit dem gesendet wurde. Hat die
+     * gespeicherte Verbindung ein anderes oder gibt es keine mehr, wird nichts
+     * geschrieben und nicht geworfen: Briefkasten und Brief von damals können
+     * weg sein. Was `markUnconfirmed` gemerkt hat, bleibt so und geht an die
+     * neue Verbindung.
      */
-    markHandedOver(changes: GtdChanges): Promise<void>;
+    markHandedOver(changes: GtdChanges, token?: string): Promise<void>;
     /**
      * Merkt sich vor dem Senden, dass für diese Kennungen offen ist, was das
      * GTD hat, auch für schon bestätigte. Kehrt erst zurück, wenn das
@@ -1026,16 +1032,21 @@ export function AppDataProvider(props: {
   }, []);
 
   const markHandedOver = useCallback(
-    (changes: GtdChanges) =>
+    (changes: GtdChanges, token?: string) =>
       write(async (r) => {
         // Aus der Datenbank wie bei den Kennungen: Aus einem veralteten Stand
         // käme zurück, was ein anderer Tab gerade herausgenommen hat.
-        const { put, remove, sent } = gtdFeature.applyHandoverAll(
-          await r.getAllGtdStates(),
-          changes,
-          new Date().toISOString(),
+        const written = await r.updateGtdStates(
+          (states) =>
+            gtdFeature.applyHandoverAll(
+              states,
+              changes,
+              new Date().toISOString(),
+            ),
+          token,
         );
-        await r.updateGtdStates(put, remove, sent);
+        if (!written) return;
+        const { put, remove, sent } = written;
         apply((s) => {
           const byPerson = new Map(s.gtdStates.map((g) => [g.personId, g]));
           for (const id of remove) byPerson.delete(id);
@@ -1050,20 +1061,20 @@ export function AppDataProvider(props: {
     [write, apply],
   );
 
-  // Was gilt, lesen die folgenden drei aus der Datenbank: Was ein anderer Tab
-  // gerade gespeichert hat, ist hier vielleicht noch nicht angekommen. Eine
+  // Was gilt, lesen `markHandedOver`, `markUnconfirmed` und `markGtdRevoked`
+  // aus der Datenbank und schreiben in derselben Transaktion: Was ein anderer
+  // Tab gespeichert hat, ist hier vielleicht noch nicht angekommen. Eine
   // Bestätigung von dort ließe sonst einen Brief ohne Vermerk hinausgehen.
   const markUnconfirmed = useCallback(
     (refs: string[]) =>
       write(async (r) => {
-        const known = new Map(
-          (await r.getGtdSent()).map((s) => [s.ref, s.state]),
-        );
-        const changed = [...new Set(refs)]
-          .filter((ref) => known.get(ref) !== "unconfirmed")
-          .map((ref): GtdSent => ({ ref, state: "unconfirmed" }));
+        const changed = await r.updateGtdSent((stored) => {
+          const known = new Map(stored.map((s) => [s.ref, s.state]));
+          return [...new Set(refs)]
+            .filter((ref) => known.get(ref) !== "unconfirmed")
+            .map((ref): GtdSent => ({ ref, state: "unconfirmed" }));
+        });
         if (changed.length === 0) return;
-        await r.saveGtdSent(changed);
         apply((s) => ({ ...s, gtdSent: withSent(s.gtdSent, changed) }));
       }),
     [write, apply],
@@ -1076,8 +1087,6 @@ export function AppDataProvider(props: {
           ...latest.current.settings,
           reminderTarget: "gtd",
         };
-        await r.saveSettings(settings);
-        apply((s) => ({ ...s, settings }));
         const gtdConnection: GtdConnection = {
           url,
           token,
@@ -1085,8 +1094,8 @@ export function AppDataProvider(props: {
           connectedAt: new Date().toISOString(),
           revoked: false,
         };
-        await r.saveGtdConnection(gtdConnection);
-        apply((s) => ({ ...s, gtdConnection }));
+        await r.saveGtdConnection(gtdConnection, settings);
+        apply((s) => ({ ...s, settings, gtdConnection }));
       }),
     [write, apply],
   );
@@ -1103,10 +1112,10 @@ export function AppDataProvider(props: {
   const markGtdRevoked = useCallback(
     (token: string) =>
       write(async (r) => {
-        const stored = await r.getGtdConnection();
-        if (stored?.token !== token) return;
-        const gtdConnection = { ...stored, revoked: true };
-        await r.saveGtdConnection(gtdConnection);
+        const gtdConnection = await r.updateGtdConnection((stored) =>
+          stored?.token === token ? { ...stored, revoked: true } : null,
+        );
+        if (!gtdConnection) return;
         apply((s) => ({ ...s, gtdConnection }));
       }),
     [write, apply],

@@ -415,7 +415,11 @@ it("getAllGtdStates liefert alle lesbaren Stände", async () => {
 it("updateGtdStates speichert und entfernt in einem Zug", async () => {
   await repo.saveGtdState(gtdState);
   const next: GtdState = { personId: "p2", handedOver: gtdState.handedOver };
-  await repo.updateGtdStates([next], ["p1"], []);
+  await repo.updateGtdStates(() => ({
+    put: [next],
+    remove: ["p1"],
+    sent: [],
+  }));
   expect(await repo.getAllGtdStates()).toEqual([next]);
 });
 
@@ -709,13 +713,51 @@ describe("Verbindung und Kennungen", () => {
     } as unknown as GtdSent;
 
     await expect(
-      repo.updateGtdStates(
-        [{ personId: "p2", handedOver: [] }],
-        ["p1"],
-        [{ ref: sent[1].ref, state: "sent" }, broken],
-      ),
+      repo.updateGtdStates(() => ({
+        put: [{ personId: "p2", handedOver: [] }],
+        remove: ["p1"],
+        sent: [{ ref: sent[1].ref, state: "sent" }, broken],
+      })),
     ).rejects.toThrow();
     expect(await repo.getAllGtdStates()).toEqual([before]);
     expect(await repo.getGtdSent()).toEqual(sent);
+  });
+
+  it("saveGtdSent speichert alle oder keine", async () => {
+    // Eine Funktion lässt sich nicht speichern und wirft sofort.
+    const broken = {
+      ref: "ip-aaaaaaaaaaaaaaaa",
+      state: () => "sent",
+    } as unknown as GtdSent;
+
+    await expect(
+      repo.saveGtdSent([{ ref: sent[1].ref, state: "sent" }, broken]),
+    ).rejects.toThrow();
+    expect(await repo.getGtdSent()).toEqual(sent);
+  });
+
+  it("saveGtdConnection schreibt Einstellungen und Verbindung ganz oder gar nicht", async () => {
+    const before = await repo.getSettings();
+    const settings: Settings = { ...before, reminderTarget: "gtd" };
+    const newer = { ...connection, token: "neues-Zugangswort" };
+
+    await expect(
+      repo.saveGtdConnection(
+        { ...newer, key: (() => "") as unknown as string },
+        settings,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      repo.saveGtdConnection(newer, {
+        ...settings,
+        gtdUrl: (() => "") as unknown as string,
+      }),
+    ).rejects.toThrow();
+    expect(await repo.getSettings()).toEqual(before);
+    expect(await repo.getGtdConnection()).toEqual(connection);
+
+    await repo.saveGtdConnection(newer, settings);
+    expect(await repo.getSettings()).toEqual(settings);
+    expect(await repo.getGtdConnection()).toEqual(newer);
   });
 });

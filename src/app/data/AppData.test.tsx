@@ -31,7 +31,11 @@ import type {
   Rulebook,
 } from "@/core/rules/types";
 import { DB_VERSION, dbName } from "@/core/storage/db";
-import { openRepository, type DatabaseEvents } from "@/core/storage/repository";
+import {
+  openRepository,
+  type DatabaseEvents,
+  type Repository,
+} from "@/core/storage/repository";
 import {
   renderWithData,
   seed,
@@ -1035,16 +1039,16 @@ describe("Verbindung und Kennungen", () => {
     // Ein anderer Tab hat den Rückzug bestätigt, sein Bescheid ist noch nicht da.
     const repo = await openRepository();
     const [state] = await repo.getAllGtdStates();
-    await repo.updateGtdStates(
-      [
+    await repo.updateGtdStates(() => ({
+      put: [
         {
           ...state,
           handedOver: state.handedOver.filter((h) => h.ref !== gone.ref),
         },
       ],
-      [],
-      [{ ref: gone.ref, state: "withdrawn" }],
-    );
+      remove: [],
+      sent: [{ ref: gone.ref, state: "withdrawn" }],
+    }));
 
     await act(() =>
       data().actions.markHandedOver({ upserts: [kept], cancels: [] }),
@@ -1244,6 +1248,165 @@ describe("Verbindung und Kennungen", () => {
     await (await openRepository()).saveGtdConnection(newer);
     await act(() => data().actions.markGtdRevoked("neues-Zugangswort"));
     expect(await storedConnection()).toEqual(newer);
+  });
+
+  /**
+   * Lässt einen anderen Tab schreiben, sobald die App zum ersten Mal aus
+   * `store` liest: Er soll erst nach ihr an die Reihe kommen, nicht zwischen
+   * ihr Lesen und ihr Schreiben.
+   */
+  async function otherTabWrites(
+    store: string,
+    method: "get" | "getAll",
+    write: (other: Repository) => Promise<void>,
+  ): Promise<() => Promise<void>> {
+    const other = await openRepository();
+    const read = IDBObjectStore.prototype[method] as (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ) => IDBRequest;
+    let written: Promise<void> | undefined;
+    vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ) {
+      const request = read.apply(this, args);
+      if (this.name === store && !written) written = write(other);
+      return request;
+    } as never);
+    return async () => {
+      expect(written).toBeDefined();
+      await written;
+    };
+  }
+
+  it("markGtdRevoked überschreibt nicht, was ein anderer Tab gerade verbunden hat", async () => {
+    await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+    const { data } = await open();
+    const newer = { ...connection, token: "neues-Zugangswort" };
+    const done = await otherTabWrites("gtdConnection", "get", (other) =>
+      other.saveGtdConnection(newer),
+    );
+
+    await act(() => data().actions.markGtdRevoked(connection.token));
+    await done();
+    expect(await storedConnection()).toEqual(newer);
+  });
+
+  it("markGtdRevoked holt nicht zurück, was ein anderer Tab gerade trennt", async () => {
+    await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+    const { data } = await open();
+    const done = await otherTabWrites("gtdConnection", "get", (other) =>
+      other.saveGtdConnection(null),
+    );
+
+    await act(() => data().actions.markGtdRevoked(connection.token));
+    await done();
+    expect(await storedConnection()).toBeNull();
+  });
+
+  it("markUnconfirmed überschreibt nicht, was ein anderer Tab gerade speichert", async () => {
+    await seed({
+      settings: GTD_SETTINGS,
+      gtdSent: [{ ref: OTHER, state: "sent" }],
+    });
+    const { data } = await open();
+    const done = await otherTabWrites("gtdSent", "getAll", (other) =>
+      other.saveGtdSent([{ ref: OTHER, state: "withdrawn" }]),
+    );
+
+    await act(() => data().actions.markUnconfirmed([OTHER]));
+    await done();
+    expect(stateOf(await storedSent(), OTHER)).toBe("withdrawn");
+  });
+
+  it("markHandedOver überschreibt nicht, was ein anderer Tab gerade speichert", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    await act(() => data().actions.markHandedOver(data().gtd.changes));
+    const [gone, kept] = data().gtd.reminders;
+    const [state] = await (await openRepository()).getAllGtdStates();
+    const theirs = {
+      ...state,
+      handedOver: state.handedOver.filter((h) => h.ref !== gone.ref),
+    };
+    const done = await otherTabWrites("gtdStates", "getAll", (other) =>
+      other.saveGtdState(theirs),
+    );
+
+    await act(() =>
+      data().actions.markHandedOver({ upserts: [kept], cancels: [] }),
+    );
+    await done();
+    expect(await (await openRepository()).getAllGtdStates()).toEqual([theirs]);
+  });
+
+  it("connectGtd stellt das Ziel nicht um, wenn die Verbindung nicht gespeichert wird", async () => {
+    const settings: Settings = {
+      ...DEFAULT_SETTINGS,
+      reminderTarget: "calendar",
+    };
+    await seed({ settings });
+    const { data } = await open();
+    // Eine Funktion lässt sich nicht speichern.
+    const broken = { ...parts, key: (() => "") as unknown as string };
+
+    await expect(
+      act(() => data().actions.connectGtd(broken)),
+    ).rejects.toThrow();
+    expect(await (await openRepository()).getSettings()).toMatchObject({
+      reminderTarget: "calendar",
+    });
+    expect(await storedConnection()).toBeNull();
+    expect(data().reminderTarget).toBe("calendar");
+    expect(data().gtd.connection).toBeNull();
+  });
+
+  it.each([
+    ["eine neue Verbindung", { ...connection, token: "neues-Zugangswort" }],
+    ["keine Verbindung", null],
+  ])(
+    "markHandedOver mit Zugangswort schreibt nichts, wenn inzwischen %s gespeichert ist",
+    async (_, now) => {
+      await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+      const { data } = await open();
+      const before = data().gtd.changes;
+      const refs = before.upserts.map((r) => r.ref);
+      await act(() => data().actions.markUnconfirmed(refs));
+      const waiting = data().gtd.changes;
+      // Während der Brief unterwegs war, in einem anderen Tab.
+      await (await openRepository()).saveGtdConnection(now);
+
+      await act(() => data().actions.markHandedOver(before, connection.token));
+      expect(await (await openRepository()).getAllGtdStates()).toEqual([]);
+      expect((await storedSent()).map((s) => s.state)).toEqual(
+        refs.map(() => "unconfirmed"),
+      );
+      expect(data().gtd.changes).toBe(waiting);
+    },
+  );
+
+  it("markHandedOver mit dem Zugangswort der gespeicherten Verbindung schreibt", async () => {
+    await seed({ settings: GTD_SETTINGS, gtdConnection: connection });
+    const { data } = await open();
+
+    await act(() =>
+      data().actions.markHandedOver(data().gtd.changes, connection.token),
+    );
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
+    expect(await (await openRepository()).getAllGtdStates()).toHaveLength(1);
+  });
+
+  it("markHandedOver bestätigt, was markUnconfirmed davor gemerkt hat, auch ohne Neuladen", async () => {
+    await seed({ settings: GTD_SETTINGS });
+    const { data } = await open();
+    const letter = data().gtd.changes;
+
+    await act(() =>
+      data().actions.markUnconfirmed(letter.upserts.map((r) => r.ref)),
+    );
+    await act(() => data().actions.markHandedOver(letter));
+    expect(data().gtd.changes).toEqual({ upserts: [], cancels: [] });
   });
 });
 

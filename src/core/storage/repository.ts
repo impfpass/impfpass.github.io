@@ -51,6 +51,13 @@ export interface ProfileWrites {
   decisions: Decision[];
 }
 
+/** Was eine bestätigte Übergabe an Ständen und Kennungen ändert. */
+export interface HandoverWrites {
+  put: GtdState[];
+  remove: string[];
+  sent: GtdSent[];
+}
+
 export interface Repository {
   getPersons(): Promise<Person[]>;
   savePerson(p: Person): Promise<void>;
@@ -103,22 +110,43 @@ export interface Repository {
   /** Alle lesbaren GTD-Stände; unlesbare fallen weg. */
   getAllGtdStates(): Promise<GtdState[]>;
   /**
-   * Speichert `put`, entfernt die Stände der Personen in `remove` und schreibt
-   * die Kennungen in `sent`, alles in einer Transaktion oder nichts.
+   * Liest die Stände und schreibt, was `change` daraus macht, alles oder
+   * nichts und in einer Transaktion: Dazwischen kann auch ein anderer Tab
+   * nichts ändern. `change` darf deshalb auf nichts warten. Mit `token`
+   * passiert nur etwas, wenn die gespeicherte Verbindung es noch hat; sonst
+   * null.
    */
   updateGtdStates(
-    put: GtdState[],
-    remove: string[],
-    sent: GtdSent[],
-  ): Promise<void>;
+    change: (states: GtdState[]) => HandoverWrites,
+    token?: string,
+  ): Promise<HandoverWrites | null>;
   /** Alle lesbaren geschickten Kennungen; unlesbare fallen weg. */
   getGtdSent(): Promise<GtdSent[]>;
   /** Alle oder keine; eine Kennung ersetzt ihren alten Stand. */
   saveGtdSent(sent: GtdSent[]): Promise<void>;
+  /**
+   * Liest die Kennungen und speichert, was `change` daraus macht, wie
+   * `updateGtdStates` in einer Transaktion. Gibt die gespeicherten zurück.
+   */
+  updateGtdSent(change: (sent: GtdSent[]) => GtdSent[]): Promise<GtdSent[]>;
   /** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
   getGtdConnection(): Promise<GtdConnection | null>;
-  /** null entfernt die Verbindung. */
-  saveGtdConnection(c: GtdConnection | null): Promise<void>;
+  /**
+   * null entfernt die Verbindung. Mit `settings` werden beide gespeichert oder
+   * keins.
+   */
+  saveGtdConnection(
+    c: GtdConnection | null,
+    settings?: Settings,
+  ): Promise<void>;
+  /**
+   * Liest die Verbindung und speichert, was `change` daraus macht, wie
+   * `updateGtdStates` in einer Transaktion. Gibt `change` null zurück, bleibt
+   * alles, wie es ist, und das Ergebnis ist null.
+   */
+  updateGtdConnection(
+    change: (stored: GtdConnection | null) => GtdConnection | null,
+  ): Promise<GtdConnection | null>;
   /** Alle lesbaren Kalender-Stände; unlesbare fallen weg. */
   getAllCalendarStates(): Promise<CalendarState[]>;
   /** Speichert `put` und entfernt die Stände der Personen in `remove`, in einem Zug. */
@@ -179,6 +207,25 @@ async function allOrNone<V>(
     throw error;
   }
   await Promise.all([...requests, tx.done]);
+}
+
+/** Die lesbaren Einträge; die übrigen fallen weg. */
+function readable<T>(
+  stored: unknown[],
+  schema: {
+    safeParse(value: unknown): { success: true; data: T } | { success: false };
+  },
+): T[] {
+  return stored.flatMap((value) => {
+    const parsed = schema.safeParse(value);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** null, wenn nichts gespeichert ist oder der Eintrag nicht lesbar ist. */
+function readConnection(stored: unknown): GtdConnection | null {
+  const parsed = gtdConnectionSchema.safeParse(stored);
+  return parsed.success ? parsed.data : null;
 }
 
 function createRepository(db: ImpfPassDatabase): Repository {
@@ -296,42 +343,64 @@ function createRepository(db: ImpfPassDatabase): Repository {
     saveGtdState: async (s) => {
       await db.put("gtdStates", s);
     },
-    getAllGtdStates: async () => {
-      const stored: unknown[] = await db.getAll("gtdStates");
-      return stored.flatMap((s) => {
-        const parsed = gtdStateSchema.safeParse(s);
-        return parsed.success ? [parsed.data] : [];
-      });
-    },
-    updateGtdStates: async (put, remove, sent) => {
-      const tx = db.transaction(["gtdStates", "gtdSent"], "readwrite");
+    getAllGtdStates: async () =>
+      readable(await db.getAll("gtdStates"), gtdStateSchema),
+    updateGtdStates: async (change, token) => {
+      const tx = db.transaction(
+        ["gtdStates", "gtdSent", "gtdConnection"],
+        "readwrite",
+      );
       const states = tx.objectStore("gtdStates");
+      if (token !== undefined) {
+        const connection = readConnection(
+          await tx.objectStore("gtdConnection").get(CONNECTION_KEY),
+        );
+        if (connection?.token !== token) return null;
+      }
+      const changed = change(readable(await states.getAll(), gtdStateSchema));
+      const { put, remove, sent } = changed;
       const writes: (() => Promise<unknown>)[] = [
         ...remove.map((personId) => () => states.delete(personId)),
         ...put.map((s) => () => states.put(s)),
         ...sent.map((s) => () => tx.objectStore("gtdSent").put(s)),
       ];
       await allOrNone(tx, writes, (write) => write());
+      return changed;
     },
-    getGtdSent: async () => {
-      const stored: unknown[] = await db.getAll("gtdSent");
-      return stored.flatMap((s) => {
-        const parsed = gtdSentSchema.safeParse(s);
-        return parsed.success ? [parsed.data] : [];
-      });
-    },
+    getGtdSent: async () => readable(await db.getAll("gtdSent"), gtdSentSchema),
     saveGtdSent: async (sent) => {
       const tx = db.transaction("gtdSent", "readwrite");
       await allOrNone(tx, sent, (s) => tx.store.put(s));
     },
-    getGtdConnection: async () => {
-      const stored: unknown = await db.get("gtdConnection", CONNECTION_KEY);
-      const parsed = gtdConnectionSchema.safeParse(stored);
-      return parsed.success ? parsed.data : null;
+    updateGtdSent: async (change) => {
+      const tx = db.transaction("gtdSent", "readwrite");
+      const changed = change(readable(await tx.store.getAll(), gtdSentSchema));
+      await allOrNone(tx, changed, (s) => tx.store.put(s));
+      return changed;
     },
-    saveGtdConnection: async (c) => {
-      if (c === null) await db.delete("gtdConnection", CONNECTION_KEY);
-      else await db.put("gtdConnection", c, CONNECTION_KEY);
+    getGtdConnection: async () =>
+      readConnection(await db.get("gtdConnection", CONNECTION_KEY)),
+    saveGtdConnection: async (c, settings) => {
+      const tx = db.transaction(["settings", "gtdConnection"], "readwrite");
+      const connection = tx.objectStore("gtdConnection");
+      const writes: (() => Promise<unknown>)[] = [
+        ...(settings
+          ? [() => tx.objectStore("settings").put(settings, SETTINGS_KEY)]
+          : []),
+        () =>
+          c === null
+            ? connection.delete(CONNECTION_KEY)
+            : connection.put(c, CONNECTION_KEY),
+      ];
+      await allOrNone(tx, writes, (write) => write());
+    },
+    updateGtdConnection: async (change) => {
+      const tx = db.transaction("gtdConnection", "readwrite");
+      const next = change(readConnection(await tx.store.get(CONNECTION_KEY)));
+      await allOrNone(tx, next ? [next] : [], (c) =>
+        tx.store.put(c, CONNECTION_KEY),
+      );
+      return next;
     },
     getAllCalendarStates: async () => {
       const stored: unknown[] = await db.getAll("calendarStates");
@@ -376,9 +445,9 @@ function createRepository(db: ImpfPassDatabase): Repository {
     replaceAll: async (data) => {
       // Auch den Regel-Stand leeren: Er gehört zu den alten Daten und wird
       // neu berechnet. Die GTD- und die Kalender-Stände, die Kennungen und die
-      // Verbindung bleiben: Sie beschreiben, was im GTD und im Kalender steht. Für Personen, die die
-      // Sicherung nicht kennt, ergeben sie bei der nächsten Übergabe Rückzüge
-      // und im Kalender Termine zum Löschen.
+      // Verbindung bleiben: Sie beschreiben, was im GTD und im Kalender steht.
+      // Für Personen, die die Sicherung nicht kennt, ergeben sie bei der
+      // nächsten Übergabe Rückzüge und im Kalender Termine zum Löschen.
       // Anfragen einer Transaktion laufen in der gestellten Reihenfolge, die
       // clear-Aufrufe also vor den put-Aufrufen.
       const tx = db.transaction(STORE_NAMES, "readwrite");
