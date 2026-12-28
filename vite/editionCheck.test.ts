@@ -35,6 +35,26 @@ it("meldet Datenbanknamen und die Versionszeile der eigenen Fassung", () => {
   ).toEqual(["d.js", "e.js", "f.js"]);
 });
 
+it.each(["IMPFPASS-BRIEF", "IMPFPASS-VERBINDUNG", "impfpass-letter", "Bearer"])(
+  "meldet Code der Übergabe: %s",
+  (word) => {
+    expect(
+      findPersonalMentions([{ fileName: "h.js", content: `x="${word} 1"` }]),
+    ).toEqual(["h.js"]);
+  },
+);
+
+it("lässt die Speicher der Übergabe durch, die beide Fassungen anlegen", () => {
+  expect(
+    findPersonalMentions([
+      {
+        fileName: "i.js",
+        content: 'createObjectStore("gtdSent");get("gtdConnection")',
+      },
+    ]),
+  ).toEqual([]);
+});
+
 it("die eigene Fassung wird nicht geprüft", () => {
   expect(editionCheckPlugin("personal").generateBundle).toBeUndefined();
 });

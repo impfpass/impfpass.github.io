@@ -27,7 +27,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       VitePWA(pwaOptions(edition, base)),
-      cspPlugin(),
+      cspPlugin(edition),
       bootFallbackPlugin(),
       importPagePlugin(base),
       licensesPlugin(),

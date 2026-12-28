@@ -10,6 +10,12 @@ const PERSONAL_ONLY = [
   /impfpass(?:-import)?-personal/,
   // Versionszeile mit Commit, „Version 1.0.0, Stand 957c2e3“.
   /, Stand /,
+  // Code der Übergabe an die GTD-App: Brief, Verbindungscode, Schlüssel und
+  // Anfrage.
+  /IMPFPASS-BRIEF/,
+  /IMPFPASS-VERBINDUNG/,
+  /impfpass-letter/,
+  /\bBearer\b/,
 ];
 /** Dateien, die Text der App tragen können. */
 const CHECKED_ASSET = /\.(html|js|webmanifest)$/;
@@ -24,8 +30,8 @@ export function findPersonalMentions(
 }
 
 /**
- * Bricht den öffentlichen Build ab, sobald darin GTD, ein Datenbankname oder
- * die Versionszeile der eigenen Fassung vorkommt. Läuft als
+ * Bricht den öffentlichen Build ab, sobald darin GTD, ein Datenbankname, die
+ * Versionszeile der eigenen Fassung oder Code der Übergabe vorkommt. Läuft als
  * letzter generateBundle-Hook, damit auch HTML und Manifest schon da sind.
  * Die eigene Fassung prüft es nicht.
  */
