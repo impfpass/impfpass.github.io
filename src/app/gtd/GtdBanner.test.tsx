@@ -153,3 +153,30 @@ it.each([
   expect(screen.queryByRole("button")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+// Ein angetippter Knopf bekommt in Safari auf dem iPhone den Fokus nicht.
+it.each([
+  ["ohne Fokus", false],
+  ["mit dem Fokus auf dem Element darüber", true],
+])(
+  "Safari, der Knopf geht %s: Der Fokus geht an die Überschrift",
+  async (_n, above) => {
+    await seed({ settings: GTD, gtdConnection: connection });
+    server(500, 201);
+    const { container } = await open();
+    await screen.findByRole("alert");
+    if (above) {
+      container.tabIndex = -1;
+      act(() => container.focus());
+    }
+
+    act(() =>
+      screen.getByRole("button", { name: "Noch einmal versuchen" }).click(),
+    );
+
+    await waitFor(() => expect(container.querySelector("section")).toBeNull());
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
+    );
+  },
+);

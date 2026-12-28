@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import {
   AlertDialog,
@@ -28,7 +34,14 @@ const HEADING_ID = "settings-gtd-link";
 const heading = () => document.getElementById(HEADING_ID);
 
 /** Was mit der bestehenden Verbindung ist, und was man mit ihr tun kann. */
-function ConnectionState({ connection }: { connection: GtdConnection }) {
+function ConnectionState({
+  connection,
+  onDisconnect,
+}: {
+  connection: GtdConnection;
+  /** Sofort bei der Zustimmung, noch vor dem Speichern. */
+  onDisconnect(): void;
+}) {
   const { gtd, actions } = useAppData();
   const { sending, problem, retry } = useGtdLink();
   const [failed, setFailed] = useState(false);
@@ -62,6 +75,7 @@ function ConnectionState({ connection }: { connection: GtdConnection }) {
   }
 
   async function disconnect() {
+    onDisconnect();
     setFailed(false);
     try {
       await actions.disconnectGtd();
@@ -71,7 +85,7 @@ function ConnectionState({ connection }: { connection: GtdConnection }) {
   }
 
   return (
-    <div className="flex flex-col gap-3" onFocus={keepFocus}>
+    <div className="flex flex-col gap-3" {...keepFocus}>
       <p className="wrap-anywhere">
         {TG.link.connected(
           new URL(connection.url).host,
@@ -142,9 +156,9 @@ function Confirmed(props: {
   );
 }
 
-/** Feld für den Code. Ein neuer Code ersetzt die bestehende Verbindung. */
-function ConnectForm() {
-  const { actions } = useAppData();
+/** Eingabe und Prüfung des Codes. */
+function useConnect() {
+  const { gtd, actions } = useAppData();
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<{
@@ -152,8 +166,10 @@ function ConnectForm() {
     /** Am Code selbst liegt es, nicht an der Verbindung. */
     code?: boolean;
   } | null>(null);
-  // Sofort gesetzt, auch bevor React neu gezeichnet hat.
+  // Beide sofort gesetzt, auch bevor React neu gezeichnet hat. `run` zählt die
+  // Prüfungen: Eine abgebrochene erkennt daran, dass sie nicht mehr gilt.
   const busy = useRef(false);
+  const run = useRef(0);
   const shown = useRef(true);
   useEffect(() => {
     shown.current = true;
@@ -161,6 +177,21 @@ function ConnectForm() {
       shown.current = false;
     };
   }, []);
+
+  function abort() {
+    run.current += 1;
+    busy.current = false;
+    setChecking(false);
+  }
+
+  // Auch wenn ein anderer Tab trennt, ist eine laufende Prüfung vorbei.
+  const connected = gtd.connection !== null;
+  const wasConnected = useRef(connected);
+  const onDisconnected = useEffectEvent(abort);
+  useEffect(() => {
+    if (wasConnected.current && !connected) onDisconnected();
+    wasConnected.current = connected;
+  }, [connected]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -174,24 +205,40 @@ function ConnectForm() {
     }
     busy.current = true;
     setChecking(true);
+    const mine = ++run.current;
+    const current = () => mine === run.current;
     try {
       const answer = await checkConnection(parts);
-      // Wer die Seite verlassen hat, will nicht mehr verbinden.
-      if (!shown.current) return;
+      // Wer die Seite verlassen oder getrennt hat, will nicht mehr verbinden.
+      if (!shown.current || !current()) return;
       if (answer !== "ok") {
         setError({ text: TG.problems[answer] });
         return;
       }
       await actions.connectGtd(parts);
-      setCode("");
+      if (current()) setCode("");
     } catch {
-      setError({ text: T.common.saveFailed });
+      if (current()) setError({ text: T.common.saveFailed });
     } finally {
-      busy.current = false;
-      setChecking(false);
+      // Sonst gehörte beides schon der nächsten Prüfung.
+      if (current()) {
+        busy.current = false;
+        setChecking(false);
+      }
     }
   }
 
+  return { code, setCode, checking, error, submit, abort };
+}
+
+/** Feld für den Code. Ein neuer Code ersetzt die bestehende Verbindung. */
+function ConnectForm({
+  code,
+  setCode,
+  checking,
+  error,
+  submit,
+}: ReturnType<typeof useConnect>) {
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
       <div className="flex flex-col gap-2">
@@ -236,13 +283,19 @@ function ConnectForm() {
 export function GtdConnectionSection() {
   const { gtd } = useAppData();
   const keepFocus = useFocusKeeper(heading);
+  const connect = useConnect();
   return (
-    <div className="flex flex-col gap-4" onFocus={keepFocus}>
+    <div className="flex flex-col gap-4" {...keepFocus}>
       <h3 id={HEADING_ID} tabIndex={-1} className="font-semibold outline-none">
         {TG.link.title}
       </h3>
-      {gtd.connection && <ConnectionState connection={gtd.connection} />}
-      <ConnectForm />
+      {gtd.connection && (
+        <ConnectionState
+          connection={gtd.connection}
+          onDisconnect={connect.abort}
+        />
+      )}
+      <ConnectForm {...connect} />
     </div>
   );
 }

@@ -23,7 +23,7 @@ function LinkNotice({ open }: { open: number }) {
   const keepFocus = useFocusKeeper(pageHeading);
   if (open === 0 || !problem) return null;
   return (
-    <section className={BOX} onFocus={keepFocus}>
+    <section className={BOX} {...keepFocus}>
       <p>{TG.gtd.pending(open)}</p>
       {sending ? (
         <p role="status">{TG.link.sending}</p>

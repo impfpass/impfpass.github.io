@@ -543,3 +543,132 @@ it("der Datenschutz-Satz nennt die Verbindung", async () => {
     ),
   ).toBeTruthy();
 });
+
+describe("Trennen während einer Prüfung", () => {
+  const confirmDisconnect = async (
+    user: ReturnType<typeof userEvent.setup>,
+  ) => {
+    await user.click(button("Trennen"));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Trennen",
+      }),
+    );
+  };
+
+  async function checking() {
+    await seed({ settings: GTD, gtdConnection: connection });
+    const check = deferred();
+    const gtd = server({ get: [check.promise, 204] });
+    const opened = await open();
+    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await enter(opened.user, code());
+    expect(screen.getByText("Prüfe die Verbindung…")).toBeTruthy();
+    return { ...opened, gtd, check };
+  }
+
+  /** Die Prüfung ist vorbei, der Code steht noch da, und nichts verbindet. */
+  async function expectDropped() {
+    await settle();
+    expect(screen.queryByText("Prüfe die Verbindung…")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field().value).toBe(code());
+    expect(field().readOnly).toBe(false);
+    expect(button("Verbinden").getAttribute("aria-disabled")).toBeNull();
+  }
+
+  it.each<[string, number]>([
+    ["und die Prüfung gelingt", 204],
+    ["und die Prüfung scheitert", 500],
+  ])("eine Antwort danach %s: nichts ändert sich", async (_n, status) => {
+    const { user, data, check, gtd } = await checking();
+    await confirmDisconnect(user);
+    await waitFor(() => expect(data().gtd.connection).toBeNull());
+    await expectDropped();
+
+    await act(async () => check.resolve(status));
+
+    await expectDropped();
+    expect(await stored()).toBeNull();
+    expect(gtd.posts()).toHaveLength(1);
+    // Verbinden geht wieder.
+    await user.click(button("Verbinden"));
+    await waitFor(async () => expect((await stored())?.token).toBe(NEW_TOKEN));
+  });
+
+  it("eine Antwort, während das Trennen gespeichert wird, verbindet nicht", async () => {
+    const { user, data, check } = await checking();
+    const connect = vi.fn(data().actions.connectGtd);
+    data().actions.connectGtd = connect;
+    // Das Speichern des Trennens wartet, bis die Antwort da ist.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const disconnect = data().actions.disconnectGtd;
+    data().actions.disconnectGtd = async () => {
+      await held;
+      await disconnect();
+    };
+
+    await confirmDisconnect(user);
+    await act(async () => check.resolve(204));
+    await expectDropped();
+    expect(connect).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(connection);
+    await act(async () => release());
+
+    await waitFor(() => expect(data().gtd.connection).toBeNull());
+    await expectDropped();
+    expect(await stored()).toBeNull();
+  });
+
+  it("trennt ein anderer Tab, verbindet die Prüfung nicht", async () => {
+    const { data, check } = await checking();
+    await act(() => data().actions.disconnectGtd());
+    await expectDropped();
+
+    await act(async () => check.resolve(204));
+
+    await expectDropped();
+    expect(await stored()).toBeNull();
+  });
+});
+
+describe("Safari auf dem iPhone", () => {
+  // Ein angetippter Knopf bekommt dort den Fokus nicht.
+  it.each([
+    ["ohne Fokus", false],
+    ["mit dem Fokus auf dem Element darüber", true],
+  ])(
+    "der Knopf geht %s: Der Fokus geht an die Überschrift",
+    async (_n, above) => {
+      await seed({ settings: GTD, gtdConnection: connection });
+      server({ post: [500, 201] });
+      const { container } = await open();
+      await screen.findByRole("alert");
+      if (above) {
+        container.tabIndex = -1;
+        act(() => container.focus());
+      }
+
+      act(() => button("Noch einmal versuchen").click());
+
+      await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+      expect(document.activeElement).toBe(heading());
+    },
+  );
+
+  it("wer inzwischen woanders ist, bleibt dort", async () => {
+    await seed({ settings: GTD, gtdConnection: connection });
+    const again = deferred();
+    server({ post: [500, again.promise] });
+    await open();
+    await screen.findByRole("alert");
+    act(() => button("Noch einmal versuchen").click());
+    act(() => field().focus());
+
+    await act(async () => again.resolve(201));
+
+    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    expect(document.activeElement).toBe(field());
+  });
+});
