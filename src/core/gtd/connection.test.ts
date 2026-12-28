@@ -59,6 +59,14 @@ describe("Verbindungscode", () => {
     expect(readConnectionCode(code({ url }))).toEqual({ ...parts, url });
   });
 
+  it("lehnt eine Adresse mit Benutzername oder Passwort ab", () => {
+    // fetch nimmt sie nicht an, jeder Brief endete als „nicht erreichbar“.
+    for (const login of ["name:wort", "name", ":wort"]) {
+      const url = `https://${login}@gtd.example/api/impfpass`;
+      expect(readConnectionCode(code({ url })), url).toBe("invalid");
+    }
+  });
+
   it("gibt die Adresse geprüft und bereinigt zurück", () => {
     const url = " HTTPS://GTD.example/api/impfpass#alt ";
     expect(readConnectionCode(code({ url }))).toEqual(parts);

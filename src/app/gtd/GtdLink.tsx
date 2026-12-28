@@ -136,7 +136,12 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     const answer = await postLetter(connection, sealed);
     try {
       if (answer === "ok") await actions.markHandedOver(letter, token);
-      if (answer === "revoked") await actions.markGtdRevoked(token);
+      if (answer === "revoked") {
+        await actions.markGtdRevoked(token);
+        // Ab jetzt sagt es die Verbindung. Als Ergebnis bliebe es an diesem
+        // Zugangswort hängen, auch wenn derselbe Code neu eingegeben wird.
+        return outcome(null);
+      }
     } catch {
       // Nach 401 bleibt es dabei; die Verbindung merkt es beim nächsten Mal.
       return outcome(answer === "ok" ? "storage" : "revoked");

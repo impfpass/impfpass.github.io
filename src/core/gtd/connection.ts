@@ -34,6 +34,9 @@ export function readConnectionCode(
     if (!TOKEN.test(token)) return "invalid";
     const address = normalizeGtdAddress(url);
     if (address === null || address === "invalid") return "invalid";
+    // Mit Anmeldedaten in der Adresse stellt `fetch` keine Anfrage.
+    const { username, password } = new URL(address);
+    if (username !== "" || password !== "") return "invalid";
     return { url: address, token, key };
   } catch {
     return "invalid";

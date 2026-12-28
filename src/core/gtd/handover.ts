@@ -127,6 +127,20 @@ export function applyHandoverAll(
   };
 }
 
+/**
+ * Grenzen der GTD-App. Ein längerer Text lässt sie die ganze Übergabe
+ * ablehnen, bei einem Brief erst, nachdem er als angekommen gilt. Ein
+ * Profilname hat keine Grenze und steht in Titel und Beschreibung.
+ */
+const MAX_TITLE = 500;
+const MAX_DESCRIPTION = 5000;
+
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  // Ein halbes Zeichen aus zwei Einheiten fällt ganz weg.
+  return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
+
 /** Übergabe Version 1; sofort und vergangene Tage werden zu `today`. */
 export function buildPayload(
   changes: GtdChanges,
@@ -137,10 +151,10 @@ export function buildPayload(
     ...changes.upserts.map((r): GtdItem => ({
       ref: r.ref,
       op: "upsert",
-      title: r.title,
+      title: cut(r.title, MAX_TITLE),
       date: r.day === null || r.day < today ? today : r.day,
       time: null,
-      description: r.description,
+      description: cut(r.description, MAX_DESCRIPTION),
       checklist: r.checklist,
     })),
     ...changes.cancels.map((ref): GtdItem => ({ ref, op: "cancel" })),

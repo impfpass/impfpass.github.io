@@ -441,3 +441,57 @@ describe("buildPayload", () => {
     });
   });
 });
+
+describe("Grenzen der GTD-App", () => {
+  // Sie lehnt die ganze Übergabe ab, wenn ein Text zu lang ist, und bei einem
+  // Brief erst, nachdem er als angekommen gilt. Ein Profilname hat keine Grenze.
+  const question = rec({
+    id: "pneumococcal",
+    status: "discuss",
+    reason: { kind: "discuss", topic: "chronic", normalAge: null },
+  });
+  const upsert = (changes: GtdChanges) => {
+    const [item] = buildPayload(changes, "2026-11-28", new Date(AT)).items;
+    if (item.op !== "upsert") throw new Error("kein upsert");
+    return item;
+  };
+  const only = (r: GtdChanges["upserts"][number]) => ({
+    upserts: [r],
+    cancels: [],
+  });
+
+  it("kürzt Titel auf 500 und Beschreibung auf 5000 Zeichen, mit „…“ am Ende", () => {
+    const [r] = reminders([question], 6, "p1", "N".repeat(6000));
+    const before = structuredClone(r);
+
+    const item = upsert(only(r));
+
+    expect(item.title).toBe(`${"N".repeat(499)}…`);
+    expect(item.description).toHaveLength(5000);
+    expect(item.description).toBe(`${r.description.slice(0, 4999)}…`);
+    expect(item.checklist).toEqual(r.checklist);
+    // Gemerkt wird die ungekürzte Fassung, sonst bliebe sie für immer offen.
+    expect(r).toEqual(before);
+    const states = handOver([], only(r));
+    expect(pendingChangesAll([r], states, []).upserts).toEqual([]);
+  });
+
+  it("lässt Texte an der Grenze stehen", () => {
+    const [r] = reminders([zoster]);
+    const exact = {
+      ...r,
+      title: "T".repeat(500),
+      description: "B".repeat(5000),
+    };
+    expect(upsert(only(exact))).toMatchObject({
+      title: exact.title,
+      description: exact.description,
+    });
+  });
+
+  it("zerschneidet beim Kürzen kein Zeichen", () => {
+    const [r] = reminders([zoster]);
+    const item = upsert(only({ ...r, title: `${"T".repeat(498)}😀😀` }));
+    expect(item.title).toBe(`${"T".repeat(498)}…`);
+  });
+});

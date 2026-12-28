@@ -109,6 +109,47 @@ function locks() {
   return fake;
 }
 
+/**
+ * BroadcastChannel, bei dem sich die Nachrichten an einen Tab zurückhalten
+ * lassen. `tabs` steht in der Reihenfolge, in der die Tabs geöffnet wurden.
+ */
+function channels() {
+  class Channel {
+    static tabs: Channel[] = [];
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    held: unknown[] | null = null;
+    closed = false;
+    readonly name: string;
+    constructor(name: string) {
+      this.name = name;
+      Channel.tabs.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const other of Channel.tabs) {
+        if (other !== this && other.name === this.name) other.receive(data);
+      }
+    }
+    receive(data: unknown) {
+      if (this.held) this.held.push(data);
+      else {
+        setTimeout(() => {
+          if (!this.closed) this.onmessage?.({ data });
+        });
+      }
+    }
+    release() {
+      const held = this.held ?? [];
+      this.held = null;
+      for (const data of held) this.receive(data);
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+  vi.stubGlobal("BroadcastChannel", Channel);
+  return Channel.tabs;
+}
+
 let lock: ReturnType<typeof locks>;
 beforeEach(() => {
   lock = locks();
@@ -139,9 +180,15 @@ async function open() {
   return { ...result, link: () => link!, seen };
 }
 
-/** Lässt alles auslaufen, was noch unterwegs ist: auch Unerwünschtes. */
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+/**
+ * Lässt alles auslaufen, was noch unterwegs ist: auch Unerwünschtes. In vielen
+ * kurzen Runden, weil React erst am Ende eines `act` zeichnet.
+ */
+async function settle() {
+  for (let i = 0; i < 10; i++) {
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  }
+}
 
 const visibility = (value: DocumentVisibilityState) =>
   vi.spyOn(document, "visibilityState", "get").mockReturnValue(value);
@@ -595,6 +642,78 @@ describe("Senden", () => {
     expect(data().gtd.connection?.revoked).toBe(false);
     await act(async () => answer(201));
     await waitFor(() => expect(link().sending).toBe(false));
+  });
+
+  it("zwei Tabs, einer nicht neu geladen: am Ende ist der neueste Stand übergeben", async () => {
+    await seeded();
+    const gtd = server(201);
+    const tabs = channels();
+    // Beim Öffnen schickt keiner der beiden.
+    lock.held.add("impfpass-gtd-send");
+    const a = await open();
+    const b = await open();
+    await settle();
+    lock.held.clear();
+    tabs[1].held = [];
+
+    await act(() =>
+      a.data().actions.updatePerson("p1", (p) => ({ ...p, name: "Berta" })),
+    );
+    await waitFor(() => expect(a.data().gtd.changes).toEqual(empty));
+
+    // Der andere Tab weiß davon nichts und schickt seinen alten Stand.
+    await act(async () => window.dispatchEvent(new Event("online")));
+    await settle();
+    await act(async () => tabs[1].release());
+
+    await waitFor(() => expect(b.data().gtd.changes).toEqual(empty));
+    await settle();
+    expect(a.data().gtd.changes).toEqual(empty);
+    expect(b.data().gtd.changes).toEqual(empty);
+    const names: string[] = [];
+    for (let n = 0; n < gtd.fetch.mock.calls.length; n++) {
+      const [item] = await gtd.items(n);
+      names.push(item.op === "upsert" ? item.title.split(":")[0] : item.op);
+    }
+    expect(names.slice(0, 2)).toEqual(["Berta", "Christa"]);
+    expect(names.at(-1)).toBe("Berta");
+    expect(gtd.most()).toBe(1);
+  });
+
+  it("derselbe Code nach 401 beginnt ohne Problem", async () => {
+    await seeded();
+    let answer!: (status: number) => void;
+    const gtd = server(401, new Promise<number>((r) => (answer = r)));
+    const { data, link } = await open();
+    await waitFor(() => expect(link().problem).toBe("revoked"));
+    await settle();
+
+    await act(() => data().actions.connectGtd(connection));
+
+    await waitFor(() => expect(gtd.fetch).toHaveBeenCalledTimes(2));
+    expect(link().problem).toBeNull();
+    await act(async () => answer(201));
+    await waitFor(() => expect(data().gtd.changes).toEqual(empty));
+  });
+
+  it("meldet 401 auch, wenn sich der Widerruf nicht speichern lässt", async () => {
+    await seeded();
+    server(401);
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      if (this.name === "gtdConnection") {
+        throw new DOMException("voll", "QuotaExceededError");
+      }
+      return put.call(this, value, key);
+    });
+    const { data, link } = await open();
+
+    await waitFor(() => expect(link().problem).toBe("revoked"));
+    expect(data().gtd.connection?.revoked).toBe(false);
   });
 
   it("zeigt in der Anfrage keinen Klartext", async () => {
