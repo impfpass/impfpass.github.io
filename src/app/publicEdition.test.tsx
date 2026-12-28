@@ -74,7 +74,7 @@ it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
   expect(gtdFeature.Screen).toBeNull();
   expect(gtdFeature.SettingsSection).toBeNull();
   expect(gtdFeature.profileDeleteNote).toBeNull();
-  expect(gtdFeature.pendingChangesAll([], [])).toEqual({
+  expect(gtdFeature.pendingChangesAll([], [], [])).toEqual({
     upserts: [],
     cancels: [],
   });
@@ -85,6 +85,12 @@ it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
       "2026-12-05T10:00:00.000Z",
     ),
   ).toThrow("handover unavailable");
+});
+
+it("öffentliche Fassung: allRefs ist leer", () => {
+  expect(
+    gtdFeature.allRefs([], [], [{ ref: "ip-0123456789abcdef", state: "sent" }]),
+  ).toEqual([]);
 });
 
 it("in der öffentlichen Fassung fehlt der Satz zum Rückzug der Erinnerungen", async () => {

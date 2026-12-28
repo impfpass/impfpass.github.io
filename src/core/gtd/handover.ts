@@ -1,7 +1,10 @@
 import { sha256Hex } from "../formats/sha256";
 import type { GtdItem, GtdPayload } from "../formats/gtd";
-import type { GtdState, ISODate } from "../model";
+import type { GtdSent, GtdState, ISODate } from "../model";
 import type { GtdReminder } from "./reminders";
+
+/** Höchstens so viele Änderungen gehen in einen Brief. */
+export const LETTER_ITEMS = 200;
 
 /** Was noch nicht im GTD ist: neue oder geänderte Erinnerungen und weggefallene refs. */
 export interface GtdChanges {
@@ -22,19 +25,54 @@ const byRef = (a: { ref: string }, b: { ref: string }) =>
 /**
  * Vergleicht die aktuellen Erinnerungen aller Personen mit dem, was schon
  * übergeben ist. Bekannt ist alles aus allen Ständen; so ergeben auch die
- * Stände gelöschter Profile Rückzüge.
+ * Stände gelöschter Profile Rückzüge. Dazu kommt jede geschickte Kennung,
+ * deren Rückzug nicht bestätigt ist: Ein Brief ohne Antwort kann angekommen
+ * sein, deshalb geht auch Unverändertes noch einmal hinaus.
  */
 export function pendingChangesAll(
   reminders: GtdReminder[],
   states: GtdState[],
+  sent: GtdSent[],
 ): GtdChanges {
   const known = new Map(
     states.flatMap((s) => s.handedOver.map((h) => [h.ref, h.contentHash])),
   );
   const current = new Set(reminders.map((r) => r.ref));
+  const unconfirmed = new Set(
+    sent.filter((s) => s.state === "unconfirmed").map((s) => s.ref),
+  );
+  const open = sent.filter((s) => s.state !== "withdrawn").map((s) => s.ref);
   return {
-    upserts: reminders.filter((r) => known.get(r.ref) !== contentHash(r)),
-    cancels: [...known.keys()].filter((ref) => !current.has(ref)).sort(),
+    upserts: reminders.filter(
+      (r) => unconfirmed.has(r.ref) || known.get(r.ref) !== contentHash(r),
+    ),
+    cancels: [...new Set([...known.keys(), ...open])]
+      .filter((ref) => !current.has(ref))
+      .sort(),
+  };
+}
+
+/** Jede Kennung, die das GTD haben kann, auch die zurückgezogenen. */
+export function allRefs(
+  reminders: GtdReminder[],
+  states: GtdState[],
+  sent: GtdSent[],
+): string[] {
+  return [
+    ...new Set([
+      ...reminders.map((r) => r.ref),
+      ...states.flatMap((s) => s.handedOver.map((h) => h.ref)),
+      ...sent.map((s) => s.ref),
+    ]),
+  ].sort();
+}
+
+/** Der erste Brief der Änderungen. Rückzüge gehen vor. */
+export function firstLetter(changes: GtdChanges): GtdChanges {
+  const cancels = changes.cancels.slice(0, LETTER_ITEMS);
+  return {
+    upserts: changes.upserts.slice(0, LETTER_ITEMS - cancels.length),
+    cancels,
   };
 }
 
@@ -42,13 +80,14 @@ export function pendingChangesAll(
  * Stände nach einer Übergabe genau dieser Änderungen. `upserts` landen im
  * Stand ihrer Person, `cancels` verschwinden aus dem Stand, der sie enthält.
  * `put` nennt nur geänderte Stände mit Einträgen, `remove` die Personen,
- * deren Stand dabei leer geworden ist.
+ * deren Stand dabei leer geworden ist. `sent` nennt die Kennungen dieser
+ * Änderungen mit ihrem neuen Stand.
  */
 export function applyHandoverAll(
   states: GtdState[],
   changes: GtdChanges,
   at: string,
-): { put: GtdState[]; remove: string[] } {
+): { put: GtdState[]; remove: string[]; sent: GtdSent[] } {
   const entries = new Map(
     states.map((s) => [s.personId, new Map(s.handedOver.map((h) => [h.ref, h]))]),
   );
@@ -77,7 +116,15 @@ export function applyHandoverAll(
     if (handedOver.length > 0) put.push({ personId, handedOver });
     else if (states.some((s) => s.personId === personId)) remove.push(personId);
   }
-  return { put, remove };
+  const sent = [
+    ...changes.upserts.map((r): GtdSent => ({ ref: r.ref, state: "sent" })),
+    ...changes.cancels.map((ref): GtdSent => ({ ref, state: "withdrawn" })),
+  ];
+  return {
+    put,
+    remove,
+    sent: [...new Map(sent.map((s) => [s.ref, s])).values()].sort(byRef),
+  };
 }
 
 /** Übergabe Version 1; sofort und vergangene Tage werden zu `today`. */

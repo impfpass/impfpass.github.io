@@ -18,5 +18,6 @@ export const gtdFeature: GtdFeature = {
   applyHandoverAll: () => {
     throw new Error("handover unavailable");
   },
+  allRefs: () => [],
   profileDeleteNote: null,
 };

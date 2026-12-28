@@ -625,7 +625,7 @@ export function AppDataProvider(props: {
       .sort(byDay);
     return {
       reminders,
-      changes: gtdFeature.pendingChangesAll(reminders, gtdStates),
+      changes: gtdFeature.pendingChangesAll(reminders, gtdStates, []),
     };
   }, [target, evaluated, gtdStates]);
   // Ohne Wahl nur die Termine: Daran sieht die Übersicht, ob es etwas

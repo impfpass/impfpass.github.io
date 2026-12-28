@@ -419,12 +419,12 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
   /** Was am Tag `today` nach diesen Impfungen zu übergeben ist. */
   function changesOn(today: ISODate, vaccinations: Vaccination[]) {
     const reminders = remindersOn(today, vaccinations);
-    const changes = pendingChangesAll(reminders, handedOver);
+    const changes = pendingChangesAll(reminders, handedOver, []);
     // Keine Kennung zweimal, und nach der Übergabe ist nichts mehr offen.
     const refs = [...changes.upserts.map((r) => r.ref), ...changes.cancels];
     expect(new Set(refs).size).toBe(refs.length);
     const { put } = applyHandoverAll(handedOver, changes, AT);
-    expect(pendingChangesAll(reminders, put)).toEqual({
+    expect(pendingChangesAll(reminders, put, [])).toEqual({
       upserts: [],
       cancels: [],
     });
@@ -475,7 +475,7 @@ describe("Übergabe, wenn ein Kind Impfungen bekommt", () => {
     /** Übergibt, was am Tag `today` ansteht: Zeilen neuer, geänderter und weggefallener Aktionen. */
     return (today: ISODate, vaccinations: Vaccination[]) => {
       const reminders = remindersOn(today, vaccinations);
-      const { upserts, cancels } = pendingChangesAll(reminders, states);
+      const { upserts, cancels } = pendingChangesAll(reminders, states, []);
       const result = {
         added: upserts.filter((r) => !lines.has(r.ref)).map(linesOf),
         changed: upserts.filter((r) => lines.has(r.ref)).map(linesOf),

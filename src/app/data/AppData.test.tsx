@@ -1457,6 +1457,7 @@ describe("Ziel der Erinnerungen und Kalender", () => {
     const expected = pendingChangesAll(
       gtdRemindersBefore([vaccination]),
       states,
+      [],
     );
     expect(data().gtd.changes).toEqual(expected);
     expect(expected.upserts.length).toBeGreaterThan(0);

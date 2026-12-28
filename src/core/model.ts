@@ -232,6 +232,24 @@ export interface GtdState {
   handedOver: GtdHandedOver[];
 }
 
+/**
+ * Was ImpfPass über eine je geschickte Erinnerung weiß. `unconfirmed`: Sie
+ * stand in einem Brief ohne Antwort, das GTD hat ihn vielleicht oder nicht.
+ */
+export interface GtdSent {
+  ref: string;
+  state: "unconfirmed" | "sent" | "withdrawn";
+}
+
+/** Verbindung zum GTD, aus dem Verbindungscode. */
+export interface GtdConnection {
+  url: string;
+  token: string;
+  key: string;
+  connectedAt: string;
+  revoked: boolean;
+}
+
 /** Ein Termin, der als im Kalender gilt, weil seine Datei gespeichert wurde. */
 export interface CalendarExported {
   uid: string;
