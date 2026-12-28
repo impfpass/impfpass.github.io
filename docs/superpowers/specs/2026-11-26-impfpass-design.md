@@ -255,12 +255,15 @@ Checkliste:   [ ] Termin beim Arzt ausmachen
 
 ### 9.2 Ablauf in ImpfPass
 
-- In den Einstellungen trägt der Nutzer die Adresse seiner GTD-App ein. Die Adresse steht nicht im Code und nicht im öffentlichen Repo.
-- Die App merkt sich je Person, welche Erinnerungen in welcher Fassung übergeben wurden. Unterscheidet sich der aktuelle Stand davon (neue Erinnerung, geänderte, weggefallene), zeigt die Übersicht „n Erinnerungen noch nicht im GTD“.
-- „Ins GTD übernehmen“ bietet zwei Wege: einen Link öffnen oder einen Text kopieren, der in der GTD-App eingefügt wird. Der Link passt am PC, Kopieren und Einfügen auf dem iPhone, wo der Link in Safari statt in der GTD-App vom Home-Bildschirm landen würde.
+- Es gibt zwei Wege: von selbst über eine einmal hergestellte Verbindung (vom Nutzer am 25.12.2026 entschieden) oder von Hand. Beides gehört nur zur eigenen Fassung.
+- Für den Weg von Hand trägt der Nutzer in den Einstellungen die Adresse seiner GTD-App ein. Die Adresse steht nicht im Code und nicht im öffentlichen Repo.
+- Zum Verbinden fügt er in den Einstellungen den Verbindungscode aus der GTD-App ein. ImpfPass prüft die Verbindung, speichert sie erst danach und stellt das Ziel auf „GTD“. Die Adresse steckt im Code. Die Verbindung gilt je Gerät und kommt nicht in die Sicherung. „Trennen“ vergisst den Code nur in ImpfPass.
+- Verbunden und mit dem Ziel „GTD“ schickt ImpfPass, was noch offen ist, solange es sichtbar ist: nach dem Laden und Verbinden, wenn sich das Offene ändert, wenn die App wieder sichtbar wird oder das Netz zurückkommt. Was schon übergeben war, geht beim Verbinden nicht noch einmal hinaus, sonst kämen Aktionen wieder, die der Nutzer im GTD endgültig gelöscht hat. Dafür gibt es „Alles noch einmal schicken“, mit Rückfrage.
+- Die App merkt sich je Person, welche Erinnerungen in welcher Fassung übergeben wurden. Unterscheidet sich der aktuelle Stand davon (neue Erinnerung, geänderte, weggefallene), zeigt die Übersicht „n Erinnerungen noch nicht im GTD“, bei einer Verbindung aber nur nach einem gescheiterten Versuch, mit Grund. Dazu merkt sie sich jede je geschickte Kennung, auch die zurückgezogenen, und schreibt sie vor jedem Brief auf. Sonst bliebe nach einer verlorenen Antwort und einer Änderung eine zweite Aktion im GTD.
+- „Ins GTD übernehmen“ (der Weg von Hand, auch bei Verbindung) bietet zwei Wege: einen Link öffnen oder einen Text kopieren, der in der GTD-App eingefügt wird. Der Link passt am PC, Kopieren und Einfügen auf dem iPhone, wo der Link in Safari statt in der GTD-App vom Home-Bildschirm landen würde.
 - Ein auf heute vorgezogener Erinnerungstag zählt beim Vergleich mit dem Übergabe-Stand als „sofort“, nicht als Datum, und wird mit dem Tag der Übergabe übergeben *(Festlegung Claude)*. Sonst sähe die Erinnerung jeden Tag geändert aus, und die App meldete täglich „noch nicht im GTD“. Umgesetzt in Plan 4 (Entscheidung 4): Verglichen wird der berechnete Erinnerungstag, bevor er auf heute vorgezogen wird. Das hat denselben Zweck, und eine Erinnerung gilt auch nicht als geändert, nur weil ihr Tag seit der Übergabe vorbei ist.
-- Als übergeben gilt eine Erinnerung, sobald der Nutzer die Übergabe ausgelöst hat. Eine Rückmeldung der GTD-App gibt es nicht. Wiederholtes Übergeben schadet nicht, weil die GTD-App doppelte Einträge erkennt (9.4).
-- Erinnerungen berechnet und übergibt nur die Handy-App, weil nur dort Profil, Entscheidungen und der Übergabe-Stand liegen *(Festlegung Claude)*. Die erste Übergabe geschieht also nach dem Import auf dem Handy, auf dem iPhone per Kopieren und Einfügen in die GTD-App vom Home-Bildschirm. Später übergibt der Nutzer, wenn sich etwas geändert hat.
+- Von Hand gilt eine Erinnerung als übergeben, sobald der Nutzer die Übergabe ausgelöst hat; eine Rückmeldung der GTD-App gibt es dabei nicht. Von selbst gilt sie erst als übergeben, wenn der Server den Brief bestätigt hat. Ob die GTD-App ihn danach übernommen hat, erfährt ImpfPass nicht. Wiederholtes Übergeben schadet nicht, weil die GTD-App doppelte Einträge erkennt (9.4).
+- Erinnerungen berechnet und übergibt nur die Handy-App, weil nur dort Profil, Entscheidungen und der Übergabe-Stand liegen *(Festlegung Claude)*. Die erste Übergabe geschieht also nach dem Import auf dem Handy, auf dem iPhone per Kopieren und Einfügen in die GTD-App vom Home-Bildschirm. Später übergibt der Nutzer, wenn sich etwas geändert hat, oder ImpfPass tut es über die Verbindung selbst.
 
 ### 9.3 Übergabeformat (Version 1)
 
@@ -283,19 +286,25 @@ Checkliste:   [ ] Termin beim Arzt ausmachen
 - `ref`: stabile, undurchsichtige Kennung, gebildet als Hash aus Personen-Kennung, Empfehlungs-Kennung, Dosis und Fälligkeitsdatum. Sie verrät nichts über die Impfung und darf deshalb unverschlüsselt gespeichert werden. Ändert sich das Fälligkeitsdatum, entsteht eine neue `ref`, und die alte wird mit `cancel` zurückgezogen.
 - `op`: `upsert` legt an oder aktualisiert, `cancel` zieht zurück.
 - Transport als Link: JSON, UTF-8, komprimiert, Base64url, im Fragment der Adresse (`<GTD-Adresse>/<Übernahmeseite>#impfpass=<daten>`). Das Fragment schickt der Browser nicht an den Server, die Daten tauchen also in keinem Server-Log auf. Umgesetzt in Plan 4: gepackt mit raw DEFLATE (RFC 1951, ohne zlib-Kopf), Base64url ohne `=`; in den Einstellungen steht die volle Adresse der Übernahmeseite.
-- Transport als Text: dieselben Daten mit Präfix `IMPFPASS-GTD:1:`.
+- Transport als Text: dieselben Daten mit Präfix `IMPFPASS-GTD:1:`. Der Anfang kann in Kleinbuchstaben ankommen, weil er die Form einer Adresse hat; die GTD-App nimmt beides an.
+- Transport als Brief (Verbindung): dieselben gepackten Daten, für den öffentlichen Schlüssel aus dem Verbindungscode verschlüsselt. `IMPFPASS-BRIEF:1:` und Base64url ohne `=` von Einmal-Schlüssel (65 Bytes), IV (12) und Ciphertext samt Tag: ECDH auf P-256 mit je Brief neuem Schlüsselpaar, HKDF-SHA-256 (Salt: Einmal- und Empfänger-Schlüssel, Info `impfpass-letter:1`), AES-256-GCM. Der Brief geht als `{ "letter": … }` mit `Authorization: Bearer <Zugangswort>` an die Adresse aus dem Code, höchstens 200 Änderungen je Brief.
+- Verbindungscode: `IMPFPASS-VERBINDUNG:1:` und Base64url von JSON mit `url`, `token` (32 Bytes in Base64url) und `key` (öffentlicher Schlüssel, 65 Bytes roh, Base64url). Die Bedeutung beider Formate ändert sich nie, ein gemeinsamer Testfall liegt in beiden Repos.
 
 ImpfPass erzeugt dieses Format und testet es. Wie die GTD-App es verarbeitet, ist Sache des GTD-Projekts.
 
 ### 9.4 Anforderungen an die GTD-App (eigene Umsetzung im GTD-Repo)
 
-Diese Arbeit gehört ins Repo `C:\Dev\GettingThingsDone` und bekommt dort einen eigenen Plan. Mindestens:
+Diese Arbeit gehört ins Repo `C:\Dev\GettingThingsDone` und bekommt dort eigene Pläne. Mindestens:
 
 - Eine Übernahmeseite, die Daten aus dem Fragment oder aus eingefügtem Text liest, eine Vorschau zeigt und nach Bestätigung handelt. Kommt der Nutzer über die Anmeldung, dürfen die Daten nicht verloren gehen, sonst bleibt ihm das Einfügen.
 - `upsert`: legt eine Kalender-Aktion an (`type='calendar'`, `scheduled_date`, optional `scheduled_time`, Titel, Beschreibung, Checklisten-Punkte), verschlüsselt wie jede andere Aktion mit dem persönlichen Schlüssel. Gibt es zur `ref` schon eine aktive Aktion, wird sie aktualisiert. Hat ImpfPass sie mit `cancel` zurückgezogen, wird sie wiederhergestellt (wieder aktiv) und aktualisiert. Hat der Nutzer sie selbst erledigt oder gelöscht, bleibt sie unberührt.
 - `cancel`: Eine aktive Aktion mit dieser `ref` wird als erledigt markiert oder in den Papierkorb gelegt (entscheidet das GTD-Projekt) und als „von ImpfPass zurückgezogen“ vermerkt, sonst passiert nichts.
 - Warum der Vermerk nötig ist (ergänzt am 28.11.2026, vom Nutzer entschieden, Plan 4): Die `ref` ist fest. Kommt eine zurückgezogene Erinnerung wieder, etwa nach „Möchte ich nicht“ und „Wieder anzeigen“, nach einer versehentlich gelöschten und neu eingetragenen Impfung oder nach einer geänderten Arzt-Antwort, schickt ImpfPass dieselbe `ref` erneut. Ohne Vermerk bliebe sie im GTD erledigt, und die Erinnerung ginge still verloren. Der Vermerk liegt im GTD, nicht in ImpfPass, und gilt deshalb auch nach einer Wiederherstellung von ImpfPass aus der Sicherung.
 - Die `ref` und der Vermerk werden unverschlüsselt gespeichert, damit Dubletten ohne Entschlüsseln erkannt werden, etwa in neuen Spalten.
+- Ein Briefkasten je Konto: Die entsperrte GTD-App erzeugt Schlüsselpaar und Zugangswort und zeigt den Verbindungscode einmal. Der private Schlüssel liegt nur verschlüsselt in der Datenbank, vom Zugangswort nur der Hashwert. Trennen macht den Code ungültig.
+- Eine eigene Route nimmt die Briefe an und speichert sie ungelesen: POST antwortet 201 erst nach dem Speichern, GET prüft nur das Zugangswort (204); 401 unbekannt, 400 keine Briefform, 413 zu groß, 429 zu viele. Sie muss Anfragen von der Adresse von ImpfPass zulassen (CORS mit `authorization` und `content-type`), auch bei Fehlern.
+- Die GTD-App öffnet die Briefe, sobald sie offen und entsperrt ist, übernimmt je `ref` den letzten Stand nach denselben Regeln wie bei Link und Text und sagt, was sie getan hat. Was sie nicht schreiben konnte, bleibt liegen.
+- Hat der Nutzer eine Aktion verschoben, bleibt ihr Datum, auch bei Link und Text. Sonst sprängen Termine mit jedem neuen Stand der STIKO von selbst zurück.
 - Nicht über `POST /api/inbox`: ImpfPass bräuchte dafür den API-Schlüssel, die Texte lägen bis zum nächsten Entsperren unverschlüsselt in der Datenbank, und Inbox-Einträge haben kein Datum.
 
 ## 10. Datenmodell
@@ -327,9 +336,10 @@ Die Oberfläche zeigt in Phase 1 genau eine Person. Alles, was sich auf eine Per
 ## 12. Speicher, Datensicherung, Datenschutz
 
 - Alle Daten bleiben auf dem Gerät. Daten verlassen es nur, wenn der Anwender es ausdrücklich auslöst: Fotos an den Chatbot, QR-Übertragung oder Datei, GTD-Übergabe, Datensicherung. Die App nennt jeweils, wohin die Daten gehen.
+- Ausnahme in der eigenen Fassung (vom Nutzer am 25.12.2026 entschieden): Nach dem Verbinden mit der GTD-App gehen neue, geänderte und weggefallene Erinnerungen von selbst dorthin, verschlüsselt, mit Namen, Gründen und Daten der Erinnerungen und sonst nichts aus dem Impfpass. Der Server dazwischen sieht Zeitpunkt, IP-Adresse und Größe. Verbindung und geschickte Kennungen bleiben auf dem Gerät und kommen in keine Sicherung.
 - Nach jedem neuen oder geänderten Eintrag bietet die App an, eine Sicherung zu speichern (JSON-Datei, auf dem iPhone über das Teilen-Menü etwa in „Dateien“ oder iCloud Drive). Die Wiederherstellung ersetzt nach Rückfrage alle Daten. Zum Zusammenführen dient der Import.
 - Die App fordert dauerhaften Speicher an, wo der Browser das unterstützt. Die Sicherung bleibt das eigentliche Netz.
-- Keine Analyse-Dienste, keine Anfragen an Dritte zur Laufzeit, eine strikte Content-Security-Policy.
+- Keine Analyse-Dienste, keine Anfragen an Dritte zur Laufzeit, eine strikte Content-Security-Policy. Die eigene Fassung darf zusätzlich zu https-Adressen verbinden, weil die Adresse der GTD-App nicht im Repo stehen darf.
 
 ## 13. Tests und Qualität
 
