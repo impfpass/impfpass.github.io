@@ -24,6 +24,8 @@ export const gtdFeature: GtdFeature = {
   SettingsSection: GtdSettingsSection,
   Provider: GtdLinkProvider,
   privacyText: TG.privacy,
+  tourPrivacy: TG.tourPrivacy,
+  sentNote: TG.sentNote,
   remindersFor,
   pendingChangesAll,
   applyHandoverAll,

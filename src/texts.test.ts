@@ -242,9 +242,19 @@ it("ein Datum vor der Geburt heißt beim Eintragen und beim Übernehmen gleich",
 });
 
 it("Tour: spricht auch Eltern an und nennt alle Gruppen der Übersicht der Reihe nach", () => {
-  const cards = T.tour.phone("impfpass.github.io/import/");
+  const cards = T.tour.phone("impfpass.github.io/import/", T.tour.privacy);
   expect(cards[0].text).toContain("für dich und deine Kinder");
   const groups = Object.values(T.overview.groups).map((g) => g.toLowerCase());
   expect(groups).toHaveLength(5);
   expect(cards[2].text).toContain(`: ${groups.join(", ")}.`);
+});
+
+it("die Hinweise zur Sicherung stimmen auch, wenn Erinnerungen das Gerät verlassen", () => {
+  const cards = T.tour.phone("impfpass.github.io/import/", T.tour.privacy);
+  expect(cards[4].text).toBe(
+    "Dein Impfpass liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, unter Einstellungen. Dann ist er auch bei einem neuen Handy noch da.",
+  );
+  expect(T.backupHint.text).toBe(
+    "Dein Impfpass liegt nur auf diesem Gerät. Speichere die Sicherung in iCloud Drive oder auf einem anderen Gerät, dann ist er auch geschützt, wenn das Handy verloren geht.",
+  );
 });

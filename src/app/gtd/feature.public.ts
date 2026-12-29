@@ -14,6 +14,8 @@ export const gtdFeature: GtdFeature = {
   SettingsSection: null,
   Provider: ({ children }) => children,
   privacyText: T.info.privacy,
+  tourPrivacy: T.tour.privacy,
+  sentNote: null,
   remindersFor: () => [],
   pendingChangesAll: () => ({ upserts: [], cancels: [] }),
   applyHandoverAll: () => {

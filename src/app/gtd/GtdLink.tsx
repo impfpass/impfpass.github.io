@@ -91,7 +91,10 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
 
   const running = useRef(false);
   const wanted = useRef(false);
-  const last = useRef<{ id: string; content: string } | null>(null);
+  /** Der letzte Versuch. `sent`: Sein Brief ging hinaus. */
+  const last = useRef<{ id: string; content: string; sent: boolean } | null>(
+    null,
+  );
   // Für den Versuch: der neueste Stand, nicht der beim Anlegen der Funktion.
   const newest = useRef({
     allowed,
@@ -122,7 +125,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     if (!allowed || !connection) return;
     const { token } = connection;
     const id = idOf(connection);
-    last.current = { id, content };
+    last.current = { id, content, sent: false };
     const outcome = (problem: LinkProblem | null) => ({ id, problem });
     const letter = firstLetter(changes);
     try {
@@ -143,6 +146,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     } catch {
       return outcome("refused");
     }
+    last.current = { id, content, sent: true };
     const answer = await postLetter(connection, sealed);
     try {
       if (answer === "ok") await actions.markHandedOver(letter, token);
@@ -173,11 +177,14 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Eine verdeckte Seite wartet: Eingefroren behielte sie die Sperre.
     if (!allowed || document.visibilityState !== "visible") {
-      // Ist nur nichts offen, bleibt der letzte Versuch gemerkt. Sonst wäre es
-      // ein neuer Anlass, wenn die Bestätigung eines anderen Fensters dasselbe
-      // wieder öffnet, und zwei, die verschieden rechnen, schickten
-      // abwechselnd ohne Ende.
-      if (content !== "" || reminderTarget !== "gtd") last.current = null;
+      // Ist nur nichts offen, bleibt ein hinausgegangener Brief gemerkt. Sonst
+      // wäre es ein neuer Anlass, wenn die Bestätigung eines anderen Fensters
+      // dasselbe wieder öffnet, und zwei, die verschieden rechnen, schickten
+      // abwechselnd ohne Ende. Ging keiner hinaus, weil er sich nicht vormerken
+      // ließ, ist dieselbe Änderung später ein neuer Anlass.
+      if (content !== "" || reminderTarget !== "gtd" || !last.current?.sent) {
+        last.current = null;
+      }
       wanted.current = false;
       return;
     }
@@ -187,7 +194,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     if (!wanted.current && before?.id === id && before?.content === content) {
       return;
     }
-    last.current = { id: id!, content };
+    last.current = { id: id!, content, sent: false };
     void attempt();
   }, [allowed, id, content, reminderTarget, nudges, ended, attempt]);
 

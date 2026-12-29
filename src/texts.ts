@@ -113,6 +113,15 @@ const DISEASE_HINTS: Partial<Record<DiseaseId, string>> = {
   rsv_antibody: "für Babys, zum Beispiel Beyfortus",
 };
 
+/**
+ * Wo Angaben liegen, als ganzer Satz. `sentNote` sagt bei einer Verbindung,
+ * was davon hinausgeht (siehe `useSentNote`), sonst bleibt alles hier.
+ */
+const onDevice = (subject: string, sentNote: string | null, rest = "") =>
+  sentNote
+    ? `${subject} liegen auf diesem Gerät${rest}. ${sentNote}`
+    : `${subject} bleiben auf diesem Gerät${rest}.`;
+
 export const T = {
   app: {
     name: "ImpfPass",
@@ -155,11 +164,13 @@ export const T = {
     done: "Los geht’s",
     dontShow: "Beim Start nicht mehr zeigen",
     open: "Tour ansehen",
-    // `pcAddress`: Adresse der PC-App der laufenden Fassung (importPageAddress)
-    phone: (pcAddress: string) => [
+    privacy: "Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
+    // `pcAddress`: Adresse der PC-App der laufenden Fassung (importPageAddress),
+    // `privacy`: wo die Daten bleiben, je Fassung (gtdFeature.tourPrivacy)
+    phone: (pcAddress: string, privacy: string) => [
       {
         title: "Dein Impfpass auf dem Handy",
-        text: "ImpfPass zeigt deine Impfungen und sagt dir, welche Impfungen die STIKO für dich und deine Kinder empfiehlt. Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
+        text: `ImpfPass zeigt deine Impfungen und sagt dir, welche Impfungen die STIKO für dich und deine Kinder empfiehlt. ${privacy}`,
       },
       {
         title: "Impfungen eintragen",
@@ -175,7 +186,7 @@ export const T = {
       },
       {
         title: "Sicherung speichern",
-        text: "Deine Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, unter Einstellungen. Dann sind sie auch bei einem neuen Handy noch da.",
+        text: "Dein Impfpass liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, unter Einstellungen. Dann ist er auch bei einem neuen Handy noch da.",
       },
     ],
     pc: [
@@ -211,8 +222,8 @@ export const T = {
   },
   setup: {
     title: "Willkommen",
-    intro:
-      "Trag deinen Namen und dein Geburtsdatum ein. Die Angaben bleiben auf diesem Gerät. Richtest du ImpfPass für dein Kind ein, trag Name und Geburtsdatum des Kindes ein.",
+    intro: (sentNote: string | null) =>
+      `Trag deinen Namen und dein Geburtsdatum ein. ${onDevice("Die Angaben", sentNote)} Richtest du ImpfPass für dein Kind ein, trag Name und Geburtsdatum des Kindes ein.`,
     iosHint:
       "Auf dem iPhone: Füge ImpfPass zuerst zum Home-Bildschirm hinzu (Teilen, dann ‚Zum Home-Bildschirm‘) und starte es von dort. Was du hier in Safari einträgst, erscheint in der App auf dem Home-Bildschirm nicht.",
     name: "Name",
@@ -234,8 +245,8 @@ export const T = {
   },
   answers: {
     title: "Angaben für Empfehlungen",
-    intro:
-      "Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. Diese Angaben bleiben auf diesem Gerät, du kannst sie später in den Einstellungen ändern.",
+    intro: (sentNote: string | null) =>
+      `Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. ${onDevice("Diese Angaben", sentNote, ", du kannst sie später in den Einstellungen ändern")}`,
     preterm: "Vor der vollendeten 37. Schwangerschaftswoche geboren",
     pretermHelp:
       "Für Empfehlungen ab 18 Jahren spielt das keine Rolle. Du kannst die Angabe ausschalten.",
@@ -546,7 +557,7 @@ export const T = {
   },
   backupHint: {
     question: "Sicherung speichern?",
-    text: "Deine Daten liegen nur auf diesem Gerät. Speichere die Sicherung in iCloud Drive oder auf einem anderen Gerät, dann sind sie auch geschützt, wenn das Handy verloren geht.",
+    text: "Dein Impfpass liegt nur auf diesem Gerät. Speichere die Sicherung in iCloud Drive oder auf einem anderen Gerät, dann ist er auch geschützt, wenn das Handy verloren geht.",
     now: "Jetzt sichern",
     later: "Später",
     done: "Die Sicherung ist gespeichert.",
@@ -566,8 +577,8 @@ export const T = {
         ? `Eine eingetragene Impfung (${date}) liegt vor diesem Geburtsdatum. Prüfe bitte beide Angaben.`
         : `${count} eingetragene Impfungen liegen vor diesem Geburtsdatum, die früheste ist ${precision === "day" ? "vom" : "von"} ${date}. Prüfe bitte alle Angaben.`,
     saved: "Gespeichert.",
-    answersIntro:
-      "Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. Diese Angaben bleiben auf diesem Gerät.",
+    answersIntro: (sentNote: string | null) =>
+      `Manche Impfungen empfiehlt die STIKO nur bestimmten Menschen. ${onDevice("Diese Angaben", sentNote)}`,
     reminders: "Erinnerungen",
     target: "Wohin sollen Erinnerungen gehen?",
     targetOff: "Aus",
@@ -729,8 +740,8 @@ export const T = {
     switchFailed:
       "Das Wechseln hat nicht geklappt. Bitte versuche es noch einmal.",
     addTitle: "Profil hinzufügen",
-    addIntro:
-      "Trag Name und Geburtsdatum der Person ein. Die Angaben bleiben auf diesem Gerät.",
+    addIntro: (sentNote: string | null) =>
+      `Trag Name und Geburtsdatum der Person ein. ${onDevice("Die Angaben", sentNote)}`,
     create: "Profil anlegen",
     sectionTitle: "Profile",
     show: "Anzeigen",
@@ -1345,6 +1356,12 @@ export const TP = {
 export const TG = {
   privacy:
     "Deine Daten liegen auf diesem Gerät. ImpfPass schickt nichts ins Internet, solange du es nicht mit deinem GTD verbindest. Danach gehen neue und geänderte Erinnerungen von selbst dorthin, verschlüsselt, sodass nur deine GTD-App sie lesen kann. Alles andere verlässt das Gerät nur, wenn du es selbst auslöst, zum Beispiel beim Speichern einer Sicherung oder einer Kalenderdatei.",
+  /** Erste Karte der Tour. */
+  tourPrivacy:
+    "Deine Daten liegen auf diesem Gerät. Verbindest du dein GTD, gehen Erinnerungen verschlüsselt dorthin.",
+  /** Zusatz zu „liegen auf diesem Gerät“, solange eine Verbindung besteht. */
+  sentNote:
+    "An dein GTD gehen nur die Erinnerungen, verschlüsselt, mit Name und Grund.",
   /** Zusatz beim Löschen eines Profils. */
   profileDeleteNote:
     "Die Erinnerungen dieses Profils zieht die nächste GTD-Übergabe zurück.",
@@ -1431,7 +1448,7 @@ export const TG = {
       copiedManually: "Ich habe den Text kopiert",
       iphone:
         "Auf dem iPhone kopierst du den Text und fügst ihn in der GTD-App vom Home-Bildschirm ein. Ein Link öffnet sich dort in Safari.",
-      upToDate: "Dein GTD ist auf dem neuesten Stand.",
+      upToDate: "Gerade ist nichts zu übergeben.",
       resend:
         "Hat die Übernahme in der GTD-App nicht geklappt? Dann übergib alle Erinnerungen noch einmal. Doppelte Einträge entstehen dabei nicht.",
       noAddress:

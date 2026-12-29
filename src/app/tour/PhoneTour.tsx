@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { House, Monitor, Plus, Save, Smartphone } from "lucide-react";
+import { gtdFeature } from "@/app/gtd/feature";
 import { Tour, type TourCard } from "@/components/Tour";
 import { T } from "@/texts";
 import { useAppData } from "../data/AppData";
@@ -21,7 +22,7 @@ export function PhoneTour({
   const { settings, actions } = useAppData();
   const [saveFailed, setSaveFailed] = useState(false);
   const cards: TourCard[] = T.tour
-    .phone(importPageAddress(import.meta.env.BASE_URL))
+    .phone(importPageAddress(import.meta.env.BASE_URL), gtdFeature.tourPrivacy)
     .map((card, i) => ({ ...card, icon: ICONS[i] }));
 
   return (

@@ -68,8 +68,20 @@ it("die Info-Seite nennt den Datenschutz-Satz mit der Kalenderdatei und ohne GTD
   expect(screen.getByText(PRIVACY)).toBeTruthy();
 });
 
+it("die erste Karte der Tour bleibt in der öffentlichen Fassung ohne GTD", async () => {
+  render(<App />);
+  const card = await screen.findByRole("dialog", {
+    name: "Dein Impfpass auf dem Handy",
+  });
+  expect(card.textContent).toContain(
+    "Deine Daten bleiben auf diesem Gerät, es gibt keinen Server.",
+  );
+  expect(card.textContent).not.toMatch(/\bGTD\b/);
+});
+
 it("der Stummel liefert keine Erinnerungen und übergibt nichts", () => {
   expect(gtdFeature.available).toBe(false);
+  expect(gtdFeature.sentNote).toBeNull();
   expect(gtdFeature.targetLabel).toBeNull();
   expect(gtdFeature.Screen).toBeNull();
   expect(gtdFeature.SettingsSection).toBeNull();

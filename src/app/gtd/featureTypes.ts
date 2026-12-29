@@ -26,6 +26,13 @@ export interface GtdFeature {
   Provider: ComponentType<{ children: ReactNode }>;
   /** Datenschutz-Satz der Info-Seite. */
   privacyText: string;
+  /** Datenschutz-Satz auf der ersten Karte der Tour. */
+  tourPrivacy: string;
+  /**
+   * Was von den Angaben bei bestehender Verbindung ans GTD geht; null ohne
+   * Übergabe. Gelesen wird es über `useSentNote`.
+   */
+  sentNote: string | null;
   remindersFor: typeof remindersFor;
   pendingChangesAll: typeof pendingChangesAll;
   applyHandoverAll: typeof applyHandoverAll;

@@ -1,7 +1,7 @@
 # Erinnerungen gehen von selbst ins GTD
 
-Stand 29.12.2026, auf dem Zweig `gtd-briefkasten`, nicht gepusht und nicht
-veröffentlicht. Nur die eigene Fassung unter `/mein/`.
+Stand 29.12.2026, seit diesem Tag auf `main`. Nur die eigene Fassung unter
+`/mein/`, die öffentliche bleibt ohne Übergabe.
 
 ## Was gebaut ist
 
@@ -49,23 +49,32 @@ wie vorgesehen, am Code war danach nichts zu ändern.
   nach dem Trennen auf der Überschrift des Abschnitts.
 - Die GTD-App lehnt mit gültigem Code falsche Briefe (400) und zu lange (413) ab.
 
+## Sätze zum Datenschutz und drei Kleinigkeiten
+
+Verbunden stimmten manche Sätze nicht mehr ganz, denn Namen und Gründe gehen mit
+den Erinnerungen hinaus, verschlüsselt. Der User hat die neuen Sätze am 29.12.
+freigegeben.
+
+- Einrichtung, neues Profil und „Angaben für Empfehlungen“: Verbunden „liegen“ die
+  Angaben auf diesem Gerät, dazu „An dein GTD gehen nur die Erinnerungen,
+  verschlüsselt, mit Name und Grund.“ Ohne Verbindung bleibt alles, wie es war.
+- Erste Karte der Tour: In der eigenen Fassung „Verbindest du dein GTD, gehen
+  Erinnerungen verschlüsselt dorthin.“, die öffentliche sagt weiter, dass es
+  keinen Server gibt.
+- Letzte Karte der Tour und Frage nach der Sicherung, in beiden Fassungen: „Dein
+  Impfpass liegt nur auf diesem Gerät.“ Das stimmt auch verbunden.
+- Übergabe von Hand: „Gerade ist nichts zu übergeben.“ ImpfPass weiß nicht, was
+  im GTD angekommen ist.
+- Ließ sich eine Änderung nicht vormerken und wurde sie dann zurückgenommen, geht
+  dieselbe Änderung danach gleich hinaus und nicht erst beim nächsten Anlass.
+- Nach dem Schicken wechselt der Text im selben Element, damit ein Screenreader
+  ihn ansagt. Mit einem Screenreader ausprobiert ist es nicht.
+- Eine bekannte Grenze in `CLAUDE.md` ist genauer beschrieben.
+
 ## Offen
 
-- Erst muss die GTD-App mit Route und Datenbank live sein, dann dieser Zweig auf
-  `main`. Ein Push stellt `/mein/` sofort um.
 - Test auf dem iPhone: verbinden, Impfung eintragen, GTD öffnen.
-- Verbunden stimmen manche Sätze der App nicht mehr ganz. Die erste Karte der
-  Tour sagt „Deine Daten bleiben auf diesem Gerät, es gibt keinen Server“, die
-  Einrichtung und die Fragen nach persönlichen Angaben sagen, die Angaben
-  bleiben auf diesem Gerät. Die letzte Karte der Tour (`src/texts.ts:178`) und
-  die Frage nach der Sicherung (`src/texts.ts:549`) sagen „Deine Daten liegen
-  nur auf diesem Gerät“. Namen und Gründe gehen mit den Erinnerungen hinaus,
-  verschlüsselt. Die Texte teilen sich beide Fassungen. Dem User vorlegen.
 - Kleinigkeiten aus den Prüfungen:
-  - Eine Änderung, ein gescheitertes Vormerken, die Rücknahme und dieselbe
-    Änderung noch einmal: Sie geht erst beim nächsten Anlass hinaus.
-  - Nach „Alles noch einmal schicken“ sagt ein Screenreader „Gerade ist nichts zu
-    schicken“ vielleicht nicht an.
   - Eine Prüfung, die direkt nach dem Ja zu „Trennen“ beginnt, fällt ohne
     Meldung weg.
   - Hat ein anderer Tab getrennt und dieser noch nicht neu geladen, kann eine

@@ -11,6 +11,7 @@ import { RestoreButton } from "../backup/RestoreButton";
 import { useAppData } from "../data/AppData";
 import { importPageAddress } from "../importAddress";
 import { isStandalone, shouldShowInstallHint } from "../installHintRules";
+import { useSentNote } from "../useSentNote";
 import { T } from "@/texts";
 import { focusFirstError } from "./focusFirstError";
 import { PersonFields } from "./PersonFields";
@@ -20,6 +21,7 @@ import { LINK_CLASS } from "../settings/Section";
 
 export function SetupScreen() {
   const { actions } = useAppData();
+  const sentNote = useSentNote();
   const [, navigate] = useLocation();
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -76,7 +78,7 @@ export function SetupScreen() {
             >
               {T.setup.title}
             </h1>
-            <p>{T.setup.intro}</p>
+            <p>{T.setup.intro(sentNote)}</p>
           </div>
           {/* Safari und die App auf dem Home-Bildschirm haben getrennte Speicher */}
           {shouldShowInstallHint(
@@ -110,7 +112,7 @@ export function SetupScreen() {
             >
               {T.answers.title}
             </h1>
-            <p>{T.answers.intro}</p>
+            <p>{T.answers.intro(sentNote)}</p>
           </div>
           <AnswersFields
             idPrefix="setup"

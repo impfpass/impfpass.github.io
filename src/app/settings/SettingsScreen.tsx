@@ -30,6 +30,7 @@ import { ProfilesSection } from "../profiles/ProfilesSection";
 import { focusFirstError } from "../setup/focusFirstError";
 import { PersonFields } from "../setup/PersonFields";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
+import { useSentNote } from "../useSentNote";
 import { T } from "@/texts";
 
 /** Hinweis, wenn eingetragene Impfungen vor diesem Geburtsdatum liegen. */
@@ -173,6 +174,7 @@ function AnswersForm({
   birthDate: ISODate;
 }) {
   const { decisions, recommendations, actions } = useAppData();
+  const sentNote = useSentNote();
   // Was noch gespeichert wird, steht schon da. Scheitert eine Änderung, fällt
   // nur sie weg.
   const [saving, setSaving] = useState<AnswersChange[]>([]);
@@ -211,7 +213,7 @@ function AnswersForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <p>{T.settings.answersIntro}</p>
+      <p>{T.settings.answersIntro(sentNote)}</p>
       <AnswersFields
         idPrefix="answers"
         birthDate={birthDate}

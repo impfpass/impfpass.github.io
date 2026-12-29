@@ -406,6 +406,42 @@ describe("Senden", () => {
     expect(gtd.fetch).not.toHaveBeenCalled();
     expect(link().sending).toBe(false);
     expect(lock.held.size).toBe(0);
+    // Ein Versuch, der nächste braucht einen neuen Anlass.
+    expect(lock.requests).toHaveLength(1);
+  });
+
+  it("dieselbe Änderung geht hinaus, wenn ihr Vormerken gescheitert und sie dann zurückgenommen war", async () => {
+    await seeded();
+    const gtd = server(201);
+    const { data, link } = await open();
+    await waitFor(() => expect(data().gtd.changes).toEqual(empty));
+    await settle();
+    const put = IDBObjectStore.prototype.put;
+    let full = true;
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      if (full && this.name === "gtdSent") {
+        throw new DOMException("voll", "QuotaExceededError");
+      }
+      return put.call(this, value, key);
+    });
+    const vaccination = testVaccination({ date: "2020-05-04" });
+    const save = () => act(() => data().actions.saveVaccination(vaccination));
+
+    await save();
+    await waitFor(() => expect(link().problem).toBe("storage"));
+    full = false;
+    await act(() => data().actions.deleteVaccination(vaccination.id));
+    await waitFor(() => expect(data().gtd.changes).toEqual(empty));
+    await settle();
+    expect(gtd.fetch).toHaveBeenCalledTimes(1);
+
+    await save();
+    await waitFor(() => expect(gtd.fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(data().gtd.changes).toEqual(empty));
   });
 
   it("lässt die Kennungen offen, wenn die Bestätigung nicht zu speichern ist", async () => {

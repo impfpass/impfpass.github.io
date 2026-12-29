@@ -59,7 +59,7 @@ it("der Link trägt alle offenen Erinnerungen im Fragment und übergibt beim Ant
       "Der Link ist geöffnet. Bestätige die Übernahme in deiner GTD-App.",
     ),
   ).toBeTruthy();
-  expect(screen.getByText("Dein GTD ist auf dem neuesten Stand.")).toBeTruthy();
+  expect(screen.getByText("Gerade ist nichts zu übergeben.")).toBeTruthy();
 });
 
 it("Text kopieren übergibt dieselben Daten als Text", async () => {

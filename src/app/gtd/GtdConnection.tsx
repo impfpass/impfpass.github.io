@@ -52,18 +52,23 @@ function ConnectionState({
   const open = gtd.changes.upserts.length + gtd.changes.cancels.length;
   const resendable = !revoked && gtd.allRefs.length > 0;
 
+  // Je Verbindung ein neues Element, sonst wird derselbe Satz nach dem
+  // Verbinden nicht angesagt. Nach dem Schicken wechselt der Text dagegen im
+  // selben Element, denn ein neues mit fertigem Text sagen nicht alle an.
   let state;
   if (revoked) {
     state = <ErrorAlert>{TG.problems.revoked}</ErrorAlert>;
   } else if (sending) {
-    state = <p role="status">{TG.link.sending}</p>;
+    state = (
+      <p key={connectedAt} role="status">
+        {TG.link.sending}
+      </p>
+    );
   } else if (problem) {
     state = <ErrorAlert>{problemText(problem)}</ErrorAlert>;
   } else if (open > 0) {
     state = <OpenChanges {...gtd.changes} />;
   } else {
-    // Je Verbindung ein neues Element, sonst wird derselbe Satz nach dem
-    // Verbinden nicht angesagt.
     state = (
       <p key={connectedAt} role="status">
         {TG.link.nothingToSend}

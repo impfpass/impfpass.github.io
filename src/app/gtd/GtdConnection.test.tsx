@@ -593,6 +593,25 @@ describe("Alles noch einmal schicken und Trennen", () => {
     expect(await gtd.items(2)).toEqual(await gtd.items(1));
   });
 
+  it("wechselt nach dem Schicken den Text im selben Element, damit er angesagt wird", async () => {
+    await seed({ settings: GTD, gtdConnection: connection });
+    const answer = deferred();
+    server({ post: [201, answer.promise] });
+    const { user } = await open();
+    await nothingToSend();
+    await user.click(button("Alles noch einmal schicken"));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Alles noch einmal schicken",
+      }),
+    );
+    const status = await screen.findByText("Schicke Erinnerungen…");
+
+    answer.resolve(201);
+
+    expect(await nothingToSend()).toBe(status);
+  });
+
   it("meldet, wenn sich das Vormerken nicht speichern lässt", async () => {
     await seed({ settings: GTD, gtdConnection: connection });
     const gtd = server();

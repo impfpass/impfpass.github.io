@@ -12,12 +12,14 @@ import { focusFirstError } from "../setup/focusFirstError";
 import { PersonFields } from "../setup/PersonFields";
 import { useStepStart } from "../setup/useStepStart";
 import { validatePerson, type PersonErrors } from "../setup/validatePerson";
+import { useSentNote } from "../useSentNote";
 
 const PREFIX = "new-profile";
 
 /** Weiteres Profil anlegen: erst Name und Geburtsdatum, dann die Angaben. */
 export function AddProfileScreen() {
   const { actions } = useAppData();
+  const sentNote = useSentNote();
   const [, navigate] = useLocation();
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -63,7 +65,7 @@ export function AddProfileScreen() {
           >
             {T.profiles.addTitle}
           </h1>
-          <p>{T.profiles.addIntro}</p>
+          <p>{T.profiles.addIntro(sentNote)}</p>
         </div>
         <form className="flex flex-col gap-5" onSubmit={next} noValidate>
           <PersonFields
@@ -92,7 +94,7 @@ export function AddProfileScreen() {
         >
           {T.answers.title}
         </h1>
-        <p>{T.answers.intro}</p>
+        <p>{T.answers.intro(sentNote)}</p>
       </div>
       <AnswersFields
         idPrefix={PREFIX}
