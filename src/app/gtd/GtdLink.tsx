@@ -173,7 +173,11 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Eine verdeckte Seite wartet: Eingefroren behielte sie die Sperre.
     if (!allowed || document.visibilityState !== "visible") {
-      last.current = null;
+      // Ist nur nichts offen, bleibt der letzte Versuch gemerkt. Sonst wäre es
+      // ein neuer Anlass, wenn die Bestätigung eines anderen Fensters dasselbe
+      // wieder öffnet, und zwei, die verschieden rechnen, schickten
+      // abwechselnd ohne Ende.
+      if (content !== "" || reminderTarget !== "gtd") last.current = null;
       wanted.current = false;
       return;
     }
@@ -185,7 +189,7 @@ export function GtdLinkProvider({ children }: { children: ReactNode }) {
     }
     last.current = { id: id!, content };
     void attempt();
-  }, [allowed, id, content, nudges, ended, attempt]);
+  }, [allowed, id, content, reminderTarget, nudges, ended, attempt]);
 
   const retry = useCallback(() => {
     wanted.current = true;

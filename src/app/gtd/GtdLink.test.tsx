@@ -6,6 +6,8 @@ import {
   type GtdConnection,
   type Settings,
 } from "@/core/model";
+import { RULEBOOK } from "@/core/rules/rulebook";
+import type { Rulebook } from "@/core/rules/types";
 import { dbName } from "@/core/storage/db";
 import { openRepository } from "@/core/storage/repository";
 import { openLetter } from "@/test/gtd";
@@ -162,7 +164,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open() {
+async function open(options: { rulebook?: Rulebook } = {}) {
   let link: Link | null = null;
   const seen: boolean[] = [];
   function Probe() {
@@ -175,7 +177,7 @@ async function open() {
       <Probe />
     </GtdLinkProvider>,
     "/",
-    { today: TODAY },
+    { today: TODAY, ...options },
   );
   return { ...result, link: () => link!, seen };
 }
@@ -678,6 +680,51 @@ describe("Senden", () => {
     expect(names.slice(0, 2)).toEqual(["Berta", "Christa"]);
     expect(names.at(-1)).toBe("Berta");
     expect(gtd.most()).toBe(1);
+  });
+
+  it("zwei Fenster mit verschiedenen Versionen der App schicken nicht abwechselnd ohne Ende", async () => {
+    await seeded();
+    const gtd = server(201);
+    channels();
+    const sent = () => gtd.fetch.mock.calls.length;
+    const windows: Awaited<ReturnType<typeof open>>[] = [];
+    // Zählt mit, denn auf das Ende zu warten hieße vielleicht, ewig zu warten.
+    const quiet = async () => {
+      let before;
+      do {
+        before = sent();
+        await settle();
+      } while (
+        sent() < 30 &&
+        (sent() > before || windows.some((w) => w.link().sending))
+      );
+    };
+    windows.push(await open());
+    await quiet();
+    // Die andere Version nennt in jeder Erinnerung einen neueren Stand.
+    windows.push(
+      await open({
+        rulebook: {
+          ...RULEBOOK,
+          rules: RULEBOOK.rules.map((r) => ({
+            ...r,
+            source: { ...r.source, edition: "Epid. Bull. 4/2099" },
+          })),
+        },
+      }),
+    );
+    await quiet();
+
+    await act(() =>
+      windows[0]
+        .data()
+        .actions.updatePerson("p1", (p) => ({ ...p, name: "Berta" })),
+    );
+    await quiet();
+
+    expect(sent()).toBeLessThanOrEqual(8);
+    const [last] = await gtd.items(sent() - 1);
+    expect(last.op === "upsert" && last.title).toMatch(/^Berta: /);
   });
 
   it("derselbe Code nach 401 beginnt ohne Problem", async () => {

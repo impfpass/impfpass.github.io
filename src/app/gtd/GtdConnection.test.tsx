@@ -468,16 +468,25 @@ describe("Alles noch einmal schicken und Trennen", () => {
     const gtd = server({ post: [500, 201] });
     const { user } = await open();
     await screen.findByRole("alert");
+    const resend = async () => {
+      await user.click(button("Alles noch einmal schicken"));
+      await user.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Alles noch einmal schicken",
+        }),
+      );
+    };
 
-    await user.click(button("Alles noch einmal schicken"));
-    await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: "Alles noch einmal schicken",
-      }),
-    );
+    await resend();
 
     await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
     expect(gtd.posts()).toHaveLength(2);
+
+    // Auch dann, wenn nichts mehr offen ist und derselbe Brief entsteht.
+    await resend();
+    await waitFor(() => expect(gtd.posts()).toHaveLength(3));
+    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    expect(await gtd.items(2)).toEqual(await gtd.items(1));
   });
 
   it("meldet, wenn sich das Vormerken nicht speichern lässt", async () => {
