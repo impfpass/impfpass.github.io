@@ -42,15 +42,17 @@ Steht aus.
 - Verbunden stimmen manche Sätze der App nicht mehr ganz. Die erste Karte der
   Tour sagt „Deine Daten bleiben auf diesem Gerät, es gibt keinen Server“, die
   Einrichtung und die Fragen nach persönlichen Angaben sagen, die Angaben
-  bleiben auf diesem Gerät. Namen und Gründe gehen mit den Erinnerungen hinaus,
+  bleiben auf diesem Gerät. Die letzte Karte der Tour (`src/texts.ts:178`) und
+  die Frage nach der Sicherung (`src/texts.ts:549`) sagen „Deine Daten liegen
+  nur auf diesem Gerät“. Namen und Gründe gehen mit den Erinnerungen hinaus,
   verschlüsselt. Die Texte teilen sich beide Fassungen. Dem User vorlegen.
 - Kleinigkeiten aus den Prüfungen:
-  - Ein offener Dialog („Trennen“, „Alles noch einmal schicken“) schließt sich,
-    wenn gleichzeitig eine Prüfung gelingt.
   - Eine Prüfung, die direkt nach dem Ja zu „Trennen“ beginnt, fällt ohne
     Meldung weg.
   - Hat ein anderer Tab getrennt und dieser noch nicht neu geladen, kann eine
     laufende Prüfung trotzdem verbinden.
-  - Dass eine überholte Prüfung das Codefeld nicht leert, hält kein Test fest.
+  - Läuft gerade eine Wiederherstellung, wenn ein Brief bestätigt werden soll,
+    meldet ImpfPass „Speichern hat nicht geklappt“, obwohl er angekommen ist.
+    Die Erinnerungen gehen dann noch einmal hinaus, verloren geht nichts.
   - Die Wortprüfung des öffentlichen Builds liest nur JavaScript, HTML und das
     Manifest.

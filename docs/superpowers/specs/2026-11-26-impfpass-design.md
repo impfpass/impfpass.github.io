@@ -33,7 +33,7 @@ Vorbild ist das Projekt https://github.com/Nockchlhas/Impfbuch (Web-App, Stand 2
 
 **Nicht-Ziele**
 
-- Kein Server für Gesundheitsdaten, kein Abgleich zwischen Geräten.
+- Kein Server für Gesundheitsdaten, kein Abgleich zwischen Geräten. Ausnahme in der eigenen Fassung (vom Nutzer am 25.12.2026 entschieden): Nach dem Verbinden gehen Erinnerungen in verschlüsselten Briefen über den Server der GTD-App, siehe 9.2 und 12.
 - Keine App im App Store oder bei Google Play.
 - Keine dauerhafte Nutzung am PC. Die PC-App dient dem einmaligen Import.
 - In Phase 1 *(Festlegung Claude)*: keine Erinnerungen für Anwender ohne GTD-App (Verwandte, Android), keine Familienprofile in der Oberfläche, kein Impfkalender für Kinder, keine Reiseimpf-Empfehlungen. Siehe Abschnitt 15.
@@ -132,7 +132,7 @@ Die gewählte Sortierung bleibt gespeichert. Ein Eintrag öffnet die Detailansic
 
 **Empfehlung im Detail** (aus der Übersicht). Was empfohlen ist, warum (Alter, Auffrischung, Indikation), ab wann, welcher STIKO-Stand, seit wann die Empfehlung gilt. Aktionen: „Möchte ich nicht“ (blendet die Empfehlung und ihre Erinnerungen aus, umkehrbar) und „Nicht nötig“ mit Grund, etwa „Erkrankung durchgemacht“ oder „Immunität per Bluttest belegt“ *(Festlegung Claude)*.
 
-**Einstellungen**. Profil (Name, Geburtsdatum, Angaben für Indikationsimpfungen, Abschnitt 7.2), Vorlauf für Erinnerungen (Standard 6 Monate, einstellbar), Tag für Saison-Erinnerungen (Standard 1. September), GTD-Übergabe (Adresse der GTD-App; ohne Adresse ist die Funktion ausgeblendet), Import (QR-Code scannen, Datei öffnen), Datensicherung und Wiederherstellung, Info (STIKO-Stand, Quellen, Hinweis „ersetzt keine ärztliche Beratung“, Datenschutz, Urheberhinweis auf das Original, falls Code übernommen wurde).
+**Einstellungen**. Profil (Name, Geburtsdatum, Angaben für Indikationsimpfungen, Abschnitt 7.2), Vorlauf für Erinnerungen (Standard 6 Monate, einstellbar), Tag für Saison-Erinnerungen (Standard 1. September), GTD-Übergabe, nur in der eigenen Fassung (Verbindung mit der GTD-App über einen Verbindungscode, 9.2; Adresse der GTD-App für die Übergabe von Hand, ohne Adresse ist dieser Weg ausgeblendet), Import (QR-Code scannen, Datei öffnen), Datensicherung und Wiederherstellung, Info (STIKO-Stand, Quellen, Hinweis „ersetzt keine ärztliche Beratung“, Datenschutz, Urheberhinweis auf das Original, falls Code übernommen wurde).
 
 ### 6.2 Ersteinrichtung
 
@@ -257,12 +257,12 @@ Checkliste:   [ ] Termin beim Arzt ausmachen
 
 - Es gibt zwei Wege: von selbst über eine einmal hergestellte Verbindung (vom Nutzer am 25.12.2026 entschieden) oder von Hand. Beides gehört nur zur eigenen Fassung.
 - Für den Weg von Hand trägt der Nutzer in den Einstellungen die Adresse seiner GTD-App ein. Die Adresse steht nicht im Code und nicht im öffentlichen Repo.
-- Zum Verbinden fügt er in den Einstellungen den Verbindungscode aus der GTD-App ein. ImpfPass prüft die Verbindung, speichert sie erst danach und stellt das Ziel auf „GTD“. Die Adresse steckt im Code. Die Verbindung gilt je Gerät und kommt nicht in die Sicherung. „Trennen“ vergisst den Code nur in ImpfPass.
+- Zum Verbinden fügt er in den Einstellungen den Verbindungscode aus der GTD-App ein. ImpfPass nennt den Server aus dem Verbindungscode, prüft die Verbindung, speichert sie erst danach und stellt das Ziel auf „GTD“. Die Adresse steckt im Verbindungscode. Die Verbindung gilt je Gerät und kommt nicht in die Sicherung. „Trennen“ vergisst den Code nur in ImpfPass.
 - Verbunden und mit dem Ziel „GTD“ schickt ImpfPass, was noch offen ist, solange es sichtbar ist: nach dem Laden und Verbinden, wenn sich das Offene ändert, wenn die App wieder sichtbar wird oder das Netz zurückkommt. Was schon übergeben war, geht beim Verbinden nicht noch einmal hinaus, sonst kämen Aktionen wieder, die der Nutzer im GTD endgültig gelöscht hat. Dafür gibt es „Alles noch einmal schicken“, mit Rückfrage.
-- Die App merkt sich je Person, welche Erinnerungen in welcher Fassung übergeben wurden. Unterscheidet sich der aktuelle Stand davon (neue Erinnerung, geänderte, weggefallene), zeigt die Übersicht „n Erinnerungen noch nicht im GTD“, bei einer Verbindung aber nur nach einem gescheiterten Versuch, mit Grund. Dazu merkt sie sich jede je geschickte Kennung, auch die zurückgezogenen, und schreibt sie vor jedem Brief auf. Sonst bliebe nach einer verlorenen Antwort und einer Änderung eine zweite Aktion im GTD.
+- Die App merkt sich je Person, welche Erinnerungen in welcher Fassung übergeben wurden. Unterscheidet sich der aktuelle Stand davon (neue Erinnerung, geänderte, weggefallene), zeigt die Übersicht „n Erinnerungen noch nicht im GTD“, bei einer Verbindung aber nur nach einem gescheiterten Versuch, mit Grund und mit den Rückzügen für sich gezählt. Dazu merkt sie sich jede je geschickte Kennung, auch die zurückgezogenen, und schreibt sie vor jedem Brief auf. Sonst bliebe nach einer verlorenen Antwort und einer Änderung eine zweite Aktion im GTD.
 - „Ins GTD übernehmen“ (der Weg von Hand, auch bei Verbindung) bietet zwei Wege: einen Link öffnen oder einen Text kopieren, der in der GTD-App eingefügt wird. Der Link passt am PC, Kopieren und Einfügen auf dem iPhone, wo der Link in Safari statt in der GTD-App vom Home-Bildschirm landen würde.
 - Ein auf heute vorgezogener Erinnerungstag zählt beim Vergleich mit dem Übergabe-Stand als „sofort“, nicht als Datum, und wird mit dem Tag der Übergabe übergeben *(Festlegung Claude)*. Sonst sähe die Erinnerung jeden Tag geändert aus, und die App meldete täglich „noch nicht im GTD“. Umgesetzt in Plan 4 (Entscheidung 4): Verglichen wird der berechnete Erinnerungstag, bevor er auf heute vorgezogen wird. Das hat denselben Zweck, und eine Erinnerung gilt auch nicht als geändert, nur weil ihr Tag seit der Übergabe vorbei ist.
-- Von Hand gilt eine Erinnerung als übergeben, sobald der Nutzer die Übergabe ausgelöst hat; eine Rückmeldung der GTD-App gibt es dabei nicht. Von selbst gilt sie erst als übergeben, wenn der Server den Brief bestätigt hat. Ob die GTD-App ihn danach übernommen hat, erfährt ImpfPass nicht. Wiederholtes Übergeben schadet nicht, weil die GTD-App doppelte Einträge erkennt (9.4).
+- Von Hand gilt eine Erinnerung als übergeben, sobald der Nutzer die Übergabe ausgelöst hat; eine Rückmeldung der GTD-App gibt es dabei nicht. Von selbst gilt sie erst als übergeben, wenn der Server den Brief bestätigt hat. Ob die GTD-App ihn danach übernommen hat, erfährt ImpfPass nicht. Ist nichts offen, steht bei der Verbindung deshalb nur „Gerade ist nichts zu schicken.“, nicht, dass im GTD alles angekommen ist. Wiederholtes Übergeben schadet nicht, weil die GTD-App doppelte Einträge erkennt (9.4).
 - Erinnerungen berechnet und übergibt nur die Handy-App, weil nur dort Profil, Entscheidungen und der Übergabe-Stand liegen *(Festlegung Claude)*. Die erste Übergabe geschieht also nach dem Import auf dem Handy, auf dem iPhone per Kopieren und Einfügen in die GTD-App vom Home-Bildschirm. Später übergibt der Nutzer, wenn sich etwas geändert hat, oder ImpfPass tut es über die Verbindung selbst.
 
 ### 9.3 Übergabeformat (Version 1)
@@ -322,6 +322,8 @@ Entscheidung  personId, empfehlungId,
               art (abgelehnt|nicht_noetig|arzt_empfiehlt|arzt_trifft_nicht_zu), grund?, am
 RegelStand    personId, gesehenVersion, schnappschuss[]
 GtdStand      personId, uebergeben [{ref, inhaltsHash, am}]
+GtdKennung    ref, stand (unbestaetigt|geschickt|zurueckgezogen)
+GtdVerbindung adresse, zugangswort, schluessel, verbundenAm, widerrufen
 Einstellungen vorlaufMonate (6), saisonTag ("09-01"), gtdAdresse?, sortierung, letzteSicherung?
 ```
 

@@ -50,7 +50,7 @@ npm run preview         # Build lokal ansehen
 
 Die App unter https://impfpass.github.io/ ändert sich nur durch eine Release. Jede Release hat eine Versionsnummer und Notizen auf Deutsch und Englisch, nachzulesen unter [Releases](https://github.com/impfpass/impfpass.github.io/releases). Neue Funktionen erhöhen die zweite Stelle der Version, reine Fehlerbehebungen die dritte. Geänderte STIKO-Empfehlungen gehen sofort als eigene Release hinaus. Welche Version läuft, steht in der App unter Einstellungen, Info.
 
-Unter https://impfpass.github.io/mein/ liegt eine zweite Fassung, mit der der Autor testet. Sie enthält auch noch nicht veröffentlichte Änderungen und speichert ihre Daten getrennt von der Fassung an der Wurzel. Sie kann außerdem Erinnerungen an eine GTD-App übergeben und schickt sie nach einmaligem Verbinden von selbst dorthin, verschlüsselt. Was oben über Server und Anfragen steht, gilt für die Fassung an der Wurzel.
+Unter https://impfpass.github.io/mein/ liegt eine zweite Fassung, mit der der Autor testet. Sie enthält auch noch nicht veröffentlichte Änderungen und speichert ihre Daten getrennt von der Fassung an der Wurzel. Sie kann außerdem Erinnerungen an eine GTD-App übergeben und schickt sie nach einmaligem Verbinden von selbst dorthin, verschlüsselt. Was oben über Daten, Server und Anfragen steht, gilt für die Fassung an der Wurzel.
 
 ## Veröffentlichen
 
