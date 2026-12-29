@@ -543,9 +543,12 @@ describe("Senden", () => {
         </GtdLinkProvider>
       </AppDataProvider>,
     );
-    // fake-indexeddb arbeitet mit setImmediate, das bleibt echt.
+    // fake-indexeddb arbeitet mit setImmediate, das bleibt echt. Gewartet wird
+    // nach der Uhr: Packen und Verschlüsseln laufen in eigenen Threads, und wie
+    // viele Runden das dauert, hängt vom Rechner ab.
     const until = async (done: () => boolean) => {
-      for (let i = 0; i < 1000 && !done(); i++) {
+      const end = performance.now() + 4000;
+      while (!done() && performance.now() < end) {
         await act(() => new Promise<void>((r) => setImmediate(r)));
       }
       expect(done()).toBe(true);

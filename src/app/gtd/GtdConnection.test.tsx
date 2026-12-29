@@ -192,8 +192,9 @@ describe("Verbinden", () => {
     );
     expect(field().value).toBe("");
     expect(screen.queryByText(CHECKING)).toBeNull();
-    expect((await stored())?.token).toBe(NEW_TOKEN);
+    // Erst der Brief: Seine Bestätigung käme sonst beim Lesen dazwischen.
     await nothingToSend();
+    expect((await stored())?.token).toBe(NEW_TOKEN);
     expect(gtd.calls.map((c) => c.method)).toEqual(["GET", "POST"]);
   });
 
