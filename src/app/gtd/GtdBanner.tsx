@@ -2,9 +2,11 @@ import { Link } from "wouter";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { gtdAddress } from "@/core/formats/gtd";
+import type { GtdChanges } from "@/core/gtd/handover";
 import { TG } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { useGtdLink } from "./GtdLink";
+import { OpenChanges } from "./OpenChanges";
 import { problemText } from "./problemText";
 import { useFocusKeeper } from "./useFocusKeeper";
 
@@ -21,14 +23,15 @@ function pageHeading() {
 }
 
 /** Bei bestehender Verbindung: nur, wenn das Senden gescheitert ist. */
-function LinkNotice({ open }: { open: number }) {
+function LinkNotice({ changes }: { changes: GtdChanges }) {
   const { sending, problem, retry } = useGtdLink();
   // Für den Knopf, der allein verschwindet; der Rest liegt bei `GtdBanner`.
   const keepFocus = useFocusKeeper(pageHeading);
-  if (open === 0 || !problem) return null;
+  const { upserts, cancels } = changes;
+  if (upserts.length + cancels.length === 0 || !problem) return null;
   return (
     <section className={BOX} {...keepFocus}>
-      <p>{TG.gtd.pending(open)}</p>
+      <OpenChanges {...changes} />
       {sending ? (
         <p role="status">{TG.link.sending}</p>
       ) : (
@@ -67,7 +70,7 @@ export function GtdBanner() {
   const n = gtd.changes.upserts.length + gtd.changes.cancels.length;
   let notice = null;
   if (gtd.connection) {
-    notice = <LinkNotice open={n} />;
+    notice = <LinkNotice changes={gtd.changes} />;
   } else if (gtdAddress(settings) && n > 0) {
     notice = (
       <section className={BOX}>

@@ -1363,11 +1363,14 @@ export const TG = {
     title: "Mit dem GTD verbinden",
     label: "Verbindungscode",
     connect: "Verbinden",
-    checking: "Prüfe die Verbindung…",
+    checking: (host: string) => `Prüfe die Verbindung mit ${host}…`,
     help: "Den Code bekommst du in deiner GTD-App auf der Seite „ImpfPass-Übergabe“ unter „Automatisch verbinden“. Danach schickt ImpfPass Erinnerungen von selbst, solange es offen ist.",
     connected: (host: string, date: string) =>
       `Verbunden mit ${host} seit ${date}.`,
-    upToDate: "Dein GTD hat alle Erinnerungen bekommen.",
+    // Ob das GTD alles hat, weiß ImpfPass nicht: Als übergeben gilt auch, was
+    // von Hand oder an ein früheres GTD ging.
+    nothingToSend: "Gerade ist nichts zu schicken.",
+    missing: "Fehlt im GTD etwas? Dann nimm „Alles noch einmal schicken“.",
     sending: "Schicke Erinnerungen…",
     resend: "Alles noch einmal schicken",
     resendConfirm:

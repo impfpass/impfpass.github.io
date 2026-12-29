@@ -109,6 +109,31 @@ it("der Hinweis erscheint bei einer Verbindung erst nach einem gescheiterten Ver
   );
 });
 
+it("zählt nach einem gescheiterten „Alles noch einmal schicken“ die Rückzüge für sich", async () => {
+  await seed({
+    settings: GTD,
+    gtdConnection: connection,
+    gtdSent: [1, 2, 3].map((n) => ({
+      ref: `ip-${String(n).padStart(16, "0")}`,
+      state: "withdrawn",
+    })),
+  });
+  server(201, 500);
+  const { data } = await open();
+  await waitFor(() => expect(data().gtd.changes.upserts).toEqual([]));
+  const n = data().gtd.reminders.length;
+
+  await act(() => data().actions.markUnconfirmed(data().gtd.allRefs));
+
+  await screen.findByRole("alert");
+  expect(screen.getByText(`${n} Erinnerungen noch nicht im GTD`)).toBeTruthy();
+  expect(
+    screen.getByText(
+      "3 Erinnerungen entfallen und werden im GTD zurückgezogen.",
+    ),
+  ).toBeTruthy();
+});
+
 it("nach 401 sagt der Hinweis, dass neu verbunden werden muss, und führt in die Einstellungen", async () => {
   await seed({ settings: GTD, gtdConnection: connection });
   server("offline", 401);

@@ -8,6 +8,7 @@ import type { BackupFile } from "@/core/formats/backup";
 import {
   DEFAULT_SETTINGS,
   type GtdConnection,
+  type GtdSent,
   type Settings,
 } from "@/core/model";
 import { openRepository } from "@/core/storage/repository";
@@ -32,6 +33,7 @@ const connection: GtdConnection = {
   revoked: false,
 };
 const SINCE = formatLocalDay(connection.connectedAt);
+const CHECKING = "Prüfe die Verbindung mit gtd.example…";
 
 const code = (parts: object = {}, version = 1) =>
   `IMPFPASS-VERBINDUNG:${version}:` +
@@ -47,6 +49,13 @@ const code = (parts: object = {}, version = 1) =>
   );
 
 type Answer = number | "offline" | Promise<number>;
+
+/** Geschickte Kennungen ohne Erinnerung, deren Rückzug nicht bestätigt ist. */
+const gone = (n: number) =>
+  Array.from({ length: n }, (_, i): GtdSent => ({
+    ref: `ip-${String(i).padStart(16, "0")}`,
+    state: "unconfirmed",
+  }));
 
 /** Antworten je Methode der Reihe nach; die letzte gilt für alle weiteren. */
 function server({
@@ -130,6 +139,9 @@ const noButton = (name: string) => screen.queryByRole("button", { name });
 const heading = () =>
   screen.getByRole("heading", { name: "Mit dem GTD verbinden" });
 const stored = async () => (await openRepository()).getGtdConnection();
+/** Die Verbindung steht, und nichts ist offen. */
+const nothingToSend = () =>
+  screen.findByText(/^Gerade ist nichts zu schicken\./);
 
 async function enter(
   user: ReturnType<typeof userEvent.setup>,
@@ -164,9 +176,7 @@ describe("Verbinden", () => {
 
     await enter(user, ` ${code()}\n`);
 
-    expect(screen.getByRole("status").textContent).toBe(
-      "Prüfe die Verbindung…",
-    );
+    expect(screen.getByRole("status").textContent).toBe(CHECKING);
     expect(field().readOnly).toBe(true);
     // Ein zweiter Klick tut nichts.
     await user.click(button("Verbinden"));
@@ -181,10 +191,30 @@ describe("Verbinden", () => {
       `Verbunden mit gtd.example seit ${formatLocalDay(new Date().toISOString())}.`,
     );
     expect(field().value).toBe("");
-    expect(screen.queryByText("Prüfe die Verbindung…")).toBeNull();
+    expect(screen.queryByText(CHECKING)).toBeNull();
     expect((await stored())?.token).toBe(NEW_TOKEN);
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     expect(gtd.calls.map((c) => c.method)).toEqual(["GET", "POST"]);
+  });
+
+  it("nennt den Server aus dem Code, bevor er geantwortet hat, auch neben einer anderen Verbindung", async () => {
+    await seed({ settings: GTD, gtdConnection: connection });
+    const check = deferred();
+    server({ get: [check.promise] });
+    const { user } = await open();
+    await nothingToSend();
+
+    await enter(user, code({ url: "https://neu.example:8443/api/impfpass" }));
+
+    const line = screen.getByText(/^Prüfe die Verbindung/);
+    expect(line.textContent).toBe("Prüfe die Verbindung mit neu.example:8443…");
+    expect(line.getAttribute("role")).toBe("status");
+    expect(
+      screen.getByText(`Verbunden mit gtd.example seit ${SINCE}.`),
+    ).toBeTruthy();
+    await act(async () => check.resolve(500));
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/^Prüfe die Verbindung/)).toBeNull();
   });
 
   it("schickt beim Verbinden nur, was noch offen ist", async () => {
@@ -194,7 +224,7 @@ describe("Verbinden", () => {
     await act(() => data().actions.markHandedOver(data().gtd.changes));
 
     await enter(user, code());
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     await settle();
     expect(gtd.posts()).toHaveLength(0);
 
@@ -243,7 +273,7 @@ describe("Verbinden", () => {
       await seed({ settings: GTD, gtdConnection: connection });
       const gtd = server({ get: [answer] });
       const { user, data, container } = await open();
-      await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+      await nothingToSend();
 
       await enter(user, text);
 
@@ -335,6 +365,41 @@ describe("Zustand der Verbindung", () => {
     ).toBeTruthy();
   });
 
+  it("behauptet bei einer zweiten GTD-App nicht, dass sie etwas bekommen hat", async () => {
+    // Was die erste bekommen hat, gilt weiter als übergeben.
+    await seed({ settings: GTD, gtdConnection: connection });
+    const gtd = server();
+    const { user, container } = await open();
+    const first = await nothingToSend();
+    expect(gtd.posts()).toHaveLength(1);
+
+    await enter(user, code({ url: "https://zweites.example/api/impfpass" }));
+    await screen.findByText(/^Verbunden mit zweites\.example seit/);
+    await settle();
+
+    expect(gtd.posts()).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Gerade ist nichts zu schicken. Fehlt im GTD etwas? Dann nimm „Alles noch einmal schicken“.",
+    );
+    expect(button("Alles noch einmal schicken")).toBeTruthy();
+    // Sonst sagt ein Screenreader den Satz kein zweites Mal an.
+    expect(screen.getByRole("status")).not.toBe(first);
+    expect(container.textContent).not.toMatch(
+      /hat alle|angekommen|neuesten Stand/,
+    );
+  });
+
+  it("verweist nicht auf einen Knopf, den es nicht gibt", async () => {
+    // Ohne Profil gibt es keine Erinnerung, und geschickt ist auch noch keine.
+    await seed({ persons: [], settings: GTD, gtdConnection: connection });
+    server();
+    await open();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Gerade ist nichts zu schicken.",
+    );
+    expect(noButton("Alles noch einmal schicken")).toBeNull();
+  });
+
   it("nennt das Problem, versucht es noch einmal und behält den Fokus", async () => {
     await seed({ settings: GTD, gtdConnection: connection });
     const again = deferred();
@@ -358,15 +423,15 @@ describe("Zustand der Verbindung", () => {
 
     await user.click(button("Noch einmal versuchen"));
 
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     await settle();
     expect(gtd.posts()).toHaveLength(3);
     expect(noButton("Noch einmal versuchen")).toBeNull();
     expect(document.activeElement).toBe(heading());
   });
 
-  it("nennt die Zahl, wenn etwas offen ist und kein Problem vorliegt", async () => {
-    // Ein anderer Tab hält die Sperre.
+  /** Ein anderer Tab hält die Sperre: Es bleibt offen, ohne Problem. */
+  function otherTabSends() {
     Object.defineProperty(navigator, "locks", {
       value: {
         request: async (
@@ -377,6 +442,10 @@ describe("Zustand der Verbindung", () => {
       },
       configurable: true,
     });
+  }
+
+  it("nennt die Zahl, wenn etwas offen ist und kein Problem vorliegt", async () => {
+    otherTabSends();
     await seed({ settings: GTD, gtdConnection: connection });
     server();
     const { data } = await open();
@@ -391,6 +460,40 @@ describe("Zustand der Verbindung", () => {
     await settle();
     expect(document.activeElement).toBe(heading());
     expect(button("Noch einmal versuchen")).toBeTruthy();
+  });
+
+  it("zählt Rückzüge nicht als Erinnerungen, die im GTD fehlen", async () => {
+    otherTabSends();
+    await seed({ settings: GTD, gtdConnection: connection, gtdSent: gone(3) });
+    server();
+    const { data } = await open();
+    await settle();
+    const n = data().gtd.changes.upserts.length;
+    expect(
+      screen.getByText(`${n} Erinnerungen noch nicht im GTD`),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "3 Erinnerungen entfallen und werden im GTD zurückgezogen.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("nennt nur die Rückzüge, wenn sonst nichts offen ist", async () => {
+    otherTabSends();
+    await seed({
+      persons: [],
+      settings: GTD,
+      gtdConnection: connection,
+      gtdSent: gone(1),
+    });
+    server();
+    await open();
+    await settle();
+    expect(
+      screen.getByText("1 Erinnerung entfällt und wird im GTD zurückgezogen."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/noch nicht im GTD/)).toBeNull();
   });
 
   it("nach 401: neu verbinden, trennen geht, alles noch einmal nicht", async () => {
@@ -419,7 +522,7 @@ describe("Alles noch einmal schicken und Trennen", () => {
     });
     const gtd = server();
     const { user, data } = await open();
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     expect(gtd.posts()).toHaveLength(1);
 
     await user.click(button("Alles noch einmal schicken"));
@@ -442,7 +545,7 @@ describe("Alles noch einmal schicken und Trennen", () => {
     );
 
     await waitFor(() => expect(gtd.posts()).toHaveLength(2));
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     await settle();
     expect(gtd.posts()).toHaveLength(2);
     const items = await gtd.items(1);
@@ -479,13 +582,13 @@ describe("Alles noch einmal schicken und Trennen", () => {
 
     await resend();
 
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     expect(gtd.posts()).toHaveLength(2);
 
     // Auch dann, wenn nichts mehr offen ist und derselbe Brief entsteht.
     await resend();
     await waitFor(() => expect(gtd.posts()).toHaveLength(3));
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     expect(await gtd.items(2)).toEqual(await gtd.items(1));
   });
 
@@ -493,7 +596,7 @@ describe("Alles noch einmal schicken und Trennen", () => {
     await seed({ settings: GTD, gtdConnection: connection });
     const gtd = server();
     const { user } = await open();
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     const put = IDBObjectStore.prototype.put;
     vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
       this: IDBObjectStore,
@@ -523,7 +626,7 @@ describe("Alles noch einmal schicken und Trennen", () => {
     await seed({ settings: GTD, gtdConnection: connection });
     const gtd = server();
     const { user, data } = await open();
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
 
     await user.click(button("Trennen"));
     const dialog = screen.getByRole("alertdialog", { name: "Trennen" });
@@ -578,16 +681,16 @@ describe("Trennen während einer Prüfung", () => {
     const check = deferred();
     const gtd = server({ get: [check.promise, 204] });
     const opened = await open();
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     await enter(opened.user, code());
-    expect(screen.getByText("Prüfe die Verbindung…")).toBeTruthy();
+    expect(screen.getByText(CHECKING)).toBeTruthy();
     return { ...opened, gtd, check };
   }
 
   /** Die Prüfung ist vorbei, der Code steht noch da, und nichts verbindet. */
   async function expectDropped() {
     await settle();
-    expect(screen.queryByText("Prüfe die Verbindung…")).toBeNull();
+    expect(screen.queryByText(CHECKING)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(field().value).toBe(code());
     expect(field().readOnly).toBe(false);
@@ -638,6 +741,32 @@ describe("Trennen während einer Prüfung", () => {
     expect(await stored()).toBeNull();
   });
 
+  it("wartet das Speichern noch, leert die überholte Prüfung das Feld nicht", async () => {
+    const { user, data, check } = await checking();
+    // Vor beidem wird noch etwas anderes gespeichert.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const { connectGtd, disconnectGtd } = data().actions;
+    const connected = vi.fn(connectGtd);
+    data().actions.connectGtd = async (parts) => {
+      await held;
+      await connected(parts);
+    };
+    data().actions.disconnectGtd = async () => {
+      await held;
+      await disconnectGtd();
+    };
+
+    await act(async () => check.resolve(204));
+    await confirmDisconnect(user);
+    await act(async () => release());
+
+    await waitFor(() => expect(data().gtd.connection).toBeNull());
+    expect(connected).toHaveBeenCalledTimes(1);
+    await expectDropped();
+    expect(await stored()).toBeNull();
+  });
+
   it("trennt ein anderer Tab, verbindet die Prüfung nicht", async () => {
     const { data, check } = await checking();
     await act(() => data().actions.disconnectGtd());
@@ -669,7 +798,7 @@ describe("Safari auf dem iPhone", () => {
 
       act(() => button("Noch einmal versuchen").click());
 
-      await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+      await nothingToSend();
       expect(document.activeElement).toBe(heading());
     },
   );
@@ -685,7 +814,7 @@ describe("Safari auf dem iPhone", () => {
 
     await act(async () => again.resolve(201));
 
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     expect(document.activeElement).toBe(field());
   });
 });
@@ -719,13 +848,49 @@ describe("Nach Wiederherstellung, neuem Verbinden und Fehlern", () => {
         }
       });
       expect(data().restoreCount).toBeGreaterThan(before);
-      expect(screen.getByText("Prüfe die Verbindung…")).toBeTruthy();
+      expect(screen.getByText(CHECKING)).toBeTruthy();
       expect(field().value).toBe(code());
 
       await act(async () => check.resolve(204));
 
       await screen.findByText(/^Verbunden mit/);
+      // Auch der Brief soll ankommen, bevor der Test endet.
+      await nothingToSend();
       expect((await stored())?.token).toBe(NEW_TOKEN);
+    },
+  );
+
+  it.each(["Trennen", "Alles noch einmal schicken"])(
+    "ein offener Dialog bleibt offen, wenn eine Prüfung gelingt: %s",
+    async (name) => {
+      await seed({ settings: GTD, gtdConnection: connection });
+      const check = deferred();
+      const gtd = server({ get: [check.promise] });
+      const { user } = await open();
+      await nothingToSend();
+      await enter(user, code());
+      await user.click(button(name));
+
+      await act(async () => check.resolve(204));
+      await waitFor(async () =>
+        expect((await stored())?.token).toBe(NEW_TOKEN),
+      );
+      await settle();
+
+      await user.click(
+        within(screen.getByRole("alertdialog", { name })).getByRole("button", {
+          name,
+        }),
+      );
+      // Das Ja gilt der neuen Verbindung.
+      if (name === "Trennen") {
+        await waitFor(() => expect(noButton("Trennen")).toBeNull());
+        expect(await stored()).toBeNull();
+      } else {
+        await waitFor(() => expect(gtd.posts()).toHaveLength(2));
+        expect(gtd.posts()[1].token).toBe(NEW_TOKEN);
+        await nothingToSend();
+      }
     },
   );
 
@@ -733,7 +898,7 @@ describe("Nach Wiederherstellung, neuem Verbinden und Fehlern", () => {
     await seed({ settings: GTD, gtdConnection: connection });
     server();
     const { user } = await open();
-    await screen.findByText("Dein GTD hat alle Erinnerungen bekommen.");
+    await nothingToSend();
     const remove = IDBObjectStore.prototype.delete;
     const spy = vi
       .spyOn(IDBObjectStore.prototype, "delete")

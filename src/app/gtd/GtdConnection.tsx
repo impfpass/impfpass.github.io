@@ -26,6 +26,7 @@ import type { GtdConnection } from "@/core/model";
 import { T, TG } from "@/texts";
 import { useAppData } from "../data/AppData";
 import { useGtdLink } from "./GtdLink";
+import { OpenChanges } from "./OpenChanges";
 import { checkConnection } from "./post";
 import { problemText } from "./problemText";
 import { useFocusKeeper } from "./useFocusKeeper";
@@ -44,10 +45,12 @@ function ConnectionState({
 }) {
   const { gtd, actions } = useAppData();
   const { sending, problem, retry } = useGtdLink();
-  const [failed, setFailed] = useState(false);
+  // Eine gescheiterte Aktion gehört zu ihrer Verbindung, nicht zur nächsten.
+  const [failedFor, setFailedFor] = useState<string | null>(null);
   const keepFocus = useFocusKeeper(heading);
-  const { revoked } = connection;
+  const { revoked, connectedAt } = connection;
   const open = gtd.changes.upserts.length + gtd.changes.cancels.length;
+  const resendable = !revoked && gtd.allRefs.length > 0;
 
   let state;
   if (revoked) {
@@ -57,30 +60,37 @@ function ConnectionState({
   } else if (problem) {
     state = <ErrorAlert>{problemText(problem)}</ErrorAlert>;
   } else if (open > 0) {
-    state = <p>{TG.gtd.pending(open)}</p>;
+    state = <OpenChanges {...gtd.changes} />;
   } else {
-    state = <p role="status">{TG.link.upToDate}</p>;
+    // Je Verbindung ein neues Element, sonst wird derselbe Satz nach dem
+    // Verbinden nicht angesagt.
+    state = (
+      <p key={connectedAt} role="status">
+        {TG.link.nothingToSend}
+        {resendable && ` ${TG.link.missing}`}
+      </p>
+    );
   }
   // Während eines neuen Versuchs bleibt der Knopf stehen, der ihn ausgelöst hat.
   const retryable = !revoked && (problem !== null || (!sending && open > 0));
 
   async function resend() {
-    setFailed(false);
+    setFailedFor(null);
     try {
       await actions.markUnconfirmed(gtd.allRefs);
       retry();
     } catch {
-      setFailed(true);
+      setFailedFor(connectedAt);
     }
   }
 
   async function disconnect() {
     onDisconnect();
-    setFailed(false);
+    setFailedFor(null);
     try {
       await actions.disconnectGtd();
     } catch {
-      setFailed(true);
+      setFailedFor(connectedAt);
     }
   }
 
@@ -89,7 +99,7 @@ function ConnectionState({
       <p className="wrap-anywhere">
         {TG.link.connected(
           new URL(connection.url).host,
-          formatLocalDay(connection.connectedAt),
+          formatLocalDay(connectedAt),
         )}
       </p>
       {state}
@@ -105,7 +115,7 @@ function ConnectionState({
           {TG.retry}
         </Button>
       )}
-      {!revoked && gtd.allRefs.length > 0 && (
+      {resendable && (
         <Confirmed
           name={TG.link.resend}
           text={TG.link.resendConfirm}
@@ -118,7 +128,9 @@ function ConnectionState({
         destructive
         onConfirm={() => void disconnect()}
       />
-      {failed && <ErrorAlert>{T.common.saveFailed}</ErrorAlert>}
+      {failedFor === connectedAt && (
+        <ErrorAlert>{T.common.saveFailed}</ErrorAlert>
+      )}
     </div>
   );
 }
@@ -160,7 +172,8 @@ function Confirmed(props: {
 function useConnect() {
   const { gtd, actions } = useAppData();
   const [code, setCode] = useState("");
-  const [checking, setChecking] = useState(false);
+  // Der Rechnername aus dem Code, solange die Prüfung läuft.
+  const [checking, setChecking] = useState<string | null>(null);
   const [error, setError] = useState<{
     text: string;
     /** Je Versuch ein neues Element, sonst wird dieselbe Meldung nicht angesagt. */
@@ -183,7 +196,7 @@ function useConnect() {
   function abort() {
     run.current += 1;
     busy.current = false;
-    setChecking(false);
+    setChecking(null);
   }
 
   // Auch wenn ein anderer Tab trennt, ist eine laufende Prüfung vorbei.
@@ -210,7 +223,7 @@ function useConnect() {
       return;
     }
     busy.current = true;
-    setChecking(true);
+    setChecking(new URL(parts.url).host);
     try {
       const answer = await checkConnection(parts);
       // Wer die Seite verlassen oder getrennt hat, will nicht mehr verbinden.
@@ -227,7 +240,7 @@ function useConnect() {
       // Sonst gehörte beides schon der nächsten Prüfung.
       if (current()) {
         busy.current = false;
-        setChecking(false);
+        setChecking(null);
       }
     }
   }
@@ -256,7 +269,7 @@ function ConnectForm({
           spellCheck={false}
           className="break-all"
           value={code}
-          readOnly={checking}
+          readOnly={checking !== null}
           onChange={(e) => setCode(e.target.value)}
           aria-invalid={error?.code ? true : undefined}
           aria-describedby={
@@ -277,11 +290,15 @@ function ConnectForm({
       <Button
         type="submit"
         variant="outline"
-        aria-disabled={checking || undefined}
+        aria-disabled={checking !== null || undefined}
       >
         {TG.link.connect}
       </Button>
-      {checking && <p role="status">{TG.link.checking}</p>}
+      {checking !== null && (
+        <p role="status" className="wrap-anywhere">
+          {TG.link.checking(checking)}
+        </p>
+      )}
     </form>
   );
 }
@@ -296,9 +313,8 @@ export function GtdConnectionSection() {
         {TG.link.title}
       </h3>
       {gtd.connection && (
-        // Mit einer neuen Verbindung beginnt auch ihr Zustand neu.
+        // Ohne `key`: Eine neue Verbindung schlösse sonst einen offenen Dialog.
         <ConnectionState
-          key={gtd.connection.connectedAt}
           connection={gtd.connection}
           onDisconnect={connect.abort}
         />
