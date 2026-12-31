@@ -73,7 +73,9 @@ freigegeben.
 
 ## Offen
 
-- Test auf dem iPhone: verbinden, Impfung eintragen, GTD öffnen.
+- Test auf dem iPhone: Am 29.12. hat der User verbunden, den Namen im Profil
+  geändert und zurückgesetzt, beides kam von selbst im GTD an. Offen sind eine
+  neue Impfung und eine weggefallene Erinnerung, auf localhost lief beides.
 - Kleinigkeiten aus den Prüfungen:
   - Eine Prüfung, die direkt nach dem Ja zu „Trennen“ beginnt, fällt ohne
     Meldung weg.
