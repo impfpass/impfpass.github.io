@@ -13,6 +13,13 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Git nennt sonst bei jedem Checkout 13 Zeilen lang den Namen des ersten Zweigs
+# als Hinweis im Protokoll.
+env:
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 jobs:
   test:
     runs-on: ubuntu-latest
